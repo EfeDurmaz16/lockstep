@@ -1,0 +1,5 @@
+# Excerpt of stripe/stripe-python at a970e4aa5d816e6a9618157d46e87e9bbd2c4896 (17.0.0), MIT license.
+# pyproject.toml lines 1-3.
+[project]
+name = "stripe"
+version = "17.0.0"

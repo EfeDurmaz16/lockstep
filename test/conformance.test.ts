@@ -1,17 +1,55 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+// The emitted SDKs and published client classes judged by the evidence engine, with real calls over
+// real sockets. Toolchain test: the Python subjects need uv.
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { startWidgetServer } from "../examples/widget/server.js";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { clientClassName } from "../src/legacy-emit/plan.js";
-import { writeGenerated } from "../src/write.js";
-import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
+import { afterAll, describe, expect, it } from "vitest";
+import { openContract } from "../src/contract/doc.js";
 import { operationForRef, operationRef } from "../src/ir.js";
-import { pythonEntryInDir } from "../src/emit/python/layout.js";
+import { createRuntimeContext } from "../src/runtime/context.js";
+import { adapterSubject, classClientRef, type ClassClient } from "../src/subjects/adapter.js";
+import type { KitSubject, SubjectCall } from "../src/subjects/types.js";
+import type { Script } from "../src/wirekit/script.js";
+import { parseOpenApi } from "./helpers/compat.js";
+import { editKit, engineCheck, kitFilesEnding } from "./helpers/engine-check.js";
+import { judgeRun } from "./support/kit-calls.js";
+import { sessionDouble, type SessionDouble } from "./support/session-double.js";
 
-const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
+const uv = spawnSync("which", ["uv"], { encoding: "utf8" }).status === 0;
+if (!uv) console.warn("conformance: no uv on PATH, the Python subjects are expected to report toolchain-missing");
+
+const WIDGET = resolve("examples/widget/openapi.yaml");
+const HARBOR = resolve("examples/harbor/openapi.yaml");
+const harbor = openContract(HARBOR);
+const scratch = mkdtempSync(join(tmpdir(), "conformance-"));
+const runtime = createRuntimeContext({ cwd: scratch, processEnv: { PATH: process.env.PATH, HOME: process.env.HOME }, cacheDir: join(scratch, "cache") });
+const sessions: SessionDouble[] = [];
+const subjects: KitSubject[] = [];
+
+afterAll(async () => {
+  for (const subject of subjects) await subject.close();
+  for (const session of sessions) await session.close();
+  await runtime.workspace.dispose().catch(() => undefined);
+  rmSync(scratch, { recursive: true, force: true });
+});
+
+async function published(client: ClassClient): Promise<KitSubject> {
+  const session = await sessionDouble(client.id);
+  sessions.push(session);
+  const subject = await adapterSubject(classClientRef(client, harbor, scratch), { contract: harbor, session, runtime, scratch, goCacheDir: join(scratch, "go") });
+  subjects.push(subject);
+  return subject;
+}
+
+const customer = { id: "cus_1", email: "ada@example.com", name: "Ada", phone: null, created_at: "2026-11-18T00:00:00Z" };
+const getCustomer: SubjectCall = {
+  callId: "get-customer",
+  operationKey: "GET /v1/customers/{id}",
+  input: { path: { id: "cus_1" }, query: {}, headers: {}, cookies: {} },
+  mode: "call",
+  script: { steps: [{ match: { method: "GET", path: "/v1/customers/cus_1" }, respond: [{ status: 200, body: { json: customer } }] }] } satisfies Script,
+};
 
 describe("conformance harness", () => {
   it("rejects a reference that is both an operation id and another route", () => {
@@ -86,184 +124,51 @@ paths:
     expect(performance.now() - started).toBeLessThan(500);
   });
 
-  it("passes when both clients agree with HTTP, then catches a Python email lie", async () => {
-    const server = await startWidgetServer(0);
-    const ir = parseOpenApi("widget", spec);
-    const goodDir = mkdtempSync(join(tmpdir(), "lockstep-good-"));
-    const lieDir = mkdtempSync(join(tmpdir(), "lockstep-lie-"));
-    writeGenerated(goodDir, generateSurfaces(ir).files);
-    writeGenerated(lieDir, generateSurfaces(ir, { pythonLie: true }).files);
-
-    const created = (await fetch(`${server.url}/users`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: "ada@example.com", name: "Ada" }),
-    }).then((r) => r.json())) as { id: string };
-
-    const get = ir.resources[0]?.operations.find((op) => op.kind === "get");
-    if (!get) throw new Error("missing get");
-    const steps: Step[] = [{ name: "get user", operationId: get.id, args: { id: created.id } }];
-    const cls = clientClassName(ir);
-
-    const http = await runHttp(ir, steps, server.url);
-    const ts = await runTs(join(goodDir, "sdk.ts"), cls, ir, steps, server.url);
-    const pyGood = await runPython(pythonEntryInDir(goodDir), cls, ir, steps, server.url);
-    const pyBad = await runPython(pythonEntryInDir(lieDir), cls, ir, steps, server.url);
-
-    const clean = compare(http, [...ts, ...pyGood], ir.schemas);
-    const dirty = compare(http, [...ts, ...pyBad], ir.schemas);
-    await server.close();
-
+  it("passes when both SDKs agree with HTTP, then catches a Python email lie", async () => {
+    const subjectsOf = { subjects: ["ts", "python"] as const };
+    const clean = await engineCheck(WIDGET, subjectsOf);
+    expect(clean.failures).toEqual([]);
     expect(clean.ok).toBe(true);
+
+    // The lie of `generate --python-lie`, planted in the kit's Python package: getUser hands back a null email.
+    const validated = '_validate_response(_KIT_VALIDATION["responses"]["getUser"], _data)\n';
+    const dirty = await engineCheck(WIDGET, {
+      ...subjectsOf,
+      edit: (kit) => {
+        const files = kitFilesEnding(kit, ".py").filter((name) => readFileSync(join(kit, name), "utf8").includes(validated));
+        expect(files).toContain("src/widget/resources/users.py");
+        for (const name of files) editKit(kit, name, (text) => text.replaceAll(validated, `${validated}        if isinstance(_data, dict) and "email" in _data:\n            _data = dict(_data)\n            _data["email"] = None\n`));
+      },
+    });
     expect(dirty.ok).toBe(false);
-    expect(dirty.mismatches[0]?.surface).toBe("py");
-    expect(dirty.mismatches[0]?.cause).toMatch(/email: expected string, observed null/);
-  });
+    expect(dirty.failures).toContain("LS-DEC-VALUE-CHANGED sdk:python GET /users/{id}");
+    expect(dirty.failures.filter((line) => !line.includes(" sdk:python "))).toEqual([]);
+    const email = dirty.gating.find((finding) => finding.code === "LS-DEC-VALUE-CHANGED");
+    expect(email?.anchors?.join(" ") ?? email?.claim).toMatch(/email/);
+  }, 240_000);
 
-  it("fails when the client recorded a different request body", () => {
-    const http = [{
-      surface: "http" as const,
-      step: "create",
-      ok: true,
-      value: { id: "1" },
-      request: { method: "POST", url: "http://127.0.0.1/x", headers: {}, body: { email: "a@x.com" } },
-    }];
-    const client = [{
-      surface: "ts" as const,
-      step: "create",
-      ok: true,
-      value: { id: "1" },
-      request: { method: "POST", url: "http://127.0.0.1/x", headers: {}, body: { email: "a@x.com", extra: true } },
-    }];
-    const report = compare(http, client, {});
-    expect(report.ok).toBe(false);
-    expect(report.mismatches[0]?.cause).toMatch(/request body/);
-  });
+  it("falls back to the only client class a published file exports when the configured name is wrong", async () => {
+    const wrongName = { className: "CustomerClient", version: "0.1.0" };
+    const ts = await published({ id: "fallback-ts", language: "ts", path: resolve("examples/harbor/clients/typescript/sdk.ts"), ...wrongName });
+    const py = await published({ id: "fallback-py", language: "py", path: resolve("examples/harbor/clients/python/sdk.py"), ...wrongName });
+    for (const subject of [ts, ...(uv ? [py] : [])]) {
+      expect(subject.loadFailure(), subject.spec.id).toBeUndefined();
+      const run = judgeRun(harbor, subject, getCustomer, await subject.invoke(getCustomer));
+      expect(run.records, subject.spec.id).toHaveLength(1);
+      expect(run.outcome?.kind === "value" ? run.outcome.value : undefined, subject.spec.id).toMatchObject({ id: "cus_1", name: "Ada" });
+      if (subject === ts) expect(run.findings).toEqual([]);
+      // The published Harbor Python client nulls the email on purpose (examples/harbor/clients/python/sdk.py):
+      // that value shows the class the adapter fell back to is the one that ran.
+      else expect(run.outcome).toMatchObject({ kind: "value", value: { email: null } });
+    }
+  }, 120_000);
 
-  it("treats a matching expected error status as agreement", () => {
-    const http = [{
-      surface: "http" as const,
-      step: "missing",
-      ok: false,
-      status: 404,
-      expectStatus: 404,
-    }];
-    const client = [{
-      surface: "ts" as const,
-      step: "missing",
-      ok: false,
-      status: 404,
-      expectStatus: 404,
-      error: "404",
-    }];
-    const lie = [{
-      surface: "ts" as const,
-      step: "missing",
-      ok: true,
-      status: 200,
-      expectStatus: 404,
-      value: { id: "cus_missing" },
-    }];
-    expect(compare(http, client, {}).ok).toBe(true);
-    expect(compare(http, lie, {}).ok).toBe(false);
-    expect(compare(http, lie, {}).mismatches[0]?.cause).toMatch(/status: expected 404/);
-  });
-
-  it("fails when the client encoded a slash the HTTP call kept", () => {
-    const http = [{
-      surface: "http" as const,
-      step: "run model",
-      ok: true,
-      status: 200,
-      value: { ok: true },
-      request: { method: "POST", url: "https://api.example.com/accounts/abc/ai/run/@cf/meta/llama", headers: {} },
-    }];
-    const client = [{
-      surface: "ts" as const,
-      step: "run model",
-      ok: true,
-      status: 200,
-      value: { ok: true },
-      request: { method: "POST", url: "https://api.example.com/accounts/abc/ai/run/@cf%2Fmeta%2Fllama", headers: {} },
-    }];
-    const report = compare(http, client, {});
-    expect(report.ok).toBe(false);
-    expect(report.mismatches[0]?.cause).toMatch(/path encoding/);
-  });
-
-  it("names envelope unwrap when the published client returns an inner object", () => {
-    const http = [{
-      surface: "http" as const,
-      step: "get product",
-      ok: true,
-      status: 200,
-      value: { code: "1", status: 1, status_verbose: "ok", product: { code: "1", name: "Nutella" } },
-    }];
-    const client = [{
-      surface: "py" as const,
-      step: "get product",
-      ok: true,
-      status: 200,
-      value: { code: "1", name: "Nutella" },
-      label: "openfoodfacts 5.3.0",
-    }];
-    const report = compare(http, client, {});
-    expect(report.ok).toBe(false);
-    expect(report.mismatches[0]?.cause).toMatch(/envelope unwrap: published body equals HTTP\.product/);
-    expect(report.mismatches[0]?.severity).toBe("informational");
-  });
-
-  it("fails when the client form-encodes a JSON body even if statuses match", () => {
-    const http = [{
-      surface: "http" as const,
-      step: "update sender",
-      ok: true,
-      status: 200,
-      value: { ok: true },
-      request: { method: "POST", url: "https://api.example.com/v2/senders", headers: { "content-type": "application/json" }, body: { sender_id: "X" } },
-    }];
-    const client = [{
-      surface: "py" as const,
-      step: "update sender",
-      ok: true,
-      status: 200,
-      value: { ok: true },
-      request: { method: "POST", url: "https://api.example.com/v2/senders", headers: { "content-type": "application/json" }, body: "sender_id=X" },
-    }];
-    const report = compare(http, client, {});
-    expect(report.ok).toBe(false);
-    expect(report.mismatches[0]?.cause).toMatch(/body encoding: expected json, observed form/);
-  });
-
-  it("falls back to the only exported class when the configured name is wrong", async () => {
-    const server = await startWidgetServer(0);
-    const ir = parseOpenApi("widget", spec);
-    const dir = mkdtempSync(join(tmpdir(), "lockstep-fallback-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
-    const created = (await fetch(`${server.url}/users`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: "ada@example.com", name: "Ada" }),
-    }).then((r) => r.json())) as { id: string };
-    const get = ir.resources[0]?.operations.find((op) => op.kind === "get");
-    if (!get) throw new Error("missing get");
-    const steps: Step[] = [{ name: "get user", operationId: get.id, args: { id: created.id } }];
-    const http = await runHttp(ir, steps, server.url);
-    const ts = await runTs(join(dir, "sdk.ts"), "CustomerClient", ir, steps, server.url);
-    const py = await runPython(pythonEntryInDir(dir), "CustomerClient", ir, steps, server.url);
-    await server.close();
-    expect(compare(http, [...ts, ...py], ir.schemas).ok).toBe(true);
-  });
-
-  it("serializes cyclic object returns from a published Python client", async () => {
-    const server = await startWidgetServer(0);
-    const ir = parseOpenApi("widget", spec);
-    const get = ir.resources[0]?.operations.find((op) => op.kind === "get");
-    if (!get) throw new Error("missing get");
-    const dir = mkdtempSync(join(tmpdir(), "lockstep-cyclic-"));
-    const adapter = [
+  it("hands back a cyclic object a published Python client returns, cut, instead of failing the host", async () => {
+    if (!uv) return;
+    const dir = mkdtempSync(join(scratch, "cyclic-"));
+    writeFileSync(join(dir, "cyclic.py"), [
       "class CyclicPublished:",
-      "    def __init__(self, base_url, token=None):",
+      "    def __init__(self, base_url, token=None, **kwargs):",
       "        self.base_url = base_url",
       "    def __getattr__(self, name):",
       "        def call(*args, **kwargs):",
@@ -272,12 +177,16 @@ paths:
       "            return box",
       "        return call",
       "",
-    ].join("\n");
-    writeFileSync(join(dir, "cyclic.py"), adapter);
-    const steps: Step[] = [{ name: "get user", operationId: get.id, args: { id: "u1" } }];
-    const py = await runPython(join(dir, "cyclic.py"), "CyclicPublished", ir, steps, server.url);
-    await server.close();
-    expect(py[0]?.error).toBeUndefined();
-    expect(JSON.stringify(py[0]?.value)).toContain("<circular>");
-  });
+    ].join("\n"));
+    const subject = await published({ id: "cyclic-py", language: "py", path: join(dir, "cyclic.py"), className: "CyclicPublished" });
+    expect(subject.loadFailure()).toBeUndefined();
+    const result = await subject.invoke(getCustomer);
+    expect(result.kind).toBe("ran");
+    if (result.kind !== "ran") return;
+    expect(result.outcome.kind).toBe("value");
+    expect(result.records).toEqual([]);
+    const text = JSON.stringify(result.outcome.kind === "value" ? result.outcome.value : undefined);
+    expect(text).toContain('"email":"ada@example.com"');
+    expect(text).toContain("[too deep]");
+  }, 120_000);
 });

@@ -29,12 +29,23 @@ Read this first.
   it".** On resend npm 6.38.1 the four `/audiences` operations are missing
   because `audiences.*` is an alias that sends `/segments`. The report names the
   method that drifted so you can decide which side is wrong.
-- **An SDK the reader cannot see into is called unreadable, never missing.**
-  When fewer than half of the public methods that send a request have a
-  readable route (jikanpy builds every URL in `utils` and sends through
-  `_get` and `_request`), the report says "could not read this SDK", lists the
-  rest as *unknown*, and adapt exits 1. Methods that reach a send through
-  helpers are unread, so the name fallback can still map them, `low`.
+- **Missing needs a proof.** An operation with no route is listed as missing
+  only when the reader proves the absence: the package is judged, the part of
+  it that would hold the operation is fully read, no string literal anywhere in
+  the package names its path segments (other than the path of a request read
+  for another route), and the answer key the package ships, if any, omits it. Every other operation with no route is *not confirmed absent*
+  (`unproven` in the JSON), never missing. A route the SDK sends with another
+  verb (its path literal names the operation) is one of these.
+- **An SDK the reader does not judge is called unreadable, never missing.** The
+  judgment is the reader's, on the whole package, not a ratio inside the client
+  class adapt picked: a client whose own methods all read can sit in a package
+  whose other modules send requests nobody read (stripe on PyPI). When fewer
+  than 80% of the package's request sites were read and no answer key it ships
+  was read at 90% (jikanpy builds every URL in `utils` and sends through `_get`
+  and `_request`), the report says "could not read this SDK, not judged:
+  <reason>", lists the rest as *unknown*, and adapt exits 2 (cannot judge).
+  Methods that reach a send through helpers are unread, so the name fallback can
+  still map them, `low`.
 - **Some body keys may be sent as given.** When the SDK reshapes a value
   through code the reader cannot follow (resend's `renameFields(step.config,
   TABLE)`), the row says which keys and is `medium`: audit could then report a
@@ -98,7 +109,7 @@ has no call in the adapter.
 | --- | --- |
 | `adapters/<pkg>_<lang>.ts` or `.py` | A class with one method per operation. It builds the client from the SDK's entry point (`new Resend(token, { baseUrl })`, `Client(api_key=..., base_url=...)`, or module globals such as `resend.api_key`), passes path, query and body in the SDK's own argument shapes and key spelling (nested keys and array elements included: `attachments[].content_type` becomes `contentType`), and unwraps `{data, error}` and `{data, headers, status}` envelopes, throwing on `error`. A Python keyword filled from the body is passed only when the caller gave that field. |
 | `.lockstep/registry.json` | One entry per language, package and version. `audit` and `trust` read it together with the package copy; the project's entry wins for the same key. |
-| `.lockstep/adapt/<id>.md` and `.json` | The review table and the machine-readable report: coverage, readability, every mapping with reasons, call sites, alternatives and the call plan. |
+| `.lockstep/adapt/<id>.md` and `.json` | The review table and the machine-readable report: coverage (missing with a proof, not confirmed absent), the reader's judgment, every mapping with reasons, call sites, alternatives and the call plan. |
 | `.lockstep/sdks/` | SDK installs. Git-ignored through `.lockstep/.gitignore`. Restored with `lockstep adapt --restore`. |
 | `lockstep.yaml` | The `clients:` entry for the adapter, added once and updated in place. Other entries and their comments are left as they are. It records the exact version and `source: { ecosystem, install }`; a PyPI install also gets `provenance.installedFrom: pypi`, so audit binds it to the registry entry for that version. |
 
@@ -137,9 +148,9 @@ of guessing. Re-run `adapt` instead of editing an adapter.
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Every requested SDK was read and mapped (missing operations are findings, not failures). A bare name that is on only one registry still counts. |
-| 1 | At least one SDK was mapped, but another failed (an install error, no client) or could not be read well enough to call anything missing. |
-| 2 | No SDK could be mapped, the arguments are wrong (`--language go`, `--import` without `--exports`), or `--sandbox` names a folder lockstep did not write. |
+| 0 | Every requested SDK was read, judged and mapped (missing operations are findings, not failures). A bare name that is on only one registry still counts. |
+| 1 | At least one SDK was mapped, but another failed (an install error, no client). |
+| 2 | Cannot judge: the reader did not judge an SDK it mapped (`not judged: <reason>`, nothing called missing), no SDK could be mapped, the arguments are wrong (`--language go`, `--import` without `--exports`), or `--sandbox` names a folder lockstep did not write. |
 
 ## Measured
 

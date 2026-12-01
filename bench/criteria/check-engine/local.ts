@@ -57,6 +57,8 @@ export interface CheckDoc {
   schema?: string;
   ok?: boolean;
   findings?: unknown[];
+  /** lockstep.check/v3: the fingerprints of the findings that fail the run. */
+  gating?: unknown[];
   operations?: CheckOperation[];
   oracle?: { violations?: OracleViolation[] };
   claims?: Array<{ id?: string; ok?: boolean; detail?: string }>;
@@ -100,7 +102,7 @@ export function judgedSurfaces(row: CheckOperation): Set<string> {
 const PROVEN = new Set(["proven", "verified", "passed", "pass"]);
 
 /** Run check on a spec of the build under test (shared across criteria for the tool subject). */
-function checkOn(ctx: RunContext, spec: string, args: string[] = ["--json"], options: { runner?: { runner: import("../../core/tools.js").ToolRunner; label: string }; fresh?: boolean; cwd?: string } = {}): Promise<ToolResult> {
+function checkOn(ctx: RunContext, spec: string, args: string[] = ["--json"], options: { runner?: { runner: import("../../core/tools.js").ToolRunner; label: string }; fresh?: boolean; cwd?: string; env?: Record<string, string> } = {}): Promise<ToolResult> {
   return runOnce(ctx, "check", [spec, ...args], { timeoutMs: 600_000, ...options });
 }
 
@@ -122,13 +124,55 @@ interface FalseRedLabels {
 
 /** The real specs the rule names (Whop pinned by commit in bench/data/corpus/gate-kits.json). */
 const CE01_REAL = ["clerk-backend", "intercom", "whop", "adyen-checkout", "paypal-orders"];
+/** A form body and a query with a deepObject array: the wire rule OpenAPI leaves open (v3). */
+export const FORM_EXPAND_SPEC = "check-engine/data/form-expand.yaml";
+
+/** One hand-triaged class of failing findings on a fresh kit of a spec: these are real defects, not reds check made. */
+interface TriagedRow {
+  spec: string;
+  code: string;
+  subject: string;
+  class: string;
+  why?: string;
+}
+interface TriagedLabels {
+  rows: TriagedRow[];
+}
+
+interface GatingFinding {
+  code: string;
+  subject: string;
+  operationKey?: string;
+  claim?: string;
+}
+
+/** The findings of a lockstep.check/v3 document that fail the run. Undefined for any other document. */
+export function gatingFindings(doc: CheckDoc): GatingFinding[] | undefined {
+  if (doc.schema !== "lockstep.check/v3" || !Array.isArray(doc.findings) || !Array.isArray(doc.gating)) return undefined;
+  const failing = new Set(doc.gating.filter((entry): entry is string => typeof entry === "string"));
+  const out: GatingFinding[] = [];
+  for (const entry of doc.findings) {
+    if (!entry || typeof entry !== "object") continue;
+    const row = entry as Record<string, unknown>;
+    if (typeof row.fingerprint !== "string" || !failing.has(row.fingerprint) || typeof row.code !== "string" || typeof row.subject !== "string") continue;
+    out.push({ code: row.code, subject: row.subject, ...(typeof row.operationKey === "string" ? { operationKey: row.operationKey } : {}), ...(typeof row.claim === "string" ? { claim: row.claim } : {}) });
+  }
+  return out;
+}
 
 export const ce01 = defineCriterion({
   id: "check-engine/CE-01",
   area: "check-engine",
   // v2: its own 12-minute deadline. With the Whop spec pinned (F2) the full check of its 389
   // operations runs about 6 minutes and the merge tier's 180 s deadline stopped CE-01 as unknown.
-  version: 2,
+  // v3: reads lockstep.check/v3. v2 counted doc.oracle.violations and operations with status
+  // "failed" on the labeled rows; a v3 document has no oracle block and kept an operation
+  // "proven" while a finding failed the run on it, so the row could not see a false red at all
+  // (review of 2026-11-26: 27 false LS-REQ-BODY-MISSING on Clerk, CE-01 passing with 0). Now every
+  // finding that fails the run on a fresh kit of these specs must be a hand-triaged real defect
+  // (wire/check-engine/gating-triage); one on a labeled false-red operation, or one no triage row
+  // covers, fails the row. The form-expand trap is added: no finding may fail the run there.
+  version: 3,
   owner: 5,
   mode: "machine",
   buyerFirst: true,
@@ -139,9 +183,11 @@ export const ce01 = defineCriterion({
   applies: () => true,
   async run(ctx) {
     const labels = labelsOf<FalseRedLabels>(ctx, "wire/check-engine/false-reds");
+    const triage = labelsOf<TriagedLabels>(ctx, "wire/check-engine/gating-triage");
     const specs: Array<{ id: string; path?: string; reason?: string }> = [
       { id: "harbor", path: harborSpec(ctx) },
       { id: "trap:anyof-required", path: criteriaFile(ANYOF_SPEC) },
+      { id: "trap:form-expand", path: ctx.subject.kind === "fixture" ? "trap:form-expand" : criteriaFile(FORM_EXPAND_SPEC) },
     ];
     for (const id of CE01_REAL) {
       if (ctx.subject.kind === "fixture") {
@@ -170,35 +216,63 @@ export const ce01 = defineCriterion({
         evidence.push(exitLine(`${spec.id}: check --json gave no JSON`, result));
         return;
       }
-      // Check built the request when its own HTTP harness sent the same body (the sweep and the scenarios).
-      const ownBodies = (doc.oracle?.violations ?? []).filter((violation) => (violation.agents ?? []).some((agent) => /harness/i.test(agent)));
-      const labeled = (labels?.rows ?? []).filter((row) => row.spec === spec.id && row.cause === "check-built");
-      const labeledHits = labeled.filter((row) => (doc.operations ?? []).some((op) => op.operation === row.operation && op.status === "failed"));
-      const count = ownBodies.length + labeledHits.filter((row) => !ownBodies.some((violation) => violation.operation === row.operation)).length;
+      const failing = gatingFindings(doc);
+      if (!failing) {
+        unread += 1;
+        evidence.push({ kind: "finding", summary: `${spec.id}: exit ${result.exit}, the document is not lockstep.check/v3 (schema ${doc.schema ?? "none"}), so its failing findings cannot be read` });
+        return;
+      }
+      // A red on an operation the labels name as a false red, or a red no hand triage calls a real defect.
+      const falseOps = new Set((labels?.rows ?? []).filter((row) => row.spec === spec.id && row.cause === "check-built").map((row) => row.operation));
+      const known = (triage?.rows ?? []).filter((row) => row.spec === spec.id && row.class === "true");
+      const labeledHits = failing.filter((finding) => finding.operationKey !== undefined && falseOps.has(finding.operationKey));
+      const untriaged = failing.filter((finding) => !labeledHits.includes(finding) && !known.some((row) => row.code === finding.code && row.subject === finding.subject));
+      const count = labeledHits.length + untriaged.length;
       built += count;
+      const first = labeledHits[0] ?? untriaged[0];
       evidence.push({
         kind: "finding",
-        summary: `${spec.id}: exit ${result.exit}, ${count} finding(s) on a request check built${ownBodies[0] ? ` (${ownBodies[0].operation}: ${ownBodies[0].message})` : ""}`,
+        summary: `${spec.id}: exit ${result.exit}, ${failing.length} finding(s) fail the run, ${failing.length - count} triaged as real defects, ${count} not${first ? ` (first: ${first.code} ${first.subject} ${first.operationKey ?? ""}: ${(first.claim ?? "").slice(0, 160)})` : ""}`,
       });
     });
-    if (built > 0) return ctx.fail(`check reports ${built} finding(s) caused by a body or parameter it built itself`, evidence);
-    if (unread > 0) return ctx.unknown(`no check-built finding on the specs that ran; ${unread} of ${specs.length} specs could not be run`, evidence);
-    if (!labels) return ctx.unknown("no check-built finding by the harness rule; the false-reds labels (wire/check-engine/false-reds) are not committed yet", evidence);
-    return ctx.pass(`0 check-built findings on ${specs.length} specs`, evidence);
+    if (built > 0) return ctx.fail(`check fails the run on ${built} finding(s) that are a labeled false red or that no triage row calls a real defect`, evidence);
+    if (unread > 0) return ctx.unknown(`no untriaged failing finding on the specs that ran; ${unread} of ${specs.length} specs could not be run or read`, evidence);
+    if (!labels || !triage) return ctx.unknown("no untriaged failing finding; the labels (wire/check-engine/false-reds, wire/check-engine/gating-triage) are not both committed", evidence);
+    return ctx.pass(`0 failing findings outside the triaged real defects on ${specs.length} specs`, evidence);
   },
   redFixtures: [
     {
       id: "anyof-body-built-by-check",
-      describe: "check reds POST /v1/connections for a body its own sweep built without domain or domains",
+      describe: "check fails the run on POST /saml_connections of Clerk, an operation the labels name as a red check built itself",
       build: (fx) =>
         cannedTree(fx, "tree", {
           "tool/check.json": canned(
             1,
             JSON.stringify({
-              schema: "lockstep.check/v2",
+              schema: "lockstep.check/v3",
               ok: false,
-              operations: [{ operation: "POST /v1/connections", status: "failed", languages: ["typescript"], causes: ["oracle: required field domain or domains missing from the request body"] }],
-              oracle: { violations: [{ operation: "POST /v1/connections", kind: "body-field", message: "required field domain or domains missing from the request body", phase: "scenarios", agents: ["HTTP harness", "generated client"] }] },
+              result: "fail",
+              findings: [{ fingerprint: "f1", code: "LS-REQ-BODY-SCHEMA", subject: "sdk:typescript", blame: "sdk", operationKey: "POST /saml_connections", claim: "required field domain or domains missing from the request body" }],
+              gating: ["f1"],
+              operations: [{ operation: "POST /saml_connections", status: "proven" }],
+            }),
+          ),
+        }),
+    },
+    {
+      id: "optional-body-read-as-required",
+      describe: "check fails the run with LS-REQ-BODY-MISSING on sdk:python for an optional body, while every operation row still says proven (what v2 of this row could not see)",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "tool/check.json": canned(
+            1,
+            JSON.stringify({
+              schema: "lockstep.check/v3",
+              ok: false,
+              result: "fail",
+              findings: [{ fingerprint: "f2", code: "LS-REQ-BODY-MISSING", subject: "sdk:python", blame: "sdk", operationKey: "PATCH /email_addresses/{email_address_id}", claim: "Request has no body where one is required" }],
+              gating: ["f2"],
+              operations: [{ operation: "PATCH /email_addresses/{email_address_id}", status: "proven" }],
             }),
           ),
         }),
@@ -213,7 +287,11 @@ export const ce01 = defineCriterion({
 export const ce03 = defineCriterion({
   id: "check-engine/CE-03",
   area: "check-engine",
-  version: 1,
+  // v2: the two live runs get the token in LOCKSTEP_TOKEN. v1 passed none to --base-url and
+  // passed --token on argv to --against, which the CLI refuses since PR 2: both runs exited 2 and
+  // the row passed on the anyOf trap's advisory findings alone. Now at least one live run must
+  // contribute a finding, or the row is unknown.
+  version: 2,
   owner: 5,
   mode: "machine",
   buyerFirst: true,
@@ -233,11 +311,11 @@ export const ce03 = defineCriterion({
     for (const form of ["--base-url", "--against"]) {
       server.reset();
       server.load(harborApiScript({ toggles: ["rename"] }));
-      const extra = form === "--against" ? ["--token", HARBOR_TOKEN] : [];
-      runs.push({ label: `Harbor ${form} a renamed field`, result: await checkOn(ctx, harborSpec(ctx), [form, server.url, ...extra, "--json"], { fresh: true }) });
+      runs.push({ label: `Harbor ${form} a renamed field`, result: await checkOn(ctx, harborSpec(ctx), [form, server.url, "--json"], { fresh: true, env: { LOCKSTEP_TOKEN: HARBOR_TOKEN } }) });
     }
     let kernel = 0;
     let notKernel = 0;
+    let live = 0;
     const fingerprints: string[][] = [];
     for (const { label, result } of runs) {
       const doc = checkDoc(result);
@@ -256,11 +334,13 @@ export const ce03 = defineCriterion({
       const bad = findings.filter((finding) => !isFinding(finding) || !(finding as { operationKey?: string }).operationKey);
       kernel += findings.length - bad.length;
       notKernel += bad.length;
+      if (label.startsWith("Harbor")) live += findings.length - bad.length;
       if (label.startsWith("anyof trap")) fingerprints.push(findings.filter(isFinding).map((finding) => finding.fingerprint).sort());
       evidence.push({ kind: "finding", summary: `${label}: exit ${result.exit}, ${findings.length} findings, ${bad.length} not a kernel Finding with an operation key` });
     }
     if (notKernel > 0) return ctx.fail(`${notKernel} finding(s) in check --json are not kernel Findings (code, blame, operation key, evidence, fingerprint)`, evidence);
     if (kernel === 0) return ctx.unknown("no run produced a finding to judge", evidence);
+    if (ctx.subject.kind !== "fixture" && live === 0) return ctx.unknown("no live run produced a finding: the renamed field on the Harbor API was not reported, so only the stand-in half was judged", evidence);
     if (fingerprints.length === 2 && JSON.stringify(fingerprints[0]) !== JSON.stringify(fingerprints[1])) return ctx.fail("the same input gives different fingerprints in two runs", evidence);
     return ctx.pass(`${kernel} findings, all kernel Findings with stable fingerprints`, evidence);
   },
@@ -318,25 +398,29 @@ export const ce04 = defineCriterion({
 // reads Order.total as a string. The raw document is unchanged.
 // ------------------------------------------------------------------------------------------------
 
-const MODEL_HOOK = "    const report = await runLocalCheck(ir, {";
+// The engine generates the check kit in subjects/kit.js from the graph and its legacy view; a plant
+// edits a copy of that view (it is frozen) before the kit is written, so the kit's model is wrong
+// while the stand-in still answers from the spec. Version 1 planted runLocalCheck of the deleted engine.
+const MODEL_HOOK = "    const kit = generateKit(contract.graph, inputs, { view: toLegacyIr(contract.graph, { doc: contract.doc }) });";
+const MODEL_EDIT = "const benchEdit = (ir, name, edit) => { const has = (p, k) => (p instanceof Map ? p.has(k) : Boolean(p) && k in p); const one = (s) => { if (!s || s.name !== name) return s; const c = { ...s, properties: s.properties instanceof Map ? new Map(s.properties) : { ...s.properties }, ...(Array.isArray(s.required) ? { required: [...s.required] } : {}) }; edit(c, has); return c; }; const v = ir.schemas; const schemas = v instanceof Map ? new Map([...v].map(([k, s]) => [k, one(s)])) : Array.isArray(v) ? v.map(one) : Object.fromEntries(Object.entries(v ?? {}).map(([k, s]) => [k, one(s)])); if (![...(schemas instanceof Map ? schemas.values() : Object.values(schemas))].some((s) => s && s.__benchEdited)) throw new Error(`bench plant: no ${name} in the model`); return { ...ir, schemas }; };";
 function modelPlant(code: string, describe: string): Plant {
-  return { file: "commands/check.js", find: MODEL_HOOK, replace: `    { ${code} }\n${MODEL_HOOK}`, describe };
+  return { file: "subjects/kit.js", find: MODEL_HOOK, replace: `    let ir = toLegacyIr(contract.graph, { doc: contract.doc }); ${MODEL_EDIT} ${code}\n    const kit = generateKit(contract.graph, inputs, { view: ir });`, describe };
 }
-/** Code run inside the planted check command: find a schema by name whatever container the model uses. */
-const FIND_SCHEMA = 'const benchList = (v) => (v instanceof Map ? [...v.values()] : Array.isArray(v) ? v : Object.values(v ?? {})); const benchHas = (p, k) => (p instanceof Map ? p.has(k) : Boolean(p) && k in p);';
 const N2 = modelPlant(
-  `${FIND_SCHEMA} const s = benchList(ir.schemas).find((x) => x && x.name === "Customer"); if (!s || !benchHas(s.properties, "email")) throw new Error("bench plant: no Customer.email in the model"); if (s.properties instanceof Map) s.properties.delete("email"); else delete s.properties.email; if (Array.isArray(s.required)) s.required = s.required.filter((n) => n !== "email");`,
+  'ir = benchEdit(ir, "Customer", (s, has) => { if (!has(s.properties, "email")) throw new Error("bench plant: no Customer.email in the model"); if (s.properties instanceof Map) s.properties.delete("email"); else delete s.properties.email; if (Array.isArray(s.required)) s.required = s.required.filter((n) => n !== "email"); s.__benchEdited = true; });',
   "the model drops Customer.email (a response field)",
 );
 const N2B = modelPlant(
-  `${FIND_SCHEMA} const s = benchList(ir.schemas).find((x) => x && x.name === "Order"); if (!s || !benchHas(s.properties, "total")) throw new Error("bench plant: no Order.total in the model"); const t = { kind: "string", nullable: false }; if (s.properties instanceof Map) s.properties.set("total", t); else s.properties.total = t;`,
+  'ir = benchEdit(ir, "Order", (s, has) => { if (!has(s.properties, "total")) throw new Error("bench plant: no Order.total in the model"); const t = { kind: "string", nullable: false }; if (s.properties instanceof Map) s.properties.set("total", t); else s.properties.total = t; s.__benchEdited = true; });',
   "the model reads Order.total (integer) as a string",
 );
 
 export const ce05 = defineCriterion({
   id: "check-engine/CE-05",
   area: "check-engine",
-  version: 1,
+  // v2: the plants edit the model the engine's kit is generated from (subjects/kit.js); v1's plant
+  // point, runLocalCheck in commands/check.js, went with the engine before this one.
+  version: 2,
   owner: 5,
   mode: "machine",
   buyerFirst: false,

@@ -1,0 +1,30 @@
+// Trimmed from stripe/stripe-node 6237106099542b8e0a3b52ef78308b3f678e93a6 (MIT), src/StripeResource.ts:
+// the request is sent inside a Promise executor, from locals of the enclosing method, to RequestSender._request.
+import {Stripe} from './stripe.core.js';
+
+class StripeResource {
+  _stripe!: Stripe;
+
+  constructor(stripe: Stripe) {
+    this._stripe = stripe;
+  }
+
+  _makeRequest(method: string, path: string, params: any, options: any): Promise<any> {
+    const requestMethod = method.toUpperCase();
+    const data = params ? {...params} : {};
+    const dataInQuery = requestMethod === 'GET' || requestMethod === 'DELETE';
+    const bodyData = dataInQuery ? null : data;
+    const queryData = dataInQuery ? data : {};
+    const innerPromise = new Promise<any>((resolve, reject) => {
+      const emptyQuery = Object.keys(queryData).length === 0;
+      const fullPath = [path, emptyQuery ? '' : '?', queryStringifyRequestData(queryData)].join('');
+      this._stripe._requestSender._request(requestMethod, null, fullPath, bodyData, null, {}, [], (err: any, response: any) => {
+        if (err) reject(err);
+        else resolve(response);
+      });
+    });
+    return innerPromise;
+  }
+}
+
+export {StripeResource};

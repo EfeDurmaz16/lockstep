@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { seededIds } from "./helpers/reference.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { validateValue } from "../src/legacy-emit/shared.js";
 import { writeGenerated } from "../src/write.js";
@@ -242,8 +243,9 @@ describe("generated TypeScript client behavior", () => {
     const server = await startReferenceServer(ir);
     try {
       const client = new Client({ baseUrl: server.url, apiKey: server.token });
+      const [id] = await seededIds(server, "/v1/customers");
       // No per-call state on the client (design-pr6 4.12): the response travels with the result.
-      const call = client.customers.get("customer_1") as unknown as { withResponse(): Promise<{ response: Response }> };
+      const call = client.customers.get(id!) as unknown as { withResponse(): Promise<{ response: Response }> };
       const { response } = await call.withResponse();
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toMatch(/json/);

@@ -46,6 +46,39 @@
       "warmup": false,
       "tiers": ["nightly"],
       "anchor": { "commit": "fa44b9b", "maxRatio": 1.15, "dueAtPr": 7 }
+    },
+    {
+      "id": "check-stripe-control",
+      "note": "Gate G5-09 (design-pr5.md 7.2): the engine alone on Stripe under 1 GB resident. The gate is the absolute number. --subject control does not exist at base or anchor, so rules 1 and 2 cannot be checked there and this budget reads not ok until bench/perf gates absolute numbers on their own (core change request of PR 5 stage C0).",
+      "command": ["check", "{spec}", "--subject", "control", "--json"],
+      "specId": "stripe",
+      "rounds": 1,
+      "warmup": false,
+      "tiers": ["nightly"],
+      "anchor": { "commit": "fa44b9b", "maxRatio": 1, "dueAtPr": 5 },
+      "absolute": { "rssMb": 1024 }
+    },
+    {
+      "id": "check-stripe",
+      "note": "Gate G5-09: full check on Stripe ends with exit 0, 1 or 2 inside 120 s under 2 GB (row check-engine/CE-10). Today it dies near 3.4 GB at head, base and anchor. The perf runner counts only exit 0 as a clean sample; a check that ends with 1 or 2 in time meets the gate and is read from CE-10.",
+      "command": ["check", "{spec}", "--json"],
+      "specId": "stripe",
+      "rounds": 1,
+      "warmup": false,
+      "tiers": ["nightly"],
+      "anchor": { "commit": "fa44b9b", "maxRatio": 1, "dueAtPr": 5 },
+      "absolute": { "wallS": 120, "rssMb": 2048 }
+    },
+    {
+      "id": "check-whop",
+      "note": "Gate G5-09: full check on Whop under 60 s (390 s in the regrade; row check-engine/CE-11 holds the looser 120 s). Nightly: three sides at today's speed cost about 20 minutes.",
+      "command": ["check", "{spec}", "--json"],
+      "specId": "whop",
+      "rounds": 1,
+      "warmup": false,
+      "tiers": ["nightly"],
+      "anchor": { "commit": "fa44b9b", "maxRatio": 1, "dueAtPr": 5 },
+      "absolute": { "wallS": 60 }
     }
   ]
 }

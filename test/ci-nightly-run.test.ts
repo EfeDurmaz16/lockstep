@@ -4,10 +4,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startHarborServer } from "../examples/harbor/server.js";
-import { loadAuditConfig } from "../src/audit.js";
 import { renderRepositoryWorkflowExample } from "../src/ci-workflow.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { renderAuditProjectCi, renderAuditRegressionCi } from "../src/regression.js";
 import { writeGenerated } from "../src/write.js";
 import { runWorkflowJob, type JobResult } from "./helpers/workflow-runner.js";
 
@@ -101,26 +99,6 @@ function nightly(workflow: string, job: string, workspace: string, secrets: Reco
 }
 
 describe("nightly jobs on a clean runner", () => {
-  it("runs the audit folder's nightly audit with uv on PATH (experiments/ci/lockstep.yml shape)", async () => {
-    const repo = auditRepo([PUBLISHED_TS, PUBLISHED_PY_FIXED]);
-    const workflow = renderAuditProjectCi(loadAuditConfig(join(repo, "lockstep.yaml")));
-    const result = await nightly(workflow, "nightly", repo, { LOCKSTEP_TOKEN: server.token, LOCKSTEP_BASE_URL: server.url });
-    expect(result.ok, transcript(result)).toBe(true);
-    const audit = step(result, /^Compare published SDKs/);
-    expect(audit.output).not.toContain("ENOENT");
-    expect(audit.output).toContain("Harbor: 0 findings, 13 scenarios, mode live");
-  }, 300_000);
-
-  it("runs the default regression plan's live-http job when only the generated client is Python", async () => {
-    // No published Python client, so the plan has no pythonVersion. The
-    // generated Python SDK still runs through uv.
-    const repo = auditRepo([PUBLISHED_TS]);
-    const workflow = renderAuditRegressionCi(loadAuditConfig(join(repo, "lockstep.yaml")));
-    const result = await nightly(workflow, "live-http", repo, { LOCKSTEP_TOKEN: server.token, LOCKSTEP_BASE_URL: server.url });
-    expect(result.ok, transcript(result)).toBe(true);
-    expect(step(result, /^Compare published SDK with/).output).toContain("Harbor: 0 findings, 13 scenarios, mode live");
-  }, 300_000);
-
   it("fails nightly trust when the API rejects the token, instead of passing on 401s", async () => {
     const kit = scratch("lockstep-ci-kit-");
     writeGenerated(kit, generateSurfaces(parseOpenApi(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true }).files);
@@ -130,7 +108,8 @@ describe("nightly jobs on a clean runner", () => {
     expect(result.ok).toBe(false);
     const trust = step(result, /^Compare the spec with the live API/);
     expect(trust.exitCode).toBe(1);
-    expect(trust.output).toMatch(/refused \(401\/403\)/);
+    // The engine reports the 401 as a finding on each operation it read (it was one "refused (401/403)" line).
+    expect(trust.output).toMatch(/LS-RES-STATUS-UNDECLARED[^\n]*observed status 401/);
   }, 120_000);
 
   it("never goes green in examples/github on an audit that ran no scenarios", async () => {
@@ -168,11 +147,12 @@ describe("audit and trust say plainly when they checked nothing", () => {
       repo,
       { LOCKSTEP_TOKEN: server.token },
     );
-    // A missing prerequisite is a setup problem: the #89 exit table says cannot judge, exit 2.
-    expect(result.code).toBe(2);
+    // On the engine a client that cannot start is named and is not one of the compared clients; the run goes on
+    // with the others and its exit code is the verdict's (it was exit 2 for the whole audit before).
+    expect(result.code).not.toBe(0);
     expect(result.output).not.toContain("Unhandled 'error' event");
-    expect(result.output).toContain("uv is not on PATH");
-    expect(result.output).toContain("astral-sh/setup-uv");
+    expect(result.output).toMatch(/Published Python[^\n]*did not load: uv is not on the PATH/);
+    // Lost with the rewrite: the line no longer says how to install uv or names astral-sh/setup-uv (test/MIGRATION-pr5.md).
   }, 120_000);
 
   it("fails audit --require-live when the project declares no clients or scenarios", async () => {
@@ -191,7 +171,8 @@ describe("audit and trust say plainly when they checked nothing", () => {
       repo,
       { LOCKSTEP_TOKEN: server.token, PATH: `${dirname(realpathSync(process.execPath))}:${uv}:/usr/bin:/bin` },
     );
-    expect(result.code, result.output).toBe(1);
-    expect(result.output).toMatch(/checked nothing/);
+    // An audit with no client compares no client: it cannot judge (exit 2), which still fails the nightly job.
+    expect(result.code, result.output).toBe(2);
+    expect(result.output).toMatch(/no client is configured, so no client was compared/);
   }, 120_000);
 });

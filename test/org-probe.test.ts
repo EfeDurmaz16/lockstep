@@ -6,6 +6,7 @@ import { classifyProbeAnswer, DEFAULT_PROBE_BUDGET, docsProbeRoutes, inferBaseUr
 import type { OrgInventory, OrgSurface, ProbeRoute } from "../src/org/types.js";
 import { createRuntimeContext, type RuntimeContext } from "../src/runtime/index.js";
 import { header, startRecordingServer, type RecordingServer, type Script } from "../src/wirekit/index.js";
+import { typedNodeClient } from "./helpers/read.js";
 import { fixtureFiles, makeBareRepo, startGitHttpServer, type BareRepo, type GitHttpServer } from "./helpers/runtime-git-http.js";
 
 const JOTFORM_BODY = { responseCode: 400, message: "This endpoint is deprecated. Please refer to the Label feature endpoints", content: "", duration: "12.03ms" };
@@ -220,9 +221,10 @@ describe("org probe routes from docs and from SDK source", () => {
     docs = await startRecordingServer();
     docs.load({ steps: [{ match: { method: "GET", path: "/docs/api" }, respond: [{ status: 200, headers: { "content-type": "text/html; charset=utf-8" }, body: { text: DOCS_PAGE } }] }], fallback: { status: 404, body: { text: "not found" } } });
     const srv = join(scratch, "srv");
-    const sdk = fixtureFiles("test/fixtures/fleet/node");
+    // The transport typed as jotform-api-nodejs types it: an untyped `inner.get` only names its verb, which the reader never takes for a request.
+    const sdk = { ...fixtureFiles("test/fixtures/fleet/node"), "lib/client.ts": typedNodeClient() };
     node = makeBareRepo(srv, "acme/acme-node", [{ files: sdk }]);
-    mono = makeBareRepo(srv, "acme/acme-sdks", [{ files: { "README.md": "# Acme SDKs\n", ...fixtureFiles("test/fixtures/fleet/node", "packages/node/") } }]);
+    mono = makeBareRepo(srv, "acme/acme-sdks", [{ files: { "README.md": "# Acme SDKs\n", ...fixtureFiles("test/fixtures/fleet/node", "packages/node/"), "packages/node/lib/client.ts": typedNodeClient() } }]);
     git = await startGitHttpServer(srv, { smart: true });
     routesCtx = createRuntimeContext({ processEnv: { PATH: process.env.PATH }, cacheDir: join(scratch, "cache"), allowLoopbackRepos: true, endpoints: { githubWeb: git.url } });
   }, 60_000);

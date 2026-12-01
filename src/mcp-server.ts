@@ -17,7 +17,7 @@ import { SAFE_METHODS } from "./ir.js";
 import { nativeCall, type McpOperationSeed } from "./legacy-emit/mcp-code.js";
 import { nativeNewClient } from "./emit/ts/calls.js";
 import { paramsObjectDeclaration } from "./wirekit/params.js";
-import { exampleBody, exampleValue } from "./serve.js";
+import { exampleBody, exampleValue } from "./legacy-emit/reference-values.js";
 import { MCP_SERVER_RUNTIME } from "./mcp-server-runtime.js";
 import { legacyOrigin } from "./graph/legacy.js";
 

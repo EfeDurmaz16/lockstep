@@ -1,0 +1,29 @@
+// Trimmed from livekit/client-sdk-js cb7fbad8895409a517b72e4344bd895915db4f75 (Apache-2.0),
+// src/room/RegionUrlProvider.ts: the URL's origin is rebuilt from its protocol and host, then a path follows.
+export class RegionUrlProvider {
+  private serverUrl: URL;
+
+  private token: string;
+
+  constructor(url: string, token: string) {
+    this.serverUrl = new URL(url);
+    this.token = token;
+  }
+
+  private static async fetchRegionSettings(serverUrl: URL, token: string, signal?: AbortSignal) {
+    const regionSettingsResponse = await fetch(`${getCloudConfigUrl(serverUrl)}/regions`, {
+      headers: { authorization: `Bearer ${token}` },
+      signal,
+    });
+    return regionSettingsResponse.json();
+  }
+
+  /** @internal */
+  async fetchRegionSettings(abortSignal?: AbortSignal) {
+    return RegionUrlProvider.fetchRegionSettings(this.serverUrl, this.token, abortSignal);
+  }
+}
+
+function getCloudConfigUrl(serverUrl: URL) {
+  return `${serverUrl.protocol.replace('ws', 'http')}//${serverUrl.host}/settings`;
+}

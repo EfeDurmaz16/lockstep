@@ -3,16 +3,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { callTsBinding, tsBindingSource } from "../src/harness.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { nativeCredentials, nativeCredentialsDeclaration, paramsObject, paramsObjectDeclaration } from "../src/wirekit/params.js";
 import type { TsBinding } from "../src/emit/ts/calls.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { manifestOps, recorder, tsKit } from "./helpers/kit-wire.js";
+import { bodyText } from "../src/wirekit/exchange.js";
+import { ran } from "./helpers/judged-call.js";
+import { kitRig } from "./helpers/kit-rig.js";
 
 // Review finding F1.5: the params-object rule and the credential rule were written three times and disagreed on a
 // clash (the kernel refused a name two locations supply; check's harness and the generated CLI and MCP code let the
-// last one win). There is one text now (src/wirekit/params.ts); every path runs it.
+// last one win). There is one text now (src/wirekit/params.ts); every path runs it. The harness is gone with the
+// engine before PR 5's (DECISIONS 2026-11-25); check calls a kit through the kernel host, which runs the same rule.
 
 const binding: TsBinding = { kind: "ts", path: ["items", "save"], args: [{ slot: "params", fields: [], body: { mode: "fields" } }] };
 const clash = { query: { ids: "a" }, body: { ids: ["b"] } };
@@ -28,9 +29,8 @@ function generatedRule<T>(declaration: string, name: string): T {
 }
 
 describe("one params rule on every path", () => {
-  it("refuses a name two locations supply, with one message, in the kernel, the harness and the generated code", () => {
+  it("refuses a name two locations supply, with one message, in the kernel and the generated code", () => {
     expect(() => paramsObject(binding.args[0] as never, clash)).toThrow(refused);
-    expect(() => tsBindingSource(binding, { args: {}, ...clash })).toThrow(refused);
     const generated = generatedRule<typeof paramsObject>(paramsObjectDeclaration(), "paramsObject");
     let caught: unknown;
     try {
@@ -54,8 +54,8 @@ describe("one params rule on every path", () => {
     expect(generatedRule<typeof nativeCredentials>(nativeCredentialsDeclaration(), "nativeCredentials")(input)).toEqual(expected);
   });
 
-  it("sends both values of a wire name the query and the body share, through check's harness (Spotify ids)", async () => {
-    const files = generateSurfaces(parseOpenApi("albums", JSON.stringify({
+  it("sends both values of a wire name the query and the body share, through check's TypeScript subject (Spotify ids)", async () => {
+    const rig = await kitRig(JSON.stringify({
       openapi: "3.0.3",
       info: { title: "Albums", version: "1" },
       paths: {
@@ -68,16 +68,20 @@ describe("one params rule on every path", () => {
           },
         },
       },
-    }))).files;
-    const save = manifestOps(files).find((op) => op.key === "PUT /albums")!;
-    const server = await recorder(() => ({ type: "application/json", body: "{}" }));
+    }), { name: "params" });
     try {
-      const Client = await tsKit(files);
-      const client = new Client({ baseUrl: server.url, maxRetries: 0 });
-      await callTsBinding(client as unknown as Record<string, unknown>, save.ts as TsBinding, { args: {}, query: { ids: "a1" }, body: { ids: ["b1"] } });
-      expect(server.seen.map((row) => [row.query, row.body])).toEqual([["ids=a1", JSON.stringify({ ids: ["b1"] })]]);
+      const [subject] = await rig.load(["ts"]);
+      expect(subject!.loadFailure()).toBeUndefined();
+      const result = ran(await subject!.invoke({
+        callId: "spotify-ids",
+        operationKey: "PUT /albums",
+        input: { path: {}, query: { ids: "a1" }, headers: {}, cookies: {}, body: { ids: ["b1"] } },
+        mode: "call",
+        script: { steps: [{ match: { method: "PUT", path: "/albums" }, respond: [{ status: 200, body: { json: {} } }] }] },
+      }));
+      expect(result.records.map((row) => [row.exchange.request.query, bodyText(row.exchange.request)])).toEqual([["ids=a1", JSON.stringify({ ids: ["b1"] })]]);
     } finally {
-      await server.close();
+      await rig.close();
     }
   }, 60_000);
 });

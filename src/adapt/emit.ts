@@ -4,7 +4,8 @@
 import { routesFromIr } from "../adapter.js";
 import type { ApiIR, Operation } from "../ir.js";
 import { pyIdent } from "../ident.js";
-import type { ArgPlan, OperationMapping, SdkEntry, SdkSurface } from "./types.js";
+import { opaqueFields } from "./plan.js";
+import type { AdapterCapabilities, ArgPlan, OperationMapping, SdkEntry, SdkRoute, SdkSurface } from "./types.js";
 
 interface Slot {
   op: Operation;
@@ -76,6 +77,25 @@ function calledTarget(row: OperationMapping): string {
   return row.target || (row.drift && row.call ? row.drift.target : "");
 }
 
+/**
+ * The adapter's capabilities (data only; audit reads them). Computed over the rows the adapter emits a
+ * method for. A body is complete only for a row mapped by the route the SDK sends, with a planned call,
+ * whose read body source has no key the reader could not follow.
+ */
+export function adapterCapabilities(ir: ApiIR, surface: SdkSurface, mappings: OperationMapping[]): AdapterCapabilities {
+  const bySlot = slots(ir);
+  const emitted = mappings.filter((row) => bySlot.has(row.operationId) && calledTarget(row));
+  const routesBySite = new Map<string, SdkRoute>(surface.methods.flatMap((method) => method.routes.map((route): [string, SdkRoute] => [`${method.path}\0${route.file}:${route.line}`, route])));
+  const bodyComplete = emitted.every((row) => {
+    if (!bySlot.get(row.operationId)!.hasBody) return true;
+    if (!row.call || row.evidence !== "route" || !row.target) return false;
+    const routes = (row.sites ?? []).map((site) => routesBySite.get(`${row.target}\0${site}`)).filter((route) => route !== undefined);
+    return routes.length > 0 && routes.every((route) => opaqueFields(route.binding.body).length === 0);
+  });
+  const lists = emitted.some((row) => bySlot.get(row.operationId)!.op.kind === "list");
+  return { pager: lists ? "first-page" : "unknown", responseMap: "unknown", bodyComplete };
+}
+
 function tsConstruct(entry: SdkEntry): string {
   if (entry.kind !== "class") return "    this.sdk = mod;";
   const args = entry.args.map((arg) => {
@@ -104,8 +124,11 @@ export function adapterClassName(surface: Pick<SdkSurface, "package" | "language
 }
 
 /** The TypeScript adapter. `importPath` is relative to the adapter file. */
+const capabilitiesNote = "pager first-page means each list method is called once and its answer returned, no page is walked; responseMap unknown means response shapes are not read";
+
 export function emitTypescriptAdapter(ir: ApiIR, surface: SdkSurface, mappings: OperationMapping[], importPath: string, className = adapterClassName(surface)): string {
   const bySlot = slots(ir);
+  const capabilities = adapterCapabilities(ir, surface, mappings);
   const methods: string[] = [];
   for (const row of mappings) {
     const slot = bySlot.get(row.operationId);
@@ -195,6 +218,9 @@ function unwrap(value: unknown): unknown {
   if ("data" in record && "headers" in record && ("status" in record || "statusCode" in record)) return record.data;
   return value;
 }
+
+/** What this adapter promises about its calls (audit reads it): ${capabilitiesNote}. */
+export const capabilities = ${JSON.stringify(capabilities)} as const;
 
 export class ${className} {
   readonly sdk: Record<string, unknown>;
@@ -291,6 +317,8 @@ function pyConstruct(entry: SdkEntry, module: string, restore?: string): string 
 /** The Python adapter. */
 export function emitPythonAdapter(ir: ApiIR, surface: SdkSurface, mappings: OperationMapping[], className = adapterClassName(surface)): string {
   const bySlot = slots(ir);
+  const capabilities = adapterCapabilities(ir, surface, mappings);
+  const pyCapabilities = `{"pager": ${JSON.stringify(capabilities.pager)}, "responseMap": ${JSON.stringify(capabilities.responseMap)}, "bodyComplete": ${capabilities.bodyComplete ? "True" : "False"}}`;
   const methodByPath = new Map(surface.methods.map((method) => [method.path, method]));
   const methods: string[] = [];
   for (const row of mappings) {
@@ -368,6 +396,10 @@ def _unwrap(value):
             raise RuntimeError(message or "SDK returned an error")
         return value.get("data")
     return value
+
+
+# What this adapter promises about its calls (audit reads it): ${capabilitiesNote}.
+capabilities = ${pyCapabilities}
 
 
 class ${className}:

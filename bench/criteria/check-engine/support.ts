@@ -255,13 +255,13 @@ export const MCP_DROPS_EMAIL = mcpDrop("email");
 /** The generated TypeScript SDK retries a POST sent without an idempotency key (old M13). */
 export const TS_RETRIES_KEYLESS_POST: Plant[] = [
   {
-    file: "generate.js",
+    file: "legacy-emit/ts-runtime.js",
     find: "const maxRetries = unsafe && !retry && baseHeaders[${IDEMPOTENCY_HEADER_JSON}] === undefined ? 0 : requested;",
     replace: "const maxRetries = 2;",
     describe: "the generated TypeScript SDK retries every request twice",
   },
   {
-    file: "generate.js",
+    file: "legacy-emit/ts-runtime.js",
     find: "const replayable = retry || !unsafe || baseHeaders[${IDEMPOTENCY_HEADER_JSON}] !== undefined;",
     replace: "const replayable = true;",
     describe: "the generated TypeScript SDK replays a keyless POST",

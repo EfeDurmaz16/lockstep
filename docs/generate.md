@@ -45,7 +45,7 @@ Sanitize operation ids by default. Pass `--no-sanitize` only when you need the r
 
 `lockstep polish` writes prose-only doc comments into `lockstep.lock`. Re-run generate after polish. `lockstep upgrade` applies a naming bump to frozen units only after `--accept`. Same spec plus same lockfile is identical bytes.
 
-Generation is not verification. `lockstep check` regenerates fresh temporary surfaces from the resolved spec, then runs sampled generated-client, CLI, direct `mcp.ts`, and README-example checks against a local reference server. It does not read the kit under `generate.out` or its lockfile. `lockstep audit` compares the clients you already ship to live HTTP.
+Generation is not verification. `lockstep check` sends cases derived from the spec through every surface of the kit at `generate.out` (or of a fresh one with `--gen`) and judges each recorded exchange against the raw document; the default target is the stand-in, a local server that answers from the spec. `lockstep audit` compares the clients you already ship to live HTTP.
 
 ## Webhooks
 

@@ -358,3 +358,18 @@ describe("script validation", () => {
     expect(() => server.load({ steps: [{ match: {}, respond: [] }] })).toThrow(/invalid wirekit script/);
   });
 });
+
+describe("recording server: an idle kept-alive connection", () => {
+  // Node 26.7's fetch (undici 8.9) holds a request to an origin with an idle kept-alive socket until
+  // two seconds before the server's keep-alive timeout runs out: with Node's default of 5 s, a retry
+  // sent 1 s after a 429 reached the server 3 s after the first request. Measured on the wire, not
+  // the SDK (the same with a bare fetch); Node 22 sends at once. The server's own timeout is what the
+  // client reads, so it is kept at 2 s.
+  it("receives a second fetch sent 1 s after the first within 1.5 s of the first", async () => {
+    const started = Date.now();
+    await (await fetch(`${server.url}/first`)).text();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await (await fetch(`${server.url}/second`)).text();
+    expect(Date.now() - started).toBeLessThan(1500);
+  });
+});

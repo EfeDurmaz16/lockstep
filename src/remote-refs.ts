@@ -1,9 +1,9 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { remoteTargets, withoutFragment } from "./source/bundle.js";
-import { parseSpecText as parseDocument } from "./source/document.js";
 import { ADDRESS_CLASS_WORDS, classifyAddress } from "./runtime/address.js";
 import { isLoopbackHost } from "./runtime/credentials.js";
+import { remoteTargets, withoutFragment } from "./source/bundle.js";
+import { parseSpecText as parseDocument } from "./source/document.js";
 
 /**
  * Fetches the documents a spec names with `$ref: https://...`, ahead of

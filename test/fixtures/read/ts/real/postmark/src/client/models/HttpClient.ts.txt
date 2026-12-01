@@ -1,0 +1,25 @@
+// Trimmed from ActiveCampaign/postmark.js dc6e49a48eea1a1b3445258befa09e0365e60160 (MIT),
+// src/client/models/client/HttpClient.ts: the base constructor calls an abstract method one subclass defines.
+import { ClientOptions } from "./ClientOptions";
+
+export abstract class HttpClient {
+    public static DefaultOptions: ClientOptions.Configuration = {
+        useHttps: true,
+        requestHost: "api.postmarkapp.com",
+    };
+
+    public clientOptions: ClientOptions.Configuration;
+    public client: any;
+
+    protected constructor(configOptions?: ClientOptions.Configuration) {
+        this.clientOptions = { ...HttpClient.DefaultOptions, ...configOptions };
+        this.initHttpClient(this.clientOptions);
+    }
+
+    public getBaseHttpRequestURL(): string {
+        const scheme = this.clientOptions.useHttps ? "https" : "http";
+        return `${scheme}://${this.clientOptions.requestHost}`;
+    }
+
+    public abstract initHttpClient(configOptions?: ClientOptions.Configuration): void;
+}

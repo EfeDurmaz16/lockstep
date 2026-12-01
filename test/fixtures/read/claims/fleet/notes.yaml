@@ -1,0 +1,24 @@
+# Synthetic spec for the fleet-reader and read-command fixtures.
+openapi: 3.0.3
+info: { title: Notes, version: 1.0.0 }
+servers: [{ url: https://api.notes.test }]
+paths:
+  /notes:
+    get:
+      operationId: listNotes
+      parameters: [{ name: limit, in: query, schema: { type: integer } }]
+      responses: { "200": { description: ok } }
+    post: { operationId: createNote, responses: { "200": { description: ok } } }
+  /notes/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get: { operationId: getNote, responses: { "200": { description: ok } } }
+    put: { operationId: updateNote, responses: { "200": { description: ok } } }
+    delete: { operationId: deleteNote, responses: { "200": { description: ok } } }
+  /notes/{id}/archive:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post: { operationId: archiveNote, responses: { "200": { description: ok } } }
+  /notes/{id}/history:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get: { operationId: noteHistory, responses: { "200": { description: ok } } }
+  /tags:
+    get: { operationId: listTags, responses: { "200": { description: ok } } }

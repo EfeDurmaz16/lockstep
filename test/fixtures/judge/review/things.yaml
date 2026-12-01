@@ -1,0 +1,83 @@
+openapi: 3.0.3
+info: { title: Things, version: "1" }
+servers: [{ url: https://api.example.test/v1 }]
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  schemas:
+    Thing:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        name: { type: string }
+security: [{ bearer: [] }]
+paths:
+  /things:
+    get:
+      operationId: listThings
+      parameters:
+        - in: query
+          name: expand
+          style: deepObject
+          explode: true
+          schema: { type: array, items: { type: string } }
+        - in: query
+          name: offset
+          schema: { type: integer }
+        - in: query
+          name: limit
+          schema: { type: integer }
+      responses:
+        "200":
+          description: things
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Thing" } }
+  /things/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    patch:
+      operationId: updateThing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+      responses:
+        "200":
+          description: thing
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Thing" }
+    get:
+      operationId: getThing
+      responses:
+        "200":
+          description: thing
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Thing" }
+  /charges:
+    post:
+      operationId: createCharge
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount: { type: integer }
+                expand: { type: array, items: { type: string } }
+            encoding:
+              expand: { style: deepObject, explode: true }
+      responses:
+        "200":
+          description: charge
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Thing" }

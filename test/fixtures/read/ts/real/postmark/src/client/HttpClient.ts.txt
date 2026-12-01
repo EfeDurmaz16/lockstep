@@ -1,0 +1,34 @@
+// Trimmed from ActiveCampaign/postmark.js dc6e49a48eea1a1b3445258befa09e0365e60160 (MIT), src/client/HttpClient.ts:
+// the transport is a field set in an init method to the caller's fetch or a wrapper of the global one.
+import { ClientOptions } from "./models/ClientOptions";
+import { HttpClient } from "./models/HttpClient";
+
+export class FetchHttpClient extends HttpClient {
+    public client!: ClientOptions.FetchImplementation;
+
+    public constructor(configOptions?: ClientOptions.Configuration) {
+        super(configOptions);
+    }
+
+    public initHttpClient(configOptions?: ClientOptions.Configuration): void {
+        this.clientOptions = { ...HttpClient.DefaultOptions, ...configOptions };
+        this.client = this.clientOptions.fetch ?? ((input, init) => fetch(input, init));
+    }
+
+    public async httpRequest<T>(method: ClientOptions.HttpMethod, path: string, queryParameters: object,
+                                body: (null | object), requestHeaders: any): Promise<T> {
+        const response = await this.client(this.buildRequestURL(path, queryParameters), {
+            method,
+            headers: requestHeaders,
+            body: (body === null || body === undefined) ? undefined : JSON.stringify(body),
+        });
+        return response.json() as T;
+    }
+
+    private buildRequestURL(path: string, queryParameters: object): string {
+        const baseURL = this.getBaseHttpRequestURL();
+        const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+        const queryString = new URLSearchParams(queryParameters as any).toString();
+        return `${baseURL}${normalizedPath}${queryString === "" ? "" : `?${queryString}`}`;
+    }
+}

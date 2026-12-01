@@ -6,7 +6,7 @@
 const SAFE_ENV = ["PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG", "LC_ALL", "TZ", "SYSTEMROOT", "SystemRoot", "WINDIR", "COMSPEC", "PATHEXT"];
 
 /** Where an installed Go toolchain keeps its own state; a build without them redownloads or misses its cache. */
-const GO_ENV = ["GOPATH", "GOROOT", "GOCACHE", "GOMODCACHE", "GOENV", "GOTMPDIR", "XDG_CACHE_HOME"];
+const GO_ENV = ["GOPATH", "GOROOT", "GOCACHE", "GOMODCACHE", "GOENV", "GOTMPDIR", "XDG_CACHE_HOME", "GOMEMLIMIT"];
 
 /** The allowlisted environment a host starts with when the caller gives none. */
 export function safeHostEnv(): NodeJS.ProcessEnv {

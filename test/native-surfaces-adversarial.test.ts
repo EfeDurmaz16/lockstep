@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { strictTypeErrors } from "../src/check.js";
+import { strictTypeErrors } from "../src/typecheck.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { buildSurfacePlan } from "./helpers/compat.js";
 import { spawnSyncPython } from "../src/python-floor.js";

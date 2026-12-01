@@ -1,0 +1,42 @@
+# Synthetic. Two files of one API, the way Xero splits its spec; x-path as Xero writes it.
+openapi: 3.0.3
+info: { title: Ledger Accounting, version: "1.0" }
+servers:
+  - url: https://api.ledger.test/api.xro/2.0
+paths:
+  /Invoices/{InvoiceID}:
+    get:
+      operationId: getInvoice
+      tags: [Accounting]
+      parameters:
+        - { name: InvoiceID, in: path, required: true, schema: { type: string } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /Invoices/{InvoiceID}/pdf:
+    get:
+      operationId: getInvoiceAsPdf
+      tags: [Accounting, Files]
+      x-path: /Invoices/{InvoiceID}
+      parameters:
+        - { name: InvoiceID, in: path, required: true, schema: { type: string } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /Invoices:
+    post:
+      operationId: createInvoice
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Invoice" }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+    get:
+      operationId: listInvoices
+      deprecated: true
+      parameters:
+        - { name: page, in: query, schema: { type: integer } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } } }
+components:
+  schemas:
+    Invoice:
+      type: object
+      properties:
+        Reference: { type: string }
+        Total: { type: number }

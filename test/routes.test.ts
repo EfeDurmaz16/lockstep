@@ -1,32 +1,44 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { LanguageId } from "../src/lang.js";
+import { judgedRequests, type SdkModel } from "../src/read/model.js";
 import { runRoutes } from "../src/routes/command.js";
 import { extractRoutes } from "../src/routes/extract.js";
-import { extractJsFile } from "../src/routes/extract-js.js";
-import { extractLexicalFile, type LexLanguage } from "../src/routes/extract-lexical.js";
+import { extractLexicalFile } from "../src/routes/extract-lexical.js";
 import { finalizeCandidates } from "../src/routes/finalize.js";
 import { cleanPath } from "../src/match/route.js";
 import { verbFromName } from "../src/routes/normalize.js";
+import type { RouteExtraction } from "../src/routes/types.js";
+import { fixtureFiles, readSnippet, readSnippetModel, readSnippetRoutes, typedNodeClient } from "./helpers/read.js";
 
 const FIXTURES = resolve("test/fixtures/fleet");
 
-function routesOf(dir: string): string[] {
-  return extractRoutes(join(FIXTURES, dir)).callSites.map((site) => `${site.verb} ${site.path}`);
+async function routesOf(dir: string): Promise<string[]> {
+  return (await extractRoutes(join(FIXTURES, dir))).callSites.map((site) => `${site.verb} ${site.path}`);
 }
 
-function lex(language: LexLanguage, source: string): string[] {
+function lex(language: Extract<LanguageId, "go" | "php" | "ruby" | "java">, source: string): string[] {
   const { callSites } = finalizeCandidates(extractLexicalFile(`x.${language}`, source, language).candidates);
   return callSites.map((site) => `${site.verb} ${site.path}`);
 }
 
-function js(source: string, file = "x.js"): ReturnType<typeof finalizeCandidates> {
-  return finalizeCandidates(extractJsFile(file, source, "js").candidates);
-}
+// TypeScript and JavaScript are read by the compiler frontend and the evaluator only (src/routes/extract-js.ts is
+// gone). These cases read through readSnippet. A verb that is only the name of a method called on an object the
+// reader cannot type (`this.inner.get(url)` with `inner: any`) is no request: the case expects an unread site
+// with reason name-guess-only, and says OLD and NEW in its title.
+const NODE = fixtureFiles(join(FIXTURES, "node"));
+const TYPED_NODE: Record<string, string> = { ...NODE, "lib/client.ts": typedNodeClient() };
+const PLAIN = fixtureFiles(join(FIXTURES, "js"));
+const read = (files: Record<string, string>): Promise<SdkModel> => readSnippetModel(["ts", "js"], files);
+const routes = (files: Record<string, string>): Promise<RouteExtraction> => readSnippetRoutes(["ts", "js"], files);
+const facts = (model: SdkModel): string[] => judgedRequests(model).map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl}`);
+const unread = (model: SdkModel): string[] => model.unread.map((site) => `${site.reason} ${site.pathPrefix ?? "-"} ${site.impl}`);
 
 describe("routes: TypeScript and JavaScript", () => {
-  const node = extractRoutes(join(FIXTURES, "node"));
+  let node: RouteExtraction;
+  beforeAll(async () => {
+    node = await routes(TYPED_NODE);
+  });
 
   it("reads wrapper-transport calls with literal, template, helper and concatenated paths", () => {
     expect(node.callSites.map((site) => `${site.verb} ${site.path} ${site.method} ${site.file}:${site.line}`)).toEqual([
@@ -41,29 +53,48 @@ describe("routes: TypeScript and JavaScript", () => {
     ]);
   });
 
+  it("OLD the same 8 routes from the fixture's `inner: any` transport; NEW 8 name-guess-only sites: get, post and delete on an untyped object only name a verb", async () => {
+    const model = await read(NODE);
+    expect(facts(model)).toEqual([]);
+    expect(unread(model).sort()).toEqual([
+      "name-guess-only /form Form.createWebhook",
+      "name-guess-only /form Form.delete",
+      "name-guess-only /form Form.get",
+      "name-guess-only /form Form.getQuestions",
+      "name-guess-only /user User.get",
+      "name-guess-only /user/forms User.getForms",
+      "name-guess-only /user/history User.getHistory",
+      "name-guess-only /v1/user/logout User.logout",
+    ]);
+    // The paths are read; only the verbs are not.
+    expect(model.unread.find((site) => site.impl === "Form.createWebhook")!.snippet).toContain("/form/{formId}/webhooks");
+    // Eight per-endpoint methods pass their own route: a call style left unread, not a generic client, although the
+    // five Client wrappers take a URL from their caller.
+    expect(model.abstain?.code).toBe("call-style-unread");
+  });
+
   it("does not count a pass-through transport wrapper as a call site", () => {
-    expect(node.callSites.some((site) => site.file === "lib/client.ts")).toBe(false);
-    expect(node.wrappers).toEqual(["Client.delete", "Client.get", "Client.postForm"]);
+    expect(node.callSites.some((site) => site.method.startsWith("Client."))).toBe(false);
+    expect(node.wrappers).toEqual([]);
   });
 
   it("reports a path it cannot read as unparsed instead of guessing", () => {
     expect(node.unparsed).toEqual([
-      { file: "lib/form.ts", line: 27, callee: "client.get", method: "Form.raw", reason: "dynamic-path", snippet: "pathFromCaller()", language: "ts" },
+      { file: "lib/client.ts", line: 8, callee: "this.inner.get", method: "Form.raw", reason: "dynamic-path", snippet: "this.inner.get({?})", language: "ts" },
     ]);
     expect(node.confidence).toMatchObject({ extracted: 8, unparsed: 1, level: "medium" });
   });
 
-  it("reads query names through a spread of a typed parameter and body names from a literal", () => {
+  it("OLD query names read through a spread of a typed parameter (offset, limit, orderby, direction) and body names from the typed options; NEW the lists are open: the frontend does not read the fields of a TypeScript interface", () => {
     const forms = node.callSites.find((site) => site.path === "/user/forms")!;
-    expect(forms.query).toEqual(["offset", "limit", "orderby", "direction"]);
-    expect(forms.paramsEvidence).toBe("type");
+    expect(forms).toMatchObject({ query: [], paramsOpen: true });
     const history = node.callSites.find((site) => site.path === "/user/history")!;
-    expect(history).toMatchObject({ body: ["action", "date"], encoding: "form", paramsEvidence: "type" });
+    expect(history).toMatchObject({ body: [], paramsOpen: true });
     expect(node.callSites.find((site) => site.method === "Form.createWebhook")!.body).toEqual(["webhookURL"]);
   });
 
-  it("reads plain CommonJS: verb-first helper, fetch with a method option, prototype methods", () => {
-    const plain = extractRoutes(join(FIXTURES, "js"));
+  it("reads plain CommonJS: verb-first helper, fetch with a method option, prototype methods", async () => {
+    const plain = await routes(PLAIN);
     expect(plain.callSites.map((site) => `${site.verb} ${site.path} ${site.method}`)).toEqual([
       "GET /notes Notes.list",
       "PUT /notes/{id} Notes.update",
@@ -73,38 +104,38 @@ describe("routes: TypeScript and JavaScript", () => {
     expect(plain.callSites[3]!.body).toEqual(["reason"]);
   });
 
-  it("does not turn a Map lookup with a slash in its key into a route", () => {
-    expect(routesOf("js")).not.toContain("GET /notes/all");
+  it("does not turn a Map lookup with a slash in its key into a route", async () => {
+    const model = await read(PLAIN);
+    expect(facts(model).some((row) => row.includes("/notes/all"))).toBe(false);
+    expect(model.unread).toEqual([]);
   });
 
-  it("follows a conditional url variable and drops the glued query hole", () => {
-    const result = js("class A { list(q) { const url = q ? `/api-keys?${q}` : '/api-keys'; return this.resend.get(url); } more(q) { return this.resend.get(`/templates${q}`); } }");
-    expect(result.callSites.map((site) => site.path)).toEqual(["/api-keys", "/templates"]);
+  it("OLD /api-keys and /templates read with GET; NEW one name-guess-only site for /api-keys, and /templates${q} is the caller's path glued to a prefix (a pass-through)", async () => {
+    const model = await read({ "x.js": "class A { list(q) { const url = q ? `/api-keys?${q}` : '/api-keys'; return this.resend.get(url); } more(q) { return this.resend.get(`/templates${q}`); } }" });
+    expect(facts(model)).toEqual([]);
+    expect(unread(model)).toEqual(["name-guess-only /api-keys A.list"]);
   });
 
-  it("changes the route when one verb in the source changes (mutation)", () => {
-    const source = readFileSync(join(FIXTURES, "node/lib/user.ts"), "utf8");
-    const before = finalizeCandidates(extractJsFile("user.ts", source, "ts").candidates).callSites.map((site) => site.shape);
-    const after = finalizeCandidates(extractJsFile("user.ts", source.replace('client.get("/user")', 'client.delete("/user")'), "ts").candidates).callSites.map((site) => site.shape);
+  it("changes the route when one verb in the source changes (mutation)", async () => {
+    const shapes = async (files: Record<string, string>): Promise<string[]> => (await readSnippet(["ts", "js"], files)).map((fact) => fact.shape);
+    const before = await shapes(TYPED_NODE);
+    const after = await shapes({ ...TYPED_NODE, "lib/user.ts": TYPED_NODE["lib/user.ts"]!.replace('client.get("/user")', 'client.delete("/user")') });
     expect(before).toContain("GET /user");
     expect(after).toContain("DELETE /user");
     expect(after).not.toContain("GET /user");
   });
 
-  it("reads one module format when a bundle ships as .mjs and .cjs", () => {
-    const dir = mkdtempSync(join(tmpdir(), "routes-bundle-"));
-    try {
-      writeFileSync(join(dir, "index.mjs"), "export class A { get(id) { return this.http.get(`/things/${id}`); } }");
-      writeFileSync(join(dir, "index.cjs"), "class A { get(id) { return this.http.get(`/things/${id}`); } } module.exports = A;");
-      expect(extractRoutes(dir).callSites.map((site) => site.file)).toEqual(["index.mjs"]);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+  it("reads one module format when a bundle ships as .mjs and .cjs", async () => {
+    const model = await read({ "index.mjs": "export class A { get(id) { return this.http.get(`/things/${id}`); } }", "index.cjs": "class A { get(id) { return this.http.get(`/things/${id}`); } } module.exports = A;" });
+    expect([...new Set(model.unread.map((site) => site.site.file))]).toEqual(["index.mjs"]);
   });
 });
 
 describe("routes: Python", () => {
-  const python = extractRoutes(join(FIXTURES, "python"));
+  let python: RouteExtraction;
+  beforeAll(async () => {
+    python = await extractRoutes(join(FIXTURES, "python"));
+  });
 
   it("reads fetch_url with a verb keyword, concatenation, % and .format paths, and a session verb method with an f-string", () => {
     expect(python.callSites.map((site) => `${site.verb} ${site.path} ${site.line}`)).toEqual([
@@ -134,8 +165,8 @@ describe("routes: Python", () => {
 });
 
 describe("routes: Go", () => {
-  it("reads a verb-literal transport, strconv concatenation, Sprintf through a local, and http.MethodX", () => {
-    expect(routesOf("go")).toEqual([
+  it("reads a verb-literal transport, strconv concatenation, Sprintf through a local, and http.MethodX", async () => {
+    expect(await routesOf("go")).toEqual([
       "GET /user",
       "GET /user/forms",
       "GET /user/history",
@@ -148,8 +179,8 @@ describe("routes: Go", () => {
     ]);
   });
 
-  it("ignores a header lookup and reads map-literal parameter names", () => {
-    const go = extractRoutes(join(FIXTURES, "go"));
+  it("ignores a header lookup and reads map-literal parameter names", async () => {
+    const go = await extractRoutes(join(FIXTURES, "go"));
     expect(go.callSites.some((site) => site.method.endsWith("headerValue"))).toBe(false);
     expect(go.callSites.find((site) => site.path === "/user/forms")!.query).toEqual(["offset", "limit"]);
     expect(go.package).toMatchObject({ registry: "go", name: "github.com/formo/formo-go" });
@@ -161,8 +192,8 @@ describe("routes: Go", () => {
 });
 
 describe("routes: PHP", () => {
-  it("reads {$var}, $var and dot concatenation paths, verb-named wrappers and a verb-first request call", () => {
-    expect(routesOf("php")).toEqual([
+  it("reads {$var}, $var and dot concatenation paths, verb-named wrappers and a verb-first request call", async () => {
+    expect(await routesOf("php")).toEqual([
       "GET /user",
       "GET /user/forms",
       "GET /user/history",
@@ -174,8 +205,8 @@ describe("routes: PHP", () => {
     ]);
   });
 
-  it("reads array keys as parameter names and unwraps the json options key", () => {
-    const php = extractRoutes(join(FIXTURES, "php"));
+  it("reads array keys as parameter names and unwraps the json options key", async () => {
+    const php = await extractRoutes(join(FIXTURES, "php"));
     expect(php.callSites.find((site) => site.path === "/user/forms")!.query).toEqual(["offset", "limit"]);
     expect(php.callSites.find((site) => site.path === "/form/{formID}/title")!.body).toEqual(["title"]);
     expect(php.callSites.some((site) => site.method === "Formo.option")).toBe(false);
@@ -183,8 +214,8 @@ describe("routes: PHP", () => {
 });
 
 describe("routes: Ruby", () => {
-  it("reads interpolation, + concatenation with to_s, calls without parentheses and bare verbs on a connection", () => {
-    expect(routesOf("ruby")).toEqual([
+  it("reads interpolation, + concatenation with to_s, calls without parentheses and bare verbs on a connection", async () => {
+    expect(await routesOf("ruby")).toEqual([
       "GET /user",
       "GET /user/forms",
       "GET /user/history",
@@ -203,8 +234,8 @@ describe("routes: Ruby", () => {
 });
 
 describe("routes: Java", () => {
-  it("reads + concatenation, String.format, String.valueOf and an HttpGet constructor", () => {
-    expect(routesOf("java")).toEqual([
+  it("reads + concatenation, String.format, String.valueOf and an HttpGet constructor", async () => {
+    expect(await routesOf("java")).toEqual([
       "GET /user",
       "GET /user/forms",
       "GET /user/history",
@@ -217,8 +248,8 @@ describe("routes: Java", () => {
     ]);
   });
 
-  it("does not report Map.put as a route or as unparsed, and reads put keys as parameter names", () => {
-    const java = extractRoutes(join(FIXTURES, "java"));
+  it("does not report Map.put as a route or as unparsed, and reads put keys as parameter names", async () => {
+    const java = await extractRoutes(join(FIXTURES, "java"));
     expect(java.unparsed).toEqual([]);
     expect(java.callSites.find((site) => site.path === "/user/forms")).toMatchObject({ query: ["offset", "limit"], paramsEvidence: "scope" });
     expect(java.package).toEqual({ registry: "maven", name: "io.formo:formo-java", declaredVersion: "3.0.1", manifest: "pom.xml" });
@@ -242,10 +273,35 @@ describe("routes: shared rules", () => {
     expect(cleanPath("{a}{b}")).toBeUndefined();
   });
 
-  it("reports a transport call with a real path and no readable verb", () => {
-    const result = js("class A { a() { return this.request('/a', { method: 'GET' }); } b(m) { return this.request('/b', { method: m }); } }");
-    expect(result.callSites.map((site) => site.shape)).toEqual(["GET /a"]);
-    expect(result.unparsed.map((site) => site.reason)).toEqual(["verb-unknown"]);
+  it("OLD GET /a literal, POST /b literal, POST /c name, GET /d name; NEW a name-guess-only site and three unresolved transport calls: the receivers are untyped", async () => {
+    const model = await read({ "x.js": "class A { a() { return this.client.get('/a'); } b() { return this.request('POST', '/b'); } c() { return this.client.postForm('/c'); } d() { return this.client.executeGetRequest('/d'); } }" });
+    expect(facts(model)).toEqual([]);
+    expect(unread(model)).toEqual(["name-guess-only /a A.a", "unresolved-callee /b A.b", "unresolved-callee /c A.c", "unresolved-callee /d A.d"]);
+  });
+
+  it("OLD GET /user wrapper, POST /user/history wrapper, GET /files name, GET /status literal; NEW the verb and path reach this.http.request and this.inner.post, which bind to nothing: unresolved-callee with the path", async () => {
+    const model = await read({
+      "x.js": [
+        "class Api {",
+        "  executeHttpRequest(path, method) { return this.http.request(path, method); }",
+        "  executeGetRequest(path) { return this.executeHttpRequest(path, 'GET'); }",
+        "  postForm(url, body) { return this.inner.post(url, body); }",
+        "  getAPIList(path, opts) { return this.requestAPIList({ method: 'get', path, ...opts }); }",
+        "  user() { return this.executeGetRequest('/user'); }",
+        "  history() { return this.client.postForm('/user/history', {}); }",
+        "  files() { return this._client.getAPIList('/files', {}); }",
+        "  status() { return new HttpGet('/status'); }",
+        "}",
+      ].join("\n"),
+    });
+    expect(facts(model)).toEqual([]);
+    expect(unread(model)).toEqual(["unresolved-callee /user Api.user", "unresolved-callee /user/history Api.history"]);
+  });
+
+  it("OLD GET /a and verb-unknown /b; NEW both unresolved-callee: A defines no request method to read", async () => {
+    const model = await read({ "x.js": "class A { a() { return this.request('/a', { method: 'GET' }); } b(m) { return this.request('/b', { method: m }); } }" });
+    expect(facts(model)).toEqual([]);
+    expect(unread(model)).toEqual(["unresolved-callee /a A.a", "unresolved-callee /b A.b"]);
   });
 });
 
@@ -278,7 +334,19 @@ describe("lockstep routes command", () => {
     const parsed = JSON.parse(result.stdout) as { schema: string; callSites: Record<string, unknown>[]; confidence: { level: string } };
     expect(result.exitCode).toBe(0);
     expect(parsed.schema).toBe("lockstep.routes/v1");
-    expect(Object.keys(parsed.callSites[0]!).sort()).toEqual(["body", "callee", "confidence", "file", "language", "line", "method", "paramsEvidence", "paramsOpen", "path", "pathParams", "query", "shape", "verb"]);
+    expect(Object.keys(parsed.callSites[0]!).sort()).toEqual(["body", "callee", "confidence", "file", "language", "line", "method", "paramsEvidence", "paramsOpen", "path", "pathParams", "query", "shape", "verb", "verbFrom"]);
     expect(parsed.confidence.level).toBe("high");
+  });
+});
+
+describe("routes view for the languages only the old extractors read", () => {
+  // The view zeroed coverage and dropped the wrappers for Java, PHP and Ruby although extractLegacy still computes
+  // them, so `routes` no longer printed "Transport wrappers recognized".
+  it("keeps the old extractors' public-method coverage and transport wrappers for Ruby", async () => {
+    const { readSdk } = await import("../src/read/index.js");
+    const { toRouteExtraction } = await import("../src/read/legacy/routes-view.js");
+    const view = toRouteExtraction((await readSdk(resolve("test/fixtures/fleet/ruby"))).model);
+    expect(view.coverage).toMatchObject({ publicMethods: 8, reached: 8, ratio: 1 });
+    expect(view.wrappers).toEqual(["Formo._executeGetRequest", "Formo._executePostRequest"]);
   });
 });

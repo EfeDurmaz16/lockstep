@@ -6,16 +6,15 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { asyncClientClassName, clientClassName, surfacePlanFromFiles } from "../src/legacy-emit/plan.js";
-import { operationRef } from "../src/ir.js";
-import { runPython } from "../src/harness.js";
-import { pythonEntryInDir, pythonEntryOf, pythonEntryPath } from "../src/emit/python/layout.js";
-import { startReferenceServer } from "../src/serve.js";
+import { asyncClientClassName, clientClassName } from "../src/legacy-emit/plan.js";
+import { caseOf, callOf, judgedInvoke } from "./helpers/judged-call.js";
+import { kitRig } from "./helpers/kit-rig.js";
+import { pythonEntryInDir, pythonEntryOf } from "../src/emit/python/layout.js";
 import { writeGenerated } from "../src/write.js";
 
 const harborSpec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
@@ -175,23 +174,22 @@ print(json.dumps({"client": sdk.${clientClassName(harbor)} is harbor.${clientCla
     expect(JSON.parse(result.stdout)).toEqual({ client: true, type: true });
   }, 90_000);
 
-  it("matches HTTP through the package with sdk.py deleted, sync and async", async () => {
-    const dir = kitDir();
-    rmSync(join(dir, "sdk.py"));
-    const server = await startReferenceServer(harbor);
+  it("is judged clean through the package with sdk.py deleted, sync and async", async () => {
+    const rig = await kitRig("examples/harbor/openapi.yaml", { name: "pypkg", edit: (kit) => rmSync(join(kit, "sdk.py")) });
     try {
-      const list = harbor.resources.flatMap((resource) => resource.operations).find((op) => op.id === "listCustomers");
-      if (!list) throw new Error("harbor has no listCustomers");
-      const steps = [{ name: "list", operationId: operationRef(harbor, list), args: {} }];
-      const surfacePlan = surfacePlanFromFiles(harbor, harborFiles);
-      for (const className of [clientClassName(harbor), asyncClientClassName(harbor)]) {
-        const observed = await runPython(pythonEntryPath(dir, harborFiles), className, harbor, steps, { baseUrl: server.url, token: server.token, target: "generated-semantic", surfacePlan });
-        expect(observed.map((row) => [row.ok, row.status, row.error]), className).toEqual([[true, 200, undefined]]);
+      expect(existsSync(join(rig.kitDir, "sdk.py"))).toBe(false);
+      const list = caseOf(rig.contract, "GET /v1/customers");
+      for (const subject of await rig.load(["python", "python-async"])) {
+        expect(subject.loadFailure(), subject.spec.id).toBeUndefined();
+        const { result, judged, findings } = await judgedInvoke(rig.contract, subject, callOf(list, { callId: `list-${subject.spec.id}` }), list);
+        expect(findings, subject.spec.id).toEqual([]);
+        expect(judged.proven, subject.spec.id).toBe(true);
+        expect(result.records.map((row) => [row.exchange.request.method, row.exchange.request.path, row.exchange.response?.status]), subject.spec.id).toEqual([["GET", "/v1/customers", 200]]);
       }
     } finally {
-      await server.close();
+      await rig.close();
     }
-  }, 60_000);
+  }, 120_000);
 
   for (const floor of ["3.9", "3.13"]) {
     it(`imports cleanly on Python ${floor}: snake_case public names, no builtin shadowed by a star import`, async () => {

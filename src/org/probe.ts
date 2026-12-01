@@ -321,7 +321,7 @@ export async function sdkReadProbeRoutes(inventory: OrgInventory, ctx: RuntimeCo
       options.meter.clones += 1;
     }
     const checkout = await ctx.workspace.clone(cloneUrl(ctx, surface.repo), surface.repo.sha);
-    const extraction = extractRoutes(surface.dir ? join(checkout.dir, surface.dir) : checkout.dir, { label: surface.id });
+    const extraction = await extractRoutes(surface.dir ? join(checkout.dir, surface.dir) : checkout.dir, { label: surface.id });
     for (const operation of extraction.operations) {
       if (operation.verb !== "GET") continue;
       const site = operation.sites[0];

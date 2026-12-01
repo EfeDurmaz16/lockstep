@@ -13,7 +13,7 @@ import type { ApiIR, Operation, Param, Resource, Schema } from "./ir.js";
 import { IDEMPOTENCY_HEADER, operationAnswersNothing, SAFE_METHODS } from "./ir.js";
 import { jsIdent, pyIdent } from "./ident.js";
 import { asObject, declaredArg, resolveSchema, scalarKind } from "./schema.js";
-import { itemSchema, notFoundStatus, referenceExample, seedRecord, bodySurvivesEncoding } from "./serve.js";
+import { itemSchema, notFoundStatus, referenceExample, seedRecord, bodySurvivesEncoding } from "./legacy-emit/reference-values.js";
 import { kitValidationTables } from "./kit-validate.js";
 import { omissionLine } from "./adapter.js";
 import { fidelityReadme } from "./fidelity.js";

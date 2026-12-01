@@ -1,0 +1,16 @@
+// Trimmed from stripe/stripe-node 6237106099542b8e0a3b52ef78308b3f678e93a6 (MIT), src/stripe.core.ts and
+// src/RequestSender.ts: the field's declared type names the class the sink row is keyed on.
+export class RequestSender {
+  _request(method: string, host: string | null, path: string, data: any, authenticator: any, options: any, usage: string[], callback: any): void {
+    const req = this._stripe.getApiField('httpClient').makeRequest(host, null, path, method, {}, data);
+    req.then(callback);
+  }
+}
+
+export class Stripe {
+  _requestSender: RequestSender;
+
+  constructor() {
+    this._requestSender = Stripe._requestSenderFactory(this as any);
+  }
+}

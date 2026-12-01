@@ -112,30 +112,34 @@ describe("corpus evidence launcher", () => {
     expect(Buffer.byteLength(result.stdout)).toBeGreaterThan(64 * 1024);
   }, 30_000);
 
-  it("drains a check child verdict larger than 64 KiB through the pipe the corpus harness reads", () => {
+  // The drain itself is what is tested: a verdict larger than a pipe buffer must arrive whole. The verdict is
+  // `lockstep.check/v3` now; the corpus harness still asks for the four-claim one and is not ported (test/MIGRATION-pr5.md).
+  it("drains a check verdict larger than 64 KiB through a pipe", () => {
     execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"], { stdio: "ignore" });
     const root = mkdtempSync(join(tmpdir(), "corpus-child-drain-"));
-    const paths: Record<string, string> = {};
-    // Every entry is refused by the compiler, so the verdict carries 900 omissions
-    // and the child returns before it needs a reference server.
-    for (let index = 0; index < 900; index += 1) {
-      paths[`/omitted-operation-for-the-drain-regression-${String(index).padStart(4, "0")}`] = "not-an-object";
+    const paths: Record<string, unknown> = {};
+    // One row per operation in the verdict: 400 operations are well past 64 KiB. Only the control sends, so no kit is built.
+    for (let index = 0; index < 400; index += 1) {
+      paths[`/operation-for-the-drain-regression-${String(index).padStart(4, "0")}`] = {
+        get: { operationId: `getDrain${index}`, responses: { 200: { description: "ok", content: { "application/json": { schema: { type: "object", required: ["id"], properties: { id: { type: "string" } } } } } } } },
+      };
     }
     const spec = join(root, "spec.json");
     writeFileSync(spec, JSON.stringify({ openapi: "3.0.0", info: { title: "Drain", version: "1" }, paths }));
 
-    const result = spawnSync(process.execPath, [resolve("dist/src/cli.js"), "check", spec, "--json"], {
+    const result = spawnSync(process.execPath, [resolve("dist/src/cli.js"), "check", spec, "--subject", "control", "--json", "--cache-dir", join(root, "cache")], {
+      cwd: root,
       stdio: ["ignore", "pipe", "pipe"],
       encoding: "utf8",
-      maxBuffer: 8 * 1024 * 1024,
+      maxBuffer: 16 * 1024 * 1024,
     });
 
-    expect(result.status).toBe(1);
+    expect(result.status, result.stderr).toBe(0);
     expect(Buffer.byteLength(result.stdout)).toBeGreaterThan(64 * 1024);
-    const verdict = JSON.parse(result.stdout) as { claims: unknown[]; omissions: unknown[] };
-    expect(verdict.claims).toHaveLength(4);
-    expect(verdict.omissions).toHaveLength(900);
-  }, 60_000);
+    const verdict = JSON.parse(result.stdout) as { schema: string; operations: unknown[] };
+    expect(verdict.schema).toBe("lockstep.check/v3");
+    expect(verdict.operations).toHaveLength(400);
+  }, 120_000);
 
   it("drains attested evidence larger than 64 KiB through the launcher output path", () => {
     const fixture = consistentEvidence();

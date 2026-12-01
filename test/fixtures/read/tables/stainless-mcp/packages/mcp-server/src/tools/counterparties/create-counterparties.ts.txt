@@ -1,0 +1,39 @@
+// Snippet of Modern-Treasury/modern-treasury-node packages/mcp-server/src/tools/counterparties/create-counterparties.ts
+// at f1fa14e1a50f48d0c6c231d6a5085f09e5ede248 (v3.0.0, Apache-2.0, Copyright 2025 Modern Treasury): lines 1-26 and
+// 1365-1370; the input schema is closed after its first property.
+// File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.
+
+import { Metadata, asTextContentResult } from 'modern-treasury-mcp/tools/types';
+
+import { Tool } from '@modelcontextprotocol/sdk/types.js';
+import ModernTreasury from 'modern-treasury';
+
+export const metadata: Metadata = {
+  resource: 'counterparties',
+  operation: 'write',
+  tags: [],
+  httpMethod: 'post',
+  httpPath: '/api/counterparties',
+  operationId: 'createCounterparty',
+};
+
+export const tool: Tool = {
+  name: 'create_counterparties',
+  description: 'Create a new counterparty.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      name: {
+        type: 'string',
+        description: 'A human friendly name for this counterparty.',
+      },
+    },
+  },
+};
+
+export const handler = async (client: ModernTreasury, args: Record<string, unknown> | undefined) => {
+  const body = args as any;
+  return asTextContentResult(await client.counterparties.create(body));
+};
+
+export default { metadata, tool, handler };

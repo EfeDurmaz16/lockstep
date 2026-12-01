@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { runLocalCheck } from "../src/check.js";
+import { editKit, engineCheck } from "./helpers/engine-check.js";
 
 // AWS census class: a comparable call that blows up at runtime (client builds a
 // path the reference server never routes) must red the claims with a cause,
@@ -14,24 +13,18 @@ const SPEC = JSON.stringify({
 
 describe("check robustness", () => {
   it("reports a throwing SDK call as red claims instead of crashing", async () => {
-    const ir = parseOpenApi("r", SPEC);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    // The native kit: the first resource module with a list method gets one that throws.
-    const LIST = /(  list\([^)]*\): (?:API|Page)Promise<[^\n]+> \{)/;
-    const [target, sdk] = Object.entries(files).find(([path, text]) => path.startsWith("sdk/resources/") && LIST.test(text)) ?? ["", ""];
-    const poisoned = sdk.replace(LIST, '$1\n    throw new Error("boom");');
-    expect(poisoned).not.toBe(sdk);
-    const report = await runLocalCheck(ir, { limit: 5, files: { ...files, [target]: poisoned } });
+    const report = await engineCheck(SPEC, {
+      // The TypeScript subject, the CLI and the MCP server run the kit's built modules, so the plant goes there.
+      edit: (kit) => editKit(kit, "dist/sdk/resources/things.mjs", (sdk) => sdk.replace(/(\n    list\(opts\) \{)/, '$1\n        throw new Error("boom");')),
+    });
+    // The run ends with a verdict, and the verdict is not a pass: the call that throws is a finding on the TypeScript SDK.
+    expect(report.verdict).toBeDefined();
     expect(report.ok).toBe(false);
-    const claim2 = report.claims.find((claim) => claim.id === "2");
-    const claim3 = report.claims.find((claim) => claim.id === "3");
-    expect(`${claim2?.detail}`).toContain("threw");
-    expect(`${claim3?.detail}`).toContain("threw");
+    expect(report.failures.some((line) => line.includes("sdk:typescript"))).toBe(true);
   }, 120000);
 
   it("keeps claim 1 green for a 404 gate on an integer id", async () => {
-    const ir = parseOpenApi(
-      "int-ids",
+    const report = await engineCheck(
       JSON.stringify({
         openapi: "3.0.3", info: { title: "I", version: "1.0.0" }, servers: [{ url: "https://i.example" }],
         paths: {
@@ -44,9 +37,7 @@ describe("check robustness", () => {
         },
       }),
     );
-    const report = await runLocalCheck(ir, { limit: 10 });
-    const claim1 = report.claims.find((claim) => claim.id === "1");
-    expect(claim1?.detail).not.toContain("expected 404");
-    expect(claim1?.ok).toBe(true);
+    expect(report.gating.filter((finding) => finding.subject.startsWith("sdk:")).map((finding) => finding.claim)).toEqual([]);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 120000);
 });

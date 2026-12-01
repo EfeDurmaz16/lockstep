@@ -1,0 +1,16 @@
+// File generated from our OpenAPI spec by Castiron. See CONTRIBUTING.md for details.
+// Trimmed from openai/openai-node 015ddc917420df528d19866c135634cd7e5f8e3a (Apache-2.0), src/lib/embeddings.ts:
+// a helper in another module handed the client as a typed parameter.
+import type { OpenAI } from '../client';
+
+export function createEmbedding(client: OpenAI, body: EmbeddingCreateParams, options?: RequestOptions) {
+  const hasUserProvidedEncodingFormat = !!body.encoding_format;
+  const encodingFormat = hasUserProvidedEncodingFormat ? body.encoding_format : 'base64';
+  const optimizedBody = { ...body, encoding_format: encodingFormat };
+  const requestOptions: RequestOptions = {
+    body: optimizedBody,
+    ...options,
+    __security: { bearerAuth: true },
+  };
+  return client.post('/embeddings', requestOptions);
+}

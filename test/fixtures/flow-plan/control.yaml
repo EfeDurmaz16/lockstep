@@ -1,0 +1,25 @@
+openapi: 3.0.3
+info: { title: Control media, version: "1" }
+servers: [{ url: https://media.example/api }]
+paths:
+  /documents:
+    post:
+      operationId: createDocument
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [title], properties: { title: { type: string } } }
+          application/xml:
+            schema: { type: object, required: [title], properties: { title: { type: string } } }
+      responses:
+        "201": { description: made }
+  /notes:
+    get:
+      operationId: listNotes
+      responses:
+        "200":
+          description: notes
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, properties: { id: { type: string } } } }

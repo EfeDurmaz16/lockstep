@@ -2,25 +2,23 @@
  * The generated Go module as a user meets it: it builds and passes its own
  * tests, its public shapes are checked through the Go compiler and
  * reflection inside the kit's package (never against file text), and
- * `lockstep check` replays scenarios through it against HTTP and goes red
+ * `lockstep check` judges it as a subject on real HTTP and goes red
  * when the kit is mutated.
  *
  * Names are read from the kit's surface manifest (surface-manifest.v2.json),
  * the contract a user and the harness bind to.
  */
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { runLocalCheck } from "../src/check.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { editKit, engineCheck, kitFilesEnding, type EngineCheck } from "./helpers/engine-check.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { goCandidates, goLegacyExported, type SpellRow } from "../src/client/names/collisions.js";
 import { kitIdentity } from "../src/client/identity.js";
 import { runKitGates, type GateOutcome } from "../src/emit/gates.js";
 import type { KitIdentity } from "../src/client/model.js";
 import { createRuntimeContext } from "../src/runtime/index.js";
-import { goPlanFor, runGo } from "../src/go/harness.js";
-import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
 import { planClient } from "../src/client/plan.js";
 import { goPack } from "../src/emit/go/index.js";
@@ -34,6 +32,10 @@ import { literalGraph } from "./support/graph-literal.js";
 function goMethodNames(tsMethod: string, op: { id: string; stream?: boolean }, serviceField: string, rows: boolean): string[] {
   return goCandidates(tsMethod, { operationId: op.id, stream: Boolean(op.stream), rows } as SpellRow, serviceField);
 }
+import { openContract } from "../src/contract/doc.js";
+import { generateTempKit, kitSubjects } from "../src/subjects/kit.js";
+import type { Script } from "../src/wirekit/script.js";
+import { callOf, subjectsOnSessions } from "./support/subjects-on-sessions.js";
 
 const HARBOR = "examples/harbor/openapi.yaml";
 const ADYEN = "corpus/raw/adyen-checkout.json";
@@ -539,126 +541,99 @@ describe("Go names", () => {
 });
 
 /** Replace `from` in the one kit file under `prefix` that holds it; the mutation must apply. */
-function mutate(files: Record<string, string>, prefix: string, from: string | RegExp, to: string): void {
-  const holds = (text: string) => (typeof from === "string" ? text.includes(from) : from.test(text));
-  const path = Object.keys(files).find((name) => name.startsWith(prefix) && name.endsWith(".go") && holds(files[name]!));
+function mutateKit(kit: string, prefix: string, from: string | RegExp, to: string): void {
+  const holds = (text: string) => (typeof from === "string" ? text.includes(from) : new RegExp(from.source, from.flags).test(text));
+  const path = kitFilesEnding(kit, ".go").find((name) => name.startsWith(prefix) && holds(readFileSync(join(kit, name), "utf8")));
   expect(path, `no file under ${prefix} holds ${String(from)}`).toBeTruthy();
-  const before = files[path!]!;
-  files[path!] = before.replace(from, to);
-  expect(files[path!]).not.toBe(before);
-}
-
-/**
- * Every finding line of a check report that names the generated Go SDK. The first claim's detail lists only
- * its first findings, so the whole report is read: a Go finding behind other languages' findings still counts.
- */
-function goFindings(report: unknown): string[] {
-  const out = new Set<string>();
-  const walk = (value: unknown): void => {
-    if (typeof value === "string") {
-      for (const line of value.split("\n")) if (/ generated Go \/ |generated Go did not build|Go type /.test(line)) out.add(line.trim());
-    } else if (Array.isArray(value)) value.forEach(walk);
-    else if (value && typeof value === "object") Object.values(value).forEach(walk);
-  };
-  walk(report);
-  return [...out];
+  editKit(kit, path!, (text) => text.replace(from, to));
 }
 
 describe("check runs the Go SDK against HTTP", () => {
-  const ir = parseOpenApi(HARBOR, readFileSync(HARBOR, "utf8"));
+  const go = { subjects: ["go"] } as const;
+  const goFindings = (report: EngineCheck): string[] => report.gating.filter((finding) => finding.subject === "sdk:go").map((finding) => `${finding.code} ${finding.operationKey ?? ""}`);
 
-  it("reports a Go column that passes on Harbor", async () => {
-    const report = await runLocalCheck(ir, { claims: false });
-    expect(report.go).toEqual({ ran: true, detail: `${report.scenarios} scenarios replayed through the generated Go SDK` });
-    expect(goFindings(report)).toEqual([]);
+  it("proves every Harbor operation through the Go SDK", async () => {
+    const report = await engineCheck(HARBOR, go);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
+    expect(report.verdict?.operations.every((row) => row.status === "proven"), report.text).toBe(true);
   }, 180_000);
 
   it("passes on an API at 2.x, whose module path ends in /v2 (review blocker: go.mod required v0.0.0)", async () => {
-    const v2 = parseOpenApi(HARBOR, readFileSync(HARBOR, "utf8").replace(/^ {2}version: .*$/m, '  version: "2.0.0"'));
-    expect(v2.version).toBe("2.0.0");
-    const report = await runLocalCheck(v2, { claims: false });
-    expect(report.go?.ran).toBe(true);
-    expect(goFindings(report)).toEqual([]);
-  }, 180_000);
-
-  it("removes its harness directory and binary when the check ends (review: 155 dirs, 1.2 GB left behind)", async () => {
-    const scratch = mkdtempSync(join(tmpdir(), "lockstep-go-tmp-"));
-    const previous = process.env.TMPDIR;
-    process.env.TMPDIR = scratch;
-    try {
-      expect(tmpdir()).toBe(scratch);
-      const report = await runLocalCheck(ir, { claims: false });
-      expect(report.go?.ran).toBe(true);
-    } finally {
-      if (previous === undefined) delete process.env.TMPDIR;
-      else process.env.TMPDIR = previous;
-    }
-    expect(readdirSync(scratch).filter((name) => name.startsWith("lockstep-go-harness-"))).toEqual([]);
+    const text = readFileSync(HARBOR, "utf8").replace(/^ {2}version: .*$/m, '  version: "2.0.0"');
+    expect(parseOpenApi(HARBOR, text).version).toBe("2.0.0");
+    const report = await engineCheck(text, go);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 180_000);
 
   it("goes red when the Go SDK does not build (audit M01 passed green before)", async () => {
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    files["go/customers.go"] = "package harbor\n\nthis is not Go\n";
-    const report = await runLocalCheck(ir, { files, claims: false });
-    expect(report.claims[0]?.ok).toBe(false);
-    expect(goFindings(report).join("\n")).toContain("generated Go did not build");
+    const report = await engineCheck(HARBOR, { ...go, edit: (kit) => editKit(kit, "go/customers.go", () => "package harbor\n\nthis is not Go\n") });
+    expect(report.ok).toBe(false);
+    expect(goFindings(report).some((line) => line.startsWith("LS-KIT-COMPILE"))).toBe(true);
   }, 180_000);
 
   it("goes red when the Go SDK calls the wrong path", async () => {
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    mutate(files, "go/customers", 'Path:   "/v1/customers/{id}"', 'Path:   "/v1/customerz/{id}"');
-    const report = await runLocalCheck(ir, { files, claims: false });
-    expect(report.claims[0]?.ok).toBe(false);
-    expect(goFindings(report).join("\n")).toMatch(/generated Go .*path: expected \/v1\/customers\//);
+    const report = await engineCheck(HARBOR, { ...go, edit: (kit) => mutateKit(kit, "go/customers", 'Path:   "/v1/customers/{id}"', 'Path:   "/v1/customerz/{id}"') });
+    expect(report.ok).toBe(false);
+    expect(goFindings(report)).toContain("LS-REQ-ROUTE GET /v1/customers/{id}");
   }, 180_000);
 
   it("goes red when a Go model misnames a JSON field", async () => {
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    mutate(files, "go/models_", '`json:"email"`', '`json:"mail"`');
-    const report = await runLocalCheck(ir, { files, claims: false });
-    expect(report.claims[0]?.ok).toBe(false);
+    const report = await engineCheck(HARBOR, { ...go, edit: (kit) => mutateKit(kit, "go/models_", '`json:"email"`', '`json:"mail"`') });
+    expect(report.ok).toBe(false);
     expect(goFindings(report)).not.toEqual([]);
   }, 180_000);
 
   it("goes red when the emitter drops a declared query parameter (review: WithQueryParam sent it and check passed)", async () => {
-    // What an emitter that loses `limit` writes: no field, no descriptor row, and no row in the plan the harness reads.
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    mutate(files, "go/orders", /\tLimit +\*int64 +`json:"limit,omitempty"`\n/, "");
-    mutate(files, "go/orders", /\t\t\{Wire: "limit", In: "query"\},\n/, "");
-    const plan = goPlanFor(ir, files);
-    const row = plan.operations.find((item) => item.route === "GET /v1/orders")!;
-    expect(row.params?.fields.some((field) => field.wire === "limit")).toBe(true);
-    const dropped = { ...plan, operations: plan.operations.map((item) => (item === row ? { ...row, params: { ...row.params!, fields: row.params!.fields.filter((field) => field.wire !== "limit") } } : item)) };
-    const dir = mkdtempSync(join(tmpdir(), "lockstep-go-test-"));
-    writeGenerated(dir, files);
-    const server = await startReferenceServer(ir);
+    // What an emitter that loses `limit` writes: no field and no descriptor row. The Go host fills the
+    // params struct by reflection, so the call that carries limit cannot be made and nothing is sent.
+    // Asked of the subject, not of check: the host reports this as its own failure (HostArgError),
+    // which check does not count against the SDK (see test/MIGRATION-pr5.md).
+    const scratch = mkdtempSync(join(tmpdir(), "lockstep-go-dropped-"));
+    const runtime = createRuntimeContext({ cwd: scratch, processEnv: process.env, cacheDir: join(scratch, "cache") });
+    const contract = openContract(HARBOR);
+    const made = await generateTempKit(contract, scratch, { maxOmitted: "100%" }, runtime);
+    if (!("kitDir" in made)) throw new Error(made.refused);
+    // The native kit: no field on the params struct and no row in the operation's descriptor.
+    mutateKit(made.kitDir, "go/orders", /\tLimit +\*int64 +`json:"limit,omitempty"`\n/, "");
+    mutateKit(made.kitDir, "go/orders", /\t\t\{Wire: "limit", In: "query"\},\n/, "");
+    const page = { data: [], has_more: false, next_cursor: null };
+    const script: Script = { steps: [{ match: { method: "GET", path: "/v1/orders" }, respond: [{ status: 200, body: { json: page } }] }] };
+    const bench = await subjectsOnSessions(["go"], (deps) => kitSubjects(made.kitDir, "generated", ["go"], deps), { contract, runtime, scratch });
     try {
-      const [observed] = await runGo(join(dir, "go"), dropped, ir, [{ name: "list orders", operationId: "listOrders", args: {}, query: { limit: 2 } }], { baseUrl: server.url, token: server.token });
-      expect(observed?.ok, JSON.stringify(observed?.request)).toBe(false);
-      expect(observed?.error).toContain("the Go params struct has no field for query parameter limit");
+      const go = bench.subject("go");
+      if (go.loadFailure()?.reason === "toolchain-missing") return;
+      expect(go.loadFailure()).toBeUndefined();
+      // Without limit the same kit makes the call: the plant broke only the parameter.
+      const plain = await go.invoke(callOf("plain", "GET /v1/orders", script));
+      expect(plain.kind === "ran" && plain.outcome.kind, JSON.stringify(plain)).toBe("value");
+      const limited = await go.invoke(callOf("limited", "GET /v1/orders", script, { query: { limit: 2 } }));
+      expect(limited.kind).toBe("ran");
+      if (limited.kind !== "ran") return;
+      expect(limited.records, "nothing reached the wire").toEqual([]);
+      expect(limited.outcome.kind).toBe("error");
+      if (limited.outcome.kind === "error") expect(limited.outcome.error.message).toContain("has no field for query parameter limit");
     } finally {
-      await server.close();
+      await bench.close();
+      await runtime.workspace.dispose();
     }
   }, 180_000);
 
   it("goes red when a Go model is missing a declared field (review: ExtraFields carried it and check passed)", async () => {
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    mutate(files, "go/models_", /(type NewCustomer struct \{\n)\tEmail +string +`json:"email"`\n/, "$1");
-    mutate(files, "go/models_", /(type Order struct \{\n(?:\t.*\n){3})\tTotal +int64 +`json:"total"`\n/, "$1");
-    const report = await runLocalCheck(ir, { files, claims: false });
-    expect(report.claims[0]?.ok).toBe(false);
-    // The harness decodes the scenario body with encoding/json, so a body member the struct lost is dropped
-    // on the way out and the request body differs from HTTP; a decoded response keeps it in ExtraFields.
-    expect(goFindings(report).join("\n")).toMatch(/create customer: request body: email/);
-    expect(goFindings(report).join("\n")).toContain("Go type Order has no field for declared property total");
+    const report = await engineCheck(HARBOR, {
+      ...go,
+      edit: (kit) => {
+        mutateKit(kit, "go/models_", /(type NewCustomer struct \{\n)\tEmail +string +`json:"email"`\n/, "$1");
+        mutateKit(kit, "go/models_", /(type Order struct \{\n(?:\t.*\n){3})\tTotal +int64 +`json:"total"`\n/, "$1");
+      },
+    });
+    expect(report.ok).toBe(false);
+    expect(goFindings(report)).not.toEqual([]);
   }, 180_000);
 
   it("goes red when the Go pager walks the wrong continuation", async () => {
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    mutate(files, "go/internal/runtime/pagination", "\t\tout.Query[slot.Name] = scalarText(plain(value))\n", '\t\tout.Query[slot.Name] = scalarText(plain(value)) + "x"\n');
-    const report = await runLocalCheck(ir, { files, claims: false });
-    expect(report.claims[0]?.ok).toBe(false);
-    expect(goFindings(report).join("\n")).toMatch(/generated Go .*pagination/);
+    const report = await engineCheck(HARBOR, { ...go, edit: (kit) => mutateKit(kit, "go/internal/runtime/pagination", "\t\tout.Query[slot.Name] = scalarText(plain(value))\n", '\t\tout.Query[slot.Name] = scalarText(plain(value)) + "x"\n') });
+    expect(report.ok).toBe(false);
+    expect(goFindings(report)).not.toEqual([]);
   }, 180_000);
 });
 

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { seededIds, seededRows } from "./helpers/reference.js";
 import { kitCalls } from "../src/legacy-emit/docs.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
 import { cliEnvOfFiles, cliProcessEnv, type CliEnvNames } from "../src/cli-kit/model.js";
@@ -204,10 +205,21 @@ const harborDir = kitDir(harborFiles);
 const harbor = join(harborDir, "bin/harbor.mjs");
 let server: Awaited<ReturnType<typeof startReferenceServer>>;
 let env: Record<string, string>;
+// The reference server is the stand-in: its ids follow the spec's id schema, so the tests read the
+// first customer and order from the list the way a caller would.
+let customer: { id: string; name: string; email: string };
+let orderId: string;
 
 beforeAll(async () => {
   server = await startReferenceServer(harborIr);
   env = cliProcessEnv(harborFiles, server.url, server.token);
+  customer = (await seededRows(server, "/v1/customers"))[0] as typeof customer;
+  // Three orders are seeded; two more make a list that is longer than one --limit 3 page.
+  for (let n = 0; n < 2; n += 1) {
+    const made = await fetch(`${server.url}/v1/orders`, { method: "POST", headers: { authorization: `Bearer ${server.token}`, "content-type": "application/json" }, body: JSON.stringify({ customer_id: customer.id }) });
+    if (made.status !== 201) throw new Error(`POST /v1/orders answered ${made.status}`);
+  }
+  orderId = (await seededIds(server, "/v1/orders"))[0]!;
 });
 
 afterAll(async () => {
@@ -250,15 +262,15 @@ describe("customer branding", () => {
 describe("exit codes", () => {
   it("separates success, usage, API failure, and auth", async () => {
     const cases: Array<[string[], Record<string, string>, number, string | undefined]> = [
-      [["customers", "get", "customer_1", "--json"], env, 0, undefined],
+      [["customers", "get", customer.id, "--json"], env, 0, undefined],
       [["customers", "list", "--json"], env, 0, undefined],
       [["custmers", "list", "--json"], env, 2, "unknown_command"],
       [["customers", "lst", "--json"], env, 2, "unknown_command"],
       [["customers", "get", "--json"], env, 2, "missing_argument"],
       [["orders", "list", "--status", "bogus", "--json"], env, 2, "invalid_value"],
       [["customers", "get", "missing_9", "--json"], env, 1, "not_found"],
-      [["customers", "get", "customer_1", "--json"], { ...env, HARBOR_API_KEY: "wrong" }, 4, "unauthenticated"],
-      [["customers", "get", "customer_1", "--json"], { ...env, HARBOR_BASE_URL: "http://127.0.0.1:9", HARBOR_API_KEY: "x" }, 1, "connection_failed"],
+      [["customers", "get", customer.id, "--json"], { ...env, HARBOR_API_KEY: "wrong" }, 4, "unauthenticated"],
+      [["customers", "get", customer.id, "--json"], { ...env, HARBOR_BASE_URL: "http://127.0.0.1:9", HARBOR_API_KEY: "x" }, 1, "connection_failed"],
     ];
     for (const [args, vars, code, reason] of cases) {
       const result = await run(harbor, [...args, "--max-retries", "0"], vars);
@@ -312,26 +324,27 @@ describe("output modes", () => {
     const piped = await run(harbor, ["customers", "list"], env);
     expect(piped.status).toBe(0);
     const rows = JSON.parse(piped.stdout) as Array<{ id: string }>;
-    expect(rows[0]?.id).toBe("customer_1");
+    expect(rows[0]?.id).toBe(customer.id);
     const tty = await runTty(harbor, ["customers", "list"], env);
     expect(tty.status, tty.stderr).toBe(0);
     expect(tty.stdout).toContain("\u001b[1m");
     expect(tty.stdout).toMatch(/ID\s+NAME\s+EMAIL/);
-    expect(tty.stdout).toMatch(/customer_1\s+name_1\s+user1@example\.com/);
+    const cell = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    expect(tty.stdout).toMatch(new RegExp(`${cell(customer.id)}\\s+${cell(customer.name)}\\s+${cell(customer.email)}`));
     expect(() => JSON.parse(tty.stdout)).toThrow();
   });
 
   it("drops color for NO_COLOR and --no-color, and never colors piped output", async () => {
     const noColor = await runTty(harbor, ["customers", "list"], { ...env, NO_COLOR: "1" });
-    expect(noColor.stdout).toContain("customer_1");
+    expect(noColor.stdout).toContain(customer.id);
     expect(noColor.stdout).not.toContain("\u001b[");
     expect((await runTty(harbor, ["customers", "list", "--no-color"], env)).stdout).not.toContain("\u001b[");
     expect((await run(harbor, ["customers", "list", "--human"], env)).stdout).not.toContain("\u001b[");
   });
 
   it("selects fields and streams list rows as JSON lines", async () => {
-    const fields = await run(harbor, ["customers", "get", "customer_1", "--json", "--fields", "id,email"], env);
-    expect(JSON.parse(fields.stdout)).toEqual({ id: "customer_1", email: "user1@example.com" });
+    const fields = await run(harbor, ["customers", "get", customer.id, "--json", "--fields", "id,email"], env);
+    expect(JSON.parse(fields.stdout)).toEqual({ id: customer.id, email: customer.email });
     const lines = await run(harbor, ["orders", "list", "--all", "--jsonl", "--fields", "id"], env);
     const rows = lines.stdout.trim().split("\n").map((line) => JSON.parse(line) as { id: string });
     expect(rows.length).toBeGreaterThan(3);
@@ -496,7 +509,7 @@ describe("help and discovery", () => {
   });
 
   it("keeps the old SDK spelling working as a hidden alias", async () => {
-    const result = await run(harbor, ["orders", "listItems", "order_1", "--json"], env);
+    const result = await run(harbor, ["orders", "listItems", orderId, "--json"], env);
     expect(result.status, result.stderr).toBe(0);
     expect(kitCalls(harborIr)[0]?.cliArgs.slice(0, 3)).toEqual(["customers", "get", "customer_1"]);
   });
@@ -539,13 +552,13 @@ describe("auth and profiles", () => {
     expect(login.status, login.stderr).toBe(0);
     expect(login.stdout).not.toContain(server.token);
     expect(statSync(join(config, "config.json")).mode & 0o777).toBe(0o600);
-    expect((await run(harbor, ["customers", "get", "customer_1", "--json"], vars)).status).toBe(0);
+    expect((await run(harbor, ["customers", "get", customer.id, "--json"], vars)).status).toBe(0);
     const status = JSON.parse((await run(harbor, ["auth", "status", "--json"], vars)).stdout) as { key_source: string };
     expect(status.key_source).toBe("profile default");
-    const override = await run(harbor, ["customers", "get", "customer_1", "--json", "--verbose"], { ...vars, HARBOR_API_KEY: "wrong_key_123456" });
+    const override = await run(harbor, ["customers", "get", customer.id, "--json", "--verbose"], { ...vars, HARBOR_API_KEY: "wrong_key_123456" });
     expect(override.status).toBe(4);
     expect(override.stderr).toContain("(from HARBOR_API_KEY)");
-    const other = await run(harbor, ["customers", "get", "customer_1", "--json", "--profile", "staging"], vars);
+    const other = await run(harbor, ["customers", "get", customer.id, "--json", "--profile", "staging"], vars);
     expect(other.status).toBe(4);
     expect((await run(harbor, ["auth", "logout", "--json"], vars)).status).toBe(0);
     expect((await run(harbor, ["auth", "status", "--json"], vars)).status).toBe(4);
@@ -589,7 +602,8 @@ describe("destructive commands", () => {
       expect(refused.status).toBe(2);
       expect(JSON.parse(refused.stderr)).toMatchObject({ reason: "confirmation_required", next: ["widget users delete user_1 --yes"] });
       expect(listener.count()).toBe(0);
-      const confirmed = await run(widget, ["users", "delete", "user_1", "--yes", "--json"], cliProcessEnv(widgetFiles, reference.url));
+      const [userId] = await seededIds(reference, "/users", {});
+      const confirmed = await run(widget, ["users", "delete", userId!, "--yes", "--json"], cliProcessEnv(widgetFiles, reference.url));
       expect(confirmed.status, confirmed.stderr).toBe(0);
     } finally {
       await listener.close();
@@ -762,8 +776,8 @@ describe("single-file distribution", () => {
     mkdirSync(join(lonely, "bin"));
     copyFileSync(harbor, join(lonely, "bin", "harbor.mjs"));
     cpSync(join(dirname(dirname(harbor)), "dist"), join(lonely, "dist"), { recursive: true });
-    const result = await run(join(lonely, "bin", "harbor.mjs"), ["customers", "get", "customer_1", "--json"], env);
+    const result = await run(join(lonely, "bin", "harbor.mjs"), ["customers", "get", customer.id, "--json"], env);
     expect(result.status, result.stderr).toBe(0);
-    expect(JSON.parse(result.stdout)).toMatchObject({ id: "customer_1" });
+    expect(JSON.parse(result.stdout)).toMatchObject({ id: customer.id });
   });
 });

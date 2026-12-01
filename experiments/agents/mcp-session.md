@@ -1,6 +1,6 @@
 # Harbor code-mode MCP session
 
-Date 2026-08-28. Spec harbor. Agent used only generated `search` and `execute`. Tools: search, execute.
+Date 2026-11-18. Spec harbor. Agent used only generated `search` and `execute`. Tools: search, execute.
 
 Completion 20/20.
 
@@ -27,6 +27,6 @@ Completion 20/20.
 | t19 | Ship a paid order | ok |
 | t20 | List cancelled orders | ok |
 
-Fixes from the transcript: execute sandbox exposes `Client` and `options` so a no-token list is possible. Catalog verbs on orders are `list` / `create`. Shipping a paid order mutates it to shipped, so create a fresh paid order first.
+Fixes from the transcript: execute sandbox exposes `Client` and `options`; a new client without credentials fails closed before network. Catalog verbs on orders are `list` / `create`. Shipping a paid order mutates it to shipped, so create a fresh paid order first.
 
 Tool count unchanged: search + execute.

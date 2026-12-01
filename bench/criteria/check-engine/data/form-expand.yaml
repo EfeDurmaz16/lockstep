@@ -1,0 +1,90 @@
+# A form body and a query with a deepObject array (Stripe's `expand`). OpenAPI defines deepObject
+# for objects only, so a[0]=x, a[]=x and a=x are all in use for an array. CE-01: a fresh kit of
+# this spec must not fail on the spelling of that array, whichever one each surface writes.
+openapi: 3.0.3
+info: { title: Form expand trap, version: "1" }
+servers: [{ url: https://trap.example.test/v1 }]
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  schemas:
+    Charge:
+      type: object
+      required: [id, amount]
+      properties:
+        id: { type: string }
+        amount: { type: integer }
+        currency: { type: string }
+security: [{ bearer: [] }]
+paths:
+  /charges:
+    get:
+      operationId: listCharges
+      parameters:
+        - in: query
+          name: expand
+          style: deepObject
+          explode: true
+          schema: { type: array, items: { type: string } }
+      responses:
+        "200":
+          description: charges
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Charge" } }
+    post:
+      operationId: createCharge
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount: { type: integer }
+                currency: { type: string }
+                expand: { type: array, items: { type: string } }
+            encoding:
+              expand: { style: deepObject, explode: true }
+      responses:
+        "200":
+          description: charge
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Charge" }
+  /charges/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    get:
+      operationId: getCharge
+      parameters:
+        - in: query
+          name: expand
+          style: deepObject
+          explode: true
+          schema: { type: array, items: { type: string } }
+      responses:
+        "200":
+          description: charge
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Charge" }
+    post:
+      operationId: updateCharge
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                currency: { type: string }
+                expand: { type: array, items: { type: string } }
+            encoding:
+              expand: { style: deepObject, explode: true }
+      responses:
+        "200":
+          description: charge
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Charge" }

@@ -1,0 +1,13 @@
+openapi: 3.0.3
+info:
+  title: Notes
+  version: 1.0.0
+paths:
+  /notes:
+    get:
+      operationId: listNotes
+    post:
+      operationId: createNote
+  /notes/{id}:
+    delete:
+      operationId: deleteNote

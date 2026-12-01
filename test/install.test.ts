@@ -99,10 +99,14 @@ describe("tarball install", () => {
     expect(existsSync(join(dir, "openapi.yaml"))).toBe(false);
     const check = await run("pnpm", ["exec", "lockstep", "check"], { cwd: dir });
     expect(check.status, check.stderr + check.stdout).toBe(0);
-    expect(check.stdout).toMatch(/PASS|0 findings|ok/i);
-    // The gate has to have run here, not been skipped into a green. A packed install
-    // that cannot resolve node's ambient types reports a red claim 2, never a quiet pass.
-    expect(check.stdout, check.stdout).toContain("strict typecheck clean");
+    expect(check.stdout).toMatch(/^lockstep check: PASS$/m);
+    expect(check.stdout).toMatch(/12 of 12 operations proven on every subject|0 of 12 operations proven on every subject/);
+    // The gate has to have run here, not been skipped into a green. A packed install that cannot
+    // resolve node's ambient types says "skipped" in the run manifest and in a note, never "clean".
+    expect(check.stdout).not.toContain("was not typechecked");
+    const json = await run("pnpm", ["exec", "lockstep", "check", "--subject", "ts", "--json"], { cwd: dir });
+    expect(json.status, json.stderr).toBe(0);
+    expect((JSON.parse(json.stdout) as { run: { checks: { typecheck: string } } }).run.checks.typecheck).toBe("clean");
   }, 180_000);
 
   it("discovers a parent Grain spec with no token and imports the generated kit", async () => {

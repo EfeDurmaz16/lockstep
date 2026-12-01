@@ -8,34 +8,11 @@ GET-only loop over Polar, Jikan, Whop, Open Food Facts, and PokeAPI slices.
 Writes dated folders under experiments/patrol/. Redacts tokens. Compares
 the new run to the previous dated folder.
 `,
-  "ci-proof": `pnpm bench lab ci-proof [--out dir]
-
-Run the leftover audit workflow against Harbor: injected Python lie fails,
-fixed Python passes. Writes experiments/ci/.
-`,
   "mcp-bakeoff": `pnpm bench lab mcp-bakeoff
 
 Run the 20 Harbor tasks and 10 polar-slice tasks through generated
 search and execute. Writes experiments/agents/mcp-session.json and
 polar-slice-session.json.
-`,
-  "mcp-eval": `pnpm bench lab mcp-eval [spec] [--mode tools|search|both] [--limit N] [--tasks file] [--json]
-
-Generate the kit, start the reference server, spawn the kit's own MCP
-server over stdio and run agent tasks through the protocol: call each
-sampled operation, follow a paged list to the end, recover from a 404
-using the server's hint, and fix an argument the server rejected. Scores
-tasks passed, right operation chosen, MCP result equal to the SDK result,
-and tokens used. The driver is scripted; no model is run. Derived tasks
-are worded with each operation's own summary, so "right operation" is
-close to a lookup; --tasks takes a JSON array of { intent, operation,
-values } worded independently of the tool text. A failed task exits 1.
-`,
-  "docs-run": `pnpm bench lab docs-run
-
-Compile and run generated README examples against the reference server.
-Compares printed JSON to the documented output. A mismatch exits 1.
-Writes experiments/docs/REPORT.md.
 `,
   "kit-benchmark": `pnpm bench lab kit-benchmark
 

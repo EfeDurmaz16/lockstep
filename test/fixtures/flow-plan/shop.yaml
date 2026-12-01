@@ -1,0 +1,233 @@
+openapi: 3.0.3
+info: { title: Plan shop, version: "1" }
+servers: [{ url: https://shop.example/api }]
+paths:
+  /labels:
+    get:
+      operationId: listLabels
+      parameters:
+        - { name: project_id, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: labels
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Label" } }
+    post:
+      operationId: createLabel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, project_id]
+              properties:
+                name: { type: string }
+                project_id: { type: string }
+      responses:
+        "201":
+          description: label
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Label" }
+  /labels/{label_id}:
+    parameters:
+      - { name: label_id, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteLabel
+      responses:
+        "204": { description: gone }
+  /projects:
+    get:
+      operationId: listProjects
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: projects
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Project" } }
+                  next_cursor: { type: string, nullable: true }
+    post:
+      operationId: createProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectInput" }
+      responses:
+        "201":
+          description: project
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+  /projects/{project_id}:
+    parameters:
+      - { name: project_id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getProject
+      responses:
+        "200":
+          description: project
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+    patch:
+      operationId: updateProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectInput" }
+      responses:
+        "200":
+          description: project
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+    delete:
+      operationId: deleteProject
+      responses:
+        "204": { description: gone }
+  /projects/{project_id}/tasks:
+    parameters:
+      - { name: project_id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listTasks
+      responses:
+        "200":
+          description: tasks
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Task" } }
+    post:
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string }
+      responses:
+        "201":
+          description: task
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+  /projects/{project_id}/tasks/{task_id}:
+    parameters:
+      - { name: project_id, in: path, required: true, schema: { type: string } }
+      - { name: task_id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getTask
+      responses:
+        "200":
+          description: task
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+    delete:
+      operationId: deleteTask
+      responses:
+        "204": { description: gone }
+  /projects/{project_id}/export:
+    parameters:
+      - { name: project_id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: exportProject
+      responses:
+        "200": { description: started }
+  /receipts:
+    post:
+      operationId: createReceipt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount: { type: integer }
+      responses:
+        "201":
+          description: receipt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
+  /receipts/{receipt_id}:
+    parameters:
+      - { name: receipt_id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getReceipt
+      responses:
+        "200":
+          description: receipt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
+  /receipts/{receipt_id}/lines:
+    parameters:
+      - { name: receipt_id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listReceiptLines
+      responses:
+        "200":
+          description: lines
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, required: [id], properties: { id: { type: string } } } }
+  /reports/{report_id}:
+    parameters:
+      - { name: report_id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getReport
+      responses:
+        "200": { description: report }
+  /health:
+    get:
+      operationId: getHealth
+      responses:
+        "200": { description: ok }
+components:
+  schemas:
+    Project:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    ProjectInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        color: { type: string }
+    Task:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: string }
+        title: { type: string }
+    Label:
+      type: object
+      required: [id, name, project_id]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        project_id: { type: string }
+    Receipt:
+      type: object
+      required: [id, amount]
+      properties:
+        id: { type: string }
+        amount: { type: integer }

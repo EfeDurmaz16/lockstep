@@ -1,0 +1,17 @@
+// File generated from our OpenAPI spec
+// Trimmed from stripe/stripe-node 6237106099542b8e0a3b52ef78308b3f678e93a6 (MIT), src/resources/Customers.ts.
+import {StripeResource} from '../StripeResource.js';
+
+export class CustomerResource extends StripeResource {
+  del(id: string, params?: any, options?: any): Promise<any> {
+    return this._makeRequest('DELETE', `/v1/customers/${encodeURIComponent(id)}`, params, options) as any;
+  }
+
+  retrieve(id: string, params?: any, options?: any): Promise<any> {
+    return this._makeRequest('GET', `/v1/customers/${encodeURIComponent(id)}`, params, options) as any;
+  }
+
+  list(params?: any, options?: any): Promise<any> {
+    return this._makeRequest('GET', '/v1/customers', params, options) as any;
+  }
+}

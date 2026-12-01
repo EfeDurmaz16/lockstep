@@ -39,6 +39,7 @@
     "runtime/python/lockstep_runtime",
     "runtime/go/internal/runtime",
     "runtime/go/otel",
+    "vendor/tree-sitter",
     "LICENSE",
     "CHANGELOG.md",
     "dist/examples/widget/server.js",
@@ -123,8 +124,10 @@
   },
   "dependencies": {
     "@types/node": "^24.3.0",
+    "ajv": "8.20.0",
     "pyright": "1.1.411",
     "typescript": "^5.9.2",
+    "web-tree-sitter": "0.27.2",
     "yaml": "^2.8.1"
   },
   "devDependencies": {

@@ -13,7 +13,8 @@ import { viewExampleHints } from "../src/graph/legacy.js";
 import { parseLlmsTxt, validateSkill } from "../src/llms-txt.js";
 import { mergeChangelog, nextVersion, semverBump } from "../src/kit-changelog.js";
 import { diffIr } from "../src/impact.js";
-import { shellWords, tsDocExamples } from "../src/docs-run.js";
+import { shellWords } from "../src/subjects/docs.js";
+import { tsDocExamples } from "./helpers/ts-doc-examples.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
 
 const harborText = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");

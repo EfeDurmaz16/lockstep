@@ -1,0 +1,27 @@
+openapi: 3.0.3
+info:
+  title: Customers
+  version: "1"
+servers:
+  - url: https://api.example.test
+paths:
+  /v1/customers/{customer}:
+    get:
+      operationId: retrieveCustomer
+      parameters:
+        - { name: customer, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+    delete:
+      operationId: deleteCustomer
+      parameters:
+        - { name: customer, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+  /v1/treasury/inbound_transfers/{inbound_transfer}/cancel:
+    post:
+      operationId: cancelInboundTransfer
+      parameters:
+        - { name: inbound_transfer, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }

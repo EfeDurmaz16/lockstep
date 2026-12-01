@@ -1,5 +1,5 @@
 import type { ApiIR, Operation, Resource } from "../../src/ir.js";
-import { exampleValue, seedId, seedRecord } from "../../src/serve.js";
+import { exampleValue, seedId, seedRecord } from "../../src/legacy-emit/reference-values.js";
 import { isNoiseSegment, isVersionSegment } from "../../src/shape.js";
 
 export const COMPARE_TASK_KINDS = [
@@ -206,4 +206,48 @@ function askFor(kind: CompareTaskKind, resource: string): string {
     case "rate-limit":
       return `Call a ${resource} read that is rate limited.`;
   }
+}
+
+/**
+ * The tasks with ids and filter values the running server holds. deriveCompareTasks reads them off
+ * the spec, as the reference server before the stand-in seeded its records (seedId); the stand-in
+ * seeds its own, so each id is taken from the first row the resource's list returns, and a filter
+ * value from that row. A task whose list cannot be read keeps the value it had.
+ */
+export async function seatCompareTasks(tasks: readonly CompareTask[], ir: ApiIR, list: (path: string) => Promise<unknown>): Promise<CompareTask[]> {
+  const rowsCache = new Map<string, Record<string, unknown> | undefined>();
+  const firstRow = async (resourceName: string): Promise<Record<string, unknown> | undefined> => {
+    if (rowsCache.has(resourceName)) return rowsCache.get(resourceName);
+    const resource = ir.resources.find((one) => one.name === resourceName);
+    const op = resource?.operations.find((one) => one.kind === "list" && one.pathParams.length === 0);
+    let row: Record<string, unknown> | undefined;
+    if (op) {
+      try {
+        const body = await list(op.path);
+        const items = Array.isArray(body) ? body : body && typeof body === "object" ? Object.values(body as Record<string, unknown>).find(Array.isArray) : undefined;
+        const first = Array.isArray(items) ? items[0] : undefined;
+        row = first && typeof first === "object" ? (first as Record<string, unknown>) : undefined;
+      } catch {
+        row = undefined;
+      }
+    }
+    rowsCache.set(resourceName, row);
+    return row;
+  };
+  const idOf = (row: Record<string, unknown> | undefined): string | number | undefined => (typeof row?.id === "string" || typeof row?.id === "number" ? row.id : undefined);
+  const out: CompareTask[] = [];
+  for (const task of tasks) {
+    if (task.kind === "nested") {
+      const parent = ir.resources.find((resource) => task.path.includes(`/${resource.name}/`) || task.path.includes(`/${resource.singular}/`));
+      const id = parent ? idOf(await firstRow(parent.name)) : undefined;
+      out.push(id === undefined ? task : { ...task, id, missingId: missingIdFor(id) });
+    } else if (task.kind === "list-filter" && task.filter) {
+      const value = (await firstRow(task.resource))?.[task.filter.name];
+      out.push(value === undefined ? task : { ...task, filter: { name: task.filter.name, value } });
+    } else if (task.id !== undefined) {
+      const id = idOf(await firstRow(task.resource));
+      out.push(id === undefined ? task : { ...task, id, missingId: missingIdFor(id) });
+    } else out.push(task);
+  }
+  return out;
 }

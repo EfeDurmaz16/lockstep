@@ -1,0 +1,7 @@
+# A scenario that creates a thing and never removes it: what is left is the ledger's to remove.
+scenarios:
+  - name: create a thing
+    steps:
+      - name: create
+        operation: createThing
+        body: { name: left behind }

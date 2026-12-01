@@ -22,8 +22,10 @@ import type { NamingOverlay } from "../../src/client/names/overlay.js";
 import { generateKit, kitFiles } from "../../src/kit/generate.js";
 import { loadRuntimePacks } from "../../src/emit/vendor.js";
 import { packageRoot } from "../../src/package-root.js";
+import { startReferenceServer as startStandIn, type ServeHandle } from "../../src/serve.js";
 
 export type { GenerateOptions, GenerateResult } from "../../src/legacy-emit/plan.js";
+export { REFERENCE_TOKEN, type ServeHandle } from "../../src/serve.js";
 
 /**
  * The compat inputs: GenerateOptions as generation inputs with no file read, under the planner defaults every
@@ -144,4 +146,14 @@ export function buildSurfacePlan(api: ApiIR, sanitize = true, naming?: NamingOve
  */
 export function detachedIr(api: ApiIR): ApiIR {
   return structuredClone(api);
+}
+
+/**
+ * The reference server for a compat ApiIR: the contract behind the view (its graph and the document
+ * that graph was lowered from, contractOfApi) and the stand-in on the kernel recording server. The
+ * handle is the one `lockstep serve` uses. An IR with no OpenAPI document behind it (built by hand,
+ * or from GraphQL SDL) has no stand-in and throws.
+ */
+export function startReferenceServer(api: ApiIR, port = 0, options?: Parameters<typeof startStandIn>[2]): Promise<ServeHandle> {
+  return startStandIn(api, port, options);
 }

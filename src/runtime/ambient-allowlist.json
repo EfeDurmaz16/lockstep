@@ -45,48 +45,6 @@
       "why": "check engine (PLAN 14: PR 5)"
     },
     {
-      "file": "src/check.ts",
-      "kind": "child_process",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5)"
-    },
-    {
-      "file": "src/check.ts",
-      "kind": "process.env",
-      "max": 9,
-      "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5)"
-    },
-    {
-      "file": "src/commands/audit.ts",
-      "kind": "process.env",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "the command module of a PR 5 engine"
-    },
-    {
-      "file": "src/commands/check.ts",
-      "kind": "fetch",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "the command module of a PR 5 engine"
-    },
-    {
-      "file": "src/commands/demo-lies.ts",
-      "kind": "fetch",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "the command module of a PR 5 engine"
-    },
-    {
-      "file": "src/commands/trust.ts",
-      "kind": "process.env",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "the command module of a PR 5 engine"
-    },
-    {
       "file": "src/corpus-check.ts",
       "kind": "child_process",
       "max": 1,
@@ -167,20 +125,6 @@
       "file": "src/docs-check/command.ts",
       "kind": "process.env",
       "max": 2,
-      "ownerPr": 9,
-      "why": "docs truth (PLAN 14: PR 9)"
-    },
-    {
-      "file": "src/docs-run.ts",
-      "kind": "child_process",
-      "max": 1,
-      "ownerPr": 9,
-      "why": "docs truth (PLAN 14: PR 9)"
-    },
-    {
-      "file": "src/docs-run.ts",
-      "kind": "process.env",
-      "max": 1,
       "ownerPr": 9,
       "why": "docs truth (PLAN 14: PR 9)"
     },
@@ -213,34 +157,6 @@
       "why": "change, release and delivery (PLAN 14: PR 8)"
     },
     {
-      "file": "src/go/harness.ts",
-      "kind": "child_process",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5)"
-    },
-    {
-      "file": "src/go/harness.ts",
-      "kind": "process.env",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5): goEnv, moved from the deleted src/go/gate.ts (PR 6)"
-    },
-    {
-      "file": "src/harness.ts",
-      "kind": "fetch",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5)"
-    },
-    {
-      "file": "src/harness.ts",
-      "kind": "process.env",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5)"
-    },
-    {
       "file": "src/mcp-client.ts",
       "kind": "child_process",
       "max": 1,
@@ -265,13 +181,6 @@
       "file": "src/packages.ts",
       "kind": "fetch",
       "max": 2,
-      "ownerPr": 5,
-      "why": "published-SDK lag and the page walker of trust and check (PR 5)"
-    },
-    {
-      "file": "src/paginate.ts",
-      "kind": "fetch",
-      "max": 1,
       "ownerPr": 5,
       "why": "published-SDK lag and the page walker of trust and check (PR 5)"
     },
@@ -381,18 +290,11 @@
       "why": "native runtimes and SDK gates (PR 6)"
     },
     {
-      "file": "src/serve.ts",
+      "file": "src/subjects/control.ts",
       "kind": "http",
       "max": 1,
       "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5)"
-    },
-    {
-      "file": "src/serve.ts",
-      "kind": "process.env",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5)"
+      "why": "the control subject sends the contract-encoded request as raw bytes on its own socket, to the run's own proxy session only (DESIGN 3.5)"
     },
     {
       "file": "src/toolchain.ts",

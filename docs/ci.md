@@ -185,5 +185,5 @@ Removing the PATH export from `action/install.sh` turns the E1 case red with exi
 - Not yet run on a hosted GitHub runner. The proof above is the same steps in a clean local environment. The action repository is private (see the top of this page), so only a workflow in that repository could run it today.
 - Lockstep is not published to npm. The default install builds from the pinned action checkout.
 - The kit workflow assumes the kit is the repository root. A kit under `generated/` uses the API-repository workflow instead.
-- `lockstep check` is a sampled check against a reference server generated from the same spec. `verify` is the gate that catches a stale kit; `check` does not.
+- `lockstep check` judges the kit it is given against the spec, by default on a stand-in that answers from the same spec. `verify` is the gate that catches a stale kit; `check` judges the built modules and does not compare them with a fresh generation.
 - To fail CI on predicted breaking changes, add a `lockstep diff --fail-on-predicted` step. Review the unprobed rows before you do that for large dated spec pairs.

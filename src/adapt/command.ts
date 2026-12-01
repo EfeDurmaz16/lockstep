@@ -1,34 +1,25 @@
 // `lockstep adapt`: map published SDKs to the spec by the routes they send, write runnable
 // adapters, and record the result in the project. src/cli.ts only parses flags and calls this.
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
-import ts from "typescript";
 import { installPublished, installedPackageVersion, refuseRemotePackage } from "../adapt.js";
-import { declarationPathsForPackage } from "../adapt-declarations.js";
+import { declarationPathsForPackage } from "../read/graph/entry.js";
+import { typescript } from "../typescript-lazy.js";
+import { AdaptUsageError, detectLocalLanguage, localTarget, parseAdaptLanguage, readKey, readTarget, type AdaptTarget, type EarlyReads } from "./targets.js";
+
+export { AdaptUsageError, parseAdaptLanguage, type AdaptTarget, type EarlyReads } from "./targets.js";
 import type { ApiIR } from "../ir.js";
 import { mapSurface } from "./map.js";
 import { clientEntry, clientId, ensureLockstepIgnore, projectRegistryPath, sdkInstallDir, upsertClientEntry, writeAdapter, writeRegistryEntry, writeReport } from "./project.js";
-import { readJsSurface } from "./read-js.js";
 import { readPySurface } from "./read-py.js";
 import { prepareSandbox, SandboxRefusedError, sealSandbox } from "./sandbox.js";
-import { coverageOf, formatCoverageMarkdown, formatCoverageText } from "./report.js";
+import type { ReadResult } from "../read/index.js";
+import { readSdkIsolated } from "../read/isolate.js";
+import { toSdkSurface } from "../read/legacy/adapt-view.js";
+import { coverageOf, formatCoverageMarkdown, formatCoverageText, judgmentText, type CoverageInput } from "./report.js";
 import { adapterClassName, emitPythonAdapter, emitTypescriptAdapter } from "./emit.js";
-import type { AdaptEcosystem, AdaptLanguage, AdaptRun, SdkSurface } from "./types.js";
-
-export class AdaptUsageError extends Error {}
-
-export interface AdaptTarget {
-  language: AdaptLanguage;
-  ecosystem: AdaptEcosystem;
-  /** Package name for npm and PyPI, a label for a local folder. */
-  package: string;
-  /** Local folder or file to read instead of installing. */
-  fromDir?: string;
-  /** Came from a bare name that asks both registries: missing from one of them is not an error. */
-  bare?: boolean;
-  /** An exact version to install: resend@6.38.1, pypi:resend==2.51.0. */
-  version?: string;
-}
+import type { AdaptLanguage, AdaptRun, SdkSurface } from "./types.js";
 
 /** resend@6.38.1, @scope/sdk@2.0.0, resend==2.51.0: the name and the pinned version. */
 export function splitPin(raw: string): { name: string; version?: string } {
@@ -48,37 +39,13 @@ export function installSpec(pkg: string, language: AdaptLanguage, version?: stri
 /** Installs `pkg` into `dir`. The default is installPublished; tests pass a local copy. */
 export type Installer = (pkg: string, language: AdaptLanguage, dir: string) => void;
 
-const LANGUAGES: Record<string, AdaptLanguage> = { ts: "ts", typescript: "ts", js: "ts", javascript: "ts", py: "py", python: "py" };
-
-export function parseAdaptLanguage(flag: string | undefined): AdaptLanguage | undefined {
-  if (flag === undefined) return undefined;
-  const language = LANGUAGES[flag.toLowerCase()];
-  if (!language) throw new AdaptUsageError(`--language ${flag}: adapt reads ts, js and py SDKs. Go, Ruby, PHP and Java SDKs can be compared with lockstep fleet.`);
-  return language;
-}
-
-function detectLocalLanguage(dir: string): AdaptLanguage | undefined {
-  const absolute = resolve(dir);
-  if (statSync(absolute).isFile()) return /\.py$/.test(absolute) ? "py" : /\.[cm]?[jt]sx?$/.test(absolute) ? "ts" : undefined;
-  if (existsSync(join(absolute, "package.json"))) return "ts";
-  if (["pyproject.toml", "setup.py", "setup.cfg", "__init__.py"].some((name) => existsSync(join(absolute, name)))) return "py";
-  const names = readdirSync(absolute);
-  if (names.some((name) => name.endsWith(".py"))) return "py";
-  if (names.some((name) => /\.[cm]?[jt]s$/.test(name))) return "ts";
-  return undefined;
-}
-
 /**
  * Turn positionals into targets. `resend` means npm and PyPI both unless --language narrows it;
  * `npm:resend` and `pypi:resend` name one registry. A bare name is never sent to the wrong
  * registry by guessing from its spelling.
  */
 export function adaptTargets(positionals: string[], options: { language?: AdaptLanguage; fromDir?: string }): AdaptTarget[] {
-  if (options.fromDir) {
-    const language = options.language ?? detectLocalLanguage(options.fromDir);
-    if (!language) throw new AdaptUsageError(`${options.fromDir}: no TypeScript, JavaScript or Python source found. Pass --language.`);
-    return [{ language, ecosystem: "local", package: positionals[0] ?? basename(resolve(options.fromDir)), fromDir: options.fromDir }];
-  }
+  if (options.fromDir) return [localTarget(positionals, { ...(options.language ? { language: options.language } : {}), fromDir: options.fromDir })];
   if (!positionals.length) throw new AdaptUsageError("adapt needs a package: lockstep adapt resend, adapt npm:resend pypi:resend, or --from-dir ./sdk");
   const out: AdaptTarget[] = [];
   for (const raw of positionals) {
@@ -133,33 +100,11 @@ export function jsEntryFile(dir: string): string | undefined {
   return undefined;
 }
 
-/** Names the package entry exports: export { OpenAI }, export class X, exports.X = ..., module.exports = { X }. */
-export function entryExportNames(file: string): Set<string> {
-  const out = new Set<string>();
-  let text: string;
-  try {
-    text = readFileSync(file, "utf8");
-  } catch {
-    return out;
-  }
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, /\.[cm]?ts$/.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS);
-  for (const statement of source.statements) {
-    if (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
-      for (const element of statement.exportClause.elements) out.add((element.propertyName ?? element.name).text).add(element.name.text);
-    }
-    if (ts.isClassDeclaration(statement) && statement.name && (ts.getModifiers(statement) ?? []).some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) out.add(statement.name.text);
-  }
-  for (const match of text.matchAll(/exports\.(\w+)\s*=/g)) out.add(match[1]!);
-  for (const match of text.matchAll(/module\.exports\s*=\s*\{([^}]*)\}/g)) for (const name of match[1]!.split(",")) out.add((name.split(":").pop() ?? "").trim());
-  out.delete("default");
-  out.delete("");
-  return out;
-}
-
 /** A single TypeScript file cannot be imported by node as is; compile it next to the SDK install. */
 function compiledLocalTs(projectRoot: string, id: string, file: string): string {
   const out = join(projectRoot, ".lockstep", "sdks", "local", id, `${basename(file, extname(file))}.mjs`);
   mkdirSync(dirname(out), { recursive: true });
+  const ts = typescript();
   const js = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 }, fileName: file }).outputText;
   writeFileSync(out, js);
   return out;
@@ -204,49 +149,63 @@ function installInto(target: AdaptTarget, projectRoot: string, sandboxFlag: stri
 
 interface Located {
   surface: SdkSurface;
+  /** The reader's model of the same root: the surface and the judgment come from one read. */
+  read: ReadResult;
 }
 
-function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: string; exportName?: string; install?: Installer }): Located {
-  let installDir: string | undefined;
+/** The file of the class the model's entry names, as the client graph recorded it. */
+function entryFileOf(read: ReadResult): string | undefined {
+  return read.model.entry?.file;
+}
+
+/** The folder the reader reads, its version, and where it was installed. */
+function resolveRoot(target: AdaptTarget, projectRoot: string, options: { sandbox?: string; install?: Installer }): { dir: string; version?: string; installDir?: string } {
   if (target.language === "ts") {
-    let dir: string;
-    let version: string | undefined;
     if (target.fromDir) {
-      dir = resolve(target.fromDir);
+      const dir = resolve(target.fromDir);
       const meta = statSync(dir).isDirectory() ? packageJson(dir) : undefined;
-      version = typeof meta?.version === "string" ? meta.version : undefined;
+      return { dir, ...(typeof meta?.version === "string" ? { version: meta.version } : {}) };
+    }
+    const sandbox = installInto(target, projectRoot, options.sandbox, options.install);
+    const version = installedPackageVersion(sandbox, target.package, "ts");
+    if (target.version && version && version !== target.version) throw new Error(`asked for ${target.package}@${target.version}, the registry installed ${version}`);
+    return { dir: join(sandbox, "node_modules", ...target.package.split("/")), installDir: sandbox, ...(version ? { version } : {}) };
+  }
+  if (target.fromDir) return { dir: resolve(target.fromDir) };
+  const sandbox = installInto(target, projectRoot, options.sandbox, options.install);
+  const version = installedPackageVersion(sandbox, target.package, "py");
+  if (target.version && version && version !== target.version) throw new Error(`asked for ${target.package}==${target.version}, the registry installed ${version}`);
+  const found = pythonPackageDir(sandbox, target.package);
+  if (!found) throw new Error(`${target.package}: installed, but no importable package folder was found in ${sandbox}`);
+  return { dir: found, installDir: sandbox, ...(version ? { version } : {}) };
+}
+
+async function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: string; exportName?: string; install?: Installer; reads?: EarlyReads }): Promise<Located> {
+  const { dir, version, installDir } = resolveRoot(target, projectRoot, options);
+  const read = await (options.reads?.get(readKey(target, dir)) ?? readTarget(target, dir));
+  if (target.language === "ts") {
+    // A folder handed over with --from-dir has no install folder beside it, so its declarations are the ones
+    // the worker already read for the client's entry (ReadResult.declaredPaths): they are not read again here,
+    // and this thread never loads the TypeScript compiler for them. An installed package is read with its
+    // sandbox, which the worker does not see.
+    let declared: string[] = [];
+    if (target.fromDir && read.declaredPaths) {
+      declared = read.declaredPaths;
     } else {
-      const sandbox = installInto(target, projectRoot, options.sandbox, options.install);
-      installDir = sandbox;
-      dir = join(sandbox, "node_modules", ...target.package.split("/"));
-      version = installedPackageVersion(sandbox, target.package, "ts");
-      if (target.version && version && version !== target.version) throw new Error(`asked for ${target.package}@${target.version}, the registry installed ${version}`);
+      try {
+        declared = statSync(dir).isDirectory() ? declarationPathsForPackage(dir, target.fromDir ? undefined : dirname(dirname(dir))) : [];
+      } catch {
+        declared = [];
+      }
     }
-    let declared: Set<string> | undefined;
-    try {
-      declared = statSync(dir).isDirectory() ? new Set(declarationPathsForPackage(dir, target.fromDir ? undefined : dirname(dirname(dir)))) : undefined;
-    } catch {
-      declared = undefined;
-    }
-    const rootEntry = statSync(dir).isDirectory() ? jsEntryFile(dir) : undefined;
-    const rootExports = rootEntry ? entryExportNames(rootEntry) : undefined;
-    const read = readJsSurface(dir, { ...(options.exportName ? { exportName: options.exportName } : {}), ...(declared ? { declared } : {}), ...(rootExports?.size ? { rootExports } : {}) });
-    // No client graph from source, but the package declares its surface: fall back to names, the way
-    // v1 did, and say so on every row. These methods have no readable route, so each mapping is low,
-    // labelled as a name match, and the run reports the SDK unreadable.
-    if (read.methods.length === 0 && declared && declared.size > 0) {
-      read.methods = [...declared].sort().map((path) => ({
-        path,
-        impl: path,
-        params: [{ name: "arg0", optional: true }, { name: "arg1", optional: true }, { name: "arg2", optional: true }],
-        routes: [],
-        unread: [{ file: "(type declarations)", line: 0, reason: "no-client-graph", snippet: path }],
-      }));
-      read.notes.push(`No client graph could be read from source, so ${declared.size} declared method(s) were matched by name only (v1 matcher): every row is low and unverified.`);
+    const notes: string[] = [];
+    const entry = read.model.entry;
+    if (options.exportName && !(entry?.kind === "class" && entry.exportName === options.exportName)) {
+      notes.push(`--ctor ${options.exportName} is not applied to TypeScript: the reader roots the client graph at the entry it picks (${entry?.kind === "class" ? entry.exportName : entry?.kind ?? "none"}).`);
     }
     // A package's declared entry; for a loose folder, the file that declares the client class.
-    const entryFile = statSync(dir).isFile() ? dir : jsEntryFile(dir) ?? (read.classFile ? join(dir, read.classFile) : undefined);
-    const notes = [...read.notes];
+    const classFile = entryFileOf(read);
+    const entryFile = statSync(dir).isFile() ? dir : jsEntryFile(dir) ?? (classFile ? join(dir, classFile) : undefined);
     let importPath = entryFile ?? join(dir, "index.js");
     if (!entryFile) notes.push("No entry file was found; the adapter imports index.js.");
     if (/\.(ts|mts|cts)$/.test(importPath)) {
@@ -256,52 +215,61 @@ function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: s
         notes.push("The entry is TypeScript spread over several files; build the package and point --from-dir at it so the adapter can import JavaScript.");
       }
     }
-    return {
-      surface: {
-        language: "ts",
-        ecosystem: target.ecosystem,
-        package: target.fromDir ? (packageJson(dir)?.name as string | undefined) ?? target.package : target.package,
-        ...(version ? { version } : {}),
-        root: dir,
-        importPath,
-        ...(installDir ? { installDir } : {}),
-        entry: read.entry,
-        methods: read.methods,
-        extraction: { callSites: read.extraction.callSites.length, unparsed: read.extraction.unparsed.length, ratio: read.extraction.confidence.ratio },
-        notes,
-      },
-    };
-  }
-  let dir: string;
-  let version: string | undefined;
-  if (target.fromDir) {
-    dir = resolve(target.fromDir);
-  } else {
-    const sandbox = installInto(target, projectRoot, options.sandbox, options.install);
-    installDir = sandbox;
-    version = installedPackageVersion(sandbox, target.package, "py");
-    if (target.version && version && version !== target.version) throw new Error(`asked for ${target.package}==${target.version}, the registry installed ${version}`);
-    const found = pythonPackageDir(sandbox, target.package);
-    if (!found) throw new Error(`${target.package}: installed, but no importable package folder was found in ${sandbox}`);
-    dir = found;
-  }
-  const read = readPySurface(dir, options.exportName ? { exportName: options.exportName } : {});
-  return {
-    surface: {
-      language: "py",
+    const surface = toSdkSurface(read.model, {
       ecosystem: target.ecosystem,
-      package: target.package,
+      package: target.fromDir ? (packageJson(dir)?.name as string | undefined) ?? target.package : target.package,
       ...(version ? { version } : {}),
       root: dir,
-      importPath: read.module,
-      pythonPath: read.pythonPath,
+      importPath,
       ...(installDir ? { installDir } : {}),
-      entry: read.entry,
-      methods: read.methods,
-      extraction: { callSites: read.extraction.callSites.length, unparsed: read.extraction.unparsed.length, ratio: read.extraction.confidence.ratio },
-      notes: read.notes,
-    },
+      declared,
+    });
+    surface.notes.push(...notes);
+    // No client graph from source, but the package declares its surface: fall back to names, the way
+    // v1 did, and say so on every row. These methods have no readable route, so each mapping is low,
+    // labelled as a name match, and the run reports the SDK unreadable.
+    if (surface.methods.length === 0 && declared.length > 0) {
+      surface.methods = [...new Set(declared)].sort().map((path) => ({
+        path,
+        impl: path,
+        params: [{ name: "arg0", optional: true }, { name: "arg1", optional: true }, { name: "arg2", optional: true }],
+        routes: [],
+        unread: [{ file: "(type declarations)", line: 0, reason: "no-client-graph", snippet: path }],
+      }));
+      surface.notes.push(`No client graph could be read from source, so ${new Set(declared).size} declared method(s) were matched by name only (v1 matcher): every row is low and unverified.`);
+    }
+    return { surface, read };
+  }
+  // Python still maps through the old reader (read-py.ts) until the evaluator reads the request styles its
+  // fixtures send through (urllib Request objects, Request(...).perform()): see the stage report. The judgment
+  // is the model's, as for TypeScript.
+  const old = readPySurface(dir, options.exportName ? { exportName: options.exportName } : {});
+  const surface: SdkSurface = {
+    language: "py",
+    ecosystem: target.ecosystem,
+    package: target.package,
+    ...(version ? { version } : {}),
+    root: dir,
+    importPath: old.module,
+    pythonPath: old.pythonPath,
+    ...(installDir ? { installDir } : {}),
+    entry: old.entry,
+    methods: old.methods,
+    extraction: { callSites: old.extraction.callSites.length, unparsed: old.extraction.unparsed.length, ratio: old.extraction.confidence.ratio },
+    notes: old.notes,
   };
+  return { surface, read };
+}
+
+/**
+ * A local folder's surface and the reader's model of it, read exactly as `adapt --from-dir` reads them.
+ * Tests map fixtures through it. `projectRoot` is where a single TypeScript entry file would be compiled.
+ */
+export async function readLocalSurface(dir: string, options: { package: string; language?: AdaptLanguage; projectRoot?: string }): Promise<{ surface: SdkSurface; read: ReadResult }> {
+  const language = options.language ?? detectLocalLanguage(dir);
+  if (!language) throw new AdaptUsageError(`${dir}: no TypeScript, JavaScript or Python source found. Pass --language.`);
+  const located = await locate({ language, ecosystem: "local", package: options.package, fromDir: dir }, options.projectRoot ?? tmpdir(), {});
+  return { surface: { ...located.surface, package: options.package }, read: located.read };
 }
 
 export interface AdaptArgs {
@@ -323,6 +291,8 @@ export interface AdaptArgs {
   json?: boolean;
   /** Test seam: install from somewhere other than the public registries. */
   install?: Installer;
+  /** Reads the command already started for these arguments (targets.ts startReads). */
+  reads?: EarlyReads;
 }
 
 export interface AdaptResult {
@@ -344,10 +314,26 @@ function realPathOf(path: string): string {
   return parent === absolute ? absolute : join(realPathOf(parent), basename(absolute));
 }
 
-/** Map, write and record one SDK. Exposed for tests that read a fixture instead of installing. */
-export function adaptSurface(args: Omit<AdaptArgs, "positionals">, surface: SdkSurface, single: boolean): { run: AdaptRun; wrote: string[] } {
+/**
+ * The reader's model of the folder the surface was read from: its judgment decides whether anything may be
+ * called missing. Read in a worker, so a reader that throws or hangs becomes "not judged", never a crash.
+ * `read` is the model the surface came from, when the caller has it; otherwise the root is read here.
+ */
+export async function readModelOf(surface: Pick<SdkSurface, "root" | "language" | "package">, read?: ReadResult): Promise<CoverageInput> {
+  const model = read ?? (await readSdkIsolated(surface.root, { label: surface.package, kind: "sdk", languages: surface.language === "ts" ? ["ts", "js"] : ["python"] }));
+  // Loaded here, not at the top: the main thread needs the key readers only for a source that ships a key.
+  const inputs = model.model.answerKey ? await import("../read/inputs.js") : undefined;
+  const answerKeys = inputs ? await inputs.answerKeysOf(surface.root, await inputs.generatorOf(surface.root)) : undefined;
+  return { read: model, ...(answerKeys ? { answerKeys } : {}) };
+}
+
+/**
+ * Map, write and record one SDK. Exposed for tests that read a fixture instead of installing. Without the
+ * reader's model (`input.read`) nothing is judged, so no operation is called missing.
+ */
+export function adaptSurface(args: Omit<AdaptArgs, "positionals">, surface: SdkSurface, single: boolean, input: CoverageInput = {}): { run: AdaptRun; wrote: string[] } {
   const mappings = mapSurface(args.ir, surface);
-  const coverage = coverageOf(args.ir, surface, mappings);
+  const coverage = coverageOf(args.ir, surface, mappings, input);
   const id = clientId(surface);
   const className = args.className ?? adapterClassName(surface);
   const ext = surface.language === "ts" ? ".ts" : ".py";
@@ -384,15 +370,17 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
   const out: string[] = [];
   /** Lines for stderr: failures and warnings. */
   const errors: string[] = [];
-  /** A requested target that failed for a real reason: an install error, an SDK the reader could not read. */
+  /** A requested target that failed for a real reason: an install error. */
   let failed = false;
+  /** An adapted SDK the reader did not judge: nothing could be called missing (D6: cannot judge, exit 2). */
+  let notJudged = false;
   /** Refused before anything ran: a --sandbox that holds someone else's files. */
   let refused = false;
   const single = targets.length === 1;
   for (const target of targets) {
     let located: Located;
     try {
-      located = locate(target, args.projectRoot, { ...(args.sandbox && single ? { sandbox: args.sandbox } : {}), ...(args.exportName ? { exportName: args.exportName } : {}), ...(args.install ? { install: args.install } : {}) });
+      located = await locate(target, args.projectRoot, { ...(args.sandbox && single ? { sandbox: args.sandbox } : {}), ...(args.exportName ? { exportName: args.exportName } : {}), ...(args.install ? { install: args.install } : {}), ...(args.reads ? { reads: args.reads } : {}) });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // `adapt resend` asks both registries; a package that is only on one is not an error.
@@ -412,12 +400,12 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
       errors.push(`adapt ${target.package} (${target.ecosystem}): no client methods with HTTP calls were found. ${located.surface.notes.join(" ")}`.trim());
       continue;
     }
-    const { run, wrote } = adaptSurface(args, located.surface, single);
+    const { run, wrote } = adaptSurface(args, located.surface, single, await readModelOf(located.surface, located.read));
     runs.push(run);
     out.push(formatCoverageText(run.coverage, run.mappings, wrote).trimEnd());
-    if (run.coverage.readable.verdict === "unreadable") {
-      failed = true;
-      errors.push(`adapt ${located.surface.package} (${target.ecosystem}): could not read this SDK. ${run.coverage.readable.routed} of ${run.coverage.readable.sending} public methods that send a request have a route the reader could read, so operations without a row are unknown, not missing. Rows mapped by name are unverified.`);
+    if (!run.coverage.judgment.judged) {
+      notJudged = true;
+      errors.push(`adapt ${located.surface.package} (${target.ecosystem}): could not read this SDK, ${judgmentText(run.coverage)}. Operations without a row are unknown, not missing (${run.coverage.unproven.length} not confirmed absent). Rows mapped by name are unverified.`);
     }
     if (!located.surface.version && located.surface.ecosystem !== "local") {
       errors.push(`${located.surface.package}: could not read the installed version, so the mapping is stored unversioned. audit reports an unversioned mapping as unavailable. Pass --pkg-version <exact> to record it.`);
@@ -426,7 +414,8 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
   const stdout = args.json
     ? `${JSON.stringify(runs.map((run) => ({ coverage: run.coverage, notes: run.surface.notes, mappings: run.mappings })), null, 2)}\n`
     : out.length ? `${out.join("\n\n")}\n` : "";
-  // 0 only when every requested target was adapted (or, in a bare-name run, is simply not on one registry).
-  const exitCode: AdaptResult["exitCode"] = refused || runs.length === 0 ? 2 : failed ? 1 : 0;
+  // 0 only when every requested target was adapted and judged (or, in a bare-name run, is simply not on one
+  // registry). 2 when nothing could be mapped, or the reader did not judge an SDK it mapped (cannot judge).
+  const exitCode: AdaptResult["exitCode"] = refused || runs.length === 0 || notJudged ? 2 : failed ? 1 : 0;
   return { exitCode, stdout, stderr: errors.length ? `${errors.join("\n")}\n` : "", runs };
 }

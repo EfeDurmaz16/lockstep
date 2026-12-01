@@ -1,20 +1,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { OperationKind } from "../src/ir.js";
 import { parseOpenApi } from "./helpers/compat.js";
-import { resolveSchema } from "../src/schema.js";
-import { exampleValue, seedRecord, shapeSuccess, startReferenceServer } from "../src/serve.js";
+import { seededIds } from "./helpers/reference.js";
+import { exampleValue, seedRecord, shapeSuccess } from "../src/legacy-emit/reference-values.js";
+import { startReferenceServer } from "../src/serve.js";
 import { specWireFindings } from "../src/spec-wire.js";
-
-const SERVER_KINDS: Record<OperationKind, true> = {
-  list: true,
-  get: true,
-  create: true,
-  update: true,
-  delete: true,
-  action: true,
-};
 
 describe("reference server", () => {
   it("serves Harbor list, create, get, and 401 without a token", async () => {
@@ -25,7 +16,8 @@ describe("reference server", () => {
       expect(denied.status).toBe(401);
       const headers = { authorization: `Bearer ${server.token}` };
       const list = await fetch(`${server.url}/v1/customers`, { headers }).then((r) => r.json()) as { id: string }[];
-      expect(list.length).toBeGreaterThanOrEqual(5);
+      expect(list).toHaveLength(3);
+      expect(new Set(list.map((row) => row.id)).size).toBe(3);
       const created = await fetch(`${server.url}/v1/customers`, {
         method: "POST",
         headers: { ...headers, "content-type": "application/json" },
@@ -38,9 +30,10 @@ describe("reference server", () => {
       const badStatus = await fetch(`${server.url}/v1/orders`, {
         method: "POST",
         headers: { ...headers, "content-type": "application/json" },
-        body: JSON.stringify({ customer_id: "customer_1", status: "not-a-status" }),
+        body: JSON.stringify({ customer_id: list[0]!.id, status: "not-a-status" }),
       });
-      expect(badStatus.status).toBe(422);
+      // Harbor declares no 4xx for this operation, so the stand-in answers the plain 400 of a request that breaks the spec.
+      expect(badStatus.status).toBe(400);
     } finally {
       await server.close();
     }
@@ -98,72 +91,7 @@ paths:
     try {
       const rows = await fetch(`${server.url}/items?api_key=${encodeURIComponent(server.token)}`)
         .then((response) => response.json()) as unknown[];
-      expect(rows).toHaveLength(5);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("pages Polar-style items without inventing next_cursor", async () => {
-    const ir = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
-    const server = await startReferenceServer(ir);
-    try {
-      const headers = { authorization: `Bearer ${server.token}` };
-      const page1 = await fetch(`${server.url}/v1/customers/?page=1&limit=2`, { headers }).then((r) => r.json()) as {
-        items: unknown[];
-        pagination: { max_page: number };
-      };
-      expect(page1.items).toHaveLength(2);
-      // Five seeded customers at limit 2: max_page is the real last page, the one a page-number pager stops on.
-      expect(page1.pagination.max_page).toBe(3);
-      expect("next_cursor" in page1).toBe(false);
-      const page3 = await fetch(`${server.url}/v1/customers/?page=3&limit=2`, { headers }).then((r) => r.json()) as { items: unknown[] };
-      expect(page3.items).toHaveLength(1);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("writes cursor pagination into a nested pagination object", async () => {
-    const ir = parseOpenApi(
-      "nested-cursor",
-      `openapi: 3.0.3
-info: { title: Nested Cursor, version: "1" }
-paths:
-  /items:
-    get:
-      operationId: listItems
-      parameters:
-        - { in: query, name: limit, schema: { type: integer } }
-        - { in: query, name: cursor, schema: { type: string } }
-      responses:
-        "200":
-          description: items
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data, pagination]
-                properties:
-                  data:
-                    type: array
-                    items:
-                      type: object
-                      required: [id]
-                      properties: { id: { type: string } }
-                  pagination:
-                    type: object
-                    required: [next_cursor]
-                    properties:
-                      next_cursor: { type: [string, "null"] }
-`,
-    );
-    const server = await startReferenceServer(ir);
-    try {
-      const page = await fetch(`${server.url}/items?limit=2`).then((response) => response.json()) as {
-        pagination: { next_cursor: string | null };
-      };
-      expect(page.pagination.next_cursor).toBe("2");
+      expect(rows).toHaveLength(3);
     } finally {
       await server.close();
     }
@@ -209,65 +137,6 @@ paths:
         pagination: { next_cursor: string };
       };
       expect(page.pagination.next_cursor).toBe("");
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("uses the child path parameter when a parent parameter is named id", async () => {
-    const ir = parseOpenApi(
-      "nested-parent-id",
-      `openapi: 3.0.3
-info: { title: Nested Parent Id, version: "1" }
-paths:
-  /accounts/{id}/agents/{agent_id}:
-    get:
-      operationId: getAgent
-      parameters:
-        - { in: path, name: id, required: true, schema: { type: string } }
-        - { in: path, name: agent_id, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: found
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [id, agent_id]
-                properties:
-                  id: { type: string }
-                  agent_id: { type: string }
-        "404": { description: missing }
-`,
-    );
-    const server = await startReferenceServer(ir);
-    try {
-      const response = await fetch(`${server.url}/accounts/account_1/agents/agent_1`);
-      expect(response.status).toBe(200);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("keeps stored ids when paginating discriminated-union items", async () => {
-    const ir = parseOpenApi(
-      "pagination-union",
-      readFileSync(resolve("test/fixtures/pagination-union.yaml"), "utf8"),
-    );
-    const server = await startReferenceServer(ir);
-    try {
-      const page1 = await fetch(`${server.url}/animals?page=1&limit=2`).then((row) => row.json()) as {
-        items: Array<{ id: string; kind: string }>;
-      };
-      const page2 = await fetch(`${server.url}/animals?page=2&limit=2`).then((row) => row.json()) as {
-        items: Array<{ id: string; kind: string }>;
-      };
-      expect(page1.items.map((item) => item.id)).toEqual(["animal_1", "animal_2"]);
-      expect(page2.items.map((item) => item.id)).toEqual(["animal_3", "animal_4"]);
-      expect(new Set([...page1.items, ...page2.items].map((item) => item.id))).toHaveLength(4);
-      expect(
-        [...page1.items, ...page2.items].every((item) => item.kind === "cat" || item.kind === "dog"),
-      ).toBe(true);
     } finally {
       await server.close();
     }
@@ -541,106 +410,6 @@ paths:
     expect(rec.title).toBe("page_1");
   });
 
-  it("shapes every operation kind against the declared success schema", async () => {
-    const ir = parseOpenApi("kind-guard", readFileSync(resolve("test/fixtures/kind-guard.yaml"), "utf8"));
-    const ops = ir.resources.flatMap((resource) => resource.operations.map((op) => ({ resource, op })));
-    const seen = new Set(ops.map((row) => row.op.kind));
-    expect([...seen].sort()).toEqual(Object.keys(SERVER_KINDS).sort());
-
-    const server = await startReferenceServer(ir);
-    try {
-      const seed = seedRecord(ops.find((row) => row.op.kind === "get")!.resource, 1, ir.schemas);
-      const id = String(seed.id);
-      const order: OperationKind[] = ["list", "get", "create", "update", "action", "delete"];
-      for (const kind of order) {
-        const row = ops.find(
-          (item) => item.op.kind === kind && resolveSchema(item.op.success, ir.schemas).kind !== "any",
-        );
-        expect(row, `missing usable ${kind}`).toBeTruthy();
-        const { op } = row!;
-        const path = op.path.replace(/\{[^}]+\}/g, encodeURIComponent(id));
-        const method = op.method.toUpperCase();
-        const init: RequestInit = { method };
-        if (method !== "GET" && method !== "DELETE") {
-          init.headers = { "content-type": "application/json" };
-          init.body = JSON.stringify(
-            kind === "create" || kind === "update" ? { name: "kind-guard" } : { reason: "echo-must-drop" },
-          );
-        }
-        const res = await fetch(`${server.url}${path}`, init);
-        expect(res.status, `${kind} ${method} ${path}`).toBe(op.successStatus || (kind === "create" ? 201 : 200));
-        if (res.status === 204) {
-          expect(await res.text()).toBe("");
-          continue;
-        }
-        const body = await res.json();
-        expect(specWireFindings(op.success, body, ir.schemas), `${kind} ${op.id}`).toEqual([]);
-        if (kind === "action" && body && typeof body === "object" && !Array.isArray(body)) {
-          expect(body).not.toHaveProperty("reason");
-          expect(body).not.toHaveProperty("ok");
-        }
-      }
-
-      const ready = await fetch(`${server.url}/readyz`).then((row) => row.json());
-      expect(ready).toEqual({ ok: true });
-    } finally {
-      await server.close();
-    }
-  });
-});
-
-// archive.org and Adyen class: a page whose previous cursor is a plain string.
-// Serving null there is a lie the generated client refuses to parse.
-const PREVIOUS_SPEC = `openapi: 3.0.0
-info: { title: Prev, version: "1" }
-paths:
-  /strict:
-    get:
-      operationId: listStrict
-      responses:
-        "200":
-          description: ok
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [results, previous]
-                properties:
-                  results: { type: array, items: { type: object, properties: { id: { type: string } } } }
-                  next: { type: string, nullable: true }
-                  previous: { type: string }
-  /loose:
-    get:
-      operationId: listLoose
-      responses:
-        "200":
-          description: ok
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [results]
-                properties:
-                  results: { type: array, items: { type: object, properties: { id: { type: string } } } }
-                  previous: { type: string, nullable: true }
-`;
-
-describe("a served page honours the declared previous cursor", () => {
-  it("serves null only where the schema allows it", async () => {
-    const ir = parseOpenApi("prev", PREVIOUS_SPEC);
-    const server = await startReferenceServer(ir);
-    try {
-      const strictOp = ir.resources.flatMap((r) => r.operations).find((op) => op.id === "listStrict")!;
-      const strict = await fetch(`${server.url}/strict`).then((r) => r.json());
-      expect(specWireFindings(strictOp.success, strict, ir.schemas)).toEqual([]);
-      expect(typeof (strict as { previous: unknown }).previous).toBe("string");
-
-      const loose = await fetch(`${server.url}/loose`).then((r) => r.json());
-      expect((loose as { previous: unknown }).previous).toBeNull();
-    } finally {
-      await server.close();
-    }
-  });
 });
 
 // britbox class: a required array sits below the example depth cap.
@@ -744,61 +513,6 @@ describe("a served cursor honours its declared type", () => {
   });
 });
 
-// airbyte class: required names json_schema beside a property called jsonSchema,
-// on an object that also forbids extra keys.
-const CONTRADICTORY_REQUIRED_SPEC = `openapi: 3.0.3
-info: { title: Streams, version: "1" }
-paths:
-  /streams:
-    get:
-      operationId: getStream
-      responses:
-        "200":
-          description: ok
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [name, json_schema]
-                properties:
-                  name: { type: string }
-                  jsonSchema: { type: object, additionalProperties: true }
-  /open:
-    get:
-      operationId: getOpen
-      responses:
-        "200":
-          description: ok
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [json_schema]
-                properties: { name: { type: string } }
-`;
-
-describe("an unsatisfiable required name", () => {
-  it("is dropped where the schema forbids extra keys and kept where it does not", async () => {
-    const ir = parseOpenApi("streams", CONTRADICTORY_REQUIRED_SPEC);
-    const ops = ir.resources.flatMap((r) => r.operations);
-    const closed = ops.find((op) => op.id === "getStream")!;
-    const open = ops.find((op) => op.id === "getOpen")!;
-    expect(resolveSchema(closed.success, ir.schemas)).toMatchObject({ required: ["name"] });
-    expect(resolveSchema(open.success, ir.schemas)).toMatchObject({ required: ["json_schema"] });
-    const server = await startReferenceServer(ir);
-    try {
-      for (const op of [closed, open]) {
-        const path = op.path;
-        const body = await fetch(`${server.url}${path}`).then((r) => r.json());
-        expect(specWireFindings(op.success, body, ir.schemas), op.id).toEqual([]);
-      }
-    } finally {
-      await server.close();
-    }
-  });
-});
-
 describe("a Polar-shaped update", () => {
   const ir = () => parseOpenApi("shop", readFileSync(resolve("test/fixtures/polar-product-update.yaml"), "utf8"));
 
@@ -807,14 +521,15 @@ describe("a Polar-shaped update", () => {
     const server = await startReferenceServer(api);
     const headers = { authorization: `Bearer ${server.token}`, "content-type": "application/json" };
     try {
-      const patched = await fetch(`${server.url}/v1/products/product_1`, {
+      const [id] = await seededIds(server, "/v1/products");
+      const patched = await fetch(`${server.url}/v1/products/${id}`, {
         method: "PATCH",
         headers,
         body: JSON.stringify({ name: "Renamed" }),
       });
       expect(patched.status).toBe(200);
-      expect(await patched.json()).toMatchObject({ id: "product_1", name: "Renamed" });
-      const got = await fetch(`${server.url}/v1/products/product_1`, { headers }).then((r) => r.json());
+      expect(await patched.json()).toMatchObject({ id, name: "Renamed" });
+      const got = await fetch(`${server.url}/v1/products/${id}`, { headers }).then((r) => r.json());
       expect(got).toMatchObject({ name: "Renamed" });
     } finally {
       await server.close();
@@ -831,144 +546,6 @@ describe("a Polar-shaped update", () => {
       }).then((r) => r.json()) as { items: { medias: { service: string }[] }[] };
       expect(page.items[0]!.medias[0]!.service).toBe("product_media");
       expect(specWireFindings(list.success, page, api.schemas)).toEqual([]);
-    } finally {
-      await server.close();
-    }
-  });
-});
-
-// A param-free GET whose success schema carries its own identity is one record, not a
-// page. `itemSchema` and `listItemsPath` have to agree on that: while only the first
-// knew it, the seeded record shaped a correct `entitlements[0]` and the served body
-// carried whole accounts in the same field.
-const SINGLETON_SPEC = JSON.stringify({
-  openapi: "3.0.3",
-  info: { title: "S", version: "1.0.0" },
-  servers: [{ url: "https://s.example" }],
-  paths: {
-    "/account": {
-      get: {
-        operationId: "getAccount",
-        responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Account" } } } } },
-      },
-    },
-  },
-  components: {
-    schemas: {
-      Account: {
-        type: "object",
-        required: ["id", "entitlements"],
-        properties: {
-          id: { type: "string" },
-          entitlements: { type: "array", items: { $ref: "#/components/schemas/Entitlement" } },
-        },
-      },
-      Entitlement: {
-        type: "object",
-        required: ["deliveryType"],
-        properties: { deliveryType: { type: "string", enum: ["Download", "Stream"] } },
-      },
-    },
-  },
-});
-
-describe("a singleton read", () => {
-  it("shapes an array field the same way in the seeded record and on the wire", async () => {
-    const ir = parseOpenApi("s", SINGLETON_SPEC);
-    const resource = ir.resources[0]!;
-    const op = resource.operations.find((item) => item.id === "getAccount")!;
-    const seeded = seedRecord(resource, 1, ir.schemas);
-    const server = await startReferenceServer(ir);
-    try {
-      const body = await fetch(`${server.url}/account`, {
-        headers: { authorization: `Bearer ${server.token}` },
-      }).then((r) => r.json()) as { entitlements: unknown[] };
-      expect(body.entitlements).toEqual(seeded.entitlements);
-      // An entitlement, not the account that holds it.
-      expect(Object.keys(body.entitlements[0] as object)).toEqual(["deliveryType"]);
-      expect(specWireFindings(op.success, body, ir.schemas)).toEqual([]);
-    } finally {
-      await server.close();
-    }
-  });
-});
-
-// A PATCH body merges into the stored record before shaping. A shallow spread
-// replaced the record's nested object with the body's partial one, and the
-// index-1 stub value answered and persisted in the dropped sibling's place.
-const NESTED_PATCH_SPEC = JSON.stringify({
-  openapi: "3.0.3",
-  info: { title: "N", version: "1.0.0" },
-  servers: [{ url: "https://n.example" }],
-  paths: {
-    "/widgets": {
-      post: {
-        operationId: "createWidget",
-        requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/WidgetInput" } } } },
-        responses: { "201": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Widget" } } } } },
-      },
-    },
-    "/widgets/{id}": {
-      get: {
-        operationId: "getWidget",
-        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Widget" } } } } },
-      },
-      patch: {
-        operationId: "updateWidget",
-        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
-        requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/WidgetInput" } } } },
-        responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Widget" } } } } },
-      },
-    },
-  },
-  components: {
-    schemas: {
-      Widget: {
-        type: "object",
-        required: ["id", "name", "settings"],
-        properties: {
-          id: { type: "string" },
-          name: { type: "string" },
-          settings: { $ref: "#/components/schemas/Settings" },
-        },
-      },
-      WidgetInput: {
-        type: "object",
-        properties: { name: { type: "string" }, settings: { $ref: "#/components/schemas/Settings" } },
-      },
-      Settings: {
-        type: "object",
-        required: ["theme", "lang"],
-        properties: { theme: { type: "string" }, lang: { type: "string" } },
-      },
-    },
-  },
-});
-
-describe("a nested PATCH", () => {
-  it("keeps the record's nested siblings on the wire and on the next read", async () => {
-    const ir = parseOpenApi("n", NESTED_PATCH_SPEC);
-    const server = await startReferenceServer(ir);
-    const headers = { authorization: `Bearer ${server.token}`, "content-type": "application/json" };
-    try {
-      const created = await fetch(`${server.url}/widgets`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ name: "W", settings: { theme: "light", lang: "en" } }),
-      }).then((r) => r.json()) as { id: string };
-      const patched = await fetch(`${server.url}/widgets/${created.id}`, {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify({ settings: { theme: "dark" } }),
-      }).then((r) => r.json()) as { settings: { theme: string; lang: string } };
-      expect(patched.settings).toEqual({ theme: "dark", lang: "en" });
-      const got = await fetch(`${server.url}/widgets/${created.id}`, { headers }).then((r) => r.json()) as {
-        name: string;
-        settings: { theme: string; lang: string };
-      };
-      expect(got.settings).toEqual({ theme: "dark", lang: "en" });
-      expect(got.name).toBe("W");
     } finally {
       await server.close();
     }

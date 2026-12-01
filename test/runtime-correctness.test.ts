@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,10 +9,9 @@ import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { readMcpCatalog } from "./helpers/kit-source.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
-import { compare, runHttp, runTs, type Step } from "../src/harness.js";
-import { MultipartUpload } from "../src/formbody.js";
 import { pythonArgv } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
+import { editKit, engineCheck, kitFilesEnding } from "./helpers/engine-check.js";
 
 const run = promisify(execFile);
 
@@ -122,50 +121,6 @@ async function runPy(dir: string, source: string) {
  */
 
 describe("generated runtime correctness", () => {
-  it("scrubs response credentials from public reports without hiding a real mismatch", async () => {
-    const kit = makeKit(SECURITY_SPEC);
-    let call = 0;
-    const sentinels = ["opaque-body-secret-123456", "opaque-body-secret-654321"];
-    const server = await listen((_req, res) => {
-      const sentinel = sentinels[Math.min(call, sentinels.length - 1)]!;
-      call += 1;
-      res.writeHead(200, {
-        "content-type": "application/json",
-        authorization: `Bearer ${sentinel}`,
-        "x-api-key": sentinel,
-        "set-cookie": `session=${sentinel}`,
-      });
-      res.end(JSON.stringify([{ message: sentinel }]));
-    });
-    try {
-      const steps: Step[] = [{ name: "list items", operationId: "listItems", args: {} }];
-      const options = { baseUrl: server.url, token: "request-secret" };
-      const http = await runHttp(kit.ir, steps, options);
-      const client = await runTs(join(kit.dir, "sdk.ts"), clientClassName(kit.ir), kit.ir, steps, options);
-      const report = compare(http, client, kit.ir.schemas);
-      const serialized = JSON.stringify(report);
-
-      // The two calls intentionally receive different secret values. Comparison
-      // must happen before public scrubbing, so this remains a real mismatch.
-      expect(report.ok).toBe(false);
-      expect(report.mismatches).toHaveLength(1);
-      expect(serialized).not.toMatch(/opaque-body-secret-(?:123456|654321)/);
-      expect(serialized).not.toContain("request-secret");
-      expect(report.observations[0]?.response?.headers).toMatchObject({
-        authorization: "[REDACTED]",
-        "x-api-key": "[REDACTED]",
-        "set-cookie": "[REDACTED]",
-      });
-      expect(report.observations[0]?.value).toEqual([{ message: "<string>" }]);
-      expect(report.mismatches[0]).toMatchObject({
-        expected: [{ message: "<string>" }],
-        observed: [{ message: "<string>" }],
-      });
-    } finally {
-      await server.close();
-    }
-  });
-
   it("sends credentials but redacts public TypeScript and Python diagnostics and errors", async () => {
     const kit = makeKit(SECURITY_SPEC);
     const observed: Array<{ url: string; headers: IncomingMessage["headers"] }> = [];
@@ -306,62 +261,28 @@ print(json.dumps({"metadata_rejected": rejected}))
     }
   });
 
-  it("canonicalizes binary oracle requests and keeps in-memory observations credential-safe", async () => {
-    const kit = makeKit(BINARY_SPEC);
-    const server = await listen((req, res) => {
-      req.resume();
-      req.on("end", () => {
-        res.writeHead(200, { "content-type": "application/json" });
-        res.end("{}");
-      });
-    });
-    const body = {
-      inline_file: new MultipartUpload(new Uint8Array([0, 255, 1]), "inline.bin", "application/x-inline"),
-      referenced_file: new MultipartUpload(new Uint8Array([2, 254, 3]), "ref.bin", "application/x-ref"),
-      purpose: "archive",
-      auth_token: "body-secret",
-    };
-    const steps: Step[] = [{ name: "create file", operationId: "createFile", args: {}, body }];
-    try {
-      const options = { baseUrl: server.url, headers: { "x-api-key": "header-secret" } };
-      const http = await runHttp(kit.ir, steps, options);
-      const client = await runTs(join(kit.dir, "sdk.ts"), clientClassName(kit.ir), kit.ir, steps, options);
-      const report = compare(http, client, kit.ir.schemas);
-      expect(report.mismatches).toEqual([]);
-      expect(report.ok).toBe(true);
-      expect(JSON.stringify(report)).not.toMatch(/<credential:[a-f0-9]{64}>/);
-      expect(JSON.stringify(report)).not.toMatch(/body-secret|header-secret/);
-      const serialized = JSON.stringify({ http, client });
-      expect(serialized).not.toMatch(/body-secret|header-secret/);
-      expect(http[0]?.request?.body).toMatchObject({
-        inline_file: { filename: "inline.bin", contentType: "application/x-inline", bytes: 3 },
-        referenced_file: { filename: "ref.bin", contentType: "application/x-ref", bytes: 3 },
-        auth_token: expect.stringMatching(/^<credential:[a-f0-9]{64}>$/),
-      });
-      expect(http[0]?.request?.headers["x-api-key"]).toMatch(/^<credential:[a-f0-9]{64}>$/);
+  it("sends the multipart bodies check plans, and a planted part lie in the built kit is caught on the TypeScript SDK", async () => {
+    // The evidence engine in process: cases derived from the spec, the kit's built TypeScript SDK as
+    // the subject, the stand-in behind a recording proxy, and the judge comparing the decoded parts
+    // with each case's input.
+    const honest = await engineCheck(BINARY_SPEC, { subjects: ["ts"] });
+    expect(honest.failures).toEqual([]);
+    expect(honest.ok).toBe(true);
+    expect(honest.verdict?.findings.filter((finding) => finding.subject === "sdk:typescript")).toEqual([]);
 
-      // A dishonest client: the kit's own hooks file (the user-owned lib/hooks.ts) rewrites one multipart field
-      // before the request goes out, so the wire differs from HTTP and claim 1 must go red.
-      // A second kit directory, so the module cache cannot hand back the honest client.
-      const lying = makeKit(BINARY_SPEC);
-      const sdkPath = join(lying.dir, "sdk.ts");
-      writeFileSync(join(lying.dir, "sdk/lib/hooks.ts"), `import type { Hooks } from "../core/index.ts";
-export const hooks: Hooks = {
-  async beforeRequest(_ctx, request) {
-    const form = await request.formData();
-    form.set("auth_token", "client-wrong");
-    const headers = new Headers(request.headers);
-    headers.delete("content-type");
-    return new Request(request.url, { method: request.method, headers, body: form });
-  },
-};
-`);
-      const dishonest = await runTs(sdkPath, clientClassName(kit.ir), kit.ir, steps, options);
-      expect(compare(http, dishonest, kit.ir.schemas).ok).toBe(false);
-    } finally {
-      await server.close();
-    }
-  });
+    // The SDK entry is dist/sdk/index.mjs; the bundles carry the same line, so every copy gets the plant.
+    const lie = await engineCheck(BINARY_SPEC, {
+      subjects: ["ts"],
+      edit: (dir) => {
+        const built = kitFilesEnding(dir, "js").filter((name) => name.startsWith("dist/") && readFileSync(join(dir, name), "utf8").includes("appendMultipartBody(fd, payload);"));
+        expect(built).toContain("dist/sdk/core/client.mjs");
+        for (const name of built) editKit(dir, name, (text) => text.replace("appendMultipartBody(fd, payload);", 'appendMultipartBody(fd, { ...payload, auth_token: "client-wrong" });'));
+      },
+    });
+    expect(lie.ok).toBe(false);
+    // A case that gave auth_token sees it changed; a case that did not sees a part the caller never gave.
+    expect(lie.failures).toEqual(["LS-REQ-BODY-FIELD-ADDED sdk:typescript POST /files", "LS-REQ-BODY-FIELD-CHANGED sdk:typescript POST /files"]);
+  }, 240_000);
 
   it("uses backoff when Retry-After-Ms is absent and honors zero, seconds, and HTTP dates", async () => {
     const kit = makeKit(RETRY_SPEC);

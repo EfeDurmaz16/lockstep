@@ -1,0 +1,71 @@
+openapi: 3.0.3
+info: { title: Things, version: "1" }
+servers: [{ url: https://things.example.test/api }]
+security: [{ key: [] }]
+components:
+  securitySchemes:
+    key: { type: apiKey, in: query, name: api_key }
+  schemas:
+    Thing:
+      type: object
+      required: [id, size]
+      properties:
+        note: { type: string }
+        id: { type: string }
+        size: { type: integer }
+        tag: { type: string, nullable: true }
+    Loose:
+      type: object
+      properties:
+        note: { type: string }
+paths:
+  /things:
+    get:
+      operationId: listThings
+      parameters:
+        - { name: tag, in: query, schema: { type: array, items: { type: string } } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Thing" } }
+    post:
+      operationId: createThing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [size]
+              properties:
+                size: { type: integer }
+                note: { type: string }
+      responses:
+        "201":
+          description: made
+          content: { application/json: { schema: { $ref: "#/components/schemas/Thing" } } }
+  /things/{id}:
+    get:
+      operationId: getThing
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/Thing" } } }
+  /loose:
+    get:
+      operationId: getLoose
+      security: []
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/Loose" } } }
+        default:
+          description: anything else

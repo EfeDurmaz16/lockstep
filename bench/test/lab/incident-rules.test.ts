@@ -1,6 +1,4 @@
 import { mkdtempSync, readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -99,33 +97,20 @@ describe("incident rules on generated output", () => {
     const clear = parseOpenApi("null-clear", spec);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-null-"));
     writeGenerated(dir, generateSurfaces(clear).files);
-    // The wire is read off a real socket: a server that records the body the generated client sent.
-    const bodies: string[] = [];
-    const recorder = createServer((request, response) => {
-      const chunks: Buffer[] = [];
-      request.on("data", (chunk: Buffer) => chunks.push(chunk));
-      request.on("end", () => {
-        bodies.push(Buffer.concat(chunks).toString("utf8"));
-        response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ id: "item_1", rating: null }));
-      });
-    });
-    await new Promise<void>((done) => recorder.listen(0, "127.0.0.1", done));
-    const server = await startReferenceServer(clear);
+    // The reference server is the stand-in. No operation of this spec lists, creates or reads an item, so no
+    // caller can learn an id it holds and the PATCH answers 404; what the client put on the wire is read
+    // from the server's own record of the request.
+    const seen: Array<{ method: string; path: string; body: Buffer }> = [];
+    const server = await startReferenceServer(clear, 0, { observe: (request) => seen.push(request) });
     try {
       const mod = (await import(pathToFileURL(join(dir, "sdk.ts")).href)) as Record<string, new (options: { baseUrl: string; apiKey?: string }) => Record<string, Record<string, (...args: unknown[]) => Promise<unknown>>>>;
       const Client = mod[clientClassName(clear)]!;
-      const client = new Client({ baseUrl: `http://127.0.0.1:${(recorder.address() as AddressInfo).port}`, apiKey: "test" });
-      await client.items!.update!("item_1", { rating: null });
-      expect(bodies.map((body) => JSON.parse(body) as unknown)).toEqual([{ rating: null }]);
-      const echoed = await fetch(`${server.url}/items/item_1`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ rating: null }),
-      });
-      expect(echoed.ok).toBe(true);
+      const client = new Client({ baseUrl: server.url, apiKey: "test" });
+      await client.items!.update!("item_1", { rating: null }).catch((error: unknown) => expect(String(error)).toMatch(/404/));
+      expect(seen.map((request) => `${request.method} ${request.path}`)).toEqual(["PATCH /items/item_1"]);
+      expect(JSON.parse(seen[0]!.body.toString("utf8"))).toEqual({ rating: null });
     } finally {
       await server.close();
-      await new Promise<void>((done) => recorder.close(() => done()));
     }
   });
 });

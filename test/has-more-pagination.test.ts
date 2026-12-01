@@ -6,10 +6,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
-import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
-import { hasMoreContinuation, walkGetPages } from "../src/paginate.js";
 import { spawnPython } from "../src/python-floor.js";
-import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
 
 /**
@@ -159,22 +156,6 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
     expect(JSON.parse(run.stdout)).toEqual({ sync: EMAILS, async: EMAILS });
     expect(seen.filter((url) => url.includes("after=e4"))).toHaveLength(2);
   }, 60_000);
-
-  it("walks the same pages in the HTTP oracle the check compares against", async () => {
-    const ir = parseOpenApi("resend.json", resendSpec());
-    const op = ir.resources.flatMap((resource) => resource.operations).find((row) => row.id === "listEmails")!;
-    body = (url) => resendPage(url);
-    const walk = await walkGetPages(`${baseUrl}/emails?limit=2`, { maxPages: 5, itemsPath: op.pagination?.itemsPath, pagination: op.pagination });
-    expect(walk).toMatchObject({ ids: EMAILS, pages: 3 });
-  });
-
-  it("prefers the last row's id, then a last_id beside the rows, and only for an after-style parameter", () => {
-    expect(hasMoreContinuation({ has_more: true, data: [{ id: "a" }, { id: "b" }] }, "$.data", "after")).toBe("b");
-    expect(hasMoreContinuation({ has_more: true, last_id: "z", data: [{ name: "a" }] }, "$.data", "starting_after")).toBe("z");
-    expect(hasMoreContinuation({ hasMore: true, data: [{ id: 7 }] }, "$.data", "startingAfter")).toBe("7");
-    expect(hasMoreContinuation({ has_more: false, data: [{ id: "a" }] }, "$.data", "after")).toBeUndefined();
-    expect(hasMoreContinuation({ has_more: true, data: [{ id: "a" }] }, "$.data", "cursor")).toBeUndefined();
-  });
 });
 
 describe("a has_more page that nothing can continue", () => {
@@ -219,30 +200,3 @@ print(json.dumps([sync_error(), asyncio.run(async_error())]))
   }, 60_000);
 });
 
-describe("the reference server on a has_more list", () => {
-  it("says has_more only while rows remain, continues after=<id>, and every surface walks the same rows", async () => {
-    const ir = parseOpenApi("resend.json", resendSpec());
-    const { dir, className } = kit(resendSpec());
-    const server = await startReferenceServer(ir);
-    try {
-      const headers = { authorization: `Bearer ${server.token}` };
-      const first = await fetch(`${server.url}/emails?limit=2`, { headers }).then((response) => response.json()) as { has_more: boolean; data: Array<{ id: string }> };
-      expect(first.has_more).toBe(true);
-      const last = first.data.at(-1)!.id;
-      const second = await fetch(`${server.url}/emails?limit=2&after=${encodeURIComponent(last)}`, { headers }).then((response) => response.json()) as { data: Array<{ id: string }> };
-      expect(second.data.map((row) => row.id)).not.toContain(last);
-      expect(second.data).toHaveLength(2);
-
-      const steps: Step[] = [{ name: "walk emails", operationId: "listEmails", args: {}, query: { limit: 2 }, walkPages: 3 }];
-      const http = await runHttp(ir, steps, { baseUrl: server.url, token: server.token });
-      expect(http[0]?.walk).toMatchObject({ pages: 3 });
-      expect(http[0]?.walk?.ids).toHaveLength(5);
-      const tsRows = await runTs(join(dir, "sdk.ts"), className, ir, steps, { baseUrl: server.url, token: server.token });
-      const pyRows = await runPython(join(dir, "sdk.py"), className, ir, steps, { baseUrl: server.url, token: server.token });
-      const report = compare(http, [...tsRows, ...pyRows], ir.schemas);
-      expect(report.mismatches).toEqual([]);
-    } finally {
-      await server.close();
-    }
-  }, 60_000);
-});

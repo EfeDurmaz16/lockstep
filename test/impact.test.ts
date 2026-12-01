@@ -13,45 +13,34 @@ import {
   formatImpact,
   impactExitCode,
   observeDiff,
-  responseProbeFor,
   valueHasField,
   valueHasPath,
 } from "../src/impact.js";
 
-const RATE_BEFORE = `openapi: 3.0.3
-info: { title: Rate, version: "1" }
+// diff --observe reads through observeAgainst (read-walk flows): a collection is listed and its rows are
+// judged. The live fixtures are therefore a list of rate limits whose rows lose the field `rate`.
+const rateSpec = (version: string, rate: boolean): string => `openapi: 3.0.3
+info: { title: Rate, version: "${version}" }
 paths:
-  /rate_limit:
+  /rate_limits:
     get:
-      operationId: rate-limit/get
+      operationId: rate-limits/list
       responses:
         "200":
+          description: ok
           content:
             application/json:
               schema:
-                type: object
-                required: [resources, rate]
-                properties:
-                  rate: { type: object }
-                  resources: { type: object }
+                type: array
+                items:
+                  type: object
+                  required: [id, resources${rate ? ", rate" : ""}]
+                  properties:
+                    id: { type: string }
+${rate ? "                    rate: { type: object }\n" : ""}                    resources: { type: object }
 `;
-
-const RATE_AFTER = `openapi: 3.0.3
-info: { title: Rate, version: "2" }
-paths:
-  /rate_limit:
-    get:
-      operationId: rate-limit/get
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [resources]
-                properties:
-                  resources: { type: object }
-`;
+const RATE_BEFORE = rateSpec("1", true);
+const RATE_AFTER = rateSpec("2", false);
 
 const INCOMPLETE_BEFORE = `openapi: 3.1.0
 info: { title: Incomplete, version: "1" }
@@ -120,8 +109,10 @@ paths:
 async function serveJson(
   body: unknown,
   status = 200,
-): Promise<{ url: string; close: () => Promise<void> }> {
-  const server: Server = createServer((_req, res) => {
+): Promise<{ url: string; methods: () => string[]; close: () => Promise<void> }> {
+  const seen: string[] = [];
+  const server: Server = createServer((req, res) => {
+    seen.push(req.method ?? "");
     res.statusCode = status;
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify(body));
@@ -131,6 +122,7 @@ async function serveJson(
   if (!address || typeof address === "string") throw new Error("no listen port");
   return {
     url: `http://127.0.0.1:${address.port}`,
+    methods: () => [...seen],
     close: () => new Promise((done) => server.close(() => done())),
   };
 }
@@ -303,14 +295,30 @@ paths:
     const report = await observeDiff(before, after, scenarios);
     expect(report.mode).toBe("observed");
     expect(report.breaking).toBeGreaterThanOrEqual(3);
-    expect(report.observedFailures).toBeGreaterThanOrEqual(2);
+    expect(report.observeTarget).toBe("reference");
+    // The observe pass is read-only (GET and HEAD). Harbor's two request-side breaks, the new required
+    // `country` and the removed enum value `cancelled`, only show on a write, so neither is observed.
     const country = report.changes.find((item) => item.category === "required-added" && item.after === "country");
     const cancelled = report.changes.find((item) => item.category === "enum-removed" && item.before === "cancelled");
     const nullable = report.changes.find((item) => item.category === "nullable");
-    expect(country?.observed).toBe(true);
-    expect(cancelled?.observed).toBe(true);
+    expect(country?.observed).toBe(false);
+    expect(cancelled?.observed).toBe(false);
     expect(nullable?.observed).toBe(false);
+    expect(report.observedFailures).toBe(0);
+    expect(impactExitCode(report)).toBe(0);
+  });
+
+  it("observes on the v2 stand-in a field the v1 spec requires and v2 no longer returns", async () => {
+    const before = parseOpenApi("rate-before", RATE_BEFORE);
+    const after = parseOpenApi("rate-after", RATE_AFTER);
+    const report = await observeDiff(before, after);
     expect(report.observeTarget).toBe("reference");
+    const rate = report.changes.find((item) => item.category === "field-removed" && item.path.endsWith(".rate"));
+    expect(rate?.observed).toBe(true);
+    expect(report.observedFailures).toBe(1);
+    expect(report.changes.filter((item) => item.observed).map((item) => item.id)).toEqual([rate!.id]);
+    expect(impactExitCode(report)).toBe(1);
+    expect(formatImpact(report)).toContain("1 predicted changes failed at runtime");
   });
 
   it("treats a nested object field as present", () => {
@@ -336,9 +344,11 @@ paths:
     const after = parseOpenApi("rate-after", RATE_AFTER);
     const predicted = diffIr(before, after);
     expect(predicted.changes.some((item) => item.category === "field-removed" && item.path.endsWith(".rate"))).toBe(true);
-    const gone = await serveJson({ resources: { core: {} } });
+    const gone = await serveJson([{ id: "core", resources: { core: {} } }]);
     try {
       const report = await observeDiff(before, after, [], { baseUrl: gone.url });
+      expect(gone.methods().every((method) => method === "GET" || method === "HEAD")).toBe(true);
+      expect(gone.methods().length).toBeGreaterThan(0);
       expect(report.observeTarget).toBe("live");
       expect(report.observedGone).toBeGreaterThanOrEqual(1);
       expect(impactExitCode(report)).toBe(1);
@@ -352,7 +362,7 @@ paths:
     }
   });
 
-  it("uses scenario args to probe a path-param GET", async () => {
+  it("does not probe a read it has no list to take an id from, and marks it neither gone nor present", async () => {
     const before = parseOpenApi("item-before", `openapi: 3.0.3
 info: { title: Item, version: "1" }
 paths:
@@ -393,9 +403,14 @@ paths:
       const report = await observeDiff(before, after, [
         { name: "get item", steps: [{ operation: "getItem", args: { id: "1" } }] },
       ], { baseUrl: live.url });
+      // The observe pass walks collections and takes ids from their rows. It takes no scenario, so the
+      // id a scenario names is not used and GET /items/{id} is never sent: the row stays unprobed.
       const extra = report.changes.find((item) => item.category === "field-removed" && item.path.endsWith(".extra"));
-      expect(extra?.observed).toBe(true);
-      expect(report.observedGone).toBeGreaterThanOrEqual(1);
+      expect(extra?.observed).toBe(false);
+      expect(extra?.specAhead).toBe(false);
+      expect(report.observedGone).toBe(0);
+      expect(live.methods()).toEqual([]);
+      expect(formatImpact(report)).toContain("1 breaking rows were not probed");
     } finally {
       await live.close();
     }
@@ -479,10 +494,6 @@ paths:
     const report = diffIr(before, after, scenarios);
     const extra = report.changes.find((item) => item.category === "field-removed" && item.path.endsWith(".extra"));
     expect(extra?.surfaces).toContainEqual({ surface: "scenarios", name: "get agent" });
-    expect(responseProbeFor(after, extra!, scenarios)).toMatchObject({
-      operationId: "GET /projects/{project_id}/agents/{agent_id}",
-      args: { project_id: "project_1", agent_id: "agent_1" },
-    });
   });
 
   it("pairs unique operation ids before paths when routes move", () => {
@@ -513,7 +524,7 @@ paths:
   it("marks a live field removal as spec-ahead when the wire still has it", async () => {
     const before = parseOpenApi("rate-before", RATE_BEFORE);
     const after = parseOpenApi("rate-after", RATE_AFTER);
-    const live = await serveJson({ rate: { limit: 60 }, resources: { core: {} } });
+    const live = await serveJson([{ id: "core", rate: { limit: 60 }, resources: { core: {} } }]);
     try {
       const report = await observeDiff(before, after, [], { baseUrl: live.url });
       expect(report.observeTarget).toBe("live");
@@ -534,12 +545,12 @@ info: { title: Old, version: "1" }
 paths:
   /legacy:
     get:
-      operationId: getLegacy
+      operationId: listLegacy
       responses:
         "200":
           content:
             application/json:
-              schema: { type: object }
+              schema: { type: array, items: { type: object, properties: { id: { type: string } } } }
 `);
     const after = parseOpenApi("new-get", `openapi: 3.0.3
 info: { title: New, version: "2" }
@@ -559,8 +570,72 @@ paths:
       const removed = report.changes.find((item) => item.category === "removed-operation");
       expect(removed?.observed).toBe(true);
       expect(report.observedGone).toBeGreaterThanOrEqual(1);
+      expect(gone.methods().every((method) => method === "GET" || method === "HEAD")).toBe(true);
     } finally {
       await gone.close();
+    }
+  });
+
+  it("marks only the removed field the wire dropped, not its neighbor the wire still returns", async () => {
+    const rows = (version: string, fields: string[]): string => `openapi: 3.0.3
+info: { title: Limits, version: "${version}" }
+paths:
+  /limits:
+    get:
+      operationId: listLimits
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id${fields.map((field) => `, ${field}`).join("")}]
+                  properties:
+                    id: { type: string }
+${fields.map((field) => `                    ${field}: { type: integer }\n`).join("")}`;
+    const before = parseOpenApi("limits-before", rows("1", ["rate", "burst"]));
+    const after = parseOpenApi("limits-after", rows("2", []));
+    const live = await serveJson([{ id: "core", burst: 5 }]);
+    try {
+      const report = await observeDiff(before, after, [], { baseUrl: live.url });
+      const rate = report.changes.find((item) => item.category === "field-removed" && item.path.endsWith(".rate"));
+      const burst = report.changes.find((item) => item.category === "field-removed" && item.path.endsWith(".burst"));
+      expect(rate).toMatchObject({ observed: true, specAhead: false });
+      expect(burst).toMatchObject({ observed: false, specAhead: true });
+      expect(report.observedGone).toBe(1);
+      expect(report.specAhead).toBe(1);
+    } finally {
+      await live.close();
+    }
+  });
+
+  it("marks a removed GET as spec-ahead when live still serves it", async () => {
+    const list = (version: string, path: string, id: string): string => `openapi: 3.0.3
+info: { title: Moved, version: "${version}" }
+paths:
+  ${path}:
+    get:
+      operationId: ${id}
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, properties: { id: { type: string } } } }
+`;
+    const before = parseOpenApi("old-list", list("1", "/legacy", "listLegacy"));
+    const after = parseOpenApi("new-list", list("2", "/now", "listNow"));
+    const live = await serveJson([{ id: "a" }]);
+    try {
+      const report = await observeDiff(before, after, [], { baseUrl: live.url });
+      const removed = report.changes.find((item) => item.category === "removed-operation");
+      expect(removed?.observed).toBe(false);
+      expect(removed?.specAhead).toBe(true);
+      expect(impactExitCode(report)).toBe(0);
+    } finally {
+      await live.close();
     }
   });
 });

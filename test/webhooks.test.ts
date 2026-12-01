@@ -11,7 +11,9 @@ import { operationsOf, webhookSignatureFrom, type ApiIR } from "../src/ir.js";
 import { writeGenerated } from "../src/write.js";
 import { loadProjectFile } from "../src/project.js";
 import { spawnPython } from "../src/python-floor.js";
-import { goEnv } from "../src/go/harness.js";
+
+/** The Go toolchain offline and local, as the kit gates run it (src/emit/gates.ts). */
+const GO_ENV: NodeJS.ProcessEnv = { ...process.env, GOTOOLCHAIN: "local", GOPROXY: "off", GOWORK: "off", GOSUMDB: "off", GOFLAGS: "-mod=mod", CGO_ENABLED: "0" };
 
 const SECRET = "whsec_lockstep_test_secret";
 const SECRET_ENV = "HARBOR_WEBHOOK_SECRET";
@@ -292,6 +294,7 @@ async function goListener(dir: string): Promise<Listener> {
   writeFileSync(join(goDir, "cmd", "hookserver", "main.go"), `package main
 
 import (
+
 	"errors"
 	"fmt"
 	"io"
@@ -326,7 +329,7 @@ func main() {
 }
 `);
   const binary = join(goDir, "hookserver.bin");
-  const built = spawnSync("go", ["build", "-o", binary, "./cmd/hookserver"], { cwd: goDir, env: goEnv(), encoding: "utf8" });
+  const built = spawnSync("go", ["build", "-o", binary, "./cmd/hookserver"], { cwd: goDir, env: GO_ENV, encoding: "utf8" });
   if (built.status !== 0) throw new Error(`go build failed: ${built.stderr}`);
   return listenerOf(spawn(binary, [], { env: { ...process.env, [SECRET_ENV]: SECRET }, detached: true, stdio: ["ignore", "pipe", "pipe"] }), "go");
 }

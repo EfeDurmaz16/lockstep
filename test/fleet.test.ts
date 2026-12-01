@@ -1,15 +1,21 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 import { distinctLabels, fleetReport, runFleet } from "../src/routes/command.js";
 import { extractDocsText } from "../src/routes/docs.js";
 import { buildFleet, evidenceLocation, type SurfaceInput, type SurfaceRoute } from "../src/routes/fleet.js";
 import { escapeGoModule, fetchRelease, registryUrl, type FetchLike } from "../src/routes/registry.js";
 import { renderHtml, renderMarkdown } from "../src/routes/render.js";
 import { resolveSource } from "../src/routes/source.js";
+import { typedFleetFixtures } from "./helpers/read.js";
 
-const F = resolve("test/fixtures/fleet");
+// The fleet fixtures with the node client's transport typed as jotform-api-nodejs types it (AxiosInstance): with
+// the fixture's `inner: any` every node verb is only a method name, which the reader never takes for a request
+// (test/routes.test.ts reads both). Everything else is the fixture as committed.
+const TYPED = typedFleetFixtures();
+afterAll(() => TYPED.remove());
+const F = TYPED.dir;
 const SDKS = ["node", "python", "go", "php", "ruby", "java"].map((name) => `${name}=${join(F, name)}`);
 const NOW = new Date("2026-11-17T00:00:00Z");
 
@@ -64,12 +70,16 @@ describe("fleet: injected drift across six SDKs and docs", async () => {
     expect(find("sdk-only").map((finding) => finding.title)).toEqual(["GET /status only in java", "GET /user/report/{reportID} only in go"]);
   });
 
+  // OLD node's query list (offset, limit, orderby, direction) was read from the PaginationParameters interface
+  // its spread names, so "direction (not in python, go, php and java)" was reported. NEW the TypeScript frontend
+  // does not read the fields of an interface: node's list is open and is left out of the comparison, like ruby's.
   it("reports parameter name differences only between SDKs whose lists were fully read", () => {
     const [finding] = find("param-drift");
     expect(finding!.operations).toEqual(["GET /user/forms"]);
-    expect(finding!.detail).toContain("direction (not in python, go, php and java)");
     expect(finding!.detail).toContain("orderby (not in go, php and java)");
+    expect(finding!.detail).not.toContain("direction");
     expect(finding!.surfaces).not.toContain("sdk:ruby");
+    expect(finding!.surfaces).not.toContain("sdk:node");
   });
 
   it("joins a docs example value with the SDK parameter in the same position", () => {
@@ -100,7 +110,7 @@ describe("fleet: verdicts and exit codes", () => {
   it("exits 0 when two SDKs agree", async () => {
     const dir = mkdtempSync(join(tmpdir(), "fleet-agree-"));
     try {
-      writeFileSync(join(dir, "a.js"), "class A { list() { return this.http.get('/notes'); } get(id) { return this.http.get(`/notes/${id}`); } }");
+      writeFileSync(join(dir, "a.js"), "const axios = require('axios');\nclass A { list() { return axios.get('/notes'); } get(id) { return axios.get(`/notes/${id}`); } }");
       writeFileSync(join(dir, "b.py"), "class B:\n    def list(self):\n        return self.session.get('/notes')\n    def get(self, note_id):\n        return self.session.get('/notes/' + note_id)\n");
       const result = await runFleet({ sources: [`js=${join(dir, "a.js")}`, `py=${join(dir, "b.py")}`], json: false, registry: false, out: join(dir, "out") });
       expect(result.exitCode).toBe(0);

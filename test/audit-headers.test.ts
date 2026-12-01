@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { configuredAuditSurfaceLag, loadAuditConfig, writeAuditFolder } from "../src/audit.js";
+import { clientLines, clientRows, configuredAuditSurfaceLag, loadAuditConfig, renderAuditReport, writeAuditFolder, type AuditClient } from "../src/audit.js";
 import {
   defaultRegistryPath,
   loadRegistry,
@@ -11,7 +11,8 @@ import {
   type AdaptRegistry,
 } from "../src/adapt.js";
 import { parseOpenApi } from "./helpers/compat.js";
-import type { ClientTarget } from "../src/scenario.js";
+import { createRuntimeContext } from "../src/runtime/context.js";
+import { quietRun } from "./fixtures/audit-engine/support.js";
 
 describe("audit headers", () => {
   it("reads api.headers from lockstep.yaml", () => {
@@ -32,6 +33,42 @@ describe("audit headers", () => {
     );
     const config = loadAuditConfig(join(dir, "lockstep.yaml"));
     expect(config.headers).toEqual({ "Api-Version-Date": "2026-07-20" });
+  });
+});
+
+describe("audit client versions", () => {
+  it("names the version an SDK declares on disk when the config names none, and never invents one", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-client-version-"));
+    mkdirSync(join(root, "sdks", "acme_py"), { recursive: true });
+    writeFileSync(join(root, "sdks", "acme_py", "__init__.py"), '"""Acme."""\n__version__ = "1.4.0"\n');
+    mkdirSync(join(root, "sdks", "plain_py"), { recursive: true });
+    writeFileSync(join(root, "sdks", "plain_py", "__init__.py"), "VERSION = (1, 4)\n");
+    const client = (pkg: string, version?: string): AuditClient => ({
+      id: pkg, label: pkg, language: "py", path: join(root, "adapters", `${pkg}.py`), className: "C", kind: "published", package: pkg,
+      ...(version ? { version } : {}), provenance: { ecosystem: "local", artifact: join(root, "sdks") },
+    });
+    const rows = clientRows([client("acme_py"), client("plain_py"), client("acme_py", "9.9.9")], []);
+    expect(rows.map((row) => row.version)).toEqual(["1.4.0", undefined, "9.9.9"]);
+    const text = clientLines({ clients: rows }).join("\n");
+    expect(text).toContain("acme_py (acme_py), py, version 1.4.0; whether this is the latest release is not known");
+    expect(text).toContain("plain_py (plain_py), py, no version; version not declared, so it cannot be compared with the latest release");
+  });
+
+  it("says whether the audited version is the latest when a registry metadata file is on disk", () => {
+    const root = mkdtempSync(join(tmpdir(), "lockstep-client-latest-"));
+    writeFileSync(join(root, "old.json"), JSON.stringify({ "dist-tags": { latest: "2.0.0" } }));
+    writeFileSync(join(root, "same.json"), JSON.stringify({ info: { version: "1.0.0" } }));
+    const client = (id: string, metadata: string): AuditClient => ({
+      id, label: id, language: "ts", path: join(root, `${id}.ts`), className: "C", kind: "published", package: "acme", version: "1.0.0",
+      provenance: { ecosystem: "npm", lockfile: join(root, "lock"), artifact: root, metadata: join(root, metadata), integrity: "sha512-x" },
+    });
+    const rows = clientRows([client("behind", "old.json"), client("current", "same.json"), client("unknown", "none.json")], [{ subject: "unknown", detail: "Cannot find module" }]);
+    expect(rows.map((row) => row.latest)).toEqual([{ version: "2.0.0", isLatest: false }, { version: "1.0.0", isLatest: true }, undefined]);
+    expect(rows.map((row) => row.findingSubject)).toEqual(["sdk:npm:acme", "sdk:npm:acme", "sdk:npm:acme"]);
+    const lines = clientLines({ clients: rows });
+    expect(lines[0]).toContain("not the latest release, which is 2.0.0");
+    expect(lines[1]).toContain("this is the latest release");
+    expect(lines[2]).toContain("did not load: Cannot find module");
   });
 });
 
@@ -64,7 +101,7 @@ describe("audit surface lag", () => {
         "expected-sdk": { package: "expected-sdk", language: "py", version: "1.0.0", mappings: [mapping] },
       },
     };
-    const clients: ClientTarget[] = [
+    const clients: AuditClient[] = [
       {
         id: "published",
         label: "Expected SDK",
@@ -161,29 +198,8 @@ describe("audit surface lag", () => {
       reason: "reviewed mapping version 1.0.0 does not match audited version 2.0.0",
     });
 
-    const out = mkdtempSync(join(tmpdir(), "lockstep-unavailable-lag-"));
-    writeAuditFolder(
-      out,
-      {
-        name: "Empty",
-        mode: "static",
-        date: "2026-08-30",
-        ir,
-        operations: ir.source.operationCount,
-        resources: ir.resources.length,
-        auth: ir.auth,
-        generated: false,
-        tsCompile: true,
-        pyCompile: true,
-        packages: [],
-        runs: [],
-        findings: [],
-        surfaceLag: rows,
-      },
-      spec,
-      {},
-      { name: "Empty", mode: "static", spec: "empty.yaml" },
-    );
+    const out = join(mkdtempSync(join(tmpdir(), "lockstep-unavailable-lag-")), "audit");
+    writeAuditFolder(out, quietRun({ name: "Empty", mode: "static", spec: "empty.yaml" }, { surfaceLag: rows }), createRuntimeContext({ cwd: out, processEnv: {} }));
     const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as {
       surfaceLag: Array<Record<string, unknown>>;
     };
@@ -194,9 +210,9 @@ describe("audit surface lag", () => {
     });
     expect(report.surfaceLag[0]).not.toHaveProperty("covered");
     expect(report.surfaceLag[0]).not.toHaveProperty("total");
-    const html = readFileSync(join(out, "report.html"), "utf8");
-    expect(html).toContain("published client mapping unavailable");
-    expect(html).not.toContain("published client covers 0 of 0 operations");
+    const text = readFileSync(join(out, "REPORT.md"), "utf8");
+    expect(text).toContain("published client mapping unavailable");
+    expect(text).not.toContain("published client covers 0 of 0 operations");
   });
 
   it("reports each configured version of the same package separately", () => {
@@ -230,7 +246,7 @@ describe("audit surface lag", () => {
         },
       },
     };
-    const client = (id: string, version: string): ClientTarget => ({
+    const client = (id: string, version: string): AuditClient => ({
       id,
       label: `SDK ${version}`,
       language: "ts",
@@ -251,38 +267,13 @@ describe("audit surface lag", () => {
     });
     expect(rows[1]).toMatchObject({ package: "sdk", version: "1.0.0", covered: 1, total: 1 });
 
-    const out = mkdtempSync(join(tmpdir(), "lockstep-versioned-lag-"));
-    writeAuditFolder(
-      out,
-      {
-        name: "Versioned",
-        mode: "static",
-        date: "2026-08-30",
-        ir,
-        operations: ir.source.operationCount,
-        resources: ir.resources.length,
-        auth: ir.auth,
-        generated: false,
-        tsCompile: true,
-        pyCompile: true,
-        packages: [],
-        runs: [],
-        findings: [],
-        surfaceLag: rows,
-      },
-      spec,
-      {},
-      { name: "Versioned", mode: "static", spec: "widgets.yaml" },
-    );
+    const out = join(mkdtempSync(join(tmpdir(), "lockstep-versioned-lag-")), "audit");
+    writeAuditFolder(out, quietRun({ name: "Versioned", mode: "static", spec: "widgets.yaml" }, { surfaceLag: rows }), createRuntimeContext({ cwd: out, processEnv: {} }));
     const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as {
       surfaceLag: Array<Record<string, unknown>>;
     };
     expect(report.surfaceLag.map((row) => row.version)).toEqual(["2.0.0", "1.0.0"]);
-    const rendered = [
-      readFileSync(join(out, "EXECUTIVE.md"), "utf8"),
-      readFileSync(join(out, "surface-lag.md"), "utf8"),
-      readFileSync(join(out, "report.html"), "utf8"),
-    ].join("\n");
+    const rendered = readFileSync(join(out, "REPORT.md"), "utf8");
     expect(rendered).toContain("sdk ts 2.0.0");
     expect(rendered).toContain("sdk ts 1.0.0");
   });
@@ -375,7 +366,7 @@ describe("audit surface lag", () => {
         "py:twin-sdk@1.0.0": { package: "twin-sdk", language: "py", version: "1.0.0", mappings: [mapping] },
       },
     };
-    const client = (id: string, language: "ts" | "py"): ClientTarget => ({
+    const client = (id: string, language: "ts" | "py"): AuditClient => ({
       id,
       label: `twin ${language}`,
       language,
@@ -397,32 +388,12 @@ describe("audit surface lag", () => {
     const entry = matchingRegistryPackages(ir, loadRegistry(defaultRegistryPath()))[0];
     if (!entry) throw new Error("polar registry missing");
     const lag = surfaceLag(ir, entry.mappings, entry.package, entry.language);
-    const out = mkdtempSync(join(tmpdir(), "lockstep-lag-"));
-    writeAuditFolder(
-      out,
-      {
-        name: "Polar Slice",
-        mode: "static",
-        date: "2026-08-21",
-        ir,
-        operations: ir.source.operationCount,
-        resources: ir.resources.length,
-        auth: ir.auth,
-        generated: false,
-        tsCompile: true,
-        pyCompile: true,
-        packages: [],
-        runs: [],
-        findings: [],
-        surfaceLag: [lag],
-      },
-      spec,
-      {},
-      { name: "Polar Slice", mode: "static", spec: resolve("test/fixtures/polar-slice.yaml") },
-    );
-    const text = readFileSync(join(out, "surface-lag.md"), "utf8");
+    const out = join(mkdtempSync(join(tmpdir(), "lockstep-lag-")), "audit");
+    const run = quietRun({ name: "Polar Slice", mode: "static", spec: resolve("test/fixtures/polar-slice.yaml") }, { surfaceLag: [lag] });
+    writeAuditFolder(out, run, createRuntimeContext({ cwd: out, processEnv: {} }));
+    const text = readFileSync(join(out, "REPORT.md"), "utf8");
     expect(text).toMatch(/published client covers \d+ of \d+ operations/);
     expect(text).toContain("GET /v1/health");
-    expect(readFileSync(join(out, "EXECUTIVE.md"), "utf8")).toContain("published client covers");
+    expect(renderAuditReport(run)).toBe(text);
   });
 });
