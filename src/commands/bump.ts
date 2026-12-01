@@ -14,7 +14,7 @@ import { EXIT } from "../exit-policy.js";
 import { applyRelease } from "../kit/release-write.js";
 import { RELEASE_FILE } from "../kit/release.js";
 import type { RuntimeContext } from "../runtime/context.js";
-import { cliOptions, engineErrorExit, engineOptions, ioOf, parseArgs, reducedOr, refuseWhen, rowFlags, targetsOf, UsageError, valueOf, type CommandIo } from "./diff.js";
+import { cliOptions, engineErrorExit, engineOptions, ioOf, parseArgs, reducedOr, refuseWhen, rowFlags, UsageError, valueOf, type CommandIo } from "./diff.js";
 import { changeInputOf, cliDeps, fenced, locateSpecs, oneLineSet, refuseSharedGithubFlags, type GithubDeps } from "./pr-check.js";
 import type { CommandContext } from "./registry.js";
 
@@ -31,8 +31,7 @@ export async function runBump(argv: readonly string[], io: CommandIo, runtime: R
     const kitDir = kitFlag ? resolve(deps.cwd, kitFlag) : deps.project?.generateOut;
     const write = args.booleans.has("--write");
     if (write && !kitDir) throw new UsageError("bump --write needs the kit folder: pass --kit <dir>, or set generate.out in lockstep.yaml.");
-    const targets = targetsOf(args);
-    const input = changeInputOf({ ...located, base }, deps, { ...(kitDir ? { kitDir } : {}), files: true, ...(targets ? { targets } : {}), proposed: false });
+    const input = changeInputOf({ ...located, base }, deps, { ...(kitDir ? { kitDir } : {}), files: true, proposed: false });
     const set = oneLineSet(await buildChangeSet(input, runtime, engineOptions(args)));
     const json = args.booleans.has("--json");
     const lines: string[] = [];

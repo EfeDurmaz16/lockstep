@@ -84,7 +84,7 @@ export function engineOptions(args: ParsedArgs): EngineOptions {
 
 const TARGET_WORDS: Readonly<Record<string, SurfaceTarget>> = { ts: "ts", typescript: "ts", python: "python", py: "python", go: "go", cli: "cli", mcp: "mcp" };
 
-export function targetsOf(args: ParsedArgs): SurfaceTarget[] | undefined {
+function targetsOf(args: ParsedArgs): SurfaceTarget[] | undefined {
   const raw = valueOf(args, "--targets");
   if (raw === undefined) return undefined;
   const out: SurfaceTarget[] = [];
