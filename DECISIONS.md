@@ -2004,3 +2004,13 @@ Follow-up: a labeled sample of reader missing-in-sdk findings, scored and export
 Then a product commit removes the skip and flips `precisionOf(finding)` in test/read-claims.test.ts.
 
 What would flip it: that labeled set existing.
+
+## The guard lets a kernel-debt entry leave with the product change that pays it (2026-12-01)
+
+Founder decision, 2026-12-01, in Efe's words: "Allow removal-only exemption".
+
+G8 says a kernel-debt entry whose symbol is gone must be removed in the same diff that removes the symbol. G1 says a diff may not change the product and an existing stick file together, and `bench/data/kernel-debt.json` is a stick file. A PR that deletes the code a debt entry names (PR 9 deletes `src/docs-check`, whose `Finding` is listed) could pass neither: keeping the entry fails G8, removing it fails G1.
+
+Rule (`bench/core/guard.ts`, `debtRemovalOnly`): G1 does not count a kernel-debt.json change in which every other key is unchanged and the head entries are the base entries with some left out, each unchanged and in order. An added entry, an edited entry, a removal mixed with an addition, or any other changed key in that file is still a G1 violation. G8 is unchanged.
+
+What would flip it: a debt entry removed by a product diff that did not pay it; G8's stale check would not catch that, and the exemption would then need the removed symbol to be gone at head.
