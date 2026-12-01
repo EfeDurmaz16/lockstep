@@ -552,7 +552,7 @@ describe("cold-start probe black box", () => {
     expect(result.limitations).toContain(
       "prepare hashed the installed dependency tree it executed; those contents are recorded, not verified against lockfile registry integrity",
     );
-  });
+  }, 60_000);
 
   it("fails producer-owned preparation on wrong provenance, a dirty checkout, or generator failure", () => {
     const wrongCommit = makeOwnedFixture();

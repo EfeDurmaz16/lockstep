@@ -297,9 +297,7 @@ func WithResponseInto(dst **http.Response) Option {
 // it is safe for concurrent use and its configuration never changes after
 // construction.
 type Client struct {
-	cfg config
-
-${serviceFields}
+	cfg config${serviceFields ? `\n\n${serviceFields}` : ""}
 }
 
 // NewClient returns a client for the ${ctx.product} API. It reads the credential

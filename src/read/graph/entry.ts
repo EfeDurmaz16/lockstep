@@ -955,9 +955,13 @@ export function entryOf(facts: ProgramFacts, declared: DeclaredSurface | undefin
   if (fromEntry.length === 0 && [...exportedIds].some((id) => factoryResources(fnById.get(id)).length >= 2)) return { kind: "functions" };
   const pool = (fromEntry.length > 0 ? fromEntry : facts.classes.filter((cls) => cls.exported)).filter((cls) => !constructed.has(cls.name) && !isErrorClass(cls));
   const reach = (cls: ClassIR): number => cls.fields.filter((field) => field.value?.k === "new").length + cls.getters.length;
+  // A Python SDK that ships Whop and AsyncWhop is entered by the sync class: the async one is its twin, called with await.
+  const names = new Set(pool.map((cls) => cls.name));
+  const asyncTwin = (cls: ClassIR): number => Number(facts.language === "python" && /^Async[A-Z]/.test(cls.name) && names.has(cls.name.slice(5)));
   const ranked = [...pool].sort(
     (a, b) =>
       reach(b) - reach(a) ||
+      asyncTwin(a) - asyncTwin(b) ||
       Number(/client|api|sdk/i.test(b.name)) - Number(/client|api|sdk/i.test(a.name)) ||
       b.methods.length - a.methods.length ||
       a.file.length - b.file.length ||

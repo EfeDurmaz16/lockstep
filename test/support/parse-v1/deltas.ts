@@ -23,6 +23,7 @@ export type DeltaCode =
   | "stream-event-from-item-schema"
   | "pagination-from-owner-hint"
   | "pagination-link-header-dropped-in-v1-shape"
+  | "pagination-relay-page-info"
   | "diagnostic-now-carried"
   | "diagnostic-added"
   | "diagnostic-moved"
@@ -507,6 +508,11 @@ export const INTENDED_DELTAS: readonly IntendedDelta[] = [
       const kind = graphOperation(entry, context)?.pagination?.value.scheme.kind;
       return kind === "linkHeader" || kind === "nextUrl";
     },
+  },
+  {
+    code: "pagination-relay-page-info",
+    why: "a Relay connection holds its cursor in page_info (end_cursor, has_next_page); v1 looked only in a pagination block and read no cursor field, so its runtimes paged by a cursor looked up by key; the graph reads the field (2026-12-01)",
+    matches: (entry) => entry.path[2] === "pagination" && entry.path.at(-1) === "cursorPath" && entry.a === undefined && typeof entry.b === "string" && /\.(page_info|pageInfo)\./.test(entry.b),
   },
   {
     code: "diagnostic-now-carried",

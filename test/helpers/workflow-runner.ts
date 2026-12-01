@@ -303,5 +303,6 @@ export async function runWorkflowJob(options: RunOptions): Promise<JobResult> {
 /** Run one command in the same clean environment, with nothing installed. */
 export function runClean(command: string, cwd: string): Promise<{ code: number; output: string }> {
   const home = mkdtempSync(join(tmpdir(), "lockstep-clean-"));
-  return runShell(command, cwd, { PATH: SYSTEM_PATH.join(":"), HOME: home }, 30_000);
+  // generate runs the Go gate (vet, build, test): a loaded CI runner took 30 s for it on Harbor.
+  return runShell(command, cwd, { PATH: SYSTEM_PATH.join(":"), HOME: home }, 90_000);
 }
