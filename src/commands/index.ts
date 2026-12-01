@@ -112,11 +112,20 @@ const SPEC_INPUT_FLAGS: readonly FlagSpec[] = [
 ];
 
 // The change, release and delivery commands (design-pr8 2.13). A flag marked "(stage Xn)" is accepted and has no
-// effect until that stage builds it; a flag marked "not read" is kept so old invocations still parse.
+// effect until that stage builds it. A flag marked "refused" is kept in the row so an old invocation gets the reason
+// and what to use instead (exit 2), never a silent drop.
+/** SPEC_INPUT_FLAGS for diff, pr-check and bump: they read no api.spec URL, so --allow-private-spec-url is refused. */
+const CHANGE_INPUT_FLAGS: readonly FlagSpec[] = [
+  { name: "--config", kind: "value", summary: "lockstep.yaml to read" },
+  { name: "--fetch-refs", kind: "boolean", summary: "read remote $ref URLs first" },
+  { name: "--allow-private-spec-url", kind: "boolean", summary: "refused (exit 2): no api.spec URL is fetched here" },
+  { name: "--token", kind: "value" },
+];
+
 const DIFF_FLAGS: readonly FlagSpec[] = [
-  { name: "--scenarios", kind: "value", summary: "not read: the impact scan that named scenario flows is gone" },
+  { name: "--scenarios", kind: "value", summary: "refused (exit 2): scenario flows are not named, and observe walks list reads for ids" },
   { name: "--observe", kind: "boolean", summary: "probe the stand-in of the new spec, or --base-url, and report what broke on the wire" },
-  { name: "--base-url", kind: "value", summary: "with --observe: GET a live host instead of the stand-in" },
+  { name: "--base-url", kind: "value", summary: "with --observe: GET a live host instead of the stand-in (refused without --observe)" },
   { name: "--header", kind: "value", summary: "refused (exit 2): observe sends only the --token-env bearer credential" },
   { name: "--json", kind: "boolean", summary: "print the report as JSON" },
   { name: "--fail-on-predicted", kind: "boolean", summary: "exit 1 on a predicted breaking change" },
@@ -125,7 +134,7 @@ const DIFF_FLAGS: readonly FlagSpec[] = [
   { name: "--no-witness", kind: "boolean", summary: "levels from the rules alone, marked unproven (stage S1)" },
   { name: "--targets", kind: "value", summary: "package ledgers to compute: ts,python,go,cli,mcp" },
   { name: "--files", kind: "boolean", summary: "the generated file deltas per package" },
-  ...SPEC_INPUT_FLAGS,
+  ...CHANGE_INPUT_FLAGS,
 ];
 
 const REGENERATE_FLAGS: readonly FlagSpec[] = [...SPEC_INPUT_FLAGS];
@@ -134,18 +143,18 @@ const REGENERATE_FLAGS: readonly FlagSpec[] = [...SPEC_INPUT_FLAGS];
 const GITHUB_SHARED_FLAGS: readonly FlagSpec[] = [
   { name: "--base", kind: "value", summary: "compare with the spec at the merge base with this git ref" },
   { name: "--base-spec", kind: "value", summary: "compare with this spec file" },
-  { name: "--scenarios", kind: "value", summary: "scenario file" },
   { name: "--write", kind: "boolean", summary: "write or send; without it nothing changes" },
-  { name: "--verbose", kind: "boolean", summary: "log every GitHub request to stderr" },
   { name: "--json", kind: "boolean", summary: "print the result as JSON" },
-  ...SPEC_INPUT_FLAGS,
 ];
 
 const PR_CHECK_FLAGS: readonly FlagSpec[] = [
   ...GITHUB_SHARED_FLAGS,
+  { name: "--verbose", kind: "boolean", summary: "log every GitHub request to stderr" },
+  ...CHANGE_INPUT_FLAGS,
+  { name: "--scenarios", kind: "value", summary: "refused (exit 2): scenario flows are not named in the report" },
   { name: "--observe", kind: "boolean", summary: "probe the stand-in of the new spec" },
-  { name: "--docs", kind: "value", summary: "not read: the docs example scan is gone" },
-  { name: "--fleet", kind: "value", summary: "not read: the fleet scan moves to sync" },
+  { name: "--docs", kind: "value", summary: "refused (exit 2): the docs example scan is gone; run lockstep docs-check" },
+  { name: "--fleet", kind: "value", summary: "refused (exit 2): the fleet scan moved to lockstep sync --fleet" },
   { name: "--fail-on", kind: "value", summary: "breaking, observed or never" },
   { name: "--allow-breaking", kind: "boolean", summary: "approve the breaking changes this run shows; writes nothing" },
   { name: "--repo", kind: "value", summary: "owner/name" },
@@ -153,15 +162,18 @@ const PR_CHECK_FLAGS: readonly FlagSpec[] = [
   { name: "--out", kind: "value", summary: "write the comment and the check to this folder" },
   { name: "--sarif", kind: "value", summary: "write SARIF 2.1.0 to this file" },
   { name: "--approve", kind: "value", summary: "add a baseline entry for this finding fingerprint; needs --reason" },
-  { name: "--reason", kind: "value", summary: "why the change is approved" },
-  { name: "--expires", kind: "value", summary: "date the approval ends, YYYY-MM-DD" },
-  { name: "--ticket", kind: "value", summary: "ticket id kept with the approval" },
+  { name: "--reason", kind: "value", summary: "with --approve: why the change is approved" },
+  { name: "--expires", kind: "value", summary: "with --approve: date the approval ends, YYYY-MM-DD" },
+  { name: "--ticket", kind: "value", summary: "with --approve: ticket id kept with the approval" },
   { name: "--engine", kind: "value", summary: "auto, oasdiff or native" },
   { name: "--offline", kind: "boolean", summary: "never download the differ" },
 ];
 
 const BUMP_FLAGS: readonly FlagSpec[] = [
   ...GITHUB_SHARED_FLAGS,
+  ...CHANGE_INPUT_FLAGS,
+  { name: "--scenarios", kind: "value", summary: "refused (exit 2): bump reads no scenario file" },
+  { name: "--verbose", kind: "boolean", summary: "refused (exit 2): bump sends no GitHub request" },
   { name: "--kit", kind: "value", summary: "the kit folder whose version is bumped (default generate.out)" },
   { name: "--engine", kind: "value", summary: "auto, oasdiff or native" },
   { name: "--offline", kind: "boolean", summary: "never download the differ" },
@@ -169,6 +181,9 @@ const BUMP_FLAGS: readonly FlagSpec[] = [
 
 const SYNC_FLAGS: readonly FlagSpec[] = [
   ...GITHUB_SHARED_FLAGS,
+  { name: "--verbose", kind: "boolean", summary: "log every GitHub request to stderr" },
+  { name: "--scenarios", kind: "value", summary: "scenario file" },
+  ...SPEC_INPUT_FLAGS,
   { name: "--fleet", kind: "value", summary: "fleet file (default .lockstep/fleet.yml)" },
   { name: "--only", kind: "value", summary: "only these SDK ids, comma separated" },
   { name: "--out", kind: "value", summary: "where the plan is written (default .lockstep/sync)" },

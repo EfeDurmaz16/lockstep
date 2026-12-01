@@ -21,7 +21,7 @@ Provider loop
   replay <caseId> [--subject id] [--run dir] one case again: expected request, observed request, findings
   propose [spec] [--out scenarios.yaml]     high-signal scenarios
   serve [spec] [--port N]                   reference server from the model
-  diff [old] [new] [--observe] [--base-url url] [--scenarios file]
+  diff [old] [new] [--observe] [--base-url url] [--files]
   regenerate [old] [new]                    which generated files change
   pr-check [spec] --base <ref> [--write]    spec pull request: impact comment and check
   bump [spec] --base <ref> [--write]        semver bump and changelog from the diff
@@ -369,7 +369,7 @@ Host a reference API from the model. The banner prints the token and how
 to send it (header, query, or cookie, per the spec's auth).
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  diff: `lockstep diff [old-openapi] [new-openapi] [--engine auto|oasdiff|native] [--offline] [--targets ts,python,go,cli,mcp] [--files] [--observe] [--base-url url] [--token-env NAME|--token-stdin] [--json] [--fail-on-predicted]
+  diff: `lockstep diff [old-openapi] [new-openapi] [--engine auto|oasdiff|native] [--offline] [--targets ts,python,go,cli,mcp] [--files] [--observe] [--base-url url] [--token-env NAME|--token-stdin] [--fetch-refs] [--json] [--fail-on-predicted]
 
 The change between two specs, as one ChangeSet: the wire changes (grouped into
 causes), the CLI and MCP surface changes they make, the version each package
@@ -382,7 +382,13 @@ first line says REDUCED WIRE COVERAGE. --offline never downloads.
 --files lists the generated files that change, per package.
 --observe probes the after-spec reference server. --observe --base-url GETs
 live hosts. It does not POST. It does not send LOCKSTEP_TOKEN unless
---token-env or --token-stdin names a token.
+--token-env or --token-stdin names a token. Path ids come from the spec's own
+list reads. --base-url without --observe, and a token without --observe
+--base-url, exit 2: nothing would be sent.
+--fetch-refs reads remote $ref URLs first; without it a remote $ref is not
+followed.
+Refused with exit 2 and the reason: --header (observe sends only the bearer
+token), --scenarios (no scenario flow is named), --allow-private-spec-url.
 Exits 0 (1 with --fail-on-predicted and a breaking change, or when a probe
 fails); 2 when the engine is refused or fails, or on a usage error; 3 on the
 reduced native fallback.
@@ -393,7 +399,7 @@ Uses evolve.before and evolve.after from lockstep.yaml when omitted.
 Show which generated files change in each package (the same as diff --files).
 Uses evolve.before and evolve.after from lockstep.yaml when omitted.
 `,
-  "pr-check": `lockstep pr-check [spec] --base <git-ref> | --base-spec <file> [--engine auto|oasdiff|native] [--offline] [--observe] [--fail-on breaking|observed|never] [--allow-breaking] [--approve fingerprint --reason text [--expires YYYY-MM-DD] [--ticket id]] [--repo owner/name] [--pr N] [--out dir] [--sarif file] [--json] [--write] [--verbose]
+  "pr-check": `lockstep pr-check [spec] --base <git-ref> | --base-spec <file> [--engine auto|oasdiff|native] [--offline] [--observe] [--fail-on breaking|observed|never] [--allow-breaking] [--approve fingerprint --reason text [--expires YYYY-MM-DD] [--ticket id]] [--repo owner/name] [--pr N] [--out dir] [--sarif file] [--fetch-refs] [--json] [--write] [--verbose]
 
 For a pull request that edits the spec. Builds the same ChangeSet as diff and
 reports each breaking change on its spec line, the version each package needs,
@@ -410,8 +416,12 @@ writes a lasting approval to lockstep-baseline.json.
 --write posts the comment (one per spec file, edited in place) and a check run.
 Without it nothing is sent to GitHub. Token: LOCKSTEP_GITHUB_TOKEN, else GITHUB_TOKEN.
 In GitHub Actions it also writes annotations and the job summary.
+--sarif and --out write SARIF on every run, an empty run when there is no base.
+Refused with exit 2 and what to use instead: --docs (lockstep docs-check),
+--fleet (lockstep sync --fleet), --scenarios, --allow-private-spec-url,
+--token-env and --token-stdin, and --reason, --ticket or --expires without --approve.
 `,
-  bump: `lockstep bump [spec] --base <git-ref> | --base-spec <file> [--kit dir] [--engine auto|oasdiff|native] [--offline] [--json] [--write]
+  bump: `lockstep bump [spec] --base <git-ref> | --base-spec <file> [--kit dir] [--engine auto|oasdiff|native] [--offline] [--fetch-refs] [--json] [--write]
 
 The version each package and the kit need, from the same ChangeSet as diff.
 A change that breaks a caller is major, an addition is minor, anything else that
@@ -419,6 +429,8 @@ changes code is patch. Below 1.0.0: major becomes minor, everything else patch.
 --write records the release in .lockstep/release.json in the kit, with its
 changelog entry. A second run on the same spec pair writes nothing.
 Run lockstep generate after it; generate writes CHANGELOG.md from the record.
+Refused with exit 2: --scenarios, --verbose (bump sends no GitHub request),
+--allow-private-spec-url, --token-env and --token-stdin.
 `,
   doctor: `lockstep doctor [--online] [--json]
 

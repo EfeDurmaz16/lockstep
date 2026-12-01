@@ -41,9 +41,12 @@ import {
   engineErrorExit,
   engineOptions,
   failOnOf,
+  hasFlag,
   ioOf,
   parseArgs,
   reducedOr,
+  refusePrivateSpecUrl,
+  refuseWhen,
   rowFlags,
   sideInputs,
   targetsOf,
@@ -271,6 +274,15 @@ export function cliDeps(runtime: RuntimeContext, cwd: string, project: ProjectCo
   return { cwd, env: actionsEnvOf(runtime.env), ...(project ? { project } : {}), ...(remote ? { remote } : {}) };
 }
 
+/**
+ * The flags pr-check and bump share and refuse (exit 2), each with what to use instead. bootstrap puts the token
+ * of --token-env or --token-stdin on argv as --token; neither command sends it anywhere.
+ */
+export function refuseSharedGithubFlags(args: ParsedArgs, command: string): void {
+  refusePrivateSpecUrl(args, command, "reads its spec from a file, never from a URL");
+  refuseWhen(args.values.has("--token"), `${command} does not read --token-env or --token-stdin: ${command === "bump" ? "it sends no request" : `the GitHub token comes from ${GITHUB_TOKEN_NAMES.join(", ")} in the environment`}. Remove the token flag.`);
+}
+
 /** The ChangeSet with every spec-controlled string the outputs print on one line (a fork can put `::` lines in a name). */
 export function oneLineSet(set: ChangeSet): ChangeSet {
   return {
@@ -300,6 +312,13 @@ export async function runPrCheck(argv: readonly string[], io: CommandIo, runtime
   const fence = deps.fence;
   try {
     const args = parseArgs(argv, rowFlags("pr-check"));
+    // Flags of the pr-check before the ChangeSet whose scans are gone (design-pr8 4.9): refused with what replaced them.
+    refuseWhen(args.values.has("--scenarios"), "pr-check --scenarios is not supported: the report no longer names scenario flows, and --observe finds path ids by walking the spec's list reads. Remove --scenarios.");
+    refuseWhen(args.values.has("--docs"), "pr-check --docs is not supported: the scan of docs examples left pr-check. Remove --docs and run lockstep docs-check <docs-dir> --spec <spec> to check the examples.");
+    refuseWhen(args.values.has("--fleet"), "pr-check --fleet is not supported: the SDK fleet is read by sync. Remove --fleet and run lockstep sync --fleet <file> for the per-repository changes.");
+    refuseSharedGithubFlags(args, "pr-check");
+    const withoutApprove = ["--reason", "--ticket", "--expires"].filter((name) => hasFlag(args, name));
+    refuseWhen(withoutApprove.length > 0 && !args.values.has("--approve"), `pr-check ${withoutApprove.join(", ")} ${withoutApprove.length === 1 ? "goes" : "go"} with --approve <fingerprint>: without it no approval is stored. Add --approve, or remove ${withoutApprove.length === 1 ? "it" : "them"}.`);
     const failOn = failOnOf(args);
     const observing = args.booleans.has("--observe");
     if (failOn === "observed" && !observing) throw new UsageError("--fail-on observed needs --observe");

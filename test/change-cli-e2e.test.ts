@@ -188,6 +188,62 @@ describe("lockstep bump", () => {
 });
 
 
+// No flag of diff, pr-check or bump is accepted and dropped: a flag whose behavior is gone, or that does nothing
+// without another, exits 2 with the reason and what to use instead, before any spec is read.
+describe("change command flags are read or refused, never dropped", () => {
+  const prCheck = async (argv: string[]) => {
+    const run = capture();
+    const code = await runPrCheck(argv, run.io, runtimeOf(), { cwd: tempDir(), env: {} });
+    return { code, stdout: run.out(), stderr: run.err() };
+  };
+  const bump = async (argv: string[]) => {
+    const run = capture();
+    const code = await runBump(argv, run.io, runtimeOf(), { cwd: tempDir(), env: {} });
+    return { code, stdout: run.out(), stderr: run.err() };
+  };
+  const pair = [join(SPECS, "T05.yaml"), "--base-spec", join(SPECS, "acme-v1.yaml")];
+
+  it.each([
+    [["--scenarios", "flows.yaml"], "diff --scenarios is not supported"],
+    [["--allow-private-spec-url"], "diff --allow-private-spec-url is not read"],
+    [["--base-url", "http://127.0.0.1:9"], "diff --base-url needs --observe"],
+    [["--token", "secret"], "diff reads --token-env and --token-stdin only with --observe --base-url"],
+    [["--observe", "--token", "secret"], "diff reads --token-env and --token-stdin only with --observe --base-url"],
+  ])("diff %j exits 2 with the reason", async (flags, reason) => {
+    const result = await diff(["acme-v1.yaml", "T05.yaml", "--engine", "native", ...flags]);
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(reason);
+    expect(result.stdout).toBe("");
+  });
+
+  it.each([
+    [["--scenarios", "flows.yaml"], "pr-check --scenarios is not supported"],
+    [["--docs", "docs"], "run lockstep docs-check"],
+    [["--fleet", "fleet.yml"], "run lockstep sync --fleet"],
+    [["--allow-private-spec-url"], "pr-check --allow-private-spec-url is not read"],
+    [["--token", "secret"], "pr-check does not read --token-env or --token-stdin"],
+    [["--reason", "accepted"], "pr-check --reason goes with --approve"],
+    [["--ticket", "T-1", "--expires", "2027-01-01"], "pr-check --ticket, --expires go with --approve"],
+  ])("pr-check %j exits 2 with the reason", async (flags, reason) => {
+    const result = await prCheck([...pair, "--engine", "native", ...flags]);
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(reason);
+    expect(result.stdout).toBe("");
+  });
+
+  it.each([
+    [["--scenarios", "flows.yaml"], "bump --scenarios is not supported"],
+    [["--verbose"], "bump --verbose is not supported"],
+    [["--allow-private-spec-url"], "bump --allow-private-spec-url is not read"],
+    [["--token", "secret"], "bump does not read --token-env or --token-stdin"],
+  ])("bump %j exits 2 with the reason", async (flags, reason) => {
+    const result = await bump([...pair, "--engine", "native", ...flags]);
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(reason);
+    expect(result.stdout).toBe("");
+  });
+});
+
 describe("lockstep pr-check with no base", () => {
   it("writes an empty SARIF run for --sarif and --out, as a code scanning upload reads it", async () => {
     const dir = tempDir();
