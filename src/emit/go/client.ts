@@ -71,7 +71,7 @@ const TYPE_ALIASES: readonly Alias[] = [
   { name: "ErrorKind", doc: "ErrorKind is the language-neutral kind of a failed call." },
   { name: "File", doc: "File is a file part of an upload: a reader, a file name and a content type." },
   { name: "Opt", generic: "T any", doc: "Opt is an optional request value with three states: absent, null and set." },
-  { name: "Stream", generic: "T any", doc: "Stream reads the events of a streaming operation. Close it when done." },
+  { name: "Stream", generic: "T any", doc: "Stream reads the events of a streaming operation. Close it when done. An event whose data is not JSON is yielded with CurrentErr set to a decode APIError whose Body holds the text." },
 ];
 
 interface OptionFunc { readonly name: string; readonly params: Part; readonly args: string; readonly doc: string; readonly when?: (kit: GoKit) => boolean }

@@ -76,8 +76,11 @@ type APIError struct {
 	// Method and Route name the operation; Route is the template.
 	Method string
 	Route  string
-	// Body is the raw error body, at most 1 MiB. It may hold what the
-	// server echoed back, so do not log it.
+	// Body is the raw error body, at most 1 MiB. For a KindDecode error of
+	// a 2xx answer the declared type cannot hold (binary or text where JSON
+	// is declared), it is the whole body, byte for byte, and Header carries
+	// its Content-Type. It may hold what the server echoed back, so do not
+	// log it.
 	Body []byte
 	// Header is the response header.
 	Header http.Header

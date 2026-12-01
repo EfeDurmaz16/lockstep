@@ -1602,6 +1602,31 @@ the planner and the frozen descriptor lock do not change.
 What would flip it: an API that answers an optional body left out with 415. Its owner passes `body: {}`; if
 that becomes common, an optional fields body defaults to `{}` again and omission becomes the option.
 
+## Go declares two decode divergences, and a non-JSON stream event is a typed per-event error (2026-11-26)
+
+Two decode vectors stay red for the Go kit on purpose. Each is a declared Go divergence (G6-04), not a bug:
+
+- `decode/null-for-non-nullable-kept`. A null in a required field the spec never marks nullable (`owner: type
+  string`) is kept as null by TypeScript and Python. Go decodes it to the zero value `""`. A Go `string` cannot
+  hold null, and making required fields pointers breaks the round-trip rule above (required fields are values).
+  Go has no strict-responses option today; when it gets one, that null raises a validation error there, as
+  Python's `decode/null-for-non-nullable-strict-raises` does.
+- `decode/undeclared-binary-is-bytes`. The operation declares `application/json` (Metadata) and the server
+  answers `application/octet-stream`. TypeScript and Python return the bytes under the Metadata type, which is a
+  type lie the caller cannot see. Go keeps the declared result type (`(*Metadata, error)`) and fails with a
+  `KindDecode` APIError whose `Body` is the whole answer, byte for byte, and whose `Header` carries the
+  content type. No byte is lost and no type lies. A per-operation `[]byte` signature would break the normal
+  JSON answer of the same operation.
+
+A typed Go stream (`Stream[Event]`) that receives data that is not JSON yields that event instead of ending:
+`Next` returns true, `Current` is the zero event and `CurrentErr` returns a `KindDecode` APIError whose `Body`
+is the text. The next event clears it. This matches TypeScript and Python, which yield the text, without
+putting a string where Go has a struct. The wirekit Go host and the check harness report it as its text, so
+`streaming/data-not-json-yields-text` passes for Go.
+
+What would flip it: a founder call to change the frozen vectors, or a Go caller who needs the null kept, which
+would mean pointer fields for required values.
+
 ## DRAFT for founder review: the decisions PR 6 rests on, D1 to D12 (2026-11-25)
 
 Status: draft. These twelve entries record the defaults PR 6 was built on (design-pr6 section 12). The

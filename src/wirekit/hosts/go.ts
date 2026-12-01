@@ -951,6 +951,12 @@ func walkStream(stream reflect.Value, limit int) ([]any, error) {
 		}
 	}()
 	for len(chunks) < limit && stream.MethodByName("Next").Call(nil)[0].Bool() {
+		// A native Go stream yields an event whose data is not JSON as a typed per-event error
+		// (CurrentErr, a decode APIError whose Body is the data); the chunk is that text.
+		if text, ok := eventErrText(stream); ok {
+			chunks = append(chunks, text)
+			continue
+		}
 		chunks = append(chunks, encode(stream.MethodByName("Current").Call(nil)[0]))
 	}
 	if errMethod := stream.MethodByName("Err"); errMethod.IsValid() {
@@ -959,6 +965,27 @@ func walkStream(stream reflect.Value, limit int) ([]any, error) {
 		}
 	}
 	return chunks, nil
+}
+
+// eventErrText is the text of the current event when the stream reports it as a per-event error.
+func eventErrText(stream reflect.Value) (string, bool) {
+	method := stream.MethodByName("CurrentErr")
+	if !method.IsValid() || method.Type().NumIn() != 0 || method.Type().NumOut() != 1 {
+		return "", false
+	}
+	out := method.Call(nil)[0]
+	if out.IsNil() {
+		return "", false
+	}
+	rv := reflect.ValueOf(out.Interface())
+	if rv.Kind() != reflect.Pointer || rv.IsNil() || rv.Elem().Kind() != reflect.Struct {
+		return "", false
+	}
+	body := rv.Elem().FieldByName("Body")
+	if !body.IsValid() || body.Kind() != reflect.Slice || body.Type().Elem().Kind() != reflect.Uint8 {
+		return "", false
+	}
+	return string(body.Bytes()), true
 }
 
 func readAll(value reflect.Value) any {

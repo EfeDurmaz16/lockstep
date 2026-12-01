@@ -559,14 +559,14 @@ func (c *Client) decodeResponse(op *Operation, cfg *config, res *http.Response, 
 		return nil
 	}
 	if op.Response == "text" || (strings.HasPrefix(media, "text/") && !isJSONMedia(media)) {
-		return c.deliverText(op, data, out)
+		return c.deliverText(op, res, data, out)
 	}
 	if len(bytes.TrimSpace(data)) == 0 {
 		return nil
 	}
 	if media != "" && !isJSONMedia(media) {
 		// An undeclared binary body is handed over as bytes, never as text.
-		return c.deliverData(op, data, out)
+		return c.deliverData(op, res, data, out)
 	}
 	if op.LogicalError != "" {
 		if err := c.logicalFailure(op, res, data); err != nil {
@@ -648,10 +648,10 @@ func (c *Client) deliverBytes(op *Operation, res *http.Response, out any) error 
 	if err != nil {
 		return c.transportFailure(op, KindConnection, withoutURL(err))
 	}
-	return c.deliverData(op, data, out)
+	return c.deliverData(op, res, data, out)
 }
 
-func (c *Client) deliverData(op *Operation, data []byte, out any) error {
+func (c *Client) deliverData(op *Operation, res *http.Response, data []byte, out any) error {
 	switch target := out.(type) {
 	case nil:
 		return nil
@@ -662,12 +662,24 @@ func (c *Client) deliverData(op *Operation, data []byte, out any) error {
 	case *io.ReadCloser:
 		*target = io.NopCloser(bytes.NewReader(data))
 	default:
-		return c.transportFailure(op, KindDecode, fmt.Errorf("a binary response cannot decode into %T", out))
+		return c.bodyMismatch(op, res, data, fmt.Errorf("a binary response cannot decode into %T", out))
 	}
 	return nil
 }
 
-func (c *Client) deliverText(op *Operation, data []byte, out any) error {
+// bodyMismatch is the KindDecode error of a 2xx body the declared result
+// type cannot hold (binary or text where the operation declares JSON). The
+// call keeps its declared type; the error carries the exact body in Body and
+// the response header (its Content-Type) in Header, so no byte is lost.
+func (c *Client) bodyMismatch(op *Operation, res *http.Response, data []byte, cause error) *APIError {
+	e := c.transportFailure(op, KindDecode, cause)
+	e.Body = data
+	e.Header = res.Header
+	e.RequestID = requestID(res.Header, c.constants.RequestIDHeaders)
+	return e
+}
+
+func (c *Client) deliverText(op *Operation, res *http.Response, data []byte, out any) error {
 	switch target := out.(type) {
 	case nil:
 		return nil
@@ -678,7 +690,7 @@ func (c *Client) deliverText(op *Operation, data []byte, out any) error {
 	case *[]byte:
 		*target = data
 	default:
-		return c.transportFailure(op, KindDecode, fmt.Errorf("a text response cannot decode into %T", out))
+		return c.bodyMismatch(op, res, data, fmt.Errorf("a text response cannot decode into %T", out))
 	}
 	return nil
 }
