@@ -48,6 +48,14 @@ const VENDORED_ROOT = "sdk/core";
 const RUNTIME_SOURCE = "runtime/ts/src";
 const CHECK_TIMEOUT_MS = 600_000;
 
+/**
+ * The checker processes' V8 tiers: up to Maglev, without TurboFan. A checker lives about a second on a small kit,
+ * too short for TurboFan's compiles of the compiler's hot paths to pay back; they ran on background threads beside
+ * generation and cost about a quarter of each checker's CPU time. On GitHub's kit, whose checks take seconds,
+ * the checks take as long without them.
+ */
+const CHILD_V8_FLAGS = ["--max-opt=2"] as const;
+
 export type TsCheckId = "tsc-strict" | "kit-surfaces";
 
 export interface TsCheckOutcome {
@@ -256,7 +264,7 @@ export function startTsChecks(spawn: Spawner): TsChecks | string {
     // The input goes on the command line, not stdin: generation keeps this thread busy, and a stdin ends only when
     // the event loop runs, so a child reading it would start its warm-up after generation instead of during it.
     const input = JSON.stringify({ options: share.options, typeRoot, jobFile });
-    const result = spawn.run(process.execPath, [child, input], { cwd: scratch, timeoutMs: CHECK_TIMEOUT_MS, signal: abort.signal });
+    const result = spawn.run(process.execPath, [...CHILD_V8_FLAGS, child, input], { cwd: scratch, timeoutMs: CHECK_TIMEOUT_MS, signal: abort.signal });
     return { share, jobFile, result };
   });
   const post = (jobFile: string, job: unknown) => {
