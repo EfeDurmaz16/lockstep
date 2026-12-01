@@ -1,6 +1,7 @@
 {
   "spec": "test/fixtures/parse-fidelity/cloudflare.json",
   "counts": {
+    "auth-alternatives-in-spec-order": 4,
     "diagnostic-now-carried": 1,
     "diagnostic-reworded": 1
   },

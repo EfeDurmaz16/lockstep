@@ -1,6 +1,7 @@
 {
   "spec": "test/fixtures/contract/shop.yaml",
   "counts": {
+    "auth-alternatives-in-spec-order": 4,
     "diagnostic-now-carried": 7,
     "diagnostic-reworded": 3,
     "response-ref-now-typed": 1

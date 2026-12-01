@@ -169,3 +169,58 @@ paths:
     expect(byPath.get("/v1/users/{id}/ping")?.response).toEqual({ kind: "empty" });
   });
 });
+
+describe("descriptors the vector fixtures need", () => {
+  const SPEC = `openapi: 3.1.0
+info: { title: Gaps, version: "1" }
+servers: [{ url: https://gaps.example.com }]
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+    basicAuth: { type: http, scheme: basic }
+  schemas:
+    Page:
+      type: object
+      required: [data]
+      properties:
+        data: { type: array, items: { type: object, required: [id], properties: { id: { type: string } } } }
+        next_cursor: { type: [string, "null"] }
+security: [{ bearerAuth: [] }, { basicAuth: [] }]
+paths:
+  /v1/projects/{project_id}/members:
+    get:
+      operationId: listProjectMembers
+      parameters:
+        - { name: project_id, in: path, required: true, schema: { type: string } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Page" } } } } }
+  /v1/search:
+    post:
+      operationId: searchItems
+      x-fern-pagination: { cursor: $request.body#/cursor, next_cursor: $response.next_cursor, results: $response.data }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [query], properties: { query: { type: string }, cursor: { type: string } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Page" } } } } }
+  /v1/texts:
+    post:
+      operationId: sendText
+      requestBody: { required: true, content: { text/plain: { schema: { type: string } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /v1/objects/{object_key}:
+    put:
+      operationId: putObject
+      parameters: [{ name: object_key, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+`;
+  const planned = () => {
+    const graph = graphOf(SPEC);
+    const model = planClient(graph, clientConfigOf(undefined));
+    return { graph, model, ts: descriptorsOf(model, graph, "ts") };
+  };
+
+  test("the API default keeps the spec's alternative order", () => {
+    expect(planned().model.transport.defaultAuth).toEqual([["bearerAuth"], ["basicAuth"]]);
+  });
+});
