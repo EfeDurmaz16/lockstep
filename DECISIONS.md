@@ -1992,6 +1992,24 @@ user CPU further but run checks one after the other, which then end after genera
 process 1.06 s and 4.3 s user where three took 0.98 s and 6.8 s; two processes, the flags on, 0.94 s and 4.8 s where
 three took 0.87 s and 5.5 s. A checker given Lockstep's runtime as declarations instead of source checked no faster.
 
+### D18 (2026-12-01). generate transpiles on a worker thread and starts the Python gate early
+
+Founder-chosen steps toward D17's rule. (a) generate starts one transpile worker beside the checker processes
+(`src/ts-transpile.ts`); it loads the compiler while the spec is read and compiles the SDK module tree and the CLI
+and MCP modules while the main thread renders the other groups (the compiled group now renders after the release
+files). generate's own thread never loads the compiler. Every transpile runs through one function on the worker or
+the calling thread, with JSDoc parsed in tsc's own mode; kits are byte for byte the same (diff -r on petstore,
+Harbor and GitHub). (b) At the offline level py-links and py-compile start when the packages group has rendered,
+in a scratch copy of src/, sdk.py and pyproject.toml, kept only when the written kit holds those bytes (D16), and
+not made when uv could find other settings or environments there. Paired, interleaved, 7 rounds, load under 8:
+petstore 0.74 s against the anchor's 0.68 s (1.09x; 1.13x for 8e850bd9 in the same run), Harbor 0.70 s against
+0.63 s (1.11x; 1.10x), GitHub 6.53 s against 8.17 s (0.80x; 0.98x). The rule still fails on the small specs:
+there the strict typecheck ends last. Traced on petstore (medians of 7): the kit is written 0.56 s in, Python and
+Go end 0.57 s and 0.58 s in, the checkers are ready 0.47 s in and their longest check (cli.ts) takes 0.25 s, so
+the gates end 0.71 s in. The worker's compiler load and compiles run while the checkers warm up and slow them by
+about 0.06 s (ready 0.41 s in without it), on a machine whose 6 performance cores the other load already fills.
+Not taken: two or three workers (no faster, about 90 MB of peak memory each).
+
 ### D14 (draft, 2026-11-26). Design-pr6 parts not built in PR 6, each with an owner
 
 - I.4: docs examples come from the pack binding (`tsBindingOf`, the Python and Go call builders), not from
