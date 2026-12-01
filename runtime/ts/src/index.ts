@@ -14,7 +14,7 @@ export {
 } from "./errors.ts";
 export { IDEMPOTENCY_HEADER, backoffDelay, retryAfterMs } from "./retry.ts";
 export { redactBody, redactHeaders, redactText, redactUrl } from "./redact.ts";
-export { WebhookVerificationError, verifyWebhook, type WebhookFailure, type WebhookScheme, type WebhookVerifyInput } from "./webhooks.ts";
+export { WebhookVerificationError, verifyWebhook, verifyWebhookSync, type WebhookFailure, type WebhookHeaders, type WebhookScheme, type WebhookVerifyInput } from "./webhooks.ts";
 export type { HookContext, Hooks } from "./hooks.ts";
 export type { LogLevel, Logger } from "./log.ts";
 export type { SpanLike, TracerLike } from "./otel.ts";

@@ -36,7 +36,7 @@ import { authOf, declaredRegistries, kitSourceName } from "./shared.js";
 import { generateCli } from "./cli.js";
 import { generateMcp, mcpServerAuthSchemes, mcpOperationSeeds, generateClassicMcp } from "./mcp-code.js";
 import { generateQuickstarts, kitDocFiles, type PreviousKit } from "./docs.js";
-import { generateWebhooksTs, generateWebhooksPy } from "./webhooks.js";
+import { generateWebhooksTs, generateWebhooksPy, generateWebhooksPyRoot } from "./webhook-events.js";
 import { adapterAuthView, type LegacyNames } from "./adapter.js";
 import type { GenerateOptions } from "./plan.js";
 import type { GraphIndex } from "../graph/types.js";
@@ -277,7 +277,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   const python = group("python", () => ({
     ...sdkOf("python").files,
     "adapter.py": generateAdapterPy(api),
-    ...(api.webhooks?.events.length ? { "webhooks.py": generateWebhooksPy(api, planned, pythonFloor) } : {}),
+    ...(api.webhooks?.events.length ? { "webhooks.py": generateWebhooksPyRoot(api, resolvedNames.pythonImport) } : {}),
   }), () => sdkOf("python").userOwned);
   const go = group("go", () => ({ ...sdkOf("go").files }), () => sdkOf("go").userOwned);
   // The kit's lockstep.yaml: the user's, else the one this generate writes. The stats stamp hashes it.
@@ -344,7 +344,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
         mcpTs: mcp.files()["mcp.ts"]!,
         mcpServerTs: mcp.files()["mcp-server.ts"]!,
         ...(tsFiles["webhooks.ts"] !== undefined ? { webhooksTs: tsFiles["webhooks.ts"] } : {}),
-        ...(pyFiles["webhooks.py"] !== undefined ? { webhooksPy: pyFiles["webhooks.py"] } : {}),
+        ...(pyFiles["webhooks.py"] !== undefined ? { webhooksPy: generateWebhooksPy(api, planned, pythonFloor) } : {}),
         ...(native.ts || native.python ? { native } : {}),
       },
       options: {

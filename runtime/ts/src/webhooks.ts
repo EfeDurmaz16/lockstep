@@ -1,24 +1,36 @@
 import { parseJson } from "./api-promise.ts";
 
-// Webhook signature verification (design 4.12, cut C6) through WebCrypto: Standard Webhooks (whsec_ secret,
-// "v1,<base64>" signatures over id.timestamp.body, any listed signature may match) and a plain HMAC-SHA256
-// scheme a kit configures. The timestamp is checked before the signature, against a tolerance in seconds
-// both ways; signatures are compared in constant time.
+// Webhook signature verification (design 4.12, cut C6): Standard Webhooks (whsec_ secret, "v1,<base64>"
+// signatures over id.timestamp.body, any listed signature may match) and the HMAC schemes a kit's lockstep.yaml
+// declares under webhooks.signature (hmac-sha256 or hmac-sha512, a literal signature prefix, a signed-content
+// template). The timestamp is checked before the signature, against a tolerance in seconds both ways; signatures
+// are compared in constant time. Every failure throws: no return value means "unverified".
+//
+// Two entry points share every check. verifyWebhook computes the HMAC with WebCrypto, so it runs on any host and
+// returns a promise. verifyWebhookSync computes it with node:crypto, which it asks the host for at call time (Node,
+// Bun, Deno), so this file still loads where there is none.
 
 export type WebhookScheme =
   | { readonly kind: "standard-webhooks" }
   | {
-      readonly kind: "hmac-sha256";
+      readonly kind: "hmac-sha256" | "hmac-sha512";
       readonly signatureHeader: string;
       readonly timestampHeader?: string;
       readonly encoding: "hex" | "base64";
       /** The signed text with {timestamp} and {body} filled in, "{timestamp}.{body}" for most APIs. */
       readonly signedContent: string;
+      /** A literal the signature header value must start with, such as "v1=" or "sha256="; default none. */
+      readonly prefix?: string;
     };
+
+/** A Headers bag (anything with get), or a record such as Node's IncomingHttpHeaders. */
+export type WebhookHeaders =
+  | { get(name: string): string | null | undefined }
+  | Readonly<Record<string, string | readonly string[] | undefined>>;
 
 export interface WebhookVerifyInput {
   readonly payload: string | Uint8Array;
-  readonly headers: Record<string, string> | Headers;
+  readonly headers: WebhookHeaders;
   readonly secret: string;
   /** Default 300 (contract.webhooks.toleranceS). */
   readonly toleranceS?: number;
@@ -40,12 +52,26 @@ export class WebhookVerificationError extends Error {
 }
 
 const TEXT = new TextEncoder();
+const DIGITS = /^[0-9]+$/;
+type Hash = "SHA-256" | "SHA-512";
 
-function headerOf(headers: Record<string, string> | Headers, name: string): string | undefined {
-  if (headers instanceof Headers) return headers.get(name) ?? undefined;
+/**
+ * One header, case-insensitive. In a record, a header given twice (two spellings, or an array) lets a sender pick
+ * which copy is read, so it is refused.
+ */
+function headerOf(headers: WebhookHeaders, name: string): string | undefined {
+  if (typeof (headers as { get?: unknown }).get === "function") {
+    const found = (headers as { get(name: string): string | null | undefined }).get(name);
+    return typeof found === "string" ? found : undefined;
+  }
   const lower = name.toLowerCase();
-  for (const [key, value] of Object.entries(headers)) if (key.toLowerCase() === lower) return value;
-  return undefined;
+  let seen: string | undefined;
+  for (const [key, value] of Object.entries(headers as Readonly<Record<string, string | readonly string[] | undefined>>)) {
+    if (key.toLowerCase() !== lower || value === undefined) continue;
+    if (seen !== undefined || typeof value !== "string") throw new WebhookVerificationError("missing-header", `the delivery repeats ${name}`);
+    seen = value;
+  }
+  return seen;
 }
 
 function fromBase64(text: string): Uint8Array<ArrayBuffer> | undefined {
@@ -75,22 +101,24 @@ export function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-async function hmac(key: Uint8Array<ArrayBuffer>, content: string): Promise<Uint8Array> {
-  const subtle = globalThis.crypto?.subtle;
-  if (!subtle) throw new Error("webhook verification needs WebCrypto (globalThis.crypto.subtle)");
-  const cryptoKey = await subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return new Uint8Array(await subtle.sign("HMAC", cryptoKey, TEXT.encode(content)));
-}
-
 function checkTimestamp(raw: string, nowS: number, toleranceS: number): void {
-  const at = Number(raw);
-  if (!Number.isFinite(at) || Math.abs(nowS - at) > toleranceS) {
+  if (!DIGITS.test(raw)) throw new WebhookVerificationError("timestamp", "the webhook timestamp is not a whole number of seconds");
+  if (Math.abs(nowS - Number(raw)) > toleranceS) {
     throw new WebhookVerificationError("timestamp", `the webhook timestamp is more than ${toleranceS} s from now`);
   }
 }
 
-/** Verify a delivery and return its parsed payload (JSON, or the text when it is not JSON). Throws WebhookVerificationError. */
-export async function verifyWebhook(input: WebhookVerifyInput): Promise<unknown> {
+/** The HMAC to compute and how to judge it. Every check but the digest itself happens here, before any HMAC. */
+interface Plan {
+  readonly hash: Hash;
+  readonly key: Uint8Array<ArrayBuffer>;
+  readonly content: string;
+  readonly body: string;
+  readonly matches: (digest: Uint8Array) => boolean;
+}
+
+function plan(input: WebhookVerifyInput): Plan {
+  if (!input.secret) throw new WebhookVerificationError("signature", "no webhook secret was given");
   const body = typeof input.payload === "string" ? input.payload : new TextDecoder().decode(input.payload);
   const toleranceS = input.toleranceS ?? 300;
   const nowS = input.nowS ?? Math.floor(Date.now() / 1000);
@@ -103,26 +131,74 @@ export async function verifyWebhook(input: WebhookVerifyInput): Promise<unknown>
     checkTimestamp(timestamp, nowS, toleranceS);
     const key = fromBase64(input.secret.startsWith("whsec_") ? input.secret.slice("whsec_".length) : input.secret);
     if (!key) throw new WebhookVerificationError("signature", "the webhook secret is not base64");
-    const expected = toBase64(await hmac(key, `${id}.${timestamp}.${body}`));
-    let match = false;
-    for (const entry of signatures.split(" ")) {
-      const [version, signature] = entry.split(",", 2);
-      if (version === "v1" && signature !== undefined && constantTimeEqual(signature, expected)) match = true;
-    }
-    if (!match) throw new WebhookVerificationError("signature", "no webhook signature matches");
-  } else {
-    const signature = headerOf(input.headers, scheme.signatureHeader);
-    const timestamp = scheme.timestampHeader ? headerOf(input.headers, scheme.timestampHeader) : undefined;
-    if (!signature || (scheme.timestampHeader && !timestamp)) throw new WebhookVerificationError("missing-header", `the delivery lacks ${scheme.signatureHeader}${scheme.timestampHeader ? ` or ${scheme.timestampHeader}` : ""}`);
-    if (timestamp !== undefined) checkTimestamp(timestamp, nowS, toleranceS);
-    const content = scheme.signedContent.split("{timestamp}").map((part) => part.split("{body}").join(body)).join(timestamp ?? "");
-    const digest = await hmac(TEXT.encode(input.secret), content);
-    const expected = scheme.encoding === "hex" ? toHex(digest) : toBase64(digest);
-    if (!constantTimeEqual(scheme.encoding === "hex" ? signature.toLowerCase() : signature, expected)) throw new WebhookVerificationError("signature", "the webhook signature does not match");
+    return {
+      hash: "SHA-256",
+      key,
+      content: `${id}.${timestamp}.${body}`,
+      body,
+      matches: (digest) => {
+        const expected = toBase64(digest);
+        let match = false;
+        for (const entry of signatures.split(" ")) {
+          const [version, signature] = entry.split(",", 2);
+          if (version === "v1" && signature !== undefined && constantTimeEqual(signature, expected)) match = true;
+        }
+        return match;
+      },
+    };
   }
+  if (scheme.kind !== "hmac-sha256" && scheme.kind !== "hmac-sha512") throw new WebhookVerificationError("signature", "the webhook scheme is not one this runtime verifies");
+  const signature = headerOf(input.headers, scheme.signatureHeader);
+  const timestamp = scheme.timestampHeader ? headerOf(input.headers, scheme.timestampHeader) : undefined;
+  if (!signature || (scheme.timestampHeader && !timestamp)) throw new WebhookVerificationError("missing-header", `the delivery lacks ${scheme.signatureHeader}${scheme.timestampHeader ? ` or ${scheme.timestampHeader}` : ""}`);
+  if (timestamp !== undefined) checkTimestamp(timestamp, nowS, toleranceS);
+  const prefix = scheme.prefix ?? "";
+  return {
+    hash: scheme.kind === "hmac-sha512" ? "SHA-512" : "SHA-256",
+    key: TEXT.encode(input.secret),
+    content: scheme.signedContent.split("{timestamp}").map((part) => part.split("{body}").join(body)).join(timestamp ?? ""),
+    body,
+    matches: (digest) => {
+      // A value without the declared prefix names another scheme: refused, never compared.
+      if (!signature.startsWith(prefix)) return false;
+      const given = signature.slice(prefix.length);
+      return scheme.encoding === "hex" ? constantTimeEqual(given.toLowerCase(), toHex(digest)) : constantTimeEqual(given, toBase64(digest));
+    },
+  };
+}
+
+function finish(step: Plan, digest: Uint8Array): unknown {
+  if (!step.matches(digest)) throw new WebhookVerificationError("signature", "the webhook signature does not match");
   try {
-    return parseJson(body);
+    return parseJson(step.body);
   } catch {
-    return body;
+    throw new WebhookVerificationError("signature", "the verified webhook body is not JSON");
   }
+}
+
+/** Verify a delivery with WebCrypto and return its parsed JSON payload. Throws WebhookVerificationError. */
+export async function verifyWebhook(input: WebhookVerifyInput): Promise<unknown> {
+  const step = plan(input);
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error("webhook verification needs WebCrypto (globalThis.crypto.subtle)");
+  const cryptoKey = await subtle.importKey("raw", step.key, { name: "HMAC", hash: step.hash }, false, ["sign"]);
+  return finish(step, new Uint8Array(await subtle.sign("HMAC", cryptoKey, TEXT.encode(step.content))));
+}
+
+interface NodeCrypto {
+  createHmac(algorithm: string, key: Uint8Array): { update(data: Uint8Array): { digest(): Uint8Array } };
+}
+
+function nodeCrypto(): NodeCrypto {
+  const host = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process;
+  const found = host?.getBuiltinModule?.("node:crypto") as Partial<NodeCrypto> | undefined;
+  if (typeof found?.createHmac !== "function") throw new Error("verifyWebhookSync needs node:crypto (Node, Bun or Deno); use verifyWebhook on this host");
+  return found as NodeCrypto;
+}
+
+/** Verify a delivery synchronously with node:crypto and return its parsed JSON payload. Throws WebhookVerificationError. */
+export function verifyWebhookSync(input: WebhookVerifyInput): unknown {
+  const step = plan(input);
+  const digest = nodeCrypto().createHmac(step.hash === "SHA-512" ? "sha512" : "sha256", step.key).update(TEXT.encode(step.content)).digest();
+  return finish(step, new Uint8Array(digest));
 }

@@ -5,8 +5,10 @@ package runtime
 import (
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/base64"
 	"encoding/hex"
+	"hash"
 	"net/http"
 	"strconv"
 	"strings"
@@ -32,12 +34,19 @@ func VerifyWebhook(payload []byte, header http.Header, secret string, tolerance 
 	return verifyStandardWebhook(payload, header, secret, tolerance, time.Now())
 }
 
-// HMACWebhook is a generic HMAC-SHA256 webhook scheme: the hex or base64
-// signature in SignatureHeader over SignedContent, where {timestamp} is the
-// TimestampHeader value and {body} the payload.
+// HMACWebhook is an HMAC webhook scheme as a kit's lockstep.yaml declares it
+// (webhooks.signature): the hex or base64 signature in SignatureHeader, after
+// the literal Prefix, over SignedContent, where every {timestamp} is the
+// TimestampHeader value and every {body} the payload.
 type HMACWebhook struct {
+	// Algorithm is hmac-sha256 (the default) or hmac-sha512; any other value
+	// fails every delivery.
+	Algorithm       string
 	SignatureHeader string
 	TimestampHeader string
+	// Prefix is a literal the signature value must start with, such as "v1="
+	// or "sha256="; a value without it is refused.
+	Prefix string
 	// Encoding is hex (the default) or base64.
 	Encoding string
 	// SignedContent defaults to "{timestamp}.{body}", or "{body}" without a
@@ -58,7 +67,10 @@ func toleranceOf(tolerance time.Duration) time.Duration {
 }
 
 func checkTimestamp(raw string, tolerance time.Duration, now time.Time) error {
-	seconds, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+	if raw == "" || strings.Trim(raw, "0123456789") != "" {
+		return &WebhookError{Reason: "timestamp"}
+	}
+	seconds, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil {
 		return &WebhookError{Reason: "timestamp"}
 	}
@@ -72,9 +84,27 @@ func checkTimestamp(raw string, tolerance time.Duration, now time.Time) error {
 	return nil
 }
 
+// oneHeader returns the single value of name. A header sent twice lets a
+// sender pick which copy is read, so it is refused as missing.
+func oneHeader(header http.Header, name string) (string, bool) {
+	values := header.Values(name)
+	if len(values) > 1 {
+		return "", false
+	}
+	if len(values) == 0 {
+		return "", true
+	}
+	return values[0], true
+}
+
 func verifyStandardWebhook(payload []byte, header http.Header, secret string, tolerance time.Duration, now time.Time) error {
-	id, timestamp, signatures := header.Get("webhook-id"), header.Get("webhook-timestamp"), header.Get("webhook-signature")
-	if id == "" || timestamp == "" || signatures == "" {
+	if secret == "" {
+		return &WebhookError{Reason: "signature"}
+	}
+	id, okID := oneHeader(header, "webhook-id")
+	timestamp, okTimestamp := oneHeader(header, "webhook-timestamp")
+	signatures, okSignatures := oneHeader(header, "webhook-signature")
+	if !okID || !okTimestamp || !okSignatures || id == "" || timestamp == "" || signatures == "" {
 		return &WebhookError{Reason: "missing-header"}
 	}
 	if err := checkTimestamp(timestamp, tolerance, now); err != nil {
@@ -101,15 +131,29 @@ func verifyStandardWebhook(payload []byte, header http.Header, secret string, to
 	return &WebhookError{Reason: "signature"}
 }
 
+func hmacHash(algorithm string) func() hash.Hash {
+	switch algorithm {
+	case "", "hmac-sha256":
+		return sha256.New
+	case "hmac-sha512":
+		return sha512.New
+	}
+	return nil
+}
+
 func verifyHMACWebhook(payload []byte, header http.Header, secret string, scheme HMACWebhook, tolerance time.Duration, now time.Time) error {
-	signature := header.Get(scheme.SignatureHeader)
-	if signature == "" {
+	newHash := hmacHash(scheme.Algorithm)
+	if newHash == nil || secret == "" {
+		return &WebhookError{Reason: "signature"}
+	}
+	signature, ok := oneHeader(header, scheme.SignatureHeader)
+	if !ok || signature == "" {
 		return &WebhookError{Reason: "missing-header"}
 	}
 	timestamp := ""
 	if scheme.TimestampHeader != "" {
-		timestamp = header.Get(scheme.TimestampHeader)
-		if timestamp == "" {
+		timestamp, ok = oneHeader(header, scheme.TimestampHeader)
+		if !ok || timestamp == "" {
 			return &WebhookError{Reason: "missing-header"}
 		}
 		if err := checkTimestamp(timestamp, tolerance, now); err != nil {
@@ -123,20 +167,25 @@ func verifyHMACWebhook(payload []byte, header http.Header, secret string, scheme
 			content = "{timestamp}.{body}"
 		}
 	}
-	before, after, hasBody := strings.Cut(content, "{body}")
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte(strings.ReplaceAll(before, "{timestamp}", timestamp)))
-	if hasBody {
-		mac.Write(payload)
-		mac.Write([]byte(strings.ReplaceAll(after, "{timestamp}", timestamp)))
+	mac := hmac.New(newHash, []byte(secret))
+	for i, part := range strings.Split(content, "{body}") {
+		if i > 0 {
+			mac.Write(payload)
+		}
+		mac.Write([]byte(strings.ReplaceAll(part, "{timestamp}", timestamp)))
 	}
 	expected := mac.Sum(nil)
+	// A value without the declared prefix names another scheme: refused, never compared.
+	given, found := strings.CutPrefix(strings.TrimSpace(signature), scheme.Prefix)
+	if !found {
+		return &WebhookError{Reason: "signature"}
+	}
 	var got []byte
 	var err error
 	if scheme.Encoding == "base64" {
-		got, err = base64.StdEncoding.DecodeString(strings.TrimSpace(signature))
+		got, err = base64.StdEncoding.DecodeString(given)
 	} else {
-		got, err = hex.DecodeString(strings.TrimPrefix(strings.TrimSpace(signature), "sha256="))
+		got, err = hex.DecodeString(given)
 	}
 	if err != nil || !hmac.Equal(got, expected) {
 		return &WebhookError{Reason: "signature"}
