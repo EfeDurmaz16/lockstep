@@ -66,59 +66,9 @@
    "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
   },
   {
-   "key": "LS-DOCS-INVALID-TYPE|/reference/post-preview-smtp-email-templates|POST /smtp/template/preview|Generate the rendered preview of transactional template|Request body breaks the declared schema on POST /smtp/template/preview (at /body): expected a value that matches exactly one of the declared alternatives, observed null [oneOf at #/components/schemas/Transactional_emails_postPreviewSmtpEmailTemplates_Request/oneOf].|-",
-   "verdict": "true",
-   "why": "the generated tabs send the JSON body null; the endpoint takes an object (no request example in the spec)"
-  },
-  {
-   "key": "LS-DOCS-INVALID-TYPE|/reference/post-preview-smtp-email-templates|POST /smtp/template/preview|Generate the rendered preview of transactional template|Request body breaks the declared schema on POST /smtp/template/preview (at /body): expected a value that matches exactly one of the declared alternatives, observed null [oneOf at #/components/schemas/Transactional_emails_postPreviewSmtpEmailTemplates_Request/oneOf].|-#2",
-   "verdict": "true",
-   "why": "the generated tabs send the JSON body null; the endpoint takes an object (no request example in the spec)"
-  },
-  {
-   "key": "LS-DOCS-INVALID-TYPE|/reference/post-preview-smtp-email-templates|POST /smtp/template/preview|Generate the rendered preview of transactional template|Request body breaks the declared schema on POST /smtp/template/preview (at /body): expected a value that matches exactly one of the declared alternatives, observed null [oneOf at #/components/schemas/Transactional_emails_postPreviewSmtpEmailTemplates_Request/oneOf].|-#3",
-   "verdict": "true",
-   "why": "the generated tabs send the JSON body null; the endpoint takes an object (no request example in the spec)"
-  },
-  {
-   "key": "LS-DOCS-INVALID-TYPE|/reference/post-preview-smtp-email-templates|POST /smtp/template/preview|Generate the rendered preview of transactional template|Request body breaks the declared schema on POST /smtp/template/preview (at /body): expected a value that matches exactly one of the declared alternatives, observed null [oneOf at #/components/schemas/Transactional_emails_postPreviewSmtpEmailTemplates_Request/oneOf].|-#4",
-   "verdict": "true",
-   "why": "the generated tabs send the JSON body null; the endpoint takes an object (no request example in the spec)"
-  },
-  {
-   "key": "LS-DOCS-INVALID-TYPE|/reference/post-preview-smtp-email-templates|POST /smtp/template/preview|Generate the rendered preview of transactional template|Request body breaks the declared schema on POST /smtp/template/preview (at /body): expected a value that matches exactly one of the declared alternatives, observed {} [oneOf at #/components/schemas/Transactional_emails_postPreviewSmtpEmailTemplates_Request/oneOf].|-",
-   "verdict": "true",
-   "why": "the generated tabs send the JSON body null; the endpoint takes an object (no request example in the spec)"
-  },
-  {
-   "key": "LS-DOCS-INVALID-TYPE|/reference/post-preview-smtp-email-templates|POST /smtp/template/preview|Generate the rendered preview of transactional template|Request body breaks the declared schema on POST /smtp/template/preview (at /body): expected a value that matches exactly one of the declared alternatives, observed {} [oneOf at #/components/schemas/Transactional_emails_postPreviewSmtpEmailTemplates_Request/oneOf].|-#2",
-   "verdict": "true",
-   "why": "the generated tabs send the JSON body null; the endpoint takes an object (no request example in the spec)"
-  },
-  {
-   "key": "LS-DOCS-INVALID-TYPE|/reference/post-preview-smtp-email-templates|POST /smtp/template/preview|Generate the rendered preview of transactional template|Request body breaks the declared schema on POST /smtp/template/preview (at /body): expected a value that matches exactly one of the declared alternatives, observed {} [oneOf at #/components/schemas/Transactional_emails_postPreviewSmtpEmailTemplates_Request/oneOf].|-#3",
-   "verdict": "true",
-   "why": "the generated tabs send the JSON body null; the endpoint takes an object (no request example in the spec)"
-  },
-  {
-   "key": "LS-DOCS-INVALID-TYPE|/reference/post-preview-smtp-email-templates|POST /smtp/template/preview|Generate the rendered preview of transactional template|Request body breaks the declared schema on POST /smtp/template/preview (at /body): expected a value that matches exactly one of the declared alternatives, observed {} [oneOf at #/components/schemas/Transactional_emails_postPreviewSmtpEmailTemplates_Request/oneOf].|-#4",
-   "verdict": "true",
-   "why": "the generated tabs send the JSON body null; the endpoint takes an object (no request example in the spec)"
-  },
-  {
-   "key": "LS-DOCS-INVALID-TYPE|/reference/post-preview-smtp-email-templates|POST /smtp/template/preview|Generate the rendered preview of transactional template|Request body breaks the declared schema on POST /smtp/template/preview (at /body): expected a value that matches exactly one of the declared alternatives, observed {} [oneOf at #/components/schemas/Transactional_emails_postPreviewSmtpEmailTemplates_Request/oneOf].|-#5",
-   "verdict": "true",
-   "why": "the generated tabs send the JSON body null; the endpoint takes an object (no request example in the spec)"
-  },
-  {
    "key": "LS-DOCS-TWIN-LOSSY|/reference/post-preview-smtp-email-templates|-|Generate the rendered preview of transactional template|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
    "verdict": "true",
    "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
-  },
-  {
-   "key": "LS-DOCS-INVALID-TYPE|/reference/post-preview-smtp-email-templates|POST /smtp/template/preview|Generate the rendered preview of transactional template|Request body breaks the declared schema on POST /smtp/template/preview (at /body): expected a value that matches exactly one of the declared alternatives, observed {} [oneOf at #/components/schemas/Transactional_emails_postPreviewSmtpEmailTemplates_Request/oneOf].|-#6",
-   "verdict": "true",
-   "why": "the generated tabs send the JSON body null; the endpoint takes an object (no request example in the spec)"
   },
   {
    "key": "LS-DOCS-TWIN-LOSSY|/reference/update-smtp-template|-|Update an email template|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
@@ -269,6 +219,11 @@
    "key": "LS-DOCS-TWIN-LOSSY|/reference/get-inbound-email-events-by-uuid|-|Fetch all events history for one particular received email.|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
    "verdict": "true",
    "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-SPEC-SCHEMA-UNSATISFIABLE|/reference/post-preview-smtp-email-templates|POST /smtp/template/preview|Generate the rendered preview of transactional template|#/components/schemas/Transactional_emails_postPreviewSmtpEmailTemplates_Request|oneOf",
+   "verdict": "true",
+   "why": "the spec declares the request body as oneOf two empty schemas, which no value satisfies; the spec is the stale side"
   }
  ]
 }
