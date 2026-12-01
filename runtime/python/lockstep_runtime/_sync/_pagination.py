@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING, Iterator, Generic, List, Optional, Type, TypeV
 
 import httpx
 
-from .._descriptor import CallInput, OperationDescriptor, RequestOptions, page_of
+from .._descriptor import CallInput, NotGiven, OperationDescriptor, RequestOptions, page_of
 from .._errors import ApiError, ResponseDecodeError
 from .._guards import is_dict
-from .._paging import NO_PROGRESS, Edit, decode_token, encode_token, next_edit, page_items, same_items
+from .._paging import NO_PROGRESS, Edit, decode_token, encode_token, first_edit, next_edit, page_items, same_items
 
 if TYPE_CHECKING:
     from ._client import SyncAPIClient
@@ -56,10 +56,7 @@ class SyncPage(Generic[_T]):
             part = self._edit.get(slot)
             if is_dict(part) and name in part:
                 return part[name]
-        holder = {"query": self._input.query, "header": self._input.headers}.get(slot)
-        if holder is not None:
-            return holder.get(name)
-        return self._input.body.get(name) if is_dict(self._input.body) else None
+        return _input_sent(self._input, slot, name)
 
     def has_next_page(self) -> bool:
         return self._next is not None or self._error is not None
@@ -105,6 +102,16 @@ class SyncPage(Generic[_T]):
         return out
 
 
+def _input_sent(input: CallInput, slot: str, name: str) -> object:
+    """The value the caller's own input sends in a slot; None when it sends none (absent or NOT_GIVEN)."""
+    holder = {"query": input.query, "header": input.headers}.get(slot)
+    if holder is not None:
+        value = holder.get(name)
+    else:
+        value = input.body.get(name) if is_dict(input.body) else None
+    return None if isinstance(value, NotGiven) else value
+
+
 def _fetch(client: SyncAPIClient, op: OperationDescriptor, input: CallInput, item: Type[_T], options: RequestOptions, edit: Optional[Edit]) -> SyncPage[_T]:
     body, response, request_id = client._fetch_page(op, input, options, edit)  # pyright: ignore[reportPrivateUsage]
     return SyncPage(client, op, input, item, options, edit, body, response, request_id)
@@ -122,7 +129,10 @@ class SyncPaginator(Generic[_T]):
         self.pages_fetched: int = 0
 
     def first_page(self) -> SyncPage[_T]:
-        edit = decode_token(self._options.page_token) if self._options.page_token else None
+        if self._options.page_token:
+            edit: Optional[Edit] = decode_token(self._options.page_token)
+        else:
+            edit = first_edit(page_of(self._op), lambda slot, name: _input_sent(self._input, slot, name))
         page = _fetch(self._client, self._op, self._input, self._item, self._options, edit)
         self.pages_fetched += 1
         return page

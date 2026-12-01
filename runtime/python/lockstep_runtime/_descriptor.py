@@ -406,6 +406,7 @@ class PageNumberStep(TypedDict):
     start: int
     current: NotRequired[ValuePath]
     totalPages: NotRequired[ValuePath]
+    next: NotRequired[ValuePath]
 
 
 class OffsetStep(TypedDict):

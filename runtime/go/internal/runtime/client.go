@@ -199,6 +199,7 @@ func (c *Client) send(ctx context.Context, op *Operation, in Input, opts []Optio
 			return nil, cfg, c.transportFailure(op, KindValidation, err)
 		}
 	}
+	edit = firstPage(op, in, edit)
 	p, err := c.prepare(op, in, cfg, clientEdits, callEdits, edit, stream)
 	if err != nil {
 		return nil, cfg, err

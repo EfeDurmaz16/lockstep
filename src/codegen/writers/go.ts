@@ -369,6 +369,7 @@ function goDescriptor(name: string, data: OperationDescriptorData, type: Sym | u
       add("Start", numberText(step.start));
       if (step.current) add("Current", goValuePath(step.current));
       if (step.totalPages) add("TotalPages", goValuePath(step.totalPages));
+      if (step.next) add("Next", goValuePath(step.next));
     } else if (step.kind === "offset") {
       if (step.total) add("Total", goValuePath(step.total));
     } else if (step.kind === "nextUrl") add("Next", goValuePath(step.next));

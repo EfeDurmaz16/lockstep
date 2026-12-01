@@ -110,7 +110,9 @@ export interface DescriptorSlot { readonly in: "query" | "body" | "header"; read
 export type DescriptorPage =
   | { readonly kind: "cursor"; readonly param: DescriptorSlot; readonly next: ValuePath; readonly done?: ValuePath }
   | { readonly kind: "afterId"; readonly param: DescriptorSlot; readonly id: ValuePath; readonly hasMore: ValuePath }
-  | { readonly kind: "page"; readonly param: DescriptorSlot; readonly start: 0 | 1; readonly current?: ValuePath; readonly totalPages?: ValuePath }
+  | { readonly kind: "page"; readonly param: DescriptorSlot; readonly start: 0 | 1; readonly current?: ValuePath; readonly totalPages?: ValuePath;
+      /** The next page number is the value here: null, absent or the page just sent ends; the first request sends start. */
+      readonly next?: ValuePath }
   | { readonly kind: "offset"; readonly param: DescriptorSlot; readonly total?: ValuePath }
   | { readonly kind: "linkHeader" }
   | { readonly kind: "nextUrl"; readonly next: ValuePath };

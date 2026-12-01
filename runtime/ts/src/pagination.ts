@@ -189,11 +189,18 @@ export function nextStep(input: StepInput): NextStep {
       return set(step.param, id);
     }
     case "page": {
+      if (!items.length) return done;
+      if (step.next) {
+        // A declared next page: its value is the next request; null, absent, or the page just sent ends the list.
+        const following = pathValue(body, step.next);
+        if (following === undefined || following === null || following === "") return done;
+        if (String(following) === String(sentValue(request, step.param) ?? step.start)) return done;
+        return set(step.param, following);
+      }
       const sent = Number(sentValue(request, step.param) ?? step.start);
       const n = Number.isFinite(sent) ? sent : step.start;
       const total = step.totalPages ? Number(pathValue(body, step.totalPages)) : Number.NaN;
       const current = step.current ? Number(pathValue(body, step.current)) : Number.NaN;
-      if (!items.length) return done;
       if (Number.isFinite(total) && (n >= total || (Number.isFinite(current) && current >= total))) return done;
       return set(step.param, n + 1);
     }
@@ -223,6 +230,12 @@ export function nextStep(input: StepInput): NextStep {
       return { done: false, edit: { kind: "url", url: next.toString() } };
     }
   }
+}
+
+/** The first request of a list: a page list with a declared next page sends its start page when the caller sent none. */
+export function firstRequest(step: DescriptorPage, request: PageRequest): PageRequest {
+  if (step.kind !== "page" || !step.next || sentValue(request, step.param) !== undefined) return request;
+  return applyEdit(request, { kind: "set", slot: step.param, value: step.start });
 }
 
 function canonical(value: unknown): string {
