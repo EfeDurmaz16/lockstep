@@ -24,7 +24,8 @@ function stringLeaves(node: unknown, out: string[] = []): string[] {
 export const e2 = defineCriterion({
   id: "ts-sdk/E2",
   area: "ts-sdk",
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -88,7 +89,7 @@ export const e2 = defineCriterion({
       describe: "the error message drops the status",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/errors.mjs", "return [String(status), requestId, detail].filter(Boolean).join(\" \");", 'return [detail].filter(Boolean).join(" ");', "the message drops the status"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/errors.mjs", "const head = code ? `${status} ${code}` : String(status);", 'const head = code ? `${code}` : "error";', "the message drops the status"));
       },
     },
   ],

@@ -307,7 +307,8 @@ export const te1 = defineCriterion({
   area: "ts-sdk",
   // v2: "the SDK repo contains" the tests: on a package-only exemplar too few shipped tests is unknown
   // (scope.ts), not fail; a kit, or a composite exemplar with its repo, is read as before.
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -331,7 +332,7 @@ export const te1 = defineCriterion({
       describe: "the shipped test files are emptied",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFiles(["tests/*.mjs", "tests/*.ts"], /[\s\S]+/, "", "empty the tests"));
+        return fx.mutate(base, replaceInFiles(["tests/*.mjs", "tests/*.ts", "tests/ts/**/*.ts"], /[\s\S]+/, "", "empty the tests"));
       },
     },
   ],
@@ -376,7 +377,8 @@ export const te2 = defineCriterion({
   // v3: an ecosystem fixture is any folder of runnable package projects (ecosystemFixtures), not only
   // files under an ecosystem-tests/ folder: v2 counted 0 for stripe-node, whose 11 fixtures are in
   // testProjects/.
-  version: 3,
+  // v4: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -401,7 +403,7 @@ export const te2 = defineCriterion({
       describe: "the shipped test files are emptied",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFiles(["tests/*.mjs", "tests/*.ts"], /[\s\S]+/, "", "empty the tests"));
+        return fx.mutate(base, replaceInFiles(["tests/*.mjs", "tests/*.ts", "tests/ts/**/*.ts"], /[\s\S]+/, "", "empty the tests"));
       },
     },
   ],

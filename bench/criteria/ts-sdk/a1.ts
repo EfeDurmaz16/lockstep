@@ -47,7 +47,8 @@ export const a1 = defineCriterion({
   area: "ts-sdk",
   // v2: the browser-globals adapter constructs as the subject is built (constructPrelude), not with
   // new Client({ baseUrl }), so an exemplar with its own construct adapter is judged on its own client.
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -137,7 +138,7 @@ export const a1 = defineCriterion({
       describe: "the SDK never reads its credential env var",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", "envValue(API_KEY_ENV)", "undefined", "do not read the credential env var"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/auth.mjs", "const env = envValue(constants.extraCredentialEnv[scheme.id] ?? scheme.env) ?? (constants.extraCredentialEnv[scheme.id] ? envValue(scheme.env) : undefined);", "const env = undefined;", "do not read the credential env var"));
       },
     },
     {
@@ -147,7 +148,8 @@ export const a1 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("dist/sdk/core/client.mjs", /throw new AuthProviderError\(`authentication required;[^`]*`\);/, "return;", "send without a credential when none is configured"),
+          replaceInFile("dist/sdk/core/auth.mjs", "throw this.missing(alternatives[0]);", "return placed;", "send without a credential when none is configured"),
+          replaceInFile("dist/sdk/core/auth.mjs", "        throw this.missing();\n", "        return;\n", "construct without a credential when none is configured"),
         );
       },
     },
