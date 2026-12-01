@@ -10,7 +10,7 @@ import type { SdkModel } from "../read/model.js";
 import type { SpecView } from "../read/spec-view.js";
 import { extractPage } from "./adapters/index.js";
 import type { FetchedPage, PageExtraction, RawBlock } from "./adapters/types.js";
-import { bindGroups, operationFor } from "./bind.js";
+import { bindGroups, idSlotsOf, operationFor } from "./bind.js";
 import { parseFenceContract } from "./fence.js";
 import { findHoles, holeTable, type HoleTable } from "./holes.js";
 import { classifyHost, hostName, inferApiHosts, strongestHost, type HostContext } from "./hosts.js";
@@ -21,7 +21,7 @@ import { responseReadsOf } from "./lower/reads.js";
 import { lowerResponse } from "./lower/response.js";
 import { lowerSdkBatch } from "./lower/sdk-call.js";
 import { readHttpSnippet, readOutOfScopeSnippet } from "./readers/http/index.js";
-import type { BlockKind, DocBlock, DocsModel, EndpointRef, HostClass, Lowered, PageRef, Platform, SiteManifest, TabGroup } from "./types.js";
+import type { BlockKind, DocBlock, DocsModel, EndpointRef, HostClass, Lowered, PageRef, Platform, SiteManifest, TabGroup, WireCall } from "./types.js";
 
 export interface ModelInputs {
   site: SiteManifest;
@@ -343,11 +343,17 @@ export async function modelFromExtractions(pages: AsyncIterable<ExtractedPage> |
       ...(group.operation ? { operation: group.operation } : {}),
     };
   });
+  // Where the site's own request examples put ids: a plain word there names a route the spec lacks (bind.ts).
+  const idSlots = idSlotsOf(
+    blocks.filter((block) => block.hostClass !== "third-party" && block.hostClass !== "localhost").flatMap((block) => block.lowered.filter((call): call is WireCall => call.kind === "wire")),
+    core.spec?.table,
+  );
   const groups = bindGroups(
     tabGroups.filter((group) => group.blocks.length > 0),
     {
       ...(core.spec ? { table: core.spec.table } : {}),
       basePaths: core.spec?.basePaths ?? [],
+      idSlots,
       pageEndpoints,
       pageOperations,
       prose: (block) => proseById.get(block.id),
@@ -364,6 +370,7 @@ export async function modelFromExtractions(pages: AsyncIterable<ExtractedPage> |
     endpoints,
     extraction,
     apiHosts,
+    ...(idSlots.size ? { idSlots: [...idSlots].sort() } : {}),
     stats: {
       pages: pageRefs.length,
       blocks: blocks.length,

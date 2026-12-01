@@ -19,6 +19,8 @@ import type { ArtifactClaim, ClaimAspect } from "../../triangulate/claims.js";
 import type { DocBlock, DocValue, ExampleGroup, ParamDoc, ResponseSample, SdkCall, WireCall } from "../types.js";
 import { classifyHost } from "../hosts.js";
 import { readsValue } from "../lower/reads.js";
+import { wordInIdSlot } from "../bind.js";
+import type { DocsModel } from "../types.js";
 import { docsKindOf } from "./pr5-kinds.js";
 import { assembleWireRequest, judgeWireRequest, openDocsContract } from "./target.js";
 import { cleanDocPath, isDocPlaceholder, isValuePlaceholder, levenshtein, nearestName } from "../names.js";
@@ -416,7 +418,10 @@ const ID_FORMATS = /^(uuid|guid|date|date-time|email|uri|url|ulid|int32|int64|ho
  * literal route sits at that position or the hole's format cannot hold a word. The docs likely name a route the
  * spec lacks (POST /emails/sending against /emails/{email_id}).
  */
-function swallowedSegment(contract: DocsContract, template: string, path: string): { name: string; value: string; why: "sibling-literal" | "format" } | undefined {
+function swallowedSegment(contract: DocsContract, template: string, path: string, slots?: { params: Record<string, string>; idSlots: ReadonlySet<string> | undefined }): { name: string; value: string; why: "sibling-literal" | "format" | "ids-elsewhere" } | undefined {
+  // A plain word where the site's other examples put ids (bind.ts wordInIdSlot): the binder binds nothing here either.
+  const word = slots ? wordInIdSlot({ kind: "match", value: undefined, template, params: slots.params, path }, slots.idSlots) : undefined;
+  if (word) return { ...word, why: "ids-elsewhere" };
   const spec = segmentsOf(template);
   const doc = segmentsOf(path);
   const offset = doc.length - spec.length;
@@ -437,6 +442,18 @@ function swallowedSegment(contract: DocsContract, template: string, path: string
     if (formatFails) return { name, value, why: "format" };
   }
   return undefined;
+}
+
+const ID_SLOTS = new WeakMap<DocsModel, ReadonlySet<string>>();
+
+/** DocsModel.idSlots as a set, built once per model. */
+function idSlotsOfModel(model: DocsModel): ReadonlySet<string> {
+  let found = ID_SLOTS.get(model);
+  if (!found) {
+    found = new Set(model.idSlots ?? []);
+    ID_SLOTS.set(model, found);
+  }
+  return found;
 }
 
 function safeDecode(segment: string): string {
@@ -578,7 +595,7 @@ function judgeCall(context: CallContext, contracts: readonly DocsContract[], cal
     return;
   }
   const contract = route.contract;
-  const swallowed = route.kind === "match" ? swallowedSegment(contract, route.template, route.path) : swallowedSegment(contract, route.template, path);
+  const swallowed = route.kind === "match" ? swallowedSegment(contract, route.template, route.path, { params: route.params, idSlots: idSlotsOfModel(context.input.model) }) : swallowedSegment(contract, route.template, path);
   if (swallowed) {
     push({ kind: "unknown-endpoint", severity: severityOf("warning"), found: `${method} ${path}`, expected: `${swallowed.value} fills {${swallowed.name}} of ${route.template} (${swallowed.why})` }, ownKey ? docsClaim(ownKey, "operation", undefined, true, evidence) : undefined);
     return;
@@ -822,7 +839,7 @@ function judgeEndpointMentions(input: JudgeInput, contracts: readonly DocsContra
       push({ kind: "unknown-endpoint", severity: severityOf("error"), found: `${method} ${path}`, ...(route.nearest ? { expected: `${route.nearest.method} ${route.nearest.path}` } : {}) });
       continue;
     }
-    const swallowed = swallowedSegment(route.contract, route.template, route.kind === "match" ? route.path : path);
+    const swallowed = route.kind === "match" ? swallowedSegment(route.contract, route.template, route.path, { params: route.params, idSlots: idSlotsOfModel(input.model) }) : swallowedSegment(route.contract, route.template, path);
     if (swallowed) {
       push({ kind: "unknown-endpoint", severity: severityOf("warning"), found: `${method} ${path}`, expected: `${swallowed.value} fills {${swallowed.name}} of ${route.template} (${swallowed.why})` });
       continue;
