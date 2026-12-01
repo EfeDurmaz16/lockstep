@@ -101,6 +101,28 @@ def test_a_page_that_repeats_the_previous_items_fails_closed(both: Both, step: D
     both.run(scenario)
 
 
+def test_a_cursor_cycle_fails_closed_on_the_first_repeated_request(both: Both) -> None:
+    # B, A, B: no next request equals the one just sent, but the third names a request this walk already sent.
+    pages = listing({"kind": "cursor", "param": {"in": "query", "name": "cursor"}, "next": ["next"]}, ["data"])
+    replies = [Reply(body={"data": ["a"], "next": "B"}), Reply(body={"data": ["b"], "next": "A"}), Reply(body={"data": ["c"], "next": "B"}), Reply(body={"data": ["d"], "next": "A"})]
+
+    async def scenario() -> None:
+        with ScriptedServer(replies) as server:
+            client = both.client(server.base_url)
+            first = await both.wait(client.list(pages).first_page())
+            second = await both.wait(first.get_next_page())
+            third = await both.wait(second.get_next_page())
+            assert [first.items, second.items, third.items] == [["a"], ["b"], ["c"]]
+            assert third.has_next_page() and third.next_page_token() is None
+            with pytest.raises(ResponseDecodeError) as caught:
+                await both.wait(third.get_next_page())
+            assert str(caught.value) == "pagination made no progress: repeated request" and caught.value.kind == "decode"
+            await both.close(client)
+        assert [request.path for request in server.requests] == ["/v1/items", "/v1/items?cursor=B", "/v1/items?cursor=A"]
+
+    both.run(scenario)
+
+
 def test_a_cursor_whose_next_is_a_link_follows_the_link_query_and_another_path_ends(both: Both) -> None:
     pages = listing({"kind": "cursor", "param": {"in": "query", "name": "cursor"}, "next": []}, ["data"])
 

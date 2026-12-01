@@ -34,6 +34,48 @@ var (
 // server ignored the continuation, so the walk fails closed instead of looping.
 const noProgress = "pagination made no progress: repeated page"
 
+// repeatedRequest is the error of a next request the walk already sent (a
+// cursor cycle such as B, A, B): the walk fails closed instead of looping.
+const repeatedRequest = "pagination made no progress: repeated request"
+
+// pageTrail is the requests a walk sent, newest first. sent is shared by the
+// walk and may hold requests of a branch that is no longer this page's
+// (GetNextPage called twice on one page), so a hit there is confirmed on the
+// parent chain.
+type pageTrail struct {
+	key    string
+	parent *pageTrail
+	sent   map[string]bool
+}
+
+func newPageTrail(key string, parent *pageTrail) *pageTrail {
+	t := &pageTrail{key: key, parent: parent}
+	if parent != nil {
+		t.sent = parent.sent
+	} else {
+		t.sent = map[string]bool{}
+	}
+	t.sent[key] = true
+	return t
+}
+
+func (t *pageTrail) holds(key string) bool {
+	if !t.sent[key] {
+		return false
+	}
+	for at := t; at != nil; at = at.parent {
+		if at.key == key {
+			return true
+		}
+	}
+	return false
+}
+
+func editKey(edit pageEdit) string {
+	data, _ := json.Marshal(edit)
+	return string(data)
+}
+
 // looseCursorParams are the query names a list without a page spec may take
 // its continuation in.
 var looseCursorParams = []string{"cursor", "page_token", "pageToken", "starting_after", "after", "next_cursor", "page_cursor"}
@@ -55,6 +97,7 @@ type Page[T any] struct {
 	current pageEdit
 	next    *pageEdit
 	nextErr error
+	trail   *pageTrail
 }
 
 // HasNextPage reports whether another page follows.
@@ -68,7 +111,7 @@ func (p *Page[T]) GetNextPage(ctx context.Context) (*Page[T], error) {
 	if p.next == nil {
 		return nil, errors.New("there is no next page")
 	}
-	next, err := fetchPage[T](ctx, p.client, p.op, p.in, p.opts, *p.next)
+	next, err := fetchPage[T](ctx, p.client, p.op, p.in, p.opts, *p.next, p.trail)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +162,7 @@ func firstPage(op *Operation, in Input, edit pageEdit) pageEdit {
 
 // List fetches the first page of a list operation.
 func List[T any](ctx context.Context, c *Client, op *Operation, in Input, opts ...Option) (*Page[T], error) {
-	return fetchPage[T](ctx, c, op, in, opts, pageEdit{})
+	return fetchPage[T](ctx, c, op, in, opts, pageEdit{}, nil)
 }
 
 // Paginate returns a pager over every item of a list. It is lazy: no
@@ -201,7 +244,7 @@ func (a *AutoPager[T]) All() iter.Seq2[T, error] {
 	}
 }
 
-func fetchPage[T any](ctx context.Context, c *Client, op *Operation, in Input, opts []Option, edit pageEdit) (*Page[T], error) {
+func fetchPage[T any](ctx context.Context, c *Client, op *Operation, in Input, opts []Option, edit pageEdit, trail *pageTrail) (*Page[T], error) {
 	res, cfg, err := c.send(ctx, op, in, opts, edit, false)
 	if err != nil {
 		return nil, err
@@ -254,6 +297,11 @@ func fetchPage[T any](ctx context.Context, c *Client, op *Operation, in Input, o
 	if page.next != nil && sameEdit(*page.next, edit) {
 		// The server answered with the request just sent: stop instead of looping.
 		page.next = nil
+	}
+	page.trail = newPageTrail(editKey(edit), trail)
+	if page.next != nil && page.trail.holds(editKey(*page.next)) {
+		// One this walk sent earlier is a cycle (B, A, B): fail closed after this page's items, as the legacy pagers did.
+		page.next, page.nextErr = nil, c.transportFailure(op, KindDecode, errors.New(repeatedRequest))
 	}
 	return page, nil
 }

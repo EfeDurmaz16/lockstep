@@ -563,11 +563,11 @@ describe("cursor zero and repeated cursor termination", () => {
     }
   }, 120_000);
 
-  it("ends a repeated cursor, and walks a multi-node cursor cycle only to the caller's bound", async () => {
+  it("ends a repeated cursor, and fails a multi-node cursor cycle closed on its first repeated request", async () => {
     // design-pr6 5.4 and vector pagination/repeat-guard: a native list ends when the next request equals the one just
-    // sent, in every runtime. A cycle through two or more cursors (B, A, B, ...) is not that, so the native pagers
-    // walk it until the caller's bound; the legacy pagers kept every cursor they had sent and stopped at the first
-    // repeat. Whether the runtimes should keep a seen set is an open founder decision (DECISIONS 2026-12-01, merge).
+    // sent, in every runtime. A cycle through two or more cursors (B, A, B) is not that: every runtime keeps the
+    // requests its walk sent, as the legacy pagers kept every cursor, and stops at the first repeat with a decode
+    // error (vector pagination/cursor-cycle-fails-closed; founder decision, DECISIONS 2026-12-01).
     const kit = await startPagerKit(thingsSpec({ next_cursor: { type: "string", nullable: true } }), SDKS);
     const repeated: Script = {
       steps: [
@@ -588,9 +588,13 @@ describe("cursor zero and repeated cursor termination", () => {
         expect(rowsOf(stopped.items), id).toEqual(["a", "b"]);
         expect(stopped.requests, id).toEqual(["/things", "/things?cursor=B"]);
         expect(stopped.judged?.findings.map((finding) => finding.code), id).toEqual([]);
-        const bounded = await kit.iterate(id, "GET /things", {}, cycle, 7);
-        expect(rowsOf(bounded.items), id).toEqual(["a", "b", "c", "b", "c", "b", "c"]);
-        expect(bounded.requests.slice(0, 4), id).toEqual(["/things", "/things?cursor=B", "/things?cursor=A", "/things?cursor=B"]);
+        const cycled = await kit.iterate(id, "GET /things", {}, cycle, 7);
+        expect(cycled.result.kind, id).toBe("ran");
+        if (cycled.result.kind === "ran") {
+          expect(cycled.result.outcome.kind, id).toBe("error");
+          if (cycled.result.outcome.kind === "error") expect(cycled.result.outcome.error.message, id).toContain("pagination made no progress: repeated request");
+        }
+        expect(cycled.requests, id).toEqual(["/things", "/things?cursor=B", "/things?cursor=A"]);
       }
     } finally {
       await kit.close();

@@ -533,6 +533,45 @@ func TestAPageThatRepeatsThePreviousItemsFailsClosed(t *testing.T) {
 	}
 }
 
+func TestACursorCycleFailsClosedOnTheFirstRepeatedRequest(t *testing.T) {
+	// B, A, B: no next request equals the one just sent, but the third names a request this walk already sent.
+	s := server(t,
+		json200(`{"data":[{"id":"a"}],"next":"B"}`),
+		json200(`{"data":[{"id":"b"}],"next":"A"}`),
+		json200(`{"data":[{"id":"c"}],"next":"B"}`),
+		json200(`{"data":[{"id":"d"}],"next":"A"}`),
+	)
+	op := &Operation{ID: "items.list", Method: "get", Path: "/v1/items", Response: "json", Retry: "safe",
+		Fields: []Param{{Wire: "cursor", In: "query"}},
+		Page:   &PageSpec{Items: []any{"data"}, Step: PageStep{Kind: "cursor", Param: &Slot{In: "query", Name: "cursor"}, Next: []any{"next"}}}}
+	c := client(t, testConstants(s.URL))
+	var ids []string
+	var err error
+	for item, e := range Paginate[map[string]any](context.Background(), c, op, Input{}).All() {
+		if e != nil {
+			err = e
+			break
+		}
+		ids = append(ids, item["id"].(string))
+		if len(ids) >= 20 {
+			break
+		}
+	}
+	if !IsDecodeError(err) || err == nil || !strings.Contains(err.Error(), "pagination made no progress: repeated request") {
+		t.Fatalf("err %v", err)
+	}
+	if strings.Join(ids, ",") != "a,b,c" {
+		t.Fatalf("walked %v", ids)
+	}
+	var sent []string
+	for _, r := range s.Requests() {
+		sent = append(sent, r.RawQuery)
+	}
+	if strings.Join(sent, " ") != " cursor=B cursor=A" {
+		t.Fatalf("sent %q", sent)
+	}
+}
+
 func TestACursorWhoseNextIsALinkFollowsTheLinkQueryAndAnotherPathEnds(t *testing.T) {
 	s := server(t,
 		json200(`{"data":[{"id":"first"}],"next":"items?cursor=B&snapshot=xyz&limit=1"}`),

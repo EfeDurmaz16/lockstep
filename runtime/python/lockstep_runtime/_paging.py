@@ -10,7 +10,7 @@ from __future__ import annotations
 import base64
 import json
 import re
-from typing import Any, Callable, List, Mapping, Optional, Tuple
+from typing import Any, Callable, List, Mapping, Optional, Set, Tuple
 from urllib.parse import urljoin, urlsplit
 
 from ._descriptor import DescriptorPage, DescriptorSlot
@@ -33,6 +33,8 @@ ENVELOPE_SKIP = ("errors", "error", "warnings", "messages", "pagination", "meta"
 HAS_MORE_WITHOUT_ID = "the page says has_more, but its last item carries no id to continue from; the rest of the list cannot be requested"
 # A server that ignores the continuation answers the page just read again; the walk fails closed instead of looping.
 NO_PROGRESS = "pagination made no progress: repeated page"
+# A next request this walk already sent (a cursor cycle such as B, A, B): the walk fails closed instead of looping.
+REPEATED_REQUEST = "pagination made no progress: repeated request"
 
 _LINK = re.compile(r"<([^>]*)>\s*((?:;\s*[^;,]+)*)")
 
@@ -221,6 +223,34 @@ def first_edit(page: DescriptorPage, sent: Callable[[str, str], object]) -> Opti
         return None
     slot = step["param"]
     return _slot_edit(slot, step["start"]) if sent(slot["in"], slot["name"]) is None else None
+
+
+def edit_key(edit: Optional[Edit]) -> str:
+    """The identity of a page request within one walk: the caller's input is fixed, so the edit alone tells requests apart."""
+    return json.dumps(edit, sort_keys=True, separators=(",", ":"), default=str)
+
+
+class PageTrail:
+    """The requests a walk sent, newest first. `sent` is shared by the walk and may hold requests of a branch that is
+    no longer this page's (get_next_page called twice on one page), so a hit there is confirmed on the parent chain."""
+
+    __slots__ = ("key", "parent", "sent")
+
+    def __init__(self, key: str, parent: Optional[PageTrail]) -> None:
+        self.key = key
+        self.parent = parent
+        self.sent: Set[str] = parent.sent if parent is not None else set()
+        self.sent.add(key)
+
+    def holds(self, key: str) -> bool:
+        if key not in self.sent:
+            return False
+        at: Optional[PageTrail] = self
+        while at is not None:
+            if at.key == key:
+                return True
+            at = at.parent
+        return False
 
 
 def encode_token(edit: Edit) -> str:

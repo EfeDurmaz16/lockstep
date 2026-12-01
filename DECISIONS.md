@@ -2210,9 +2210,9 @@ Decided when main (PR 4a's one reader, PR 5's evidence engine) was merged into t
 - The Python host reads a model with `exclude_unset`, as the kit's `to_dict()` does: a member the answer left out is not reported as null.
 - Kept from main, over PR 6's harness fix: `check` exits 2 on GraphQL SDL (2026-11-25). PR 6's GraphQL handling in the harness is gone with it; the kit's GraphQL surfaces are tested as subjects directly (test/graphql-transport.test.ts), where a 500 retries by status as any call does and `errors` is never retried.
 
-Open, for the founder: every native runtime ends a list when the next request equals the one just sent (design-pr6 5.4, vector `pagination/repeat-guard`). A cycle through two or more cursors (B, A, B) is walked until the caller's bound; the legacy pagers kept every cursor they sent and stopped at the first repeat. test/paginate.test.ts now pins the native rule. A seen set in the three runtimes would close it, and needs a vector of its own.
+Pager cycles, decided by the founder: every native runtime ends a list when the next request equals the one just sent (design-pr6 5.4, vector `pagination/repeat-guard`), and now also keeps the requests its walk sent. A next request the walk sent earlier (a cursor cycle B, A, B) fails closed on the first repeat with a decode error, "pagination made no progress: repeated request", after the items of the page that named it, in TypeScript, Python (async and sync) and Go. The legacy pagers kept every cursor they sent and stopped at the first repeat; this keeps that rule as a typed error, beside the repeated-page guard ("repeated page"), which is unchanged. The set is shared by the walk and a hit is confirmed on the page's own chain of requests, so calling getNextPage twice on one page does not read the other branch as a cycle. Vector `pagination/cursor-cycle-fails-closed` pins it; test/paginate.test.ts pins it on the kits.
 
-What would flip it: a decision that the runtimes keep a seen set (then the vector, the three runtimes and the test change together).
+What would flip it: an API whose cursors legitimately revisit an earlier request within one walk (none known); then the error would become an end of the list.
 
 ## `check --published`: how a published SDK is bound, and what the cross-SDK table counts as a difference (2026-12-01)
 
