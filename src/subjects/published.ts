@@ -33,7 +33,8 @@ import type { KitLoadFailure, KitSubject, PublishedRef, SubjectCapabilities, Sub
 const CAPABILITIES: Partial<SubjectCapabilities> = { pager: "walks", responseMap: "unknown", bodyComplete: false };
 /** Children that install or build a package. Generous: a cold uv or npm cache downloads. */
 const INSTALL_TIMEOUT_MS = 180_000;
-const SKIP_COPY = new Set([".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".mypy_cache", ".pytest_cache", ".ruff_cache"]);
+/** Never copied from a local package: its VCS, installed dependencies and caches. A built dist/ or build/ is the package and is kept. */
+const SKIP_COPY = new Set([".git", "node_modules", "__pycache__", ".venv", "venv", ".mypy_cache", ".pytest_cache", ".ruff_cache"]);
 
 /** `npm:<name>[@version]`, `pypi:<name>[@version]` (or `==version`), or a folder with package.json or pyproject.toml. */
 export function parsePublishedRef(text: string, cwd: string): PublishedRef | { bad: string } {
@@ -49,8 +50,8 @@ export function parsePublishedRef(text: string, cwd: string): PublishedRef | { b
   }
   const path = resolve(cwd, text);
   if (!existsSync(path) || !statSync(path).isDirectory()) return { bad: `--published ${text}: not npm:<name>, pypi:<name>, or a folder` };
-  if (!existsSync(join(path, "package.json")) && !existsSync(join(path, "pyproject.toml")) && !existsSync(join(path, "setup.py")) && !existsSync(join(path, "PKG-INFO"))) {
-    return { bad: `--published ${text}: the folder holds no package.json, pyproject.toml, setup.py or PKG-INFO` };
+  if (!existsSync(join(path, "package.json")) && !existsSync(join(path, "pyproject.toml")) && !existsSync(join(path, "setup.py")) && pkgInfo(path).size === 0) {
+    return { bad: `--published ${text}: the folder holds no package.json, pyproject.toml, setup.py, PKG-INFO or wheel metadata` };
   }
   return { system: "path", name: path };
 }
@@ -77,10 +78,15 @@ function readJson(path: string): Record<string, unknown> {
   }
 }
 
+/** Core metadata: PKG-INFO of a source distribution, else METADATA of an unpacked wheel's .dist-info. */
 function pkgInfo(root: string): Map<string, string[]> {
   const out = new Map<string, string[]>();
-  const file = join(root, "PKG-INFO");
-  if (!existsSync(file)) return out;
+  let file = join(root, "PKG-INFO");
+  if (!existsSync(file)) {
+    const info = existsSync(root) ? readdirSync(root).find((name) => name.endsWith(".dist-info") && existsSync(join(root, name, "METADATA"))) : undefined;
+    if (!info) return out;
+    file = join(root, info, "METADATA");
+  }
   for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
     if (line === "") break;
     const pair = /^([A-Za-z-]+):\s*(.*)$/.exec(line);
@@ -300,6 +306,23 @@ async function preparePython(prepared: Prepared, deps: SubjectDeps): Promise<{ s
   return { site, module: basename(dir), ...(floor ? { floor } : {}) };
 }
 
+/** The option names the reader read off the client constructor for the base URL and the credential (`baseURL`, `apiKey`). */
+export function constructorKeys(entry: SdkModel["entry"]): { baseUrl: string[]; token: string[] } {
+  const out = { baseUrl: [] as string[], token: [] as string[] };
+  const add = (list: string[], name: unknown): void => {
+    if (typeof name === "string" && name && !list.includes(name)) list.push(name);
+  };
+  add(out.baseUrl, entry?.keywords?.baseUrl);
+  add(out.token, entry?.keywords?.token);
+  for (const arg of entry?.ctor ?? []) {
+    if (arg.kind !== "options") continue;
+    const keys = (arg as { keys?: Record<string, unknown> }).keys ?? {};
+    add(out.baseUrl, keys.baseUrl);
+    add(out.token, keys.token);
+  }
+  return out;
+}
+
 /* --------------------------------------------------- TypeScript request types */
 
 /** Interface and type names to the files that declare them, from one text pass over the package's TypeScript. */
@@ -446,7 +469,7 @@ export async function publishedSubject(ref: PublishedRef, deps: SubjectDeps, id:
       fitRequestTypes(bindings.calls, prepared.root, deps.contract);
       const { entry } = await prepareTs(prepared, deps);
       const adapter = join(work, "adapter.mjs");
-      writeFileSync(adapter, tsAdapterSource(model.entry?.exportName, bindings.calls));
+      writeFileSync(adapter, tsAdapterSource(model.entry?.exportName, bindings.calls, constructorKeys(model.entry)));
       adapterRef = { id, target: "ts", root: prepared.root, entry, adapter, bindings: opBindings };
     } else {
       const { site, module, floor } = await preparePython(prepared, deps);

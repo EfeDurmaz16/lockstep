@@ -15,7 +15,7 @@ import { sameInstant } from "../src/judge/request.js";
 import { commandOnPath, isolatedPythonEnv } from "../src/python-floor.js";
 import { pyAdapterSource, tsAdapterSource } from "../src/subjects/published-adapters.js";
 import type { PublishedCall } from "../src/subjects/published-bind.js";
-import { fitRequestTypes } from "../src/subjects/published.js";
+import { constructorKeys, fitRequestTypes, parsePublishedRef, publishedId, pythonRequirements } from "../src/subjects/published.js";
 import { crossTable } from "../src/verdict/cross.js";
 import { REPO, sandbox, type Sandbox } from "./fixtures/engine/cli.js";
 
@@ -293,5 +293,84 @@ describe("the cross table compares what the SDKs did, not what each one's answer
     const table = crossTable(data, [finding], ["ts", "py"], openContract(SPEC));
     expect(table.rows.map((one) => [one.call, one.field, one.values, one.reference, one.spec])).toEqual([["case:create", "body/note", { ts: "null", py: "absent" }, "absent", { ts: "differs", py: "matches" }]]);
     expect({ compared: table.compared, same: table.same, inputsDiffer: table.inputsDiffer }).toEqual({ compared: 2, same: 1, inputsDiffer: 1 });
+  });
+});
+
+describe("review fixes (PR 112)", () => {
+  const exchange = (seq: number, body: unknown) => ({
+    seq,
+    attempt: 0,
+    stepIndex: -2,
+    clientAborted: false,
+    startedMs: 1,
+    durationMs: 1,
+    request: { method: "POST", path: "/v1/widgets", query: "", headers: [["content-type", "application/json"]] as Array<[string, string]>, bodyBase64: Buffer.from(JSON.stringify(body)).toString("base64"), bodyBytes: 0, httpVersion: "1.1" },
+    response: { status: 201, headers: [["content-type", "application/json"]] as Array<[string, string]>, bodyBase64: Buffer.from(JSON.stringify([{ id: "a" }, { id: "b" }])).toString("base64"), bodyBytes: 0 },
+  });
+  const callRow = (subject: string, value: unknown): CallRow => ({
+    kind: "call",
+    subject,
+    callId: "case:create",
+    phase: "case",
+    call: { callId: "case:create", operationKey: "POST /widgets", input: { path: {}, query: {}, headers: {}, cookies: {}, body: { name: "n" } }, mode: "call" },
+    built: { invented: [], fromExample: [], fromPool: [] },
+    result: { kind: "ran", outcome: { kind: "value", value }, ms: 1 },
+  });
+
+  it("finds a finding's call by its subject and seq: every session numbers its exchanges from 0", () => {
+    const records: EvidenceRecord[] = [
+      { subject: "ts", callId: "case:create", admitted: true, exchange: exchange(0, { name: "n", note: null }) },
+      { subject: "py", callId: "case:create", admitted: true, exchange: exchange(0, { name: "n" }) },
+    ];
+    const finding = { code: "LS-REQ-BODY-SCHEMA", claim: "at /body/note", anchors: ["/body/note"], evidence: [{ class: "executed-wire", source: "sdk:npm:ts", exchange: 0 }] } as unknown as Finding;
+    const manifest = { subjects: [{ id: "ts", findingSubject: "sdk:npm:ts" }, { id: "py", findingSubject: "sdk:pypi:py" }] } as unknown as RunData["manifest"];
+    const data: RunData = { manifest, rows: [callRow("ts", [{ id: "a" }, { id: "b" }]), callRow("py", [{ id: "a" }, { id: "b" }])], records: new Map(records.map((one) => [callKey(one.subject, one.callId), [one]])), cases: { schema: "lockstep.cases/v1", contract: "" as never, cases: [], skipped: [] } };
+    const row = crossTable(data, [finding], ["ts", "py"], openContract(SPEC)).rows.find((one) => one.field === "body/note")!;
+    expect(row.spec).toEqual({ ts: "differs", py: "matches" });
+  });
+
+  it("counts a call once when several indexes of one array differ", () => {
+    const records: EvidenceRecord[] = [
+      { subject: "ts", callId: "case:create", admitted: true, exchange: exchange(0, { name: "n" }) },
+      { subject: "py", callId: "case:create", admitted: true, exchange: exchange(0, { name: "n" }) },
+    ];
+    const data: RunData = { manifest: {} as RunData["manifest"], rows: [callRow("ts", [{ id: "x" }, { id: "y" }]), callRow("py", [{ id: "a" }, { id: "b" }])], records: new Map(records.map((one) => [callKey(one.subject, one.callId), [one]])), cases: { schema: "lockstep.cases/v1", contract: "" as never, cases: [], skipped: [] } };
+    const table = crossTable(data, [], ["ts", "py"], openContract(SPEC));
+    expect(table.rows.filter((one) => one.kind === "value")).toHaveLength(2);
+    expect(table.summary.find((one) => one.field === "value/[]/id")).toMatchObject({ calls: 1, blamed: { ts: 1 } });
+  });
+
+  it("TypeScript: request options keep their own slot after an omitted query, and a baseURL constructor is pointed at the session", async () => {
+    const dir = join(box.dir, "ts-review");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "sdk.mjs"),
+      [
+        "class Things { async retrieve(id, query, options) { return { id, query: query ?? null, options: options ?? null }; } }",
+        "export class AcmeClient { constructor({ baseURL = 'https://api.acme.test/v1', apiKey } = {}) { this.baseURL = baseURL; this.apiKey = apiKey; this.things = new Things(); } }",
+        "",
+      ].join("\n"),
+    );
+    const calls: Record<string, PublishedCall> = {
+      retrieve: { path: ["things", "retrieve"], style: "positional", names: { path: {}, query: {}, header: {}, body: {} }, positions: { path: { id: 0 }, query: 1 }, optionsIndex: 2 },
+    };
+    writeFileSync(join(dir, "adapter.mjs"), tsAdapterSource("AcmeClient", calls, constructorKeys({ kind: "class", exportName: "AcmeClient", ctor: [{ kind: "options", keys: { baseUrl: "baseURL", token: "apiKey" } }] } as never)));
+    const sdk = await import(pathToFileURL(join(dir, "sdk.mjs")).href);
+    const adapter = await import(pathToFileURL(join(dir, "adapter.mjs")).href);
+    const client = adapter.construct({ module: sdk, baseUrl: "http://127.0.0.1:9/v1", credentials: { token: "lsph_x" } });
+    expect({ baseURL: client.baseURL, apiKey: client.apiKey }).toEqual({ baseURL: "http://127.0.0.1:9/v1", apiKey: "lsph_x" });
+    const empty = { path: { id: "t1" }, query: {}, headers: { "x-trace": "1" }, cookies: {} };
+    expect(await adapter.invoke({ client, opKey: "retrieve", args: empty, mode: "call", options: {} })).toEqual({ id: "t1", query: null, options: { headers: { "x-trace": "1" } } });
+  });
+
+  it("Python: an unpacked wheel's METADATA names the package and its requirements", () => {
+    const dir = join(box.dir, "wheel");
+    mkdirSync(join(dir, "acme-1.0.0.dist-info"), { recursive: true });
+    mkdirSync(join(dir, "acme"), { recursive: true });
+    writeFileSync(join(dir, "acme", "__init__.py"), "");
+    writeFileSync(join(dir, "acme-1.0.0.dist-info", "METADATA"), "Metadata-Version: 2.1\nName: acme\nVersion: 1.0.0\nRequires-Python: >=3.10\nRequires-Dist: httpx>=0.23\nRequires-Dist: pytest; extra == \"test\"\n\nlong description\n");
+    expect(parsePublishedRef(dir, REPO)).toEqual({ system: "path", name: dir });
+    expect(publishedId({ system: "path", name: dir })).toBe("pypi:acme");
+    expect(pythonRequirements(dir)).toEqual(["httpx>=0.23"]);
   });
 });

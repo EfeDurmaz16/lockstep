@@ -21,12 +21,16 @@ const TS_TOKEN_KEYS = ["token", "apiKey", "bearerToken", "accessToken", "authTok
 /** Credential keywords a Python client class may take, in order; the first the constructor declares is set. */
 const PY_TOKEN_KEYS = ["token", "api_key", "bearer_token", "access_token", "auth_token", "bearer_auth"];
 
-export function tsAdapterSource(entryExport: string | undefined, calls: Record<string, PublishedCall>): string {
+/** Option names for the base URL a TypeScript client class may take, after the ones the reader read off its constructor. */
+const TS_BASE_URL_KEYS = ["baseUrl", "baseURL"];
+
+export function tsAdapterSource(entryExport: string | undefined, calls: Record<string, PublishedCall>, keys: { baseUrl: string[]; token: string[] } = { baseUrl: [], token: [] }): string {
   return `// Written by Lockstep for one run: the adapter of a published TypeScript SDK.
 const CALLS = ${JSON.stringify(calls)};
 const ENTRY = ${JSON.stringify(entryExport ?? null)};
 const PROBE = ${JSON.stringify(PUBLISHED_PROBE)};
-const TOKEN_KEYS = ${JSON.stringify(TS_TOKEN_KEYS)};
+const TOKEN_KEYS = ${JSON.stringify([...new Set([...keys.token, ...TS_TOKEN_KEYS])])};
+const BASE_URL_KEYS = ${JSON.stringify([...new Set([...keys.baseUrl, ...TS_BASE_URL_KEYS])])};
 class HostArgError extends Error {
   constructor(message) { super(message); this.name = "HostArgError"; this.lockstepHostArg = true; }
 }
@@ -49,7 +53,9 @@ function resolve(root, path) {
 }
 export function construct({ module, baseUrl, credentials }) {
   const Client = pick(module);
-  const options = { baseUrl };
+  // Every spelling of the base URL option is set: a client left on its default URL would send past the recording proxy.
+  const options = {};
+  for (const key of BASE_URL_KEYS) options[key] = baseUrl;
   for (const key of TOKEN_KEYS) options[key] = credentials.token;
   return new Client(options);
 }
@@ -117,7 +123,9 @@ function call(client, opKey, args, options) {
     if (typeof plan.bodyParam !== "number") throw new HostArgError("body parameter body has no keyword in the binding");
     list[plan.bodyParam] = args.body;
   }
-  return extra ? fn(...list, extra) : fn(...list);
+  // Request options go to their own parameter: an optional query or body left out before it keeps its slot.
+  if (extra) list[typeof plan.optionsIndex === "number" ? Math.max(plan.optionsIndex, list.length) : list.length] = extra;
+  return fn(...list);
 }
 `;
 }

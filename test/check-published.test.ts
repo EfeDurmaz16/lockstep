@@ -84,3 +84,21 @@ describe.skipIf(!UV)("check --published: two SDKs, one planted difference, real 
     expect(html).not.toMatch(/<script/);
   });
 });
+
+describe.skipIf(!UV)("check --published on a local package that ships only its build", () => {
+  it("keeps dist/ when it copies the folder, and judges the package", async () => {
+    const box = sandbox("published-dist");
+    try {
+      const pkg = join(box.dir, "built");
+      mkdirSync(join(pkg, "dist"), { recursive: true });
+      writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "@fixture/widgets-built", version: "1.0.0", main: "dist/index.js" }));
+      writeFileSync(join(pkg, "dist", "index.js"), readFileSync(join(TS, "index.js"), "utf8"));
+      const result = await lockstep(box, ["check", SPEC, "--published", pkg, "--published", PY, "--json"]);
+      const verdict = JSON.parse(result.stdout) as Verdict;
+      const cells = Object.fromEntries(verdict.operations.map((row) => [row.operation, Object.fromEntries(row.subjects.map((cell) => [cell.subject, cell.status]))]));
+      expect(cells["GET /widgets/{widget_id}"]).toEqual({ "npm:@fixture/widgets-built": "proven", "pypi:widgets_sdk": "proven" });
+    } finally {
+      box.remove();
+    }
+  }, 180_000);
+});

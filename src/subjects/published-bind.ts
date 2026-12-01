@@ -37,6 +37,8 @@ export interface PublishedCall {
   bodyParam?: string | number;
   /** positional: path holes by wire name to an argument index, and the index the query object goes to. */
   positions?: { path: Record<string, number>; query?: number };
+  /** positional: the index of the request options parameter, when the method names one. */
+  optionsIndex?: number;
   /** object style: a body that is not one object of fields (a union, a list, a scalar) goes whole under this key. */
   bodyKey?: string;
   /** Query parameters the spec declares with `content: application/json`: the method takes their JSON text. */
@@ -79,6 +81,12 @@ function methodFor(fact: RequestFact, byFact: ReadonlyMap<string, MethodNode[]>)
   return candidates[0];
 }
 
+/** Where the method takes its request options: the first parameter named like an options bag after the first. */
+function optionsAt(method: MethodNode): Pick<PublishedCall, "optionsIndex"> {
+  const index = method.params.findIndex((param, at) => at > 0 && OPTIONS_PARAM.test(param.name));
+  return index > 0 ? { optionsIndex: index } : {};
+}
+
 function callFor(method: MethodNode, route: MethodRoute | undefined, specPath: string, python: boolean): PublishedCall {
   const wireHoles = holesOf(specPath);
   const holes = route?.holes ?? [];
@@ -104,7 +112,7 @@ function callFor(method: MethodNode, route: MethodRoute | undefined, specPath: s
       if (ref && !ref.keyPath?.length) positions.path[wire] = ref.index;
     });
     if (route?.query && !route.query.keyPath?.length) positions.query = route.query.index;
-    const call: PublishedCall = { path, style: "positional", names, positions };
+    const call: PublishedCall = { path, style: "positional", names, positions, ...optionsAt(method) };
     if (body.param && !body.param.keyPath?.length) call.bodyParam = body.param.index;
     return call;
   }
@@ -113,7 +121,7 @@ function callFor(method: MethodNode, route: MethodRoute | undefined, specPath: s
     if (ref?.keyPath?.length === 1) names.path[wire] = ref.keyPath[0]!;
   });
   const first = method.params[0];
-  if (first && OPTIONS_PARAM.test(first.name) && wireHoles.length === 0 && !route?.body) return { path, style: "positional", names, positions: { path: {} } };
+  if (first && OPTIONS_PARAM.test(first.name) && wireHoles.length === 0 && !route?.body) return { path, style: "positional", names, positions: { path: {} }, optionsIndex: 0 };
   return { path, style: "object", names, ...(first?.type ? { requestType: first.type } : {}) };
 }
 
