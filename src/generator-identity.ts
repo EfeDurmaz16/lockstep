@@ -25,8 +25,10 @@ import type { Digest } from "./source/document.js";
  * changing this number. Contract 0 is a record written before the contract existed.
  *
  * 1: artifact-manifest.json format 2 (this record, input digests, git blob ids).
+ * 2: kit hygiene files (SECURITY.md, sbom.cdx.json, package-lock.json, ci/requirements-build.txt) and the release
+ *    workflow that uses them (npm ci, hashed build toolchain, SBOM attached, timeout-minutes on every job).
  */
-export const GENERATOR_CONTRACT = 1;
+export const GENERATOR_CONTRACT = 2;
 
 export interface GeneratorRef {
   name: "lockstep";
