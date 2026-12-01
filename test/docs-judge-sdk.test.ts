@@ -125,6 +125,11 @@ describe("argument claims (fix-review: path ids and GET arguments were claimed a
     expect(argumentClaims("GET /automations/{automation_id}/runs", bare, ["automationId", "status"], undefined)).toEqual([]);
     expect(argumentClaims("GET /emails", readOf("sdk-ts-model.json").model.methods[1]!, ["limit"], undefined)).toEqual([{ aspect: "query-param", wire: "limit" }]);
   });
+  it("an argument the SDK's route reads into a path hole makes no claim, whatever the spec names the hole", () => {
+    const hole = (name: string, keyPath?: string[]): typeof bare => ({ ...bare, routes: [{ request: "r", site: { file: "f", line: 1 }, shape: "PATCH /automations/{}", path: "/automations/{automation_id}", holes: [{ index: 0, name, ...(keyPath ? { keyPath } : {}) }], via: [] }] });
+    expect(argumentClaims("PATCH /automations/{id}", hole("params", ["automation_id"]), ["automation_id", "name"], undefined)).toEqual([{ aspect: "body-field", wire: "name" }]);
+    expect(argumentClaims("POST /domains/{id}/verify", hole("domain_id"), ["domain_id"], undefined)).toEqual([]);
+  });
   it("a POST argument with no binding is still a body-field claim", () => {
     expect(argumentClaims("POST /emails", bare, ["subject"], undefined)).toEqual([{ aspect: "body-field", wire: "subject" }]);
   });

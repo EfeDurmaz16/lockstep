@@ -239,7 +239,10 @@ export function argumentClaims(operation: OperationKey, method: MethodNode, name
   const parsed = parseOperationKey(operation);
   const verb = parsed?.method.toUpperCase() ?? "";
   const spec = view?.operations.find((item) => item.key === operation);
-  const pathNames = new Set([...(parsed ? [...parsed.path.matchAll(/\{([^}]+)\}/g)].map((match) => foldKey(match[1]!)) : []), ...(spec?.pathParams ?? []).map(foldKey)]);
+  // The SDK's own route binding says which argument fills a path hole, whatever the spec calls the hole:
+  // resend-python's Automations.update(params) reads params["automation_id"] into PATCH /automations/{id}.
+  const holeNames = (method.routes ?? []).flatMap((route) => route.holes.flatMap((hole) => (hole ? [hole.keyPath?.at(-1) ?? hole.name] : [])));
+  const pathNames = new Set([...(parsed ? [...parsed.path.matchAll(/\{([^}]+)\}/g)].map((match) => foldKey(match[1]!)) : []), ...(spec?.pathParams ?? []).map(foldKey), ...holeNames.map(foldKey)]);
   const bodiless = verb === "GET" || verb === "HEAD" || verb === "DELETE";
   const out: Array<{ aspect: "query-param" | "body-field"; wire: string }> = [];
   for (const name of names) {
