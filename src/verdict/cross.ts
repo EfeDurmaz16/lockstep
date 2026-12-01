@@ -356,8 +356,12 @@ export function crossTable(data: RunData, findings: readonly Finding[], subjects
 
     // Attempts: how many, and the waits between them.
     const attempts = ran.map((call) => attemptsText(call.records));
-    // A subject that sent nothing is the "sent" row's; its attempts say nothing more.
-    if (!attempts.every((value) => value === attempts[0]) && ran.every((call) => call.records.length > 0)) {
+    // A subject that sent nothing is the "sent" row's; its attempts say nothing more. A page walk asks as many
+    // pages as its own answers held, so walks are compared only when every subject was served the same pages.
+    const pagesOf = (call: SubjectCall): string => call.records.map((record) => `${record.exchange.response?.status}:${record.exchange.response?.bodyBase64 ?? ""}`).join("|");
+    const walked = ran.some((call) => call.row.call.mode === "iterate");
+    const samePages = !walked || ran.every((call) => pagesOf(call) === pagesOf(ran[0]!));
+    if (!attempts.every((value) => value === attempts[0]) && ran.every((call) => call.records.length > 0) && samePages) {
       const naming = (index: number): string[] => own(index).filter((finding) => finding.code.startsWith("LS-ATT") || /retr|attempt/i.test(finding.kind)).map((finding) => finding.code);
       add("attempts", "attempts", attempts, undefined, (index) => (naming(index).length > 0 ? "differs" : "matches"), naming);
     }
@@ -368,7 +372,12 @@ export function crossTable(data: RunData, findings: readonly Finding[], subjects
     if (!kinds.every((value) => value === kinds[0])) {
       // A different outcome is the subject's when its returned value drew a finding, or when its own request did (the answer followed the request).
       const naming = (index: number): string[] => own(index).filter((finding) => finding.code.startsWith("LS-DEC") || finding.code.startsWith("LS-REQ")).map((finding) => finding.code);
-      add("outcome", "outcome", kinds, undefined, (index) => (naming(index).length > 0 ? "differs" : /lost/.test(kinds[index]!) ? "differs" : "matches"), naming);
+      // An SDK error on an answer the spec calls a success differs from the spec whether or not its finding cites this call.
+      const threwOnSuccess = (index: number): boolean => {
+        const status = ran[index]!.records.at(-1)?.exchange.response?.status;
+        return /^error/.test(kinds[index]!) && status !== undefined && status >= 200 && status < 300;
+      };
+      add("outcome", "outcome", kinds, undefined, (index) => (naming(index).length > 0 || threwOnSuccess(index) || /lost/.test(kinds[index]!) ? "differs" : "matches"), naming);
     } else if (kinds[0] === "value" || kinds[0] === "items") {
       // What each subject's own wire held: the last answer for one call; for a walk, the rows of every page in order.
       const itemsPath = contract.operation(operationKey as OperationKey)?.node.pagination?.value.itemsPath;
