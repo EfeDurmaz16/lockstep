@@ -7,6 +7,7 @@
  *   1-clicks    digitalocean: a resource segment that starts with a digit gave the class `1ClicksResource`
  *   zoomrooms   zoom: one route segment spelled two ways (zoomrooms, zoomRooms) gave two sibling resources whose
  *               TypeScript files differ only in case
+ *   sentry      a model module that imports its parent module wrote `from "./.ts"`
  *
  * The planner owns every name (decision 0.3): the name fixes are in src/client, and each pack declares the names
  * as given.
@@ -18,6 +19,9 @@ import { describe, expect, test } from "vitest";
 import { planClient } from "../src/client/plan.js";
 import { resourceNodes } from "../src/client/resources.js";
 import { GENERATED_ERROR_TYPES, GENERATED_TS_RUNTIME_TYPES } from "../src/client/targets/registry.js";
+import { code, SourceFile } from "../src/codegen/file.js";
+import { sym } from "../src/codegen/sym.js";
+import { tsWriterFor } from "../src/codegen/writers/ts.js";
 import { emitContextOf, packOf } from "../src/emit/registry.js";
 import { indexGraph } from "../src/graph/index.js";
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
@@ -133,5 +137,13 @@ describe("corpus shapes every pack can declare", () => {
       const lowered = paths.map((path) => path.toLowerCase());
       expect(new Set(lowered).size, target).toBe(lowered.length);
     }
+  });
+
+  test("a model module imports its parent module by the parent's file name, not `./.ts` (sentry organizations)", () => {
+    const file = new SourceFile({ path: "sdk/models/organizations/projects.ts", module: "sdk/models/organizations/projects", writer: tsWriterFor({ extension: ".ts" }) });
+    file.add(code`export type Project = { org: ${sym("sdk/models/organizations", "Organization", "type")} };`);
+    const text = file.render();
+    expect(text).toContain('import type { Organization } from "../organizations.ts";');
+    expect(text).not.toContain('"./.ts"');
   });
 });
