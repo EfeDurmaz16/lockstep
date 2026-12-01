@@ -224,23 +224,53 @@ function judgeCall(input: JudgeInput, block: DocBlock, call: SdkCall, issues: Do
     });
   }
 
-  if (operation) for (const claim of argumentClaims(operation, method, named.map(([name]) => name), input.spec?.view)) claims.push(docsClaim(operation, claim.aspect, claim.wire, true, evidence));
+  if (operation) for (const claim of argumentClaims(operation, method, wireNames(method, call), input.spec?.view, { keysAsGiven: KEYWORD_LANGUAGES.has(call.language) })) claims.push(docsClaim(operation, claim.aspect, claim.wire, true, evidence));
   // A spread argument hides keys: what was read is judged above, but the call is not passed as clean.
   if (call.spread) return { reason: "not-lowered", detail: `${call.chain.join(".")} passes a spread argument whose keys were not read` };
   return undefined;
+}
+
+/** A parameter type that is a dict of request fields (resend-python's CreateParams, Optional[ShareParams]), not one value. */
+const DICT_TYPE = /(Params|Options|Dict|Mapping|TypedDict)\b|\bdict\b/;
+
+/**
+ * The names a call's named arguments put on the wire, before argumentClaims places them. A keyword argument that
+ * fills a dict parameter the route binding does not name (resend-python's Webhooks.create(params=params)) is a
+ * container, not a field: its keys are the names when the docs write the dict, and nothing is claimed otherwise.
+ */
+export function wireNames(method: MethodNode, call: Pick<SdkCall, "language" | "named">): string[] {
+  const out: string[] = [];
+  for (const [name, value] of Object.entries(call.named)) {
+    const param = KEYWORD_LANGUAGES.has(call.language) ? parametersOf(method).find((item) => item.name === name) : undefined;
+    if (param && !wireOf(method, name) && DICT_TYPE.test(param.type ?? "")) {
+      if (value.t === "obj") out.push(...value.fields.map(([key]) => key));
+      continue;
+    }
+    out.push(name);
+  }
+  return out;
 }
 
 /**
  * The wire claims the named arguments of one call make. An argument that fills a path template ("api_key_id" for
  * DELETE /api-keys/{api_key_id}, "automationId" for {automation_id}) makes none: it is not a field. A GET, HEAD or
  * DELETE request has no body, so an argument there is a query parameter or nothing.
+ *
+ * A body the reader could not follow (an opaque binding) says nothing about wire names in an object-style SDK:
+ * resend-node's contacts.imports.create builds a FormData that sends columnMap as column_map. Only an SDK whose
+ * dict argument is the body as written (options.keysAsGiven: Python, Ruby) still claims the key under it.
  */
-export function argumentClaims(operation: OperationKey, method: MethodNode, names: readonly string[], view: SpecView | undefined): Array<{ aspect: "query-param" | "body-field"; wire: string }> {
+export function argumentClaims(operation: OperationKey, method: MethodNode, names: readonly string[], view: SpecView | undefined, options: { keysAsGiven?: boolean } = {}): Array<{ aspect: "query-param" | "body-field"; wire: string }> {
   const parsed = parseOperationKey(operation);
   const verb = parsed?.method.toUpperCase() ?? "";
   const spec = view?.operations.find((item) => item.key === operation);
-  const pathNames = new Set([...(parsed ? [...parsed.path.matchAll(/\{([^}]+)\}/g)].map((match) => foldKey(match[1]!)) : []), ...(spec?.pathParams ?? []).map(foldKey)]);
+  // The SDK's own route binding says which argument fills a path hole, whatever the spec calls the hole:
+  // resend-python's Automations.update(params) reads params["automation_id"] into PATCH /automations/{id}.
+  const holeNames = (method.routes ?? []).flatMap((route) => route.holes.flatMap((hole) => (hole ? [hole.keyPath?.at(-1) ?? hole.name] : [])));
+  const pathNames = new Set([...(parsed ? [...parsed.path.matchAll(/\{([^}]+)\}/g)].map((match) => foldKey(match[1]!)) : []), ...(spec?.pathParams ?? []).map(foldKey), ...holeNames.map(foldKey)]);
   const bodiless = verb === "GET" || verb === "HEAD" || verb === "DELETE";
+  const bodies = (method.routes ?? []).flatMap((route) => (route.body ? [route.body] : []));
+  const unfollowed = !options.keysAsGiven && bodies.length > 0 && bodies.every((body) => body.kind === "opaque");
   const out: Array<{ aspect: "query-param" | "body-field"; wire: string }> = [];
   for (const name of names) {
     if (pathNames.has(foldKey(name))) continue;
@@ -252,7 +282,7 @@ export function argumentClaims(operation: OperationKey, method: MethodNode, name
     if (spec?.queryParams.includes(name)) out.push({ aspect: "query-param", wire: name });
     else if (bodiless) {
       if (method.routes?.some((route) => route.query)) out.push({ aspect: "query-param", wire: name });
-    } else out.push({ aspect: spec?.bodyFields.includes(name) || !method.routes?.some((route) => route.query) ? "body-field" : "query-param", wire: name });
+    } else if (!unfollowed) out.push({ aspect: spec?.bodyFields.includes(name) || !method.routes?.some((route) => route.query) ? "body-field" : "query-param", wire: name });
   }
   return out;
 }

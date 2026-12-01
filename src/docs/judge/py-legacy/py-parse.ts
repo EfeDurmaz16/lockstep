@@ -4,8 +4,6 @@
  * values, each with its source span.
  */
 
-import { splitUrl, type HttpCall } from "../../lower/curl.js";
-
 export type PyTokenType = "name" | "number" | "string" | "op" | "newline";
 
 export interface PyToken {
@@ -441,72 +439,4 @@ export function readPythonScript(code: string): PyScript {
     if (call) assignment.call = call;
   }
   return script;
-}
-
-const HTTP_VERBS = new Set(["get", "post", "put", "patch", "delete", "head", "options", "request"]);
-
-function lineAtOffset(code: string, offset: number): number {
-  let line = 0;
-  for (let i = 0; i < offset && i < code.length; i += 1) if (code.charCodeAt(i) === 10) line += 1;
-  return line;
-}
-
-/** `requests.post(url, json=...)`, `httpx.get(url, params=...)`, and calls on a Session or Client made from them. */
-export function pythonHttpCalls(script: PyScript, code: string): HttpCall[] {
-  const modules = new Set(script.imports.filter((item) => !item.name && (item.module === "requests" || item.module === "httpx")).map((item) => item.local));
-  const clients = new Set<string>();
-  for (const assignment of script.assignments) {
-    const chain = assignment.call?.chain ?? [];
-    if (chain.length === 2 && modules.has(chain[0]!) && /^(Session|Client|AsyncClient|session)$/.test(chain[1]!)) for (const name of assignment.targets) clients.add(name);
-  }
-  // `with httpx.Client() as client:` is common; accept a bare `client`/`session` too when the module is imported.
-  if (modules.size) for (const name of ["client", "session", "http"]) if (!script.assignments.some((assignment) => assignment.targets.includes(name))) clients.add(name);
-  const calls: HttpCall[] = [];
-  for (const call of script.calls) {
-    if (call.chain.length !== 2) continue;
-    const [base, verb] = call.chain as [string, string];
-    if (!(modules.has(base) || clients.has(base)) || !HTTP_VERBS.has(verb)) continue;
-    let args = call.args;
-    let method = verb.toUpperCase();
-    if (verb === "request") {
-      const first = args[0];
-      if (!first || typeof first.value !== "string") continue;
-      method = first.value.toUpperCase();
-      args = args.slice(1);
-    }
-    const urlArg = args.find((arg) => !arg.name) ?? args.find((arg) => arg.name === "url");
-    if (!urlArg || typeof urlArg.value !== "string") continue;
-    const parts = splitUrl(urlArg.value);
-    const named = (name: string) => args.find((arg) => arg.name === name);
-    const params = named("params")?.value;
-    if (params && typeof params === "object" && !Array.isArray(params)) {
-      for (const [key, value] of Object.entries(params as Record<string, unknown>)) parts.query.push([key, typeof value === "string" ? value : JSON.stringify(value)]);
-    }
-    const headersValue = named("headers")?.value;
-    const headers: [string, string][] = headersValue && typeof headersValue === "object" ? Object.entries(headersValue as Record<string, unknown>).map(([key, value]) => [key, String(value)]) : [];
-    let body: HttpCall["body"];
-    let bodySpan: HttpCall["spans"]["body"];
-    const json = named("json");
-    const data = named("data");
-    if (json) {
-      body = json.value === PY_UNKNOWN ? { kind: "unparsed", text: code.slice(json.start, json.end), reason: "body is built at runtime" } : { kind: "json", value: json.value, text: code.slice(json.start, json.end) };
-      const spans = json.value && typeof json.value === "object" ? dictSpans.get(json.value as object) : undefined;
-      bodySpan = spans ? { start: spans.start, end: spans.end, quote: "none" } : { start: json.start, end: json.end, quote: "none" };
-    } else if (data) {
-      if (typeof data.value === "string") body = { kind: "unparsed", text: data.value, reason: "string body" };
-      else if (data.value && typeof data.value === "object" && !Array.isArray(data.value)) body = { kind: "form", fields: Object.entries(data.value as Record<string, unknown>).map(([key, value]) => [key, String(value)]) };
-    }
-    calls.push({
-      via: base === "httpx" || modules.has(base) && script.imports.some((item) => item.local === base && item.module === "httpx") ? "httpx" : "requests",
-      method,
-      methodExplicit: true,
-      url: urlArg.value,
-      ...parts,
-      headers,
-      body,
-      line: lineAtOffset(code, call.start),
-      spans: { url: { start: urlArg.start, end: urlArg.end, quote: "none" }, body: bodySpan, method: { start: call.chainSpans[1]!.start, end: call.chainSpans[1]!.end } },
-    });
-  }
-  return calls;
 }

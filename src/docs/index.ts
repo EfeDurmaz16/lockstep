@@ -390,6 +390,32 @@ function triangulateClaims(observations: readonly Observation[], spec: LoadedSpe
   return triangulate(all, { deprecated, facts }).disagreements;
 }
 
+/**
+ * One SDK mistake is one issue. A TypeScript block is read by the method graph (judge/sdk.ts) and compiled
+ * against the SDK (judge/sdk-ts.ts); when both name the same mistake on one block, the compiler's issue stays:
+ * `automations.runs.cancel` from the graph and `cancel` from the compiler are one missing method.
+ */
+export function compilerFirst(observations: readonly Observation[]): Observation[] {
+  const compiled = new Map<string, Set<string>>();
+  for (const issue of observations.find((observation) => observation.judge === "sdk-ts")?.issues ?? []) {
+    for (const block of issue.blocks) {
+      const seen = compiled.get(`${block} ${issue.kind}`) ?? new Set<string>();
+      if (issue.found !== undefined) seen.add(issue.found);
+      if (issue.expected !== undefined) seen.add(`expected:${issue.expected}`);
+      compiled.set(`${block} ${issue.kind}`, seen);
+    }
+  }
+  if (!compiled.size) return [...observations];
+  const repeats = (issue: DocsIssue): boolean =>
+    issue.blocks.some((block) => {
+      const seen = compiled.get(`${block} ${issue.kind}`);
+      if (!seen) return false;
+      if (issue.found !== undefined) return seen.has(issue.found) || seen.has(issue.found.split(".").at(-1)!);
+      return issue.expected !== undefined && seen.has(`expected:${issue.expected}`);
+    });
+  return observations.map((observation) => (observation.judge === "sdk" ? { ...observation, issues: observation.issues.filter((issue) => !repeats(issue)) } : observation));
+}
+
 /** A block whose fence says it is meant to fail: its issues are expected and dropped; judged with none is a finding. */
 function applyExpectedFailures(model: DocsModel, issues: DocsIssue[], judged: ReadonlySet<string>): DocsIssue[] {
   const expecting = new Map(model.blocks.filter((block) => block.contract.expect?.fails).map((block) => [block.id, block]));
@@ -523,7 +549,7 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
   // The tabs judge compares a block with its siblings only, against no reference: alone it does not make a block judged.
   const referenced = observations.filter((observation) => observation.judge !== "tabs");
   const judgedBlocks = new Set(referenced.flatMap((observation) => observation.judged));
-  const issues = applyExpectedFailures(model, observations.flatMap((observation) => observation.issues), judgedBlocks);
+  const issues = applyExpectedFailures(model, compilerFirst(observations).flatMap((observation) => observation.issues), judgedBlocks);
   const disagreements = triangulateClaims(observations, spec, sdks, facts);
 
   // Findings: one per issue, plus one per disagreement the docs take part in that no issue covers.

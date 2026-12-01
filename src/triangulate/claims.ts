@@ -116,7 +116,7 @@ function dedupe(claims: ArtifactClaim[]): ArtifactClaim[] {
   return out;
 }
 
-function isSuccess(status: number | undefined): boolean {
+export function isSuccess(status: number | undefined): boolean {
   return status === undefined || (status >= 200 && status < 300);
 }
 
@@ -138,7 +138,7 @@ function jsonFieldPaths(value: unknown, prefix = "", depth = 0, out = new Set<st
 }
 
 /** The field paths a docs value shows. A hole is still a field the sample has; its value is not looked into. */
-function docFieldPaths(value: DocValue, prefix = "", depth = 0, out = new Set<string>()): Set<string> {
+export function docFieldPaths(value: DocValue, prefix = "", depth = 0, out = new Set<string>()): Set<string> {
   if (depth > MAX_FIELD_DEPTH) return out;
   if (value.t === "arr") for (const item of value.items) docFieldPaths(item, prefix, depth + 1, out);
   if (value.t === "obj") {

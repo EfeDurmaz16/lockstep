@@ -425,7 +425,7 @@ function lowerBody(cx: Cx, item: Work): void {
     if (ts.isIdentifier(parameter.name) && parameter.name.text === "this") continue;
     const name = ts.isIdentifier(parameter.name) ? parameter.name.text : `$${index}`;
     const type = typeText(cx.f, parameter.type);
-    const param: ParamIR = { name, index, variadic: parameter.dotDotDotToken !== undefined, keyword: false, ...(type !== undefined ? { type } : {}) };
+    const param: ParamIR = { name, index, ...(parameter.questionToken ? { optional: true as const } : {}), variadic: parameter.dotDotDotToken !== undefined, keyword: false, ...(type !== undefined ? { type } : {}) };
     fn.ir.params.push(param);
     if (ts.isIdentifier(parameter.name)) fn.params.set(name, index);
     else bound.push({ pattern: parameter.name, index, name });

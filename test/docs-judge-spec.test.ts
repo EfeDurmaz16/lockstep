@@ -70,6 +70,10 @@ describe("each v1 kind against the spec", async () => {
     expect(shop.judged).toContain("holes");
   });
 
+  it("unknown-response-field names a field of array items once, indices dropped (Resend list-emails gave data.0 and data.1)", () => {
+    expect(of(shop, "list-response", ["kind", "found"])).toEqual([["unknown-response-field", "note"]]);
+  });
+
   it("unknown-response-field: a response sample field the success schema lacks", () => {
     expect(of(shop, "order-response", ["kind", "found"])).toEqual([["unknown-response-field", "state"]]);
   });

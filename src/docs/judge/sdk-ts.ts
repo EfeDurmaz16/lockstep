@@ -10,6 +10,8 @@ import { dirname, join, resolve } from "node:path";
 import type * as TS from "typescript";
 import { typescript } from "../../typescript-lazy.js";
 import type { Evidence } from "../../findings/types.js";
+import type { OperationKey } from "../../match/key.js";
+import { docFieldPaths, isSuccess, type ArtifactClaim } from "../../triangulate/claims.js";
 import type { DocBlock, SdkCall } from "../types.js";
 import { nearestName } from "../names.js";
 import { blockEvidence, outsideReason } from "./common.js";
@@ -170,6 +172,8 @@ export interface TsExampleInput {
   id: string;
   code: string;
   language: "typescript" | "javascript";
+  /** Response field paths (dotted, arrays looked through) to look up on the type the example's one SDK call returns. */
+  probeFields?: readonly string[];
 }
 
 export interface TsExampleOutcome {
@@ -178,6 +182,8 @@ export interface TsExampleOutcome {
   issues: CallIssue[];
   skipped?: string;
   imported: string[];
+  /** For each probed field: whether the SDK's declared result type has it. A field the type cannot decide is left out. */
+  responseFields?: Record<string, boolean>;
 }
 
 const SDK_CODES = new Set([2305, 2724, 2339, 2551, 2353, 2561, 2345, 2322, 2741, 2739, 2740, 2554, 2555, 2349, 2351, 2769, 2559]);
@@ -734,6 +740,10 @@ export function checkScriptExamples(inputs: TsExampleInput[], sdks: TsSdk[]): Ma
       if (!imports.issues.length) outcome.skipped = `the ${bindings.sdkName} client type resolved to any, so its calls cannot be checked`;
       continue;
     }
+    if (input.probeFields?.length) {
+      const fields = probeResponseFields(sf, checker, bindings, input.probeFields);
+      if (fields) outcome.responseFields = fields;
+    }
     for (const diagnostic of diagnostics) {
       if (!SDK_CODES.has(diagnostic.code) || diagnostic.start === undefined || imports.positions.has(diagnostic.start)) continue;
       const text = flatten(diagnostic.messageText);
@@ -763,6 +773,106 @@ export function checkScriptExamples(inputs: TsExampleInput[], sdks: TsSdk[]): Ma
 }
 
 /* ------------------------------------------------------------------------------------------------------------
+ * Response fields on the SDK's declared result type: the SDK's own voice on a documented response.
+ * ---------------------------------------------------------------------------------------------------------- */
+
+/** The SDK calls of an example that are method calls on a client (not the constructor). */
+function clientCalls(sf: ts.SourceFile, bindings: Bindings): ts.CallExpression[] {
+  const out: ts.CallExpression[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const root = rootIdentifier(node.expression);
+      if (root && bindings.sdk.has(root.text)) out.push(node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  // A chained call (resend.emails.list().then(...)) counts once, as the SDK method: a call whose callee holds
+  // another SDK call is the chain on its result, not a call into the API.
+  return out.filter((call) => !out.some((other) => other !== call && other.pos >= call.expression.pos && other.end <= call.expression.end));
+}
+
+type Lookup = { kind: "type"; types: ts.Type[] } | { kind: "absent" } | { kind: "open" };
+
+/** A type with null, undefined and arrays looked through; the members of a union kept. */
+function members(checker: ts.TypeChecker, type: ts.Type): ts.Type[] {
+  const out: ts.Type[] = [];
+  const add = (item: ts.Type, depth: number): void => {
+    if (depth > 6) return;
+    if (item.isUnion()) {
+      for (const part of item.types) add(part, depth + 1);
+      return;
+    }
+    if (item.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined | ts.TypeFlags.Void | ts.TypeFlags.Never)) return;
+    if (checker.isArrayType(item) || checker.isTupleType(item)) {
+      for (const argument of checker.getTypeArguments(item as ts.TypeReference)) add(argument, depth + 1);
+      return;
+    }
+    out.push(item);
+  };
+  add(type, 0);
+  return out;
+}
+
+/**
+ * One property on a type. It is there when any union member declares it; absent only when every member is a
+ * closed object or intersection (no any, no unknown, no index signature, not a primitive) that lacks it;
+ * otherwise open.
+ */
+function property(checker: ts.TypeChecker, types: readonly ts.Type[], name: string, at: ts.Node): Lookup {
+  const parts = types.flatMap((type) => members(checker, type));
+  if (!parts.length) return { kind: "open" };
+  const found: ts.Type[] = [];
+  let closed = true;
+  for (const part of parts) {
+    if (part.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown) || !(part.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection))) {
+      closed = false;
+      continue;
+    }
+    if (part.getStringIndexType() || checker.getIndexInfosOfType(part).length) closed = false;
+    const symbol = part.getProperty(name);
+    if (symbol) found.push(checker.getTypeOfSymbolAtLocation(symbol, at));
+  }
+  if (found.length) return { kind: "type", types: found };
+  return closed ? { kind: "absent" } : { kind: "open" };
+}
+
+function lookupPath(checker: ts.TypeChecker, types: readonly ts.Type[], path: readonly string[], at: ts.Node): boolean | undefined {
+  let current = types;
+  for (const name of path) {
+    const hit = property(checker, current, name, at);
+    if (hit.kind === "absent") return false;
+    if (hit.kind === "open") return undefined;
+    current = hit.types;
+  }
+  return true;
+}
+
+/**
+ * Whether the type the example's one SDK call resolves to declares each response field. The documented sample is
+ * the result itself, or its `data` when the SDK wraps results ({ data, error }): of the two, the one that declares
+ * more of the sample's top-level names is read, once for the whole sample (a list sample's own `data` field must
+ * not pick the wrapper). An example with more than one SDK call is not probed.
+ */
+function probeResponseFields(sf: ts.SourceFile, checker: ts.TypeChecker, bindings: Bindings, fields: readonly string[]): Record<string, boolean> | undefined {
+  const calls = clientCalls(sf, bindings);
+  if (calls.length !== 1) return undefined;
+  const call = calls[0]!;
+  const returned = checker.getTypeAtLocation(call);
+  const result = [checker.getAwaitedType(returned) ?? returned];
+  const data = property(checker, result, "data", call);
+  const top = fields.filter((field) => !field.includes("."));
+  const declared = (types: readonly ts.Type[]) => top.filter((name) => property(checker, types, name, call).kind === "type").length;
+  const base = data.kind === "type" && declared(data.types) > declared(result) ? data.types : result;
+  const out: Record<string, boolean> = {};
+  for (const field of fields) {
+    const value = lookupPath(checker, base, field.split("."), call);
+    if (value !== undefined) out[field] = value;
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------------------------------------------------
  * The judge: TypeScript and JavaScript blocks against the TypeScript SDKs given with a local root.
  * ---------------------------------------------------------------------------------------------------------- */
 
@@ -787,6 +897,30 @@ function tsSdksOf(input: JudgeInput): Array<{ artifact: string; sdk: TsSdk }> {
   return out;
 }
 
+/**
+ * The response fields to look up for a TypeScript block: the fields of the success samples of its group, when the
+ * block's one SDK call resolves to the group's operation. The SDK's declared result type is then a voice of its own
+ * on each field, so a field the docs and the SDK show and the spec lacks blames the spec (Resend scheduled_at).
+ */
+function probeOf(input: JudgeInput, block: DocBlock, names: readonly string[]): { operation: OperationKey; fields: string[] } | undefined {
+  const calls = block.lowered.filter((item): item is SdkCall => item.kind === "sdk" && names.some((name) => item.package === name || item.package.startsWith(`${name}/`)));
+  const operation = calls.length === 1 ? calls[0]!.resolved?.operation : undefined;
+  if (!operation) return undefined;
+  const group = input.model.groups.find((item) => item.operation === operation && item.requests.some((request) => request.id === block.id));
+  if (!group) return undefined;
+  const fields = new Set<string>();
+  for (const response of group.responses) {
+    for (const lowered of response.lowered) if (lowered.kind === "response" && isSuccess(lowered.status)) for (const name of docFieldPaths(lowered.value)) fields.add(name);
+  }
+  return fields.size ? { operation, fields: [...fields].sort() } : undefined;
+}
+
+/** The SDK's claims on the response fields it was asked about: there (true) or declared absent (false). */
+function resultClaims(artifact: string, operation: OperationKey, fields: Readonly<Record<string, boolean>>, block: DocBlock): ArtifactClaim[] {
+  const evidence: Evidence = { class: "compiled", source: artifact, excerpt: `the result type of the SDK call in ${block.anchor.page}${block.anchor.line !== undefined ? `:${block.anchor.line}` : ""}` };
+  return Object.entries(fields).map(([name, value]) => ({ artifact: artifact as ArtifactClaim["artifact"], operation, aspect: "response-field", name, value, evidenceClass: "compiled", evidence, lineage: artifact }));
+}
+
 export const sdkTsJudge: Judge = {
   id: "sdk-ts",
   async run(input: JudgeInput): Promise<Observation> {
@@ -796,6 +930,7 @@ export const sdkTsJudge: Judge = {
     const names = sdks.map(({ sdk }) => sdk.name);
     const blocks = new Map<string, DocBlock>();
     const inputs: TsExampleInput[] = [];
+    const probes = new Map<string, OperationKey>();
     for (const block of input.model.blocks) {
       const language = tsLanguage(block);
       if (!language) continue;
@@ -808,7 +943,9 @@ export const sdkTsJudge: Judge = {
         continue;
       }
       blocks.set(block.id, block);
-      inputs.push({ id: block.id, code: block.code, language });
+      const probe = probeOf(input, block, names);
+      inputs.push({ id: block.id, code: block.code, language, ...(probe ? { probeFields: probe.fields } : {}) });
+      if (probe) probes.set(block.id, probe.operation);
     }
     if (!inputs.length) return observation;
     for (const [id, outcome] of checkScriptExamples(inputs, sdks.map(({ sdk }) => sdk))) {
@@ -820,6 +957,8 @@ export const sdkTsJudge: Judge = {
       }
       observation.judged.push(id);
       const artifact = sdks.find(({ sdk }) => sdk.name === outcome.sdk)?.artifact ?? `sdk:${outcome.sdk}`;
+      const operation = probes.get(id);
+      if (operation && outcome.responseFields) observation.claims.push(...resultClaims(artifact, operation, outcome.responseFields, block));
       for (const issue of outcome.issues) {
         const span = issue.offset !== undefined ? { start: issue.offset, end: issue.offset + (issue.found?.length ?? 1) } : undefined;
         const sdkEvidence: Evidence = { class: "compiled", source: artifact, excerpt: issue.message.slice(0, 240) };

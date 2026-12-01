@@ -54,6 +54,10 @@ describe("tab consistency on real page shapes (fix-review regressions)", async (
     expect(byTab("del-python")).toEqual([]);
   });
 
+  it("an SDK argument is not matched against a bare array body, which names no fields; a literal one still is (Resend update-contact-topics)", () => {
+    expect(byTab("topics-node")).toEqual([["Node.js: argument mode", "low"]]);
+  });
+
   it("SDK arguments named after the bound operation's template parameters are path ids", () => {
     expect(byTab("cancel-node")).toEqual([]);
   });

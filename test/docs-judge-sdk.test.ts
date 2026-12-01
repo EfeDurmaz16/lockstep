@@ -2,18 +2,21 @@
 // TypeScript compile tier (sdk-ts.ts, moved from v1 docs-check ts-check.ts). The assertions of
 // test/docs-check-sdk.test.ts are ported with the same kinds, found and expected values where the behavior is
 // the same; the TypeScript ones run the moved compiler check on the same fixture SDK.
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { argumentClaims, literalValues, sdkJudge } from "../src/docs/judge/sdk.js";
+import { compilerFirst } from "../src/docs/index.js";
+import { argumentClaims, literalValues, sdkJudge, wireNames } from "../src/docs/judge/sdk.js";
 import { checkScriptExamples, resolveTsSdk, sdkTsJudge, subpathExported, type TextEdit } from "../src/docs/judge/sdk-ts.js";
 import type { JudgeInput, Observation } from "../src/docs/judge/types.js";
 import type { DocsModel } from "../src/docs/types.js";
 import { readSdk, type ReadResult } from "../src/read/index.js";
 import type { SdkModel } from "../src/read/model.js";
 import { createRuntimeContext } from "../src/runtime/context.js";
-import { checkPythonSdkCalls, indexPythonSdk, parsePythonModule, type PySdkIndex } from "../src/docs/judge/py-legacy/py-sdk.js";
-import { pythonHttpCalls, readPythonScript } from "../src/docs/judge/py-legacy/py-parse.js";
+import { checkPythonSdkCalls, type PySdkIndex } from "../src/docs/judge/py-legacy/py-sdk.js";
+import { readPythonScript } from "../src/docs/judge/py-legacy/py-parse.js";
+import { pySdkIndexOf } from "../src/read/legacy/py-index.js";
 import { E1_DIR, expandModel, loadModel } from "./fixtures/docs/models/e1/model.js";
 
 const ctx = createRuntimeContext();
@@ -124,6 +127,22 @@ describe("argument claims (fix-review: path ids and GET arguments were claimed a
   it("a GET argument is never a body field", () => {
     expect(argumentClaims("GET /automations/{automation_id}/runs", bare, ["automationId", "status"], undefined)).toEqual([]);
     expect(argumentClaims("GET /emails", readOf("sdk-ts-model.json").model.methods[1]!, ["limit"], undefined)).toEqual([{ aspect: "query-param", wire: "limit" }]);
+  });
+  it("an argument the SDK's route reads into a path hole makes no claim, whatever the spec names the hole", () => {
+    const hole = (name: string, keyPath?: string[]): SdkModel["methods"][number] => ({ ...bare, routes: [{ request: "r", site: { file: "f", line: 1 }, shape: "PATCH /automations/{}", path: "/automations/{automation_id}", holes: [{ index: 0, name, ...(keyPath ? { keyPath } : {}) }], via: [] }] });
+    expect(argumentClaims("PATCH /automations/{id}", hole("params", ["automation_id"]), ["automation_id", "name"], undefined)).toEqual([{ aspect: "body-field", wire: "name" }]);
+    expect(argumentClaims("POST /domains/{id}/verify", hole("domain_id"), ["domain_id"], undefined)).toEqual([]);
+  });
+  it("an opaque body says no wire name in an object-style SDK, and keeps the key in a dict-style one", () => {
+    const opaque = { ...bare, routes: [{ request: "r", site: { file: "f", line: 1 }, shape: "POST /contacts/imports", path: "/contacts/imports", holes: [], body: { kind: "opaque", ref: { index: 0, name: "payload" } }, via: [] }] } as SdkModel["methods"][number];
+    expect(argumentClaims("POST /contacts/imports", opaque, ["columnMap"], undefined)).toEqual([]);
+    expect(argumentClaims("POST /contacts/imports", opaque, ["column_map"], undefined, { keysAsGiven: true })).toEqual([{ aspect: "body-field", wire: "column_map" }]);
+  });
+  it("a keyword argument that fills a dict parameter is a container: its keys when the docs write the dict, else nothing (resend-python Webhooks.create(params=params))", () => {
+    const dict = { ...bare, params: [{ name: "params", optional: false, variadic: false, type: "CreateParams" }], routes: [] } as SdkModel["methods"][number];
+    expect(wireNames(dict, { language: "python", named: { params: { t: "hole", hole: 0 } } })).toEqual([]);
+    expect(wireNames(dict, { language: "python", named: { params: { t: "obj", fields: [["endpoint", { t: "lit", v: "x" }]] } } })).toEqual(["endpoint"]);
+    expect(wireNames(dict, { language: "ts", named: { params: { t: "hole", hole: 0 } } })).toEqual(["params"]);
   });
   it("a POST argument with no binding is still a body-field claim", () => {
     expect(argumentClaims("POST /emails", bare, ["subject"], undefined)).toEqual([{ aspect: "body-field", wire: "subject" }]);
@@ -265,10 +284,11 @@ describe("the compile tier as a judge", () => {
   });
 });
 
-const pySdk = indexPythonSdk(join(import.meta.dirname, "fixtures", "docs-check", "sdk-py"));
+const pySdk = await pySdkIndexOf(join(import.meta.dirname, "fixtures", "docs-check", "sdk-py"));
 
-// The v1 Python checker, moved unchanged to src/docs/judge/py-legacy (design PR 9 section 5: PR 4's method graph
-// does not carry TypedDict keys or return types, so the two TypedDict assertions below cannot run on judge/sdk.ts).
+// The v1 Python checker, moved to src/docs/judge/py-legacy (design PR 9 section 5: PR 4's method graph does not
+// carry TypedDict keys or return types, so the two TypedDict assertions below cannot run on judge/sdk.ts). Its index
+// is built from the Python frontend's facts (pySdkIndexOf); the v1 line parser is gone.
 // Since fix-review it is wired into docs-check as judge/sdk-py.ts (tested at the end of this file).
 // Assertions unchanged from test/docs-check-sdk.test.ts.
 describe("Python SDK examples, checked against a static index of the package (py-legacy)", () => {
@@ -295,8 +315,10 @@ describe("Python SDK examples, checked against a static index of the package (py
     expect(py(`from parcel import Parcel\nclient = Parcel()\nclient.messages.send(to="a", subject="b", priority="urgent")`).issues.map((issue) => issue.kind)).toEqual(["invalid-sdk-value"]);
   });
 
-  it("checks dict keys against a TypedDict param, including functional TypedDict bases", () => {
-    const module = parsePythonModule([
+  it("checks dict keys against a TypedDict param, including functional TypedDict bases", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "py-mail-"));
+    mkdirSync(join(dir, "mail"));
+    writeFileSync(join(dir, "mail", "__init__.py"), `${[
       "from typing_extensions import NotRequired, TypedDict",
       "_From = TypedDict(",
       '    "_From",',
@@ -313,8 +335,8 @@ describe("Python SDK examples, checked against a static index of the package (py
       "    @classmethod",
       "    def send(cls, params: SendParams) -> dict:",
       "        ...",
-    ].join("\n"), "mail", "mail/__init__.py");
-    const index: PySdkIndex = { packageName: "mail", root: "mail", modules: new Map([["mail", module]]) };
+    ].join("\n")}\n`);
+    const index: PySdkIndex = await pySdkIndexOf(dir);
     const code = `import mail\nparams = {"from": "a@b.c", "to": "x@y.z", "subjct": "hi"}\nmail.Emails.send(params)`;
     const outcome = py(code, [index]);
     expect(outcome.issues.map((issue) => [issue.kind, issue.found, issue.expected])).toEqual([["unknown-sdk-argument", "subjct", "subject"]]);
@@ -325,13 +347,6 @@ describe("Python SDK examples, checked against a static index of the package (py
   it("unknown-response-field on a key read from a TypedDict result", () => {
     const outcome = py(`from parcel import Parcel\nclient = Parcel()\nmessage = client.messages.get("m_1")\nprint(message["state"])`);
     expect(outcome.issues.map((issue) => [issue.kind, issue.found, issue.expected])).toEqual([["unknown-response-field", "state", "status"]]);
-  });
-
-  it("reads requests and httpx calls as HTTP requests", () => {
-    const code = `import requests\nr = requests.post("https://api.parcel.test/v1/messages", json={"to": "a", "subject": "b"}, params={"dry": "1"})`;
-    const calls = pythonHttpCalls(readPythonScript(code), code);
-    expect(calls.map((call) => [call.via, call.method, call.host, call.path, call.query])).toEqual([["requests", "POST", "api.parcel.test", "/v1/messages", [["dry", "1"]]]]);
-    expect(calls[0]!.body).toMatchObject({ kind: "json", value: { to: "a", subject: "b" } });
   });
 });
 
@@ -348,5 +363,46 @@ describe("the py-legacy checker as a docs-check judge (fix-review: it was tested
     const observation = await sdkPyJudge.run({ model, sdks: [{ artifact: "sdk:parcel", language: "python", root: join(docsCheckFixtures, "sdk-py") }], ctx, set: {} });
     expect(observation.issues.map((issue) => [issue.blocks[0], issue.kind, issue.found, issue.expected])).toEqual([["py-result", "unknown-response-field", "state", "status"]]);
     expect(observation.judged).toEqual(["py-result", "py-kwarg"]);
+  });
+});
+
+describe("one SDK mistake is one issue (Resend: automations.runs.cancel was reported by the graph and the compiler)", () => {
+  const issue = (kind: string, found: string): Observation["issues"][number] => ({ kind, blocks: ["b1"], found, evidence: [], severity: "high" }) as Observation["issues"][number];
+  const observation = (judge: "sdk" | "sdk-ts", issues: Observation["issues"]): Observation => ({ judge, judged: ["b1"], notJudged: [], issues, claims: [] });
+  it("drops the graph's issue when the compiler names the same mistake on the block, and keeps a different one", () => {
+    const out = compilerFirst([
+      observation("sdk", [issue("unknown-sdk-method", "automations.runs.cancel"), issue("unknown-sdk-argument", "limit")]),
+      observation("sdk-ts", [issue("unknown-sdk-method", "cancel")]),
+    ]);
+    expect(out[0]!.issues.map((item) => item.found)).toEqual(["limit"]);
+    expect(out[1]!.issues.map((item) => item.found)).toEqual(["cancel"]);
+  });
+});
+
+describe("response fields on the SDK's declared result type (Resend scheduled_at: the docs and the Node SDK agree, the spec lacks it)", () => {
+  const head = `import { Parcel } from "parcel-sdk";\nconst parcel = new Parcel({ apiKey: "k" });\n`;
+  const probe = (call: string, fields: string[]) => checkScriptExamples([{ id: "p", code: `${head}const result = await ${call};\n`, language: "typescript", probeFields: fields }], [tsSdk]).get("p")!.responseFields;
+  it("says which fields the result type declares, and which it declares absent", () => {
+    expect(probe(`parcel.messages.get("m_1")`, ["id", "created_at", "state"])).toEqual({ id: true, created_at: true, state: false });
+  });
+  it("reads a list sample's own data field on the result, not as a wrapper", () => {
+    expect(probe(`parcel.messages.list()`, ["data", "data.id", "data.state", "has_more"])).toEqual({ data: true, "data.id": true, "data.state": false, has_more: true });
+  });
+  it("reads a chained call as the SDK method it chains on", () => {
+    expect(probe(`parcel.messages.get("a").then((message) => message.to)`, ["id", "state"])).toEqual({ id: true, state: false });
+  });
+  it("probes nothing when the example makes two SDK calls", () => {
+    expect(probe(`parcel.messages.get("a").then(() => parcel.messages.get("b"))`, ["id"])).toBeUndefined();
+  });
+});
+
+describe("response fields through a { data, error } result wrapper", () => {
+  const sdk = resolveTsSdk(join(docsCheckFixtures, "sdk-ts-wrapped"));
+  const probe = (call: string, fields: string[]) => checkScriptExamples([{ id: "w", code: `import { Wrapped } from "wrapped-sdk";\nconst client = new Wrapped("k");\nconst { data, error } = await ${call};\n`, language: "typescript", probeFields: fields }], [sdk]).get("w")!.responseFields;
+  it("reads a sample of the wrapped value on data", () => {
+    expect(probe(`client.emails.get("e_1")`, ["id", "object", "scheduled_at", "tags"])).toEqual({ id: true, object: true, scheduled_at: true, tags: false });
+  });
+  it("reads a list sample with its own data field on the wrapped value, once for the whole sample", () => {
+    expect(probe(`client.emails.list()`, ["data", "data.scheduled_at", "has_more", "object"])).toEqual({ data: true, "data.scheduled_at": true, has_more: true, object: true });
   });
 });
