@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { compilerFirst } from "../src/docs/index.js";
 import { argumentClaims, literalValues, sdkJudge } from "../src/docs/judge/sdk.js";
 import { checkScriptExamples, resolveTsSdk, sdkTsJudge, subpathExported, type TextEdit } from "../src/docs/judge/sdk-ts.js";
 import type { JudgeInput, Observation } from "../src/docs/judge/types.js";
@@ -353,5 +354,18 @@ describe("the py-legacy checker as a docs-check judge (fix-review: it was tested
     const observation = await sdkPyJudge.run({ model, sdks: [{ artifact: "sdk:parcel", language: "python", root: join(docsCheckFixtures, "sdk-py") }], ctx, set: {} });
     expect(observation.issues.map((issue) => [issue.blocks[0], issue.kind, issue.found, issue.expected])).toEqual([["py-result", "unknown-response-field", "state", "status"]]);
     expect(observation.judged).toEqual(["py-result", "py-kwarg"]);
+  });
+});
+
+describe("one SDK mistake is one issue (Resend: automations.runs.cancel was reported by the graph and the compiler)", () => {
+  const issue = (kind: string, found: string): Observation["issues"][number] => ({ kind, blocks: ["b1"], found, evidence: [], severity: "high" }) as Observation["issues"][number];
+  const observation = (judge: "sdk" | "sdk-ts", issues: Observation["issues"]): Observation => ({ judge, judged: ["b1"], notJudged: [], issues, claims: [] });
+  it("drops the graph's issue when the compiler names the same mistake on the block, and keeps a different one", () => {
+    const out = compilerFirst([
+      observation("sdk", [issue("unknown-sdk-method", "automations.runs.cancel"), issue("unknown-sdk-argument", "limit")]),
+      observation("sdk-ts", [issue("unknown-sdk-method", "cancel")]),
+    ]);
+    expect(out[0]!.issues.map((item) => item.found)).toEqual(["limit"]);
+    expect(out[1]!.issues.map((item) => item.found)).toEqual(["cancel"]);
   });
 });
