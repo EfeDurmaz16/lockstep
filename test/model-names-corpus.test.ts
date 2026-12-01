@@ -5,6 +5,8 @@
  *   Version     polar, jira, lex-models: a schema named Version took the Go name the client's SDK version owns
  *   forbidden   box: an error code `forbidden` was spelled ForbiddenError, the runtime's own error class
  *   1-clicks    digitalocean: a resource segment that starts with a digit gave the class `1ClicksResource`
+ *   zoomrooms   zoom: one route segment spelled two ways (zoomrooms, zoomRooms) gave two sibling resources whose
+ *               TypeScript files differ only in case
  *
  * The planner owns every name (decision 0.3): the name fixes are in src/client, and each pack declares the names
  * as given.
@@ -62,6 +64,19 @@ paths:
     get: { operationId: droplets_list, responses: ${OK} }
 `;
 
+const CASED = `openapi: 3.1.0
+info: { title: Rooms, version: "1" }
+paths:
+  /metrics/zoomrooms:
+    get: { operationId: dashboardZoomRooms, responses: ${OK} }
+  /metrics/zoomrooms/{zoomroomId}:
+    get: { operationId: dashboardZoomRoom, parameters: [{ name: zoomroomId, in: path, required: true, schema: { type: string } }], responses: ${OK} }
+  /metrics/zoomrooms/issues:
+    get: { operationId: dashboardZoomRoomIssue, responses: ${OK} }
+  /metrics/meetings:
+    get: { operationId: dashboardMeetings, responses: ${OK} }
+`;
+
 function load(name: string, text: string) {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-corpus-names-"));
   const spec = join(dir, name);
@@ -105,5 +120,18 @@ describe("corpus shapes every pack can declare", () => {
     expect(node.classes.pythonAsync).toBe(`Async${stem}Resource`);
     expect(node.classes.go).toBe(`${stem}Service`);
     for (const target of ["ts", "python", "go"] as const) expect(() => emit(target), target).not.toThrow();
+  });
+
+  test("one route segment is one resource, so no two kit files differ only in case (zoom `zoomrooms`)", () => {
+    const { model, emit } = load("rooms.yaml", CASED);
+    for (const node of resourceNodes(model.resources)) {
+      const lowered = node.children.map((child) => child.path.at(-1)!.toLowerCase());
+      expect(new Set(lowered).size, `children of ${node.path.join(".") || "root"}`).toBe(lowered.length);
+    }
+    for (const target of ["ts", "python", "go"] as const) {
+      const paths = emit(target).files.map((file) => file.path);
+      const lowered = paths.map((path) => path.toLowerCase());
+      expect(new Set(lowered).size, target).toBe(lowered.length);
+    }
   });
 });
