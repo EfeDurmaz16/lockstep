@@ -1,0 +1,283 @@
+{
+  "schema": "lockstep.docs-model/v1",
+  "site": {
+    "schema": "lockstep.site/v1",
+    "origin": "{{ORIGIN}}",
+    "scope": "/",
+    "platform": "mintlify",
+    "fingerprint": [
+      "llms.txt"
+    ],
+    "robots": {
+      "fetched": true,
+      "disallowed": 0
+    },
+    "llms": {
+      "index": "{{ORIGIN}}/llms.txt",
+      "nested": []
+    },
+    "sitemaps": [],
+    "specs": [
+      {
+        "url": "{{ORIGIN}}/openapi.json",
+        "foundBy": "llms",
+        "sniffed": "openapi",
+        "sha256": "sha256:aaaa",
+        "operations": 42,
+        "version": "2024-06-01"
+      }
+    ],
+    "pages": [
+      {
+        "url": "{{ORIGIN}}/docs/send",
+        "kind": "reference-hand",
+        "mdTwin": "{{ORIGIN}}/docs/send.md",
+        "foundBy": [
+          "llms"
+        ]
+      },
+      {
+        "url": "{{ORIGIN}}/docs/list",
+        "kind": "reference-hand",
+        "mdTwin": "{{ORIGIN}}/docs/list.md",
+        "foundBy": [
+          "llms"
+        ]
+      },
+      {
+        "url": "{{ORIGIN}}/docs/guide",
+        "kind": "guide",
+        "foundBy": [
+          "sitemap"
+        ]
+      }
+    ],
+    "budget": {
+      "maxPages": 2000,
+      "maxBytes": 419430400,
+      "wallMs": 1200000,
+      "perHostConcurrency": 4,
+      "minIntervalMs": 0
+    },
+    "skipped": [],
+    "complete": true
+  },
+  "groups": [],
+  "blocks": [
+    {
+      "id": "db_send0000000000a",
+      "legacyId": "{{ORIGIN}}/docs/send:1",
+      "anchor": {
+        "page": "{{ORIGIN}}/docs/send",
+        "headingPath": [
+          "Send an email"
+        ],
+        "ordinal": 0,
+        "line": 1,
+        "rendition": "html"
+      },
+      "lang": "bash",
+      "syntax": "curl",
+      "code": "curl -X POST https://api.acme.test/emails",
+      "kind": "api",
+      "hostClass": "api",
+      "holes": [],
+      "lowered": [
+        {
+          "kind": "wire",
+          "method": "POST",
+          "host": "api.acme.test",
+          "path": "/emails",
+          "query": [],
+          "headers": [],
+          "via": "curl",
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ],
+      "contract": {
+        "check": "auto",
+        "unknownKeys": [],
+        "source": "default"
+      }
+    },
+    {
+      "id": "db_send0000000000b",
+      "legacyId": "{{ORIGIN}}/docs/send:1",
+      "anchor": {
+        "page": "{{ORIGIN}}/docs/send",
+        "headingPath": [
+          "Send an email"
+        ],
+        "ordinal": 0,
+        "line": 1,
+        "rendition": "html"
+      },
+      "lang": "ts",
+      "syntax": "code",
+      "code": "await acme.emails.send({})",
+      "kind": "api",
+      "hostClass": "api",
+      "holes": [],
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "ts",
+          "package": "acme",
+          "chain": [
+            "emails",
+            "send"
+          ],
+          "args": [],
+          "named": {},
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ],
+      "contract": {
+        "check": "auto",
+        "unknownKeys": [],
+        "source": "default"
+      },
+      "language": "ts"
+    },
+    {
+      "id": "db_send0000000000c",
+      "legacyId": "{{ORIGIN}}/docs/send:1",
+      "anchor": {
+        "page": "{{ORIGIN}}/docs/send",
+        "headingPath": [
+          "Send an email"
+        ],
+        "ordinal": 0,
+        "line": 1,
+        "rendition": "html"
+      },
+      "lang": "python",
+      "syntax": "code",
+      "code": "acme.emails.send()",
+      "kind": "api",
+      "hostClass": "api",
+      "holes": [],
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "acme",
+          "chain": [
+            "emails",
+            "send"
+          ],
+          "args": [],
+          "named": {},
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ],
+      "contract": {
+        "check": "auto",
+        "unknownKeys": [],
+        "source": "default"
+      },
+      "language": "python"
+    },
+    {
+      "id": "db_list0000000000a",
+      "legacyId": "{{ORIGIN}}/docs/list:1",
+      "anchor": {
+        "page": "{{ORIGIN}}/docs/list",
+        "headingPath": [
+          "Send an email"
+        ],
+        "ordinal": 0,
+        "line": 1,
+        "rendition": "html"
+      },
+      "lang": "bash",
+      "syntax": "curl",
+      "code": "curl https://api.acme.test/emails",
+      "kind": "api",
+      "hostClass": "api",
+      "holes": [],
+      "lowered": [
+        {
+          "kind": "wire",
+          "method": "GET",
+          "host": "api.acme.test",
+          "path": "/emails",
+          "query": [],
+          "headers": [],
+          "via": "curl",
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ],
+      "contract": {
+        "check": "auto",
+        "unknownKeys": [],
+        "source": "default"
+      }
+    },
+    {
+      "id": "db_list0000000000b",
+      "legacyId": "{{ORIGIN}}/docs/list:1",
+      "anchor": {
+        "page": "{{ORIGIN}}/docs/list",
+        "headingPath": [
+          "Send an email"
+        ],
+        "ordinal": 0,
+        "line": 1,
+        "rendition": "md-twin"
+      },
+      "lang": "bash",
+      "syntax": "curl",
+      "code": "curl https://api.acme.test/emails",
+      "kind": "api",
+      "hostClass": "api",
+      "holes": [],
+      "lowered": [
+        {
+          "kind": "wire",
+          "method": "GET",
+          "host": "api.acme.test",
+          "path": "/emails",
+          "query": [],
+          "headers": [],
+          "via": "curl",
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ],
+      "contract": {
+        "check": "auto",
+        "unknownKeys": [],
+        "source": "default"
+      }
+    }
+  ],
+  "params": [],
+  "endpoints": [],
+  "extraction": [],
+  "apiHosts": [
+    "api.acme.test"
+  ],
+  "stats": {
+    "pages": 3,
+    "blocks": 5,
+    "apiRelevant": 5,
+    "lowered": 5,
+    "outOfScopeLanguage": 0,
+    "ms": 1
+  }
+}
