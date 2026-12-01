@@ -48,6 +48,10 @@ export const CLI_RULES: readonly DeclRule[] = [
       description: "^(description|summary)$",
       option: "^(option|requiredOption)$",
       requiredOption: "^requiredOption$",
+      // .addOption(new Option("--region <region>", "...").choices([...]).makeOptionMandatory()) (resend-cli)
+      addOption: "^addOption$",
+      optionCtor: "^Option$",
+      mandatory: "^makeOptionMandatory$",
       argument: "^(argument|arguments)$",
       action: "^action$",
       add: "^addCommand$",

@@ -60,6 +60,7 @@ const EXPECTED: Record<string, Array<{ dir: string; names: string[] }>> = {
   "commander-command": [
     { dir: "commander-command/chain", names: ["note create", "note list", "whoami"] },
     { dir: "commander-command/addcommand", names: ["tag delete"] },
+    { dir: "commander-command/extra-typings", names: ["domains create"] },
   ],
   "oclif-command": [
     { dir: "oclif-command/topics", names: ["issue", "issue create"] },
@@ -124,6 +125,12 @@ describe("DeclRules on framework snippets", () => {
       { name: "title", required: true },
       { name: "folder", flag: "-f, --folder", required: false },
       { name: "owner", flag: "--owner", required: true },
+    ]);
+    const typed = await at("commander-command/extra-typings");
+    expect(typed.find((match) => match.name === "domains create")!.inputs).toEqual([
+      { name: "name", flag: "--name", required: false },
+      { name: "region", flag: "--region", required: false },
+      { name: "tls", flag: "--tls", required: true },
     ]);
     const urfave = await at("urfave-cli-command/v2");
     expect(urfave.find((match) => match.name === "task done")!.inputs).toEqual([{ name: "note", flag: "--note", required: true, type: "string" }]);
