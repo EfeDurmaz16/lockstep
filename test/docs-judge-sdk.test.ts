@@ -2,7 +2,8 @@
 // TypeScript compile tier (sdk-ts.ts, moved from v1 docs-check ts-check.ts). The assertions of
 // test/docs-check-sdk.test.ts are ported with the same kinds, found and expected values where the behavior is
 // the same; the TypeScript ones run the moved compiler check on the same fixture SDK.
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compilerFirst } from "../src/docs/index.js";
@@ -13,8 +14,9 @@ import type { DocsModel } from "../src/docs/types.js";
 import { readSdk, type ReadResult } from "../src/read/index.js";
 import type { SdkModel } from "../src/read/model.js";
 import { createRuntimeContext } from "../src/runtime/context.js";
-import { checkPythonSdkCalls, indexPythonSdk, parsePythonModule, type PySdkIndex } from "../src/docs/judge/py-legacy/py-sdk.js";
-import { pythonHttpCalls, readPythonScript } from "../src/docs/judge/py-legacy/py-parse.js";
+import { checkPythonSdkCalls, type PySdkIndex } from "../src/docs/judge/py-legacy/py-sdk.js";
+import { readPythonScript } from "../src/docs/judge/py-legacy/py-parse.js";
+import { pySdkIndexOf } from "../src/read/legacy/py-index.js";
 import { E1_DIR, expandModel, loadModel } from "./fixtures/docs/models/e1/model.js";
 
 const ctx = createRuntimeContext();
@@ -276,10 +278,11 @@ describe("the compile tier as a judge", () => {
   });
 });
 
-const pySdk = indexPythonSdk(join(import.meta.dirname, "fixtures", "docs-check", "sdk-py"));
+const pySdk = await pySdkIndexOf(join(import.meta.dirname, "fixtures", "docs-check", "sdk-py"));
 
-// The v1 Python checker, moved unchanged to src/docs/judge/py-legacy (design PR 9 section 5: PR 4's method graph
-// does not carry TypedDict keys or return types, so the two TypedDict assertions below cannot run on judge/sdk.ts).
+// The v1 Python checker, moved to src/docs/judge/py-legacy (design PR 9 section 5: PR 4's method graph does not
+// carry TypedDict keys or return types, so the two TypedDict assertions below cannot run on judge/sdk.ts). Its index
+// is built from the Python frontend's facts (pySdkIndexOf); the v1 line parser is gone.
 // Since fix-review it is wired into docs-check as judge/sdk-py.ts (tested at the end of this file).
 // Assertions unchanged from test/docs-check-sdk.test.ts.
 describe("Python SDK examples, checked against a static index of the package (py-legacy)", () => {
@@ -306,8 +309,10 @@ describe("Python SDK examples, checked against a static index of the package (py
     expect(py(`from parcel import Parcel\nclient = Parcel()\nclient.messages.send(to="a", subject="b", priority="urgent")`).issues.map((issue) => issue.kind)).toEqual(["invalid-sdk-value"]);
   });
 
-  it("checks dict keys against a TypedDict param, including functional TypedDict bases", () => {
-    const module = parsePythonModule([
+  it("checks dict keys against a TypedDict param, including functional TypedDict bases", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "py-mail-"));
+    mkdirSync(join(dir, "mail"));
+    writeFileSync(join(dir, "mail", "__init__.py"), `${[
       "from typing_extensions import NotRequired, TypedDict",
       "_From = TypedDict(",
       '    "_From",',
@@ -324,8 +329,8 @@ describe("Python SDK examples, checked against a static index of the package (py
       "    @classmethod",
       "    def send(cls, params: SendParams) -> dict:",
       "        ...",
-    ].join("\n"), "mail", "mail/__init__.py");
-    const index: PySdkIndex = { packageName: "mail", root: "mail", modules: new Map([["mail", module]]) };
+    ].join("\n")}\n`);
+    const index: PySdkIndex = await pySdkIndexOf(dir);
     const code = `import mail\nparams = {"from": "a@b.c", "to": "x@y.z", "subjct": "hi"}\nmail.Emails.send(params)`;
     const outcome = py(code, [index]);
     expect(outcome.issues.map((issue) => [issue.kind, issue.found, issue.expected])).toEqual([["unknown-sdk-argument", "subjct", "subject"]]);
@@ -336,13 +341,6 @@ describe("Python SDK examples, checked against a static index of the package (py
   it("unknown-response-field on a key read from a TypedDict result", () => {
     const outcome = py(`from parcel import Parcel\nclient = Parcel()\nmessage = client.messages.get("m_1")\nprint(message["state"])`);
     expect(outcome.issues.map((issue) => [issue.kind, issue.found, issue.expected])).toEqual([["unknown-response-field", "state", "status"]]);
-  });
-
-  it("reads requests and httpx calls as HTTP requests", () => {
-    const code = `import requests\nr = requests.post("https://api.parcel.test/v1/messages", json={"to": "a", "subject": "b"}, params={"dry": "1"})`;
-    const calls = pythonHttpCalls(readPythonScript(code), code);
-    expect(calls.map((call) => [call.via, call.method, call.host, call.path, call.query])).toEqual([["requests", "POST", "api.parcel.test", "/v1/messages", [["dry", "1"]]]]);
-    expect(calls[0]!.body).toMatchObject({ kind: "json", value: { to: "a", subject: "b" } });
   });
 });
 

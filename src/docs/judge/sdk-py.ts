@@ -1,4 +1,4 @@
-// The Python SDK checker of v1 docs-check (judge/py-legacy) as a judge, for what PR 4's method graph cannot judge
+// The Python SDK checker of v1 docs-check (judge/py-legacy), on an index built from the Python frontend's facts, as a judge, for what PR 4's method graph cannot judge
 // yet: the keys of a dict argument against a TypedDict parameter, and keys read from a TypedDict result
 // (unknown-response-field). It runs on Python blocks that import a Python SDK given with a local root. Kinds the
 // graph-based SDK judge (judge/sdk.ts) already reports for keyword arguments are left to it, so one mistake is one
@@ -7,7 +7,8 @@
 import type { Evidence } from "../../findings/types.js";
 import type { DocBlock, SdkCall } from "../types.js";
 import { blockEvidence, outsideReason } from "./common.js";
-import { checkPythonSdkCalls, indexPythonSdk, readPythonScript, type PySdkIndex } from "./py-legacy/py-sdk.js";
+import { pySdkIndexOf } from "../../read/legacy/py-index.js";
+import { checkPythonSdkCalls, readPythonScript, type PySdkIndex } from "./py-legacy/py-sdk.js";
 import type { DocsIssue, Judge, JudgeInput, Observation } from "./types.js";
 
 /** The kinds sdk.ts reports from keyword arguments; py-legacy keeps them only when the key is not a keyword argument. */
@@ -15,12 +16,12 @@ const ARGUMENT_KINDS = new Set(["unknown-sdk-argument", "missing-sdk-argument"])
 /** Kinds the graph judge always covers. */
 const GRAPH_KINDS = new Set(["unknown-sdk-method", "invalid-sdk-value"]);
 
-function pySdksOf(input: JudgeInput): Array<{ artifact: string; index: PySdkIndex }> {
+async function pySdksOf(input: JudgeInput): Promise<Array<{ artifact: string; index: PySdkIndex }>> {
   const out: Array<{ artifact: string; index: PySdkIndex }> = [];
   for (const entry of input.sdks) {
     if (entry.language !== "python" || !entry.root) continue;
     try {
-      out.push({ artifact: entry.artifact, index: indexPythonSdk(entry.root, entry.read?.model.package?.name) });
+      out.push({ artifact: entry.artifact, index: await pySdkIndexOf(entry.root, entry.read?.model.package?.name) });
     } catch {
       // No package found under the root: the graph judge still reads its model.
     }
@@ -42,7 +43,7 @@ export const sdkPyJudge: Judge = {
   id: "sdk-py",
   async run(input: JudgeInput): Promise<Observation> {
     const observation: Observation = { judge: "sdk-py", judged: [], notJudged: [], issues: [], claims: [] };
-    const sdks = pySdksOf(input);
+    const sdks = await pySdksOf(input);
     if (!sdks.length) return observation;
     for (const block of input.model.blocks) {
       if (block.language !== "python") continue;
