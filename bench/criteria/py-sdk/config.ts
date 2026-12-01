@@ -4,7 +4,7 @@
 // see every attempt, and it is left open when the SDK client closes.
 import { join } from "node:path";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
-import { replaceInFile, writeFile } from "../../core/mutation.js";
+import { replaceInFiles, writeFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { NO_EGRESS } from "./auth.js";
 import { ref } from "./refs.js";
@@ -19,7 +19,7 @@ const STANDARD = ["api_key", "base_url", "timeout", "max_retries", "default_head
 export const c1 = defineCriterion({
   id: "py-sdk/C1",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -59,7 +59,10 @@ export const c1 = defineCriterion({
           "# bench red fixture: a positional constructor with non-standard names",
           "_bench_init = HarborClient.__init__",
           "def _bench_positional(self, url=None, key=None, retries=None, wait=None, **kwargs):",
-          "    _bench_init(self, base_url=kwargs.pop('base_url', url), token=key, max_retries=retries, timeout=wait, api_key=kwargs.pop('api_key', None))",
+          "    kwargs.setdefault('base_url', url); kwargs.setdefault('api_key', key)",
+          "    if retries is not None: kwargs['max_retries'] = retries",
+          "    if wait is not None: kwargs['timeout'] = wait",
+          "    _bench_init(self, **kwargs)",
           "HarborClient.__init__ = _bench_positional",
           "",
         ].join("\n");
@@ -72,7 +75,7 @@ export const c1 = defineCriterion({
 export const c2 = defineCriterion({
   id: "py-sdk/C2",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -118,7 +121,7 @@ export const c2 = defineCriterion({
       describe: "every request waits 30 s whatever the timeout says",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("src/harbor/_base_client.py", "value = self.timeout if timeout is None else timeout", "value = 30.0", "ignore every timeout"));
+        return fx.mutate(base, replaceInFiles(["src/harbor/_runtime/_async/_client.py", "src/harbor/_runtime/_sync/_client.py"], "timeout = self._timeout if isinstance(options.timeout, NotGiven) else options.timeout", "timeout = 30.0", "ignore every timeout"));
       },
     },
   ],
@@ -127,7 +130,7 @@ export const c2 = defineCriterion({
 export const c3 = defineCriterion({
   id: "py-sdk/C3",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -158,8 +161,7 @@ export const c3 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("src/harbor/_client.py", "    def with_options(self, *,", "    def _bench_with_options(self, *,", "hide with_options"),
-          replaceInFile("src/harbor/_client.py", "    copy = with_options", "    _bench_copy = _bench_with_options", "hide copy"),
+          replaceInFiles(["src/harbor/_runtime/_async/_client.py", "src/harbor/_runtime/_sync/_client.py"], "    def with_options(self, **overrides: Any) -> Self:", "    def _bench_with_options(self, **overrides: Any) -> Self:", "hide with_options"),
         );
       },
     },
@@ -169,7 +171,7 @@ export const c3 = defineCriterion({
 export const c5 = defineCriterion({
   id: "py-sdk/C5",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -210,7 +212,7 @@ export const c5 = defineCriterion({
       describe: "close() closes the user's http client too",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("src/harbor/_base_client.py", "        if self._owns_http:\n            self._http.close()", "        if True:\n            self._http.close()", "close the user's client"));
+        return fx.mutate(base, replaceInFiles(["src/harbor/_runtime/_async/_client.py", "src/harbor/_runtime/_sync/_client.py"], "        if shared.owns_http and shared.http is not None:\n", "        if shared.http is not None:\n", "close the user's client"));
       },
     },
   ],

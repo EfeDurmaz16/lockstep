@@ -17,7 +17,7 @@ export const w1 = wireCorrectness({
       describe: "JSON request bodies are sent as content-type text/plain",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", '"application/x-www-form-urlencoded" : "application/json"', '"application/x-www-form-urlencoded" : "text/plain"', "send JSON bodies as text/plain"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/request.mjs", 'case "json":\n            return { body: JSON.stringify(body), contentType: spec.contentType, replayable: true };', 'case "json":\n            return { body: JSON.stringify(body), contentType: "text/plain", replayable: true };', "send JSON bodies as text/plain"));
       },
     },
   ],

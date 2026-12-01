@@ -44,7 +44,7 @@ function onPath(binary: string): boolean {
 export const ts1 = defineCriterion({
   id: "go-sdk/TS1",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -100,7 +100,7 @@ export const ts1 = defineCriterion({
       describe: "one generated file is not gofmt clean",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/version.go", "package harbor", "package  harbor", "a double space gofmt rewrites"));
+        return fx.mutate(base, replaceInFile("go/doc.go", "package harbor", "package  harbor", "a double space gofmt rewrites"));
       },
     },
   ],
@@ -158,7 +158,7 @@ function kitCi(root: string): string {
 export const ts2 = defineCriterion({
   id: "go-sdk/TS2",
   area: "go-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -205,7 +205,7 @@ export const ts2 = defineCriterion({
       describe: "the generated tests call no operation",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFiles(["go/*_test.go"], /\.(Customers|Orders|Health|Shipments)\.(\w+)\(/g, ".$1.Bench$2(", "rename every operation call in tests"));
+        return fx.mutate(base, replaceInFiles(["go/*_test.go"], /\.([A-Z]\w*)\.([A-Z]\w*)\(/g, ".$1.Bench$2(", "rename every operation call in tests"));
       },
     },
     {
@@ -215,7 +215,7 @@ export const ts2 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFiles(["go/*_test.go"], /\.(Customers|Orders|Health|Shipments)\.(\w+)\(/g, ".$1.Bench$2(", "rename every operation call in the root tests"),
+          replaceInFiles(["go/*_test.go"], /\.([A-Z]\w*)\.([A-Z]\w*)\(/g, ".$1.Bench$2(", "rename every operation call in the root tests"),
           writeFile("go/example/example_test.go", "package example\n\nimport \"testing\"\n\nfunc TestNothing(t *testing.T) { t.Log(\"calls no operation\") }\n", "a subpackage test that calls no operation"),
         );
       },
@@ -284,7 +284,7 @@ export const ts3 = defineCriterion({
 export const ts4 = defineCriterion({
   id: "go-sdk/TS4",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -335,7 +335,7 @@ export const ts4 = defineCriterion({
         return fx.mutate(
           base,
           writeFile("go/example_test.go", "package harbor_test\n", "drop the examples"),
-          replaceInFile("go/client.go", "func WithHTTPClient(doer HTTPDoer) Option {", "func WithHTTPClient(doer *http.Client) Option {", "take a concrete *http.Client"),
+          replaceInFile("go/option.go", "func WithHTTPClient(doer HTTPDoer) Option {", "func WithHTTPClient(doer *http.Client) Option {", "take a concrete *http.Client"),
         );
       },
     },
