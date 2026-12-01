@@ -35,7 +35,7 @@ import { sdkPyJudge } from "./judge/sdk-py.js";
 import { specJudge } from "./judge/spec.js";
 import { tabsJudge } from "./judge/tabs.js";
 import { openDocsTarget, type DocsTarget } from "./judge/target.js";
-import type { DocsIssue, Judge, JudgeInput, NotJudgedReason, Observation, RunTier } from "./judge/types.js";
+import type { DocsIssue, Judge, JudgeInput, NotJudgedReason, Observation, OpenedSpec, RunTier } from "./judge/types.js";
 import { probeSite, streamPages, type ManifestOptions } from "./manifest.js";
 import { buildDocsModel } from "./model.js";
 import { docsReportJson, type DocsCounts, type DocsReport, type ExampleRow } from "./report.js";
@@ -43,6 +43,7 @@ import { createPageFetcher, crawlBudget, type PageFetcher } from "./site/fetcher
 import { localPages, localSiteManifest } from "./site/local.js";
 import type { CrawlBudget, DocBlock, DocsModel, SiteManifest, WireCall } from "./types.js";
 import { NOTES } from "./wording.js";
+import { docsCauses } from "./causes.js";
 
 /* ------------------------------------------------------------------------------------------------ inputs */
 
@@ -87,6 +88,10 @@ export const JUDGES: readonly Judge[] = [tabsJudge, specJudge, sdkJudge, lazySdk
 let sdkTsModule: Promise<typeof import("./judge/sdk-ts.js")> | undefined;
 function prefetchSdkTs(): Promise<typeof import("./judge/sdk-ts.js")> {
   return (sdkTsModule ??= import("./judge/sdk-ts.js"));
+}
+/** The languages an SDK's read lists. A TypeScript package often ships JavaScript (and a JavaScript one .d.ts files): both are read for either prefix. */
+function readLanguages(language: LanguageId): LanguageId[] {
+  return language === "ts" || language === "js" ? ["ts", "js"] : [language];
 }
 function compilesTs(language: LanguageId | undefined): boolean {
   return language === "ts" || language === "js";
@@ -139,6 +144,8 @@ interface LoadedSpec {
   paths: string[];
   /** As the user gave them, for the report. */
   shown: string[];
+  /** The parsed documents, one per path: the spec judge builds its contracts on them instead of parsing again. */
+  opened: OpenedSpec[];
 }
 
 async function fetchSpec(url: string, ctx: RuntimeContext, scratch: string, index: number): Promise<string> {
@@ -168,13 +175,13 @@ async function loadSpecs(refs: readonly string[], ctx: RuntimeContext, scratch: 
   }
   const loaded = paths.map((path, index) => {
     try {
-      const { doc, graph } = openApi(path);
-      return { doc, graph, file: path };
+      const { doc, graph, index } = openApi(path);
+      return { doc, graph, index, file: path };
     } catch (error) {
       throw new DocsInputError(`--spec ${refs[index]}: ${error instanceof Error ? error.message : String(error)}`);
     }
   });
-  return { view: specView(loaded), graphs: loaded.map((item) => item.graph), paths, shown: [...refs] };
+  return { view: specView(loaded), graphs: loaded.map((item) => item.graph), paths, shown: [...refs], opened: loaded.map(({ doc, graph, index }) => ({ doc, graph, index })) };
 }
 
 /* ------------------------------------------------------------------------------------------------ SDKs */
@@ -240,8 +247,7 @@ async function readSdks(refs: readonly string[], spec: LoadedSpec | undefined): 
   const { readSdkSized } = await import("../read/sized.js");
   // The reads run at the same time (small ones in process, others in the reader's worker pool); the result keeps the --sdk order.
   const readOne = async ({ root, language, label }: (typeof planned)[number]): Promise<SdkInput> => {
-    // A TypeScript package often ships JavaScript (and a JavaScript one .d.ts files): both are read for either prefix.
-    const languages: LanguageId[] = language === "ts" || language === "js" ? ["ts", "js"] : [language];
+    const languages = readLanguages(language);
     const read = await readSdkSized(root, { label, languages, ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
     const names = [...new Set([read.model.package?.name, basename(root), label].filter((name): name is string => Boolean(name)))];
     return { artifact: `sdk:${label}`, language, root, read, names };
@@ -477,7 +483,26 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
   // The user's specs are loaded by loadSpecs, not by the site probe: a local path is not a site URL.
   // Start a reader worker now, while the site and the spec load (the CLI warms one only for readsSource rows).
   // Small local sources are read in process (read/sized.ts), so a worker is warmed only for a large one.
-  if (options.sdks.length || options.cli?.source) (await import("../read/sized.js")).warmReaderFor([...options.sdks.map((raw) => ({ root: resolve(parseSdkRef(raw).path) })), ...(options.cli?.source ? [{ root: resolve(options.cli.source) }] : [])]);
+  if (options.sdks.length || options.cli?.source) {
+    const sized = await import("../read/sized.js");
+    // Each SDK is sized with the languages its read will use (readSdks), so the read finds the answer. A small
+    // Python SDK is read in process; its python3 reader starts now and runs while the site and the spec load
+    // (readSdk takes the running read).
+    const roots: Array<{ root: string; languages?: LanguageId[] }> = [];
+    for (const raw of options.sdks) {
+      const parsed = parseSdkRef(raw);
+      const root = resolve(parsed.path);
+      const language = existsSync(root) ? (parsed.language ?? sdkLanguageOf(root)) : undefined;
+      if (!language) {
+        roots.push({ root });
+        continue;
+      }
+      const languages = readLanguages(language);
+      roots.push({ root, languages });
+      if (language === "python" && sized.smallSource(root, languages)) (await import("../read/index.js")).prestartPythonRead(root, { languages });
+    }
+    sized.warmReaderFor([...roots, ...(options.cli?.source ? [{ root: resolve(options.cli.source) }] : [])]);
+  }
   // A crawled site's pages go to the workspace's page store, so the next run sends conditional GETs (and, with
   // --reuse-pages, reads recent pages with no request at all).
   const store = /^https?:\/\//i.test(options.source) ? openFactStore({ dir: join(ctx.workspace.root, "docs-pages"), now: () => ctx.now() }) : undefined;
@@ -536,7 +561,7 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
   const facts: LineageFacts = { built: {} };
   const input: JudgeInput = {
     model,
-    ...(spec ? { spec: { view: spec.view, graphs: spec.graphs, paths: spec.paths } } : {}),
+    ...(spec ? { spec: { view: spec.view, graphs: spec.graphs, paths: spec.paths, opened: spec.opened } } : {}),
     sdks: sdks.map((sdk) => ({ artifact: sdk.artifact, language: sdk.language, root: sdk.root, read: sdk.read })),
     ...(options.cli ? { cli: { artifact: `cli:${options.cli.name}` as const, bin: options.cli.name, ...(inventory ? { inventory } : {}) } } : {}),
     ...(target ? { target } : {}),
@@ -687,6 +712,7 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
     counts,
     examples,
     findings,
+    causes: docsCauses(findings),
     suppressed,
     disagreements,
     ...(judgedRun.agentDocs ? { agentDocs: judgedRun.agentDocs } : {}),

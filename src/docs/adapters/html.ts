@@ -4,8 +4,23 @@
 // attribute values; each node keeps the offsets of its raw source, which is the offset map back to the page),
 // and answers the questions adapters ask: elements by class or tag, text with `<br>` as a newline, the heading
 // path above an element, the language of a `pre`. It never fetches and never runs a script.
-import { parse } from "parse5";
+import { createRequire } from "node:module";
 import type { DefaultTreeAdapterTypes } from "parse5";
+
+type Parse5 = typeof import("parse5");
+let parse5: Parse5 | undefined;
+
+/**
+ * Loads parse5. It loads only when a page is HTML: a run over Markdown pages never needs it (about 10 ms of every
+ * docs-check start). Async callers await this before they parse; parseHtml without it loads parse5 with require.
+ */
+export async function htmlParserReady(): Promise<void> {
+  parse5 ??= await import("parse5");
+}
+
+function parser(): Parse5 {
+  return (parse5 ??= createRequire(import.meta.url)("parse5") as Parse5);
+}
 
 export interface HtmlElement {
   kind: "element";
@@ -48,7 +63,7 @@ function isP5Element(node: P5Node): node is P5Element {
 
 /** Parses a page. Malformed markup is read the way a browser reads it; nothing is dropped, scripts included. */
 export function parseHtml(text: string): HtmlPage {
-  const document = parse(text, { sourceCodeLocationInfo: true });
+  const document = parser().parse(text, { sourceCodeLocationInfo: true });
   const lineStarts = [0];
   for (let i = 0; i < text.length; i += 1) if (text.charCodeAt(i) === 10) lineStarts.push(i + 1);
   const lineAt = (offset: number): number => {

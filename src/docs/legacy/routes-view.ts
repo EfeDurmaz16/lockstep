@@ -12,7 +12,7 @@ import type { FetchLike } from "../../routes/registry.js";
 import { createRuntimeContext } from "../../runtime/context.js";
 import { createPageFetcher, crawlBudget, type FetchedText, type PageFetcher } from "../site/fetcher.js";
 import { LEGACY_TEXT_EXTENSIONS, readLocalDocs } from "../site/local.js";
-import { elements, parseHtml, type HtmlElement, type HtmlNode, type HtmlPage } from "../adapters/html.js";
+import { elements, htmlParserReady, parseHtml, type HtmlElement, type HtmlNode, type HtmlPage } from "../adapters/html.js";
 
 /** The 12 fields of src/routes/docs.ts:11-33, unchanged. */
 export interface DocumentedEndpoint {
@@ -95,6 +95,7 @@ function fetchLikeFetcher(fetchImpl: FetchLike, deadline: number): PageFetcher {
  * default runtime context (no environment, no credentials, read-only policy).
  */
 export async function extractDocs(source: string, fetchImpl?: FetchLike): Promise<DocsExtraction> {
+  await htmlParserReady();
   if (/^https?:\/\//i.test(source)) {
     // A URL is one page and one GET, as the v1 reader did: callers (org probe, fleet, recover) name the page
     // they mean, and a refused or failed request is an error with its reason, never an empty result.
