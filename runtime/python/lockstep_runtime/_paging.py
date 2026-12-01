@@ -237,8 +237,8 @@ class PageTrail:
     __slots__ = ("key", "parent", "sent")
 
     def __init__(self, key: str, parent: Optional[PageTrail]) -> None:
-        self.key = key
-        self.parent = parent
+        self.key: str = key
+        self.parent: Optional[PageTrail] = parent
         self.sent: Set[str] = parent.sent if parent is not None else set()
         self.sent.add(key)
 
