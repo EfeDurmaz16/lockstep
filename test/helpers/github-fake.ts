@@ -1,18 +1,18 @@
 import { createHash } from "node:crypto";
-import { bodyText, header, startRecordingServer, type RecordingServer, type Respond, type WireRequest } from "../wirekit/index.js";
-import { gitBlobSha } from "./kit.js";
+import { gitBlobId } from "../../src/kit/manifest.js";
+import { bodyText, header, startRecordingServer, type RecordingServer, type Respond, type WireRequest } from "../../src/wirekit/index.js";
+
+const gitBlobSha = (content: string): string => gitBlobId(Buffer.from(content, "utf8"));
 
 /**
  * An in-memory GitHub REST API for tests and local rehearsals.
  *
- * It implements only the endpoints src/github calls, with the status codes
+ * It implements only the endpoints src/github and src/train call, with the status codes
  * and response shapes the GitHub REST reference documents for them, and it
  * records every request so a test can assert on what was sent, not on what
  * the code under test says it sent.
  *
- * Run it by hand to rehearse a live sync without touching GitHub:
- *   node dist/src/github/fake.js 4010
- *   GITHUB_API_URL=http://127.0.0.1:4010 LOCKSTEP_GITHUB_TOKEN=test lockstep sync --write
+ * It lives under test/: nothing in src imports it.
  */
 
 export interface RecordedRequest {
@@ -539,13 +539,4 @@ export class FakeGitHub {
     route();
     return answer;
   }
-}
-
-const invokedDirectly = process.argv[1]?.endsWith("/github/fake.js");
-if (invokedDirectly) {
-  const fake = new FakeGitHub();
-  for (const name of process.argv.slice(3)) fake.seedRepo(name, { "README.md": `# ${name}\n` });
-  void fake.start(Number(process.argv[2] ?? 4010)).then((url) => {
-    process.stdout.write(`fake GitHub API on ${url}\n`);
-  });
 }

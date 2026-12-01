@@ -14,7 +14,7 @@ import { parseChangeSet } from "../src/change/changeset.js";
 import type { CommandIo } from "../src/commands/diff.js";
 import { fenced, runPrCheck } from "../src/commands/pr-check.js";
 import { readActionsContext } from "../src/github/context.js";
-import { FakeGitHub } from "../src/github/fake.js";
+import { FakeGitHub } from "./helpers/github-fake.js";
 import { createRuntimeContext } from "../src/runtime/context.js";
 import { startRecordingServer, type RecordingServer } from "../src/wirekit/index.js";
 
