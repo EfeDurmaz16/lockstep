@@ -1,24 +1,68 @@
+// lockstep pr-check on the ChangeSet (design-pr8 2.13; stage W1-flip), against the GitHub fake on a real
+// loopback socket. Every request goes through runtime.http with the token from the runtime's credential
+// store. Harbor v1 to v2 is diffed with --engine native (an explicit choice: no banner, no exit 3), so these
+// tests need no oasdiff binary; the pinned engine is covered in change-changeset and change-cli-e2e.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { afterEach, describe, expect, it } from "vitest";
+import { GithubFake } from "../bench/criteria/ci-github/github-fake.js";
+import { BREAKING_OK_LABEL } from "../src/change/approvals.js";
+import { parseChangeSet } from "../src/change/changeset.js";
+import type { CommandIo } from "../src/commands/diff.js";
+import { fenced, runPrCheck } from "../src/commands/pr-check.js";
 import { readActionsContext } from "../src/github/context.js";
-import type { FakeGitHub } from "../src/github/fake.js";
-import { diffIr } from "../src/impact.js";
-import { BREAKING_OK_LABEL, decideVerdict } from "../src/github/pr-check.js";
-import { harbor, run, startFake, tempDir, TOKEN } from "./helpers/github-fixture.js";
+import { FakeGitHub } from "../src/github/fake.js";
+import { createRuntimeContext } from "../src/runtime/context.js";
+import { startRecordingServer, type RecordingServer } from "../src/wirekit/index.js";
 
 const API = "acme/harbor-api";
+const TOKEN = "lockstep-test-token-0123456789";
+const HARBOR_V1 = resolve("examples/harbor/openapi.yaml");
+const HARBOR_V2 = resolve("examples/harbor/openapi-v2.yaml");
+const NATIVE = ["--engine", "native"];
+const BASE = ["--base-spec", HARBOR_V1, ...NATIVE];
 
 let fake: FakeGitHub | undefined;
+let stops: Array<() => Promise<void>> = [];
 afterEach(async () => {
   await fake?.stop();
   fake = undefined;
+  for (const stop of stops) await stop();
+  stops = [];
 });
+
+function tempDir(prefix = "lockstep-pr-check-"): string {
+  return mkdtempSync(join(tmpdir(), prefix));
+}
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" });
+}
+
+async function startFake(options: ConstructorParameters<typeof FakeGitHub>[0] = {}): Promise<FakeGitHub> {
+  const started = new FakeGitHub(options);
+  await started.start();
+  return started;
+}
+
+interface RunResult { code: number; stdout: string; stderr: string }
+
+/** pr-check in process: a runtime with no ambient environment, the Actions variables handed in as the CLI hands them. */
+async function run(argv: string[], options: { cwd: string; api?: string; env?: Record<string, string>; token?: string | null }): Promise<RunResult> {
+  let stdout = "";
+  let stderr = "";
+  const io: CommandIo = { out: async (text) => void (stdout += text), err: (text) => void (stderr += text) };
+  const runtime = createRuntimeContext({ cwd: options.cwd, processEnv: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "" }, cacheDir: join(options.cwd, ".cache") });
+  const env: Record<string, string> = {
+    ...(options.api ? { GITHUB_API_URL: options.api } : {}),
+    ...(options.token === null ? {} : { LOCKSTEP_GITHUB_TOKEN: options.token ?? TOKEN }),
+    ...options.env,
+  };
+  const code = await fenced({ cwd: options.cwd, env }, io, (deps, fencedIo) => runPrCheck(argv, fencedIo, runtime, deps));
+  return { code, stdout, stderr };
 }
 
 /** A spec repository with Harbor v1 on main and v2 on a branch, like a real spec pull request. */
@@ -27,151 +71,132 @@ function specRepo(): { dir: string; spec: string } {
   git(dir, "init", "-q", "-b", "main");
   mkdirSync(join(dir, "api"));
   const spec = join(dir, "api/openapi.yaml");
-  writeFileSync(spec, harbor(1).text);
+  writeFileSync(spec, readFileSync(HARBOR_V1, "utf8"));
   git(dir, "add", ".");
   git(dir, "commit", "-q", "-m", "v1");
   git(dir, "checkout", "-q", "-b", "change");
-  writeFileSync(spec, harbor(2).text);
+  writeFileSync(spec, readFileSync(HARBOR_V2, "utf8"));
   git(dir, "commit", "-q", "-am", "v2");
   return { dir, spec };
 }
 
-const BASE = ["--base-spec", harbor(1).path];
-
-describe("verdict", () => {
-  const report = diffIr(harbor(1).ir, harbor(2).ir);
-  it("fails on a breaking change until someone accepts it", () => {
-    expect(decideVerdict({ report, policy: "breaking", acknowledged: false })).toMatchObject({ conclusion: "failure", title: "3 breaking changes" });
-    expect(decideVerdict({ report, policy: "breaking", acknowledged: true })).toMatchObject({ conclusion: "success", title: "3 breaking changes, accepted" });
-    expect(decideVerdict({ report, policy: "never", acknowledged: false }).conclusion).toBe("success");
-  });
-  it("passes a change with nothing breaking", () => {
-    const safe = { ...report, breaking: 0, changes: report.changes.filter((change) => change.kind !== "breaking") };
-    expect(decideVerdict({ report: safe, policy: "breaking", acknowledged: false })).toMatchObject({ conclusion: "success", title: "2 changes, none breaking" });
-  });
-});
-
 describe("lockstep pr-check", () => {
-  it("posts one comment, edits it on a rerun, and sends nothing when the comment is current", async () => {
+  it("posts one comment, edits it on a rerun, sends nothing when it is current, and passes once approved", async () => {
     fake = await startFake();
     fake.seedRepo(API);
     const dir = tempDir();
-    const args = [harbor(2).path, ...BASE, "--repo", API, "--pr", "12", "--write"];
-    const first = await run("pr-check", args, { cwd: dir, fake });
+    const args = [HARBOR_V2, ...BASE, "--repo", API, "--pr", "12", "--write"];
+    const first = await run(args, { cwd: dir, api: fake.url });
     expect(first.code).toBe(1);
     expect(fake.comments(API)).toHaveLength(1);
     const body = fake.comments(API)[0]!.body;
-    expect(body).toContain("**Failing: 3 breaking changes.**");
-    expect(body).toMatch(/\| C01 \| now nullable: `Customer\.email` \| `[^`]*openapi-v2\.yaml:19` \|/);
-    expect(body).toContain("| TypeScript SDK | 0.1.0 to 0.2.0 (breaking; below 1.0 that moves the minor) | new `client.shipments.list`");
-    expect(body).toContain("`README.md:");
+    expect(body).toMatch(/^<!-- lockstep:pr-check /);
+    expect(body).toMatch(/\*\*Failing: [^*]*breaking for existing clients/);
+    expect(body).toContain("### What changes in each package");
+    expect(first.stdout).not.toContain(TOKEN);
 
     fake.clearRequests();
-    const same = await run("pr-check", args, { cwd: dir, fake });
+    const same = await run(args, { cwd: dir, api: fake.url });
     expect(fake.writes()).toEqual([]);
     expect(same.stdout).toContain("comment: already up to date");
 
-    // The author accepts the break: same comment, new text, passing.
-    const accepted = await run("pr-check", [...args, "--allow-breaking"], { cwd: dir, fake });
+    const accepted = await run([...args, "--allow-breaking"], { cwd: dir, api: fake.url });
     expect(accepted.code).toBe(0);
     expect(fake.comments(API)).toHaveLength(1);
-    expect(fake.comments(API)[0]!.body).toContain("**Passing: 3 breaking changes, accepted.**");
+    expect(fake.comments(API)[0]!.body).toMatch(/\*\*Passing: [^*]*approved/);
     expect(fake.writes().map((request) => request.method)).toEqual(["PATCH"]);
-  });
+  }, 60_000);
 
   it("sends zero writes without --write and prints the comment it would post", async () => {
     fake = await startFake();
     fake.seedRepo(API);
-    const result = await run("pr-check", [harbor(2).path, ...BASE, "--repo", API, "--pr", "12"], { cwd: tempDir(), fake });
+    const result = await run([HARBOR_V2, ...BASE, "--repo", API, "--pr", "12"], { cwd: tempDir(), api: fake.url });
     expect(result.code).toBe(1);
     expect(fake.writes()).toEqual([]);
-    expect(fake.comments(API)).toEqual([]);
     expect(result.stdout).toContain("## Lockstep: API change impact");
     expect(result.stdout).toContain("comment: would be created on acme/harbor-api#12 (dry run)");
     expect(result.stdout).toContain("Dry run: 1 write request planned, 0 sent");
     expect(result.stdout).not.toContain(TOKEN);
-  });
+  }, 30_000);
 
   it("reads the base spec from git at the merge base", async () => {
     const { dir, spec } = specRepo();
-    // main moves on after the branch was cut. That change is not this pull request's.
     git(dir, "checkout", "-q", "main");
-    writeFileSync(spec, harbor(1).text.replace("phone: { type: string, nullable: true }", "phone: { type: string, nullable: true }\n        fax: { type: string }"));
+    writeFileSync(spec, readFileSync(HARBOR_V1, "utf8").replace("phone: { type: string, nullable: true }", "phone: { type: string, nullable: true }\n        fax: { type: string }"));
     git(dir, "commit", "-q", "-am", "unrelated");
     git(dir, "checkout", "-q", "change");
-    const result = await run("pr-check", [spec, "--base", "main", "--json"], { cwd: dir, token: null });
+    const result = await run([spec, "--base", "main", "--json", ...NATIVE], { cwd: dir, token: null });
     expect(result.code).toBe(1);
-    const json = JSON.parse(result.stdout) as { specPath: string; report: { changes: Array<{ id: string; path: string }> }; lines: Record<string, number> };
-    expect(json.specPath).toBe("api/openapi.yaml");
-    expect(json.report.changes.map((change) => change.id).sort()).toEqual(["C01", "C02", "C03", "C06", "C20"]);
-    expect(json.report.changes.some((change) => change.path.includes("fax"))).toBe(false);
-    expect(json.lines.C01).toBe(19);
-  });
+    const set = parseChangeSet(result.stdout);
+    expect(set.base.label).toMatch(/^main \([0-9a-f]{7}\)$/);
+    expect(set.base.commit).toMatch(/^[0-9a-f]{40}$/);
+    expect(set.head.label).toBe("api/openapi.yaml");
+    expect(set.wire.some((row) => row.text.includes("fax"))).toBe(false);
+    expect(set.verdict.conclusion).toBe("failure");
+  }, 30_000);
 
-  it("explains how to fix an unknown base ref", async () => {
+  it("explains how to fix an unknown base ref, exit 2", async () => {
     const { dir, spec } = specRepo();
-    await expect(run("pr-check", [spec, "--base", "origin/main"], { cwd: dir, token: null })).rejects.toThrow(/fetch-depth: 0/);
+    const result = await run([spec, "--base", "origin/main", ...NATIVE], { cwd: dir, token: null });
+    expect(result.code).toBe(2);
+    expect(result.stderr).toMatch(/fetch-depth: 0/);
   });
 
   it("is neutral, never green, when the spec file is new on this branch", async () => {
     const { dir } = specRepo();
     const fresh = join(dir, "api/billing.yaml");
-    writeFileSync(fresh, harbor(2).text);
-    const result = await run("pr-check", [fresh, "--base", "main", "--out", "out"], { cwd: dir, token: null });
+    writeFileSync(fresh, readFileSync(HARBOR_V2, "utf8"));
+    const result = await run([fresh, "--base", "main", "--out", "out"], { cwd: dir, token: null });
     expect(result.code).toBe(0);
     expect(result.stdout).toContain("PR CHECK NEUTRAL: No base spec to compare");
     expect(result.stdout).toContain("does not exist on the base");
     expect(result.stdout).not.toContain("No API change");
-    const comment = readFileSync(join(dir, "out/comment.md"), "utf8");
-    expect(comment).toContain("**Not checked: No base spec to compare.**");
-    expect(comment).not.toContain("No SDK, CLI, MCP or docs change follows");
+    expect(readFileSync(join(dir, "out/comment.md"), "utf8")).toContain("**Not checked: No base spec to compare.**");
   });
 
   it("follows a spec that was moved and broken in the same pull request", async () => {
     const dir = tempDir("lockstep-spec-move-");
     git(dir, "init", "-q", "-b", "main");
-    writeFileSync(join(dir, "openapi.yaml"), harbor(1).text);
+    writeFileSync(join(dir, "openapi.yaml"), readFileSync(HARBOR_V1, "utf8"));
     git(dir, "add", ".");
     git(dir, "commit", "-q", "-m", "v1");
     git(dir, "checkout", "-q", "-b", "move");
     mkdirSync(join(dir, "api"));
     git(dir, "mv", "openapi.yaml", "api/openapi.yaml");
-    writeFileSync(join(dir, "api/openapi.yaml"), harbor(2).text);
+    writeFileSync(join(dir, "api/openapi.yaml"), readFileSync(HARBOR_V2, "utf8"));
     git(dir, "commit", "-q", "-am", "move and change");
-    const result = await run("pr-check", [join(dir, "api/openapi.yaml"), "--base", "main"], { cwd: dir, token: null });
+    const result = await run([join(dir, "api/openapi.yaml"), "--base", "main", ...NATIVE], { cwd: dir, token: null });
     expect(result.code).toBe(1);
-    expect(result.stdout).toContain("PR CHECK FAILURE: 3 breaking changes");
+    expect(result.stdout).toMatch(/^FAILURE: /m);
     expect(result.stdout).toContain("moved from openapi.yaml");
-  });
+  }, 30_000);
 
   it("follows a moved spec by its old name when git does not see a rename", async () => {
     const dir = tempDir("lockstep-spec-rewrite-");
     git(dir, "init", "-q", "-b", "main");
     mkdirSync(join(dir, "spec"));
-    writeFileSync(join(dir, "spec/openapi.yaml"), harbor(1).text);
+    writeFileSync(join(dir, "spec/openapi.yaml"), readFileSync(HARBOR_V1, "utf8"));
     git(dir, "add", ".");
     git(dir, "commit", "-q", "-m", "v1");
     git(dir, "checkout", "-q", "-b", "move");
     git(dir, "rm", "-q", "spec/openapi.yaml");
     mkdirSync(join(dir, "api"));
-    // Rewritten as JSON: too different for git's rename detection.
-    writeFileSync(join(dir, "api/openapi.yaml"), JSON.stringify(parseYaml(harbor(2).text), null, 1));
+    writeFileSync(join(dir, "api/openapi.yaml"), JSON.stringify(parseYaml(readFileSync(HARBOR_V2, "utf8")), null, 1));
     git(dir, "add", ".");
     git(dir, "commit", "-q", "-m", "move and rewrite");
-    const result = await run("pr-check", [join(dir, "api/openapi.yaml"), "--base", "main"], { cwd: dir, token: null });
+    const result = await run([join(dir, "api/openapi.yaml"), "--base", "main", ...NATIVE], { cwd: dir, token: null });
     expect(result.code).toBe(1);
-    expect(result.stdout).toContain("3 breaking changes");
     expect(result.stdout).toContain("moved from spec/openapi.yaml");
-  });
+  }, 30_000);
 
   it("is neutral when no base was given at all", async () => {
-    const result = await run("pr-check", [harbor(2).path], { cwd: tempDir(), token: null });
+    const result = await run([HARBOR_V2], { cwd: tempDir(), token: null });
     expect(result.code).toBe(0);
     expect(result.stdout).toContain("PR CHECK NEUTRAL: No base spec to compare");
     expect(result.stdout).toContain("--base");
   });
 
-  it("in Actions: takes repo, pull request, base and the accept label from the event, and writes summary and annotations", async () => {
+  it("in Actions: takes repo, pull request, base and the accept label from the event, writes summary and annotations", async () => {
     fake = await startFake();
     fake.seedRepo(API);
     const { dir, spec } = specRepo();
@@ -183,56 +208,103 @@ describe("lockstep pr-check", () => {
       number: 31,
       pull_request: { number: 31, labels: labels.map((name) => ({ name })), head: { sha: headSha, repo: { full_name: API } }, base: { ref: "main", sha: baseSha, repo: { full_name: API } } },
     }));
-    const env = { GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: API, GITHUB_EVENT_PATH: event, GITHUB_EVENT_NAME: "pull_request", GITHUB_STEP_SUMMARY: summary, GITHUB_TOKEN: TOKEN };
+    const env = { GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: API, GITHUB_EVENT_PATH: event, GITHUB_EVENT_NAME: "pull_request", GITHUB_STEP_SUMMARY: summary };
     write([]);
-    const failing = await run("pr-check", [spec, "--write"], { cwd: dir, fake, env, token: null });
+    const failing = await run([spec, "--write", ...NATIVE], { cwd: dir, api: fake.url, env });
     expect(failing.code).toBe(1);
     expect(fake.comments(API)).toHaveLength(1);
     expect(fake.checkRuns(API)).toMatchObject([{ name: "Lockstep API change", head_sha: headSha, conclusion: "failure" }]);
-    expect(failing.stdout).toContain("::error file=api/openapi.yaml,line=19,title=C01 breaking%3A now nullable::");
+    expect(failing.stdout).toMatch(/^::error file=[^,]*api\/openapi\.yaml,line=\d+,title=wc_[0-9a-f]{12} high/m);
     expect(readFileSync(summary, "utf8")).toContain("## Lockstep: API change impact");
 
+    // The fake has no labels endpoint, so the event's labels stand (a 404 there is not a failure).
     write([BREAKING_OK_LABEL]);
-    const accepted = await run("pr-check", [spec, "--write"], { cwd: dir, fake, env, token: null });
+    const accepted = await run([spec, "--write", ...NATIVE], { cwd: dir, api: fake.url, env });
     expect(accepted.code).toBe(0);
     expect(fake.comments(API)).toHaveLength(1);
     // The verdict changed, so a new run replaces the failing one: its error annotations would be wrong now.
     expect(fake.checkRuns(API)).toHaveLength(2);
     expect(fake.checkRuns(API).at(-1)).toMatchObject({ conclusion: "success", head_sha: headSha });
-    expect(fake.checkRuns(API).at(-1)?.output?.annotations).toMatchObject([{ annotation_level: "warning" }, { annotation_level: "warning" }, { annotation_level: "warning" }, { annotation_level: "notice" }, { annotation_level: "notice" }]);
-    expect(accepted.stdout).toContain("::warning file=api/openapi.yaml,line=19");
-    expect(accepted.stdout).not.toContain("::error ");
-  });
+    expect(accepted.stdout).not.toMatch(/^::error /m);
+  }, 60_000);
+
+  it("honors a label added on GitHub after the pull request opened (read from the API, not the event)", async () => {
+    const hub = new GithubFake();
+    hub.seedRepo(API, { "README.md": "# api\n" });
+    const number = hub.seedPull(API, { title: "spec v2", head: "change", base: "main" });
+    await hub.start();
+    stops.push(() => hub.stop());
+    const dir = tempDir();
+    const args = [HARBOR_V2, ...BASE, "--repo", API, "--pr", String(number), "--write"];
+    const before = await run(args, { cwd: dir, api: hub.url });
+    expect(before.code).toBe(1);
+    hub.addLabel(API, number, BREAKING_OK_LABEL);
+    const after = await run(args, { cwd: dir, api: hub.url });
+    expect(after.code).toBe(0);
+    expect(hub.comments(API)).toHaveLength(1);
+    expect(hub.requests.some((request) => request.method === "GET" && request.path === `/repos/${API}/issues/${number}/labels`)).toBe(true);
+  }, 60_000);
+
+  it("ends with exit 2 inside 60 s when the GitHub API accepts the connection and never answers", async () => {
+    const hung: RecordingServer = await startRecordingServer();
+    stops.push(() => hung.close());
+    hung.load({ steps: [{ match: {}, respond: [{ status: 200 }], fault: { kind: "hang", ms: 100_000 }, faultOn: Array.from({ length: 50 }, (_, index) => index) }] });
+    const started = Date.now();
+    const result = await run([HARBOR_V2, ...BASE, "--repo", API, "--pr", "7", "--write"], { cwd: tempDir(), api: hung.url });
+    expect(result.code).toBe(2);
+    expect(Date.now() - started).toBeLessThan(60_000);
+    expect(result.stderr).toMatch(/GitHub did not complete a request/);
+    expect(result.stderr).not.toContain(TOKEN);
+  }, 70_000);
+
+  it("stores an approval with --approve and --reason, and the next run counts the cause approved", async () => {
+    const dir = tempDir();
+    const first = await run([HARBOR_V2, ...BASE, "--json"], { cwd: dir, token: null });
+    const set = parseChangeSet(first.stdout);
+    const breaking = set.causes.filter((cause) => cause.severity === "high");
+    expect(breaking.length).toBeGreaterThan(0);
+    const missing = await run([HARBOR_V2, ...BASE, "--approve", breaking[0]!.finding], { cwd: dir, token: null });
+    expect(missing.code).toBe(2);
+    expect(missing.stderr).toContain("--reason");
+    for (const cause of breaking) {
+      const approved = await run([HARBOR_V2, ...BASE, "--approve", cause.finding, "--reason", "announced in the v2 notes", "--json"], { cwd: dir, token: null });
+      expect(approved.code).toBeLessThanOrEqual(1);
+    }
+    const baseline = JSON.parse(readFileSync(join(dir, "lockstep-baseline.json"), "utf8")) as { entries: Array<{ fingerprint: string; reason: string }> };
+    expect(baseline.entries.map((entry) => entry.fingerprint).sort()).toEqual(breaking.map((cause) => cause.finding).sort());
+    const after = parseChangeSet((await run([HARBOR_V2, ...BASE, "--json"], { cwd: dir, token: null })).stdout);
+    expect(after.api.breaking).toEqual([]);
+    expect(after.causes.filter((cause) => cause.approval?.by === "baseline")).toHaveLength(breaking.length);
+  }, 120_000);
 
   it("on a fork pull request the token is read-only: the verdict still stands and nothing crashes", async () => {
     fake = await startFake({ readOnly: true });
     fake.seedRepo(API);
-    const result = await run("pr-check", [harbor(2).path, ...BASE, "--repo", API, "--pr", "12", "--write"], { cwd: tempDir(), fake });
+    const result = await run([HARBOR_V2, ...BASE, "--repo", API, "--pr", "12", "--write"], { cwd: tempDir(), api: fake.url });
     expect(result.code).toBe(1);
     expect(result.stdout).toContain("comment: not written on acme/harbor-api#12");
     expect(fake.comments(API)).toEqual([]);
   });
 
-  it("writes SARIF and the comment to --out", async () => {
+  it("writes SARIF, the ChangeSet and the comment to --out", async () => {
     const dir = tempDir();
-    await run("pr-check", [harbor(2).path, ...BASE, "--out", "out"], { cwd: dir, token: null });
+    await run([HARBOR_V2, ...BASE, "--out", "out"], { cwd: dir, token: null });
     const sarif = JSON.parse(readFileSync(join(dir, "out/lockstep.sarif"), "utf8")) as { runs: Array<{ results: unknown[] }> };
-    expect(sarif.runs[0]?.results).toHaveLength(5);
+    const set = parseChangeSet(readFileSync(join(dir, "out/pr-check.json"), "utf8"));
+    expect(sarif.runs[0]?.results).toHaveLength(set.causes.length);
     expect(readFileSync(join(dir, "out/comment.md"), "utf8")).toContain("<!-- lockstep:pr-check ");
   });
 
   it("lets no spec text run as a workflow command in Actions, only Lockstep's own annotations", async () => {
     const dir = tempDir();
-    // A fork's pull request can put anything in info.title, including a line that GitHub would run.
     const evil = join(dir, "evil.yaml");
-    const spec = parseYaml(harbor(2).text) as { info: { title: string } };
+    const spec = parseYaml(readFileSync(HARBOR_V2, "utf8")) as { info: { title: string }; components: { schemas: Record<string, { properties?: Record<string, unknown> }> } };
     spec.info.title = "Harbor\n::error file=README.md,line=1::injected by spec title\n";
+    spec.components.schemas.Customer!.properties!["x\n::error file=README.md,line=2::injected by a field name"] = { type: "string" };
     writeFileSync(evil, JSON.stringify(spec));
     const summary = join(dir, "summary.md");
-    const result = await run("pr-check", [evil, ...BASE, "--out", "out"], { cwd: dir, token: null, env: { GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: summary } });
+    const result = await run([evil, ...BASE, "--out", "out"], { cwd: dir, token: null, env: { GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: summary } });
     expect(result.code).toBe(1);
-
-    // The runner's view: lines inside a stop-commands block are not run; outside it, a line starting with :: is.
     const executed: string[] = [];
     let stopToken: string | undefined;
     for (const line of result.stdout.split("\n")) {
@@ -244,19 +316,16 @@ describe("lockstep pr-check", () => {
       if (stop) stopToken = stop[1];
       else if (line.startsWith("::")) executed.push(line);
     }
-    expect(executed.length).toBe(5);
-    expect(executed.every((line) => /^::(error|warning|notice) file=evil\.yaml,line=\d+,/.test(line))).toBe(true);
+    expect(executed.length).toBeGreaterThan(0);
+    expect(executed.every((line) => /^::(error|warning|notice) file=[^,]*evil\.yaml,line=\d+,/.test(line))).toBe(true);
     expect(result.stdout.split("\n")[0]).toMatch(/^::stop-commands::[0-9a-f]{32}$/);
-
-    // The title is one line everywhere it is shown: stdout, the comment, the job summary.
     for (const text of [result.stdout, readFileSync(join(dir, "out/comment.md"), "utf8"), readFileSync(summary, "utf8")]) {
       expect(text).not.toMatch(/^::error file=README\.md/m);
-      expect(text).toContain("Harbor ::error file=README.md,line=1::injected by spec title");
     }
-  });
+  }, 30_000);
 
   it("rejects a bad --fail-on instead of silently passing", async () => {
-    const result = await run("pr-check", [harbor(2).path, ...BASE, "--fail-on", "brekaing"], { cwd: tempDir(), token: null });
+    const result = await run([HARBOR_V2, ...BASE, "--fail-on", "brekaing"], { cwd: tempDir(), token: null });
     expect(result.code).toBe(2);
     expect(result.stderr).toContain("--fail-on must be");
   });

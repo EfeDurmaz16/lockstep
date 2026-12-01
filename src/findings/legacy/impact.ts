@@ -1,9 +1,10 @@
-// Read-only adapter: `lockstep diff --json` (ImpactReport) and `lockstep pr-check --json`
-// (its `report`) to kernel findings. Every change becomes a finding, safe ones at severity
-// info. PR 8 deletes this when the change engine emits Finding (bench/data/kernel-debt.json).
+// Read-only adapter: `lockstep diff --json`, `pr-check --json` and `bump --json` to kernel findings.
+// Those commands now print a ChangeSet (src/change/changeset.ts), whose `findings` array already holds
+// every cause and surface change as a kernel Finding: it is returned as it is. The legacy documents
+// (an ImpactReport, or pr-check's wrapper with its `report`) are still read, for recorded outputs.
 import type { Change, ImpactReport } from "../../impact.js";
 import type { Evidence, Finding, Severity, Tool } from "../types.js";
-import { makeFinding } from "../fingerprint.js";
+import { isFinding, makeFinding } from "../fingerprint.js";
 import { asArray, asObject, asOperationKey, codePart, num, sentence, str } from "./read.js";
 
 const SEVERITY: Record<string, Severity> = { breaking: "high", warning: "medium", safe: "info" };
@@ -14,6 +15,15 @@ function describe(value: unknown): string {
 
 export function fromImpactJson(json: unknown): Finding[] {
   const doc = asObject(json, "diff or pr-check --json output");
+  // The ChangeSet's format string (src/change/model.ts CHANGESET_FORMAT), spelled here: the kernel imports no change module.
+  const changeSet = typeof doc.format === "string" && doc.format.startsWith("lockstep.changeset/");
+  // pr-check with no base prints its verdict and an empty findings array, no legacy changes.
+  if (changeSet || (Array.isArray(doc.findings) && doc.changes === undefined && doc.report === undefined)) {
+    return asArray(doc.findings, "ChangeSet findings").map((value, index) => {
+      if (!isFinding(value)) throw new Error(`ChangeSet finding ${index} is not a kernel Finding`);
+      return value;
+    });
+  }
   // pr-check wraps the impact report; diff prints it bare.
   const wrapped = doc.report && typeof doc.report === "object" && !Array.isArray(doc.changes);
   const tool: Tool = wrapped ? "pr-check" : "diff";

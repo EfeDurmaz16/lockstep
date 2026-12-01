@@ -546,8 +546,9 @@ const URL_CASES: Record<string, UrlCase> = {
   propose: { args: (url) => ["propose", url], exit: 0, stdout: "proposed 2 scenarios\noperations 2/4" },
   serve: { args: (url) => ["serve", url, "--port", "0"], exit: -1, stdout: "Resend reference server", until: "Ctrl-C" },
   trust: { args: (url) => ["trust", url, "--base-url", notFound.url, "--registry", "none.json"], exit: 2, stderr: "lockstep trust cannot judge: the spec declares a credential and none is set for this target" },
-  diff: { args: (url) => ["diff", url, url], exit: 0, stdout: "Predicted API change impact" },
-  regenerate: { args: (url) => ["regenerate", url, url], exit: 0, stdout: "Resend 1.5.1" },
+  // The pinned oasdiff refuses this trimmed spec (a dangling $ref), so diff names the native engine explicitly.
+  diff: { args: (url) => ["diff", url, url, "--engine", "native"], exit: 0, stdout: "No API change" },
+  regenerate: { args: (url) => ["regenerate", url, url], exit: 0, stdout: "REGENERATE" },
   run: { args: (url) => ["run", url], exit: 0, stdout: "wrote " },
   ingest: { args: (url) => ["ingest", url, "--out", "ir.json"], exit: 0, stdout: "Resend: 4 operations" },
   adapt: {

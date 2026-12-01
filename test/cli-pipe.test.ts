@@ -38,10 +38,14 @@ describe("a verdict on a pipe", () => {
     const n = 300;
     writeFileSync(join(dir, "v1.yaml"), spec(n, "label"));
     writeFileSync(join(dir, "v2.yaml"), spec(n, "title"));
-    const { code, stdout } = await piped(["diff", join(dir, "v1.yaml"), join(dir, "v2.yaml"), "--json"]);
+    // The native engine keeps the test off the network: auto mode would download the pinned oasdiff on a fresh machine.
+    const { code, stdout } = await piped(["diff", join(dir, "v1.yaml"), join(dir, "v2.yaml"), "--json", "--engine", "native"]);
     expect(stdout.length).toBeGreaterThan(64 * 1024);
-    const report = JSON.parse(stdout) as { changes?: unknown[] };
-    expect(Array.isArray(report.changes)).toBe(true);
+    // The ChangeSet: one wire row per changed field, plus the CLI and MCP surface changes they cause.
+    const report = JSON.parse(stdout) as { format?: string; wire?: unknown[]; surface?: Record<string, unknown[]> };
+    expect(report.format).toMatch(/^lockstep\.changeset\//);
+    const surface = Object.values(report.surface ?? {}).reduce((sum, list) => sum + list.length, 0);
+    expect((report.wire?.length ?? 0) + surface).toBeGreaterThanOrEqual(n);
     expect(code).toBe(0);
   }, 120_000);
 });
