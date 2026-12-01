@@ -2030,3 +2030,15 @@ Follow-up: a labeled sample of reader missing-in-sdk findings, scored and export
 Then a product commit removes the skip and flips `precisionOf(finding)` in test/read-claims.test.ts.
 
 What would flip it: that labeled set existing.
+
+## A docs snippet's boundary is the OS sandbox, not the Node preload (2026-12-01)
+
+Review proved the Node run tier could be bypassed: the preload patches JS functions, and a snippet routed around
+them (a custom `lookup` sent "localhost" to a public address, c-ares DNS never passed the patched dgram), reached any
+loopback port, and read any file. Node snippets now run only inside the same `sandbox-exec` mechanism as Python and
+Go, with a per-run profile: connections only to the recording proxy's loopback port (for all three languages),
+and for Node writes only in the run folder, reads only of the system, Node, the preload and the SDK, no child
+process. The preload stays only to redirect API hosts to the proxy. Without an OS sandbox no snippet runs, and the
+block is reported not judged with the reason. Tested in `test/docs-judge-run-sandbox.test.ts`.
+
+What would flip it: a Linux sandbox (bubblewrap or landlock) behind the same SandboxPolicy, so snippets run on CI.

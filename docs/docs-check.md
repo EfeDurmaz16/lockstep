@@ -91,9 +91,10 @@ operation by a sentence alone is at most `low`.
 
 `--execute` sends each lowered request to a stand-in API built from the spec,
 on loopback, and judges each exchange. With `--run`, SDK snippets also run or
-compile: Node with a preload that sends API hosts to the stand-in and refuses
-every other connection, Go by `go build`, Python only when the SDK's base URL
-variable is known. Only SDKs you pass with `--sdk` are run; an SDK Lockstep
+compile: Node with a preload that sends API hosts to the stand-in, Go by
+`go build`, Python only when the SDK's base URL variable is known. A snippet
+runs only inside an OS sandbox (`sandbox-exec` on macOS); without one it is
+type-checked, built or read statically, and the report says why. Only SDKs you pass with `--sdk` are run; an SDK Lockstep
 found by itself is never run.
 
 `--base-url` sends documented GET and HEAD requests to the live API. A removed
@@ -181,11 +182,13 @@ no finding.
   local path), until the SDK method graph carries them.
 - A snippet runs only under `--run`, only against SDKs you passed, and only
   from a local docs folder: a snippet read from a docs URL is never run. A run
-  executes the snippet's code on your machine. Node snippets run under Node's
-  permission model (no child process, no worker, writes only in the run folder)
-  and a preload that refuses sockets to anything but loopback. Python and Go
-  snippets run only inside an OS sandbox that refuses every connection except
-  loopback (`sandbox-exec` on macOS); without one they are compiled or read
-  statically. Each run gets its own HOME.
+  executes the snippet's code on your machine, so every snippet runs inside an
+  OS sandbox (`sandbox-exec` on macOS) that allows connections only to the
+  recording proxy's loopback port. A Node snippet's sandbox also allows writes
+  only in its run folder, reads only of the system, Node, the preload and the
+  SDK, and no child process; Node's permission model is a second layer. Without
+  an OS sandbox (Linux today) no snippet runs: Node and Python snippets are
+  reported not judged (`sdk-not-runnable`) unless another judge reads them.
+  Each run gets its own HOME.
 - `--base-url` sends GET and HEAD only, with `LOCKSTEP_TOKEN` as the only
   credential.
