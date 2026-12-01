@@ -26,7 +26,7 @@ import type { Digest } from "./source/document.js";
  *
  * 1: artifact-manifest.json format 2 (this record, input digests, git blob ids).
  */
-export const GENERATOR_CONTRACT = 0;
+export const GENERATOR_CONTRACT = 1;
 
 export interface GeneratorRef {
   name: "lockstep";
