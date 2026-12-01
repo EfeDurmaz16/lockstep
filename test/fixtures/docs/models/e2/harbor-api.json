@@ -1,0 +1,101 @@
+{
+  "note": "Hand-written DocsModel groups for the three DM-06 pages (bench/criteria/published-audit/fixtures/docs/api). Only the fields the run and live judges read; test/docs-judge-live.test.ts fills the rest.",
+  "apiHosts": ["api.harbor.test"],
+  "groups": [
+    {
+      "id": "g_health",
+      "operation": "GET /v1/health",
+      "page": "health.md",
+      "requests": [
+        {
+          "id": "db_health_curl",
+          "legacyId": "health.md:7",
+          "lang": "bash",
+          "code": "curl https://api.harbor.test/v1/health",
+          "holes": [],
+          "lowered": [{ "kind": "wire", "method": "GET", "host": "api.harbor.test", "path": "/v1/health", "query": [], "headers": [], "via": "curl", "span": { "start": 0, "end": 38 } }]
+        }
+      ],
+      "responses": []
+    },
+    {
+      "id": "g_items",
+      "operation": "GET /v1/orders/{id}/items",
+      "page": "items.md",
+      "requests": [
+        {
+          "id": "db_items_curl",
+          "legacyId": "items.md:7",
+          "lang": "bash",
+          "code": "curl https://api.harbor.test/v1/orders/ord_3/items -H \"Authorization: Bearer $HARBOR_API_KEY\"",
+          "holes": [{ "raw": "$HARBOR_API_KEY", "kind": "credential", "name": "HARBOR_API_KEY", "start": 76, "end": 91 }],
+          "lowered": [
+            {
+              "kind": "wire",
+              "method": "GET",
+              "host": "api.harbor.test",
+              "path": "/v1/orders/ord_3/items",
+              "query": [],
+              "headers": [["Authorization", { "t": "hole", "hole": 0 }]],
+              "via": "curl",
+              "span": { "start": 0, "end": 92 }
+            }
+          ]
+        }
+      ],
+      "responses": []
+    },
+    {
+      "id": "g_order",
+      "operation": "GET /v1/orders/{id}",
+      "page": "order.md",
+      "requests": [
+        {
+          "id": "db_order_curl",
+          "legacyId": "order.md:7",
+          "lang": "bash",
+          "code": "curl https://api.harbor.test/v1/orders/ord_3 -H \"Authorization: Bearer $HARBOR_API_KEY\"",
+          "holes": [{ "raw": "$HARBOR_API_KEY", "kind": "credential", "name": "HARBOR_API_KEY", "start": 70, "end": 85 }],
+          "lowered": [
+            {
+              "kind": "wire",
+              "method": "GET",
+              "host": "api.harbor.test",
+              "path": "/v1/orders/ord_3",
+              "query": [],
+              "headers": [["Authorization", { "t": "hole", "hole": 0 }]],
+              "via": "curl",
+              "span": { "start": 0, "end": 86 }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        {
+          "id": "db_order_json",
+          "legacyId": "order.md:11",
+          "lang": "json",
+          "code": "{\"id\": \"ord_3\", \"customer_id\": \"cus_1\", \"status\": \"paid\", \"total\": 1200, \"created_at\": \"2026-08-20T12:00:00Z\"}",
+          "holes": [],
+          "lowered": [
+            {
+              "kind": "response",
+              "partial": false,
+              "span": { "start": 0, "end": 104 },
+              "value": {
+                "t": "obj",
+                "fields": [
+                  ["id", { "t": "lit", "v": "ord_3" }],
+                  ["customer_id", { "t": "lit", "v": "cus_1" }],
+                  ["status", { "t": "lit", "v": "paid" }],
+                  ["total", { "t": "lit", "v": 1200 }],
+                  ["created_at", { "t": "lit", "v": "2026-08-20T12:00:00Z" }]
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
