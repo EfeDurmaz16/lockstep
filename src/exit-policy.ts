@@ -7,8 +7,7 @@
  *   2  cannot judge usage error, unreadable or placeholder input, unreachable server,
  *                   or nothing to compare
  *   3  reduced coverage  the change engine judged on its native fallback, not the pinned
- *                   differ (design-pr8 3.2). No command returns it yet; EXIT_TABLE gains
- *                   its row with the first one that does.
+ *                   differ (design-pr8 3.2): diff, pr-check, bump and demo-evolve.
  *
  * Exit 2 used to mean only "usage error". A run that compared nothing (an audit whose
  * clients did not load, a trust run the API never answered, a check on the init stub)
@@ -175,6 +174,11 @@ export const EXIT_TABLE: readonly ExitRow[] = [
     code: 2,
     name: "cannot judge",
     meaning: "The command could not judge: a usage error, an unreadable or unsupported input, the init stub, an unreachable server, or nothing to compare. The output names the next command to run.",
+  },
+  {
+    code: 3,
+    name: "reduced coverage",
+    meaning: "The change engine judged on its native fallback because the pinned oasdiff could not be had, and found nothing it could fail on. `diff`, `pr-check`, `bump` and `demo-evolve` return it; the first line of their output says REDUCED WIRE COVERAGE. `--engine native` makes the fallback a choice and returns 0.",
   },
 ];
 

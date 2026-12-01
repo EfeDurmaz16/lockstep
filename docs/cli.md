@@ -82,6 +82,7 @@ One table for every command. A CI step or a bot can tell "drift found" (1) from 
 | 0 | ok | The command ran and judged. Nothing disagreed. |
 | 1 | finding | The command ran and judged. Something disagreed: a mismatch, a failed claim, an observed break, audit findings, or a `check` finding blamed on an SDK, the CLI, the MCP server or the API. |
 | 2 | cannot judge | The command could not judge: a usage error, an unreadable or unsupported input, the init stub, an unreachable server, or nothing to compare. The output names the next command to run. |
+| 3 | reduced coverage | The change engine judged on its native fallback because the pinned oasdiff could not be had, and found nothing it could fail on. `diff`, `pr-check`, `bump` and `demo-evolve` return it; the first line of their output says REDUCED WIRE COVERAGE. `--engine native` makes the fallback a choice and returns 0. |
 
 A run with no evidence is never a pass. Each of these exits 2 and prints `lockstep <command> cannot judge: <reason>` followed by `Next:` and the commands to run:
 

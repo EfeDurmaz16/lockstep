@@ -110,19 +110,19 @@ const SPEC_INPUT_FLAGS: readonly FlagSpec[] = [
 ];
 
 // The change, release and delivery commands (design-pr8 2.13). A flag marked "(stage Xn)" is accepted and has no
-// effect until that stage builds it.
+// effect until that stage builds it; a flag marked "not read" is kept so old invocations still parse.
 const DIFF_FLAGS: readonly FlagSpec[] = [
-  { name: "--scenarios", kind: "value", summary: "scenario file whose flows the impact names" },
+  { name: "--scenarios", kind: "value", summary: "not read: the impact scan that named scenario flows is gone" },
   { name: "--observe", kind: "boolean", summary: "probe the stand-in of the new spec, or --base-url, and report what broke on the wire" },
   { name: "--base-url", kind: "value", summary: "with --observe: GET a live host instead of the stand-in" },
-  { name: "--header", kind: "value", summary: "with --observe --base-url: a header to send, k:v" },
+  { name: "--header", kind: "value", summary: "not read: observe sends no extra header" },
   { name: "--json", kind: "boolean", summary: "print the report as JSON" },
   { name: "--fail-on-predicted", kind: "boolean", summary: "exit 1 on a predicted breaking change" },
-  { name: "--engine", kind: "value", summary: "auto, oasdiff or native (stage W1)" },
-  { name: "--offline", kind: "boolean", summary: "never download the differ (stage W1)" },
+  { name: "--engine", kind: "value", summary: "auto, oasdiff or native" },
+  { name: "--offline", kind: "boolean", summary: "never download the differ" },
   { name: "--no-witness", kind: "boolean", summary: "levels from the rules alone, marked unproven (stage S1)" },
-  { name: "--targets", kind: "value", summary: "package ledgers to compute: ts,python,go,cli,mcp (stage W1)" },
-  { name: "--files", kind: "boolean", summary: "the generated file deltas per package (stage W1)" },
+  { name: "--targets", kind: "value", summary: "package ledgers to compute: ts,python,go,cli,mcp" },
+  { name: "--files", kind: "boolean", summary: "the generated file deltas per package" },
   ...SPEC_INPUT_FLAGS,
 ];
 
@@ -142,27 +142,27 @@ const GITHUB_SHARED_FLAGS: readonly FlagSpec[] = [
 const PR_CHECK_FLAGS: readonly FlagSpec[] = [
   ...GITHUB_SHARED_FLAGS,
   { name: "--observe", kind: "boolean", summary: "probe the stand-in of the new spec" },
-  { name: "--docs", kind: "value", summary: "docs folder whose examples are checked against the change" },
-  { name: "--fleet", kind: "value", summary: "fleet file" },
+  { name: "--docs", kind: "value", summary: "not read: the docs example scan is gone" },
+  { name: "--fleet", kind: "value", summary: "not read: the fleet scan moves to sync" },
   { name: "--fail-on", kind: "value", summary: "breaking, observed or never" },
   { name: "--allow-breaking", kind: "boolean", summary: "approve the breaking changes this run shows; writes nothing" },
   { name: "--repo", kind: "value", summary: "owner/name" },
   { name: "--pr", kind: "value", summary: "pull request number" },
   { name: "--out", kind: "value", summary: "write the comment and the check to this folder" },
   { name: "--sarif", kind: "value", summary: "write SARIF 2.1.0 to this file" },
-  { name: "--approve", kind: "value", summary: "add a baseline entry for this finding fingerprint; needs --reason (stage W1)" },
-  { name: "--reason", kind: "value", summary: "why the change is approved (stage W1)" },
-  { name: "--expires", kind: "value", summary: "date the approval ends, YYYY-MM-DD (stage W1)" },
-  { name: "--ticket", kind: "value", summary: "ticket id kept with the approval (stage W1)" },
-  { name: "--engine", kind: "value", summary: "auto, oasdiff or native (stage W1)" },
-  { name: "--offline", kind: "boolean", summary: "never download the differ (stage W1)" },
+  { name: "--approve", kind: "value", summary: "add a baseline entry for this finding fingerprint; needs --reason" },
+  { name: "--reason", kind: "value", summary: "why the change is approved" },
+  { name: "--expires", kind: "value", summary: "date the approval ends, YYYY-MM-DD" },
+  { name: "--ticket", kind: "value", summary: "ticket id kept with the approval" },
+  { name: "--engine", kind: "value", summary: "auto, oasdiff or native" },
+  { name: "--offline", kind: "boolean", summary: "never download the differ" },
 ];
 
 const BUMP_FLAGS: readonly FlagSpec[] = [
   ...GITHUB_SHARED_FLAGS,
   { name: "--kit", kind: "value", summary: "the kit folder whose version is bumped (default generate.out)" },
-  { name: "--engine", kind: "value", summary: "auto, oasdiff or native (stage W1)" },
-  { name: "--offline", kind: "boolean", summary: "never download the differ (stage W1)" },
+  { name: "--engine", kind: "value", summary: "auto, oasdiff or native" },
+  { name: "--offline", kind: "boolean", summary: "never download the differ" },
 ];
 
 const SYNC_FLAGS: readonly FlagSpec[] = [
@@ -186,9 +186,10 @@ const VERIFY_FLAGS: readonly FlagSpec[] = [
   ...KIT_FLAGS,
   { name: "--json", kind: "boolean", summary: "print the report as JSON" },
   { name: "--report", kind: "value", summary: "write verify.json and verify.md to this folder" },
-  { name: "--strict", kind: "boolean", summary: "also fail when only the generator changed (stage K1)" },
-  { name: "--published", kind: "value", summary: "npm or pypi: compare with the published package (stage K1)" },
-  { name: "--kit", kind: "value", summary: "the kit folder, as --out (stage K1; accepted and not read before it, as today)" },
+  { name: "--strict", kind: "boolean", summary: "also fail when only the generator changed" },
+  { name: "--published", kind: "value", summary: "npm or pypi: compare with the published package" },
+  { name: "--registry", kind: "value", summary: "with --published: the registry root (default the public one)" },
+  { name: "--kit", kind: "value", summary: "the kit folder, as --out" },
 ];
 
 const GENERATE_FLAGS: readonly FlagSpec[] = [
@@ -198,15 +199,15 @@ const GENERATE_FLAGS: readonly FlagSpec[] = [
   { name: "--python-lie", kind: "boolean" },
   { name: "--skip-go-gate", kind: "boolean", summary: "do not run gofmt, go vet, go build and go test on the Go SDK" },
   { name: "--allow-stub", kind: "boolean" },
-  { name: "--pristine", kind: "boolean", summary: "drop custom code and write what the generator writes (stage K2)" },
-  { name: "--dry-run", kind: "boolean", summary: "print what would change and write nothing (stage K2)" },
+  { name: "--pristine", kind: "boolean", summary: "drop custom code and write what the generator writes" },
+  { name: "--dry-run", kind: "boolean", summary: "print what would change and write nothing" },
 ];
 
 const INIT_FLAGS: readonly FlagSpec[] = [
   { name: "--out", kind: "value", summary: "where lockstep.yaml is written" },
   { name: "--force", kind: "boolean", summary: "write over an existing lockstep.yaml" },
-  { name: "--ci", kind: "boolean", summary: "also copy ci/lockstep.yml to .github/workflows/lockstep.yml (stage D1)" },
-  { name: "--spec", kind: "value", summary: "the spec lockstep.yaml names (stage D1; accepted and not read before it, as today)" },
+  { name: "--ci", kind: "boolean", summary: "also copy ci/lockstep.yml to .github/workflows/lockstep.yml" },
+  { name: "--spec", kind: "value", summary: "the spec lockstep.yaml names (accepted; init reads the spec beside it)" },
   { name: "--token", kind: "value" },
 ];
 
@@ -217,13 +218,13 @@ const PUBLISH_FLAGS: readonly FlagSpec[] = [
   { name: "--previous-manifest", kind: "value", summary: "the previous release-manifest.json the release is compared with" },
   { name: "--initial-release", kind: "boolean", summary: "there is no previous release" },
   { name: "--out", kind: "value", summary: "the kit folder (default generate.out)" },
-  { name: "--verify-published", kind: "boolean", summary: "after the upload, compare the registry's bytes with the kit (stage D1)" },
+  { name: "--verify-published", kind: "boolean", summary: "after the upload, compare the registry's bytes with the kit" },
   ...SPEC_INPUT_FLAGS,
 ];
 
 const DOCTOR_FLAGS: readonly FlagSpec[] = [
-  { name: "--online", kind: "boolean", summary: "also check the registries and GitHub can be reached (stage D1)" },
-  { name: "--json", kind: "boolean", summary: "print the checks as JSON (stage D1)" },
+  { name: "--online", kind: "boolean", summary: "also check the registries and GitHub can be reached" },
+  { name: "--json", kind: "boolean", summary: "print the checks as JSON" },
   { name: "--token", kind: "value" },
 ];
 
