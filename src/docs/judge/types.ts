@@ -13,7 +13,7 @@ import type { ArtifactClaim } from "../../triangulate/claims.js";
 import type { DocsModel } from "../types.js";
 import type { DocsTarget } from "./target.js";
 
-export type JudgeId = "tabs" | "spec" | "sdk" | "cli" | "run" | "live" | "agent-docs";
+export type JudgeId = "tabs" | "spec" | "sdk" | "sdk-ts" | "cli" | "run" | "live" | "agent-docs";
 
 export type NotJudgedReason =
   | "not-api" // install, app-code, other: outside the denominator
@@ -78,7 +78,8 @@ export interface Observation {
 
 export interface JudgeInput {
   model: DocsModel;
-  spec?: { view: SpecView; graphs: readonly ApiGraph[] };
+  /** paths: the spec files or URLs the view was loaded from; the spec judge opens the PR 5 contract from them. */
+  spec?: { view: SpecView; graphs: readonly ApiGraph[]; paths?: readonly string[] };
   sdks: ReadonlyArray<{ artifact: `sdk:${string}`; language: LanguageId; root?: string; read?: ReadResult }>;
   cli?: { artifact: `cli:${string}`; bin: string; inventory?: SurfaceInventory };
   target?: DocsTarget;

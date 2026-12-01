@@ -1,0 +1,35 @@
+openapi: 3.1.0
+info: { title: Acme, version: 1.0.0 }
+servers: [{ url: https://api.acme.com }]
+paths:
+  /events:
+    post:
+      operationId: track
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              required: [name]
+              properties:
+                name: { type: string }
+                props:
+                  type: object
+                  additionalProperties: true
+                  properties:
+                    source: { type: string }
+                context:
+                  type: object
+                  properties:
+                    ip: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                properties:
+                  id: { type: string }

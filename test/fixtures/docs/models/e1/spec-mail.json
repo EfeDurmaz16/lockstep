@@ -1,0 +1,9 @@
+{
+  "blocks": [
+    { "id": "sending", "code": "curl -X POST https://api.mail.test/emails/sending", "lowered": [{ "wire": "POST /emails/sending" }] },
+    { "id": "email-id", "code": "curl https://api.mail.test/emails/4ef9a417-02e9", "lowered": [{ "wire": "GET /emails/4ef9a417-02e9" }] },
+    { "id": "segment-word", "code": "curl https://api.mail.test/segments/metrics", "lowered": [{ "wire": "GET /segments/metrics" }] },
+    { "id": "segment-uuid", "code": "curl https://api.mail.test/segments/78261eea-8f8b-4381-83c6-79fa7120f1cf", "lowered": [{ "wire": "GET /segments/78261eea-8f8b-4381-83c6-79fa7120f1cf" }] }
+  ],
+  "endpoints": [{ "method": "POST", "path": "/emails/sending", "file": "p.md", "line": 1, "source": "prose" }]
+}

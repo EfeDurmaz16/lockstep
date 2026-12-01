@@ -1,0 +1,151 @@
+// Spec judge (design PR 9 section 4.5, stage E1). The assertions of test/docs-check-http.test.ts that judge a
+// lowered request are ported here with the same kinds, found and expected values; the curl and host-reading
+// assertions belong to the lowering (stage D1) and stay with its tests.
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { createSpecJudge, specJudge } from "../src/docs/judge/spec.js";
+import { openDocsContract } from "../src/docs/judge/target.js";
+import type { JudgeInput, Observation } from "../src/docs/judge/types.js";
+import { loadSpecView } from "../src/read/spec-view.js";
+import { createRuntimeContext } from "../src/runtime/context.js";
+import { E1_DIR, loadModel } from "./fixtures/docs/models/e1/model.js";
+
+const ctx = createRuntimeContext();
+
+async function judge(model: string, spec: string, set: Record<string, string> = {}): Promise<Observation> {
+  const path = join(E1_DIR, spec);
+  const view = loadSpecView([path]);
+  const input: JudgeInput = { model: loadModel(model), spec: { view, graphs: [openDocsContract(path).graph] }, sdks: [], ctx, set };
+  return specJudge.run(input);
+}
+
+function of(observation: Observation, block: string, fields: Array<"kind" | "found" | "expected" | "severity"> = ["kind", "expected"]) {
+  return observation.issues.filter((issue) => issue.blocks.includes(block)).map((issue) => fields.map((field) => issue[field]));
+}
+
+describe("each v1 kind against the spec", async () => {
+  const shop = await judge("spec-shop.json", "shop.yaml");
+
+  it("unknown-endpoint names the closest route", () => {
+    expect(of(shop, "unknown-endpoint")).toEqual([["unknown-endpoint", "GET /orders/{order_id}"]]);
+  });
+
+  it("wrong-method", () => {
+    expect(of(shop, "wrong-method", ["kind"])).toEqual([["wrong-method"]]);
+  });
+
+  it("unknown-param suggests the declared name", () => {
+    expect(of(shop, "unknown-param")).toEqual([["unknown-param", "status"]]);
+  });
+
+  it("missing-required covers query params and body fields", () => {
+    expect(of(shop, "missing-query")).toEqual([["missing-required", "store_id"]]);
+    expect(of(shop, "missing-body-field")).toEqual([["missing-required", "status"]]);
+  });
+
+  it("unknown-field and invalid-enum reach into arrays of objects", () => {
+    expect(of(shop, "enum-and-field", ["kind", "found"])).toEqual([["invalid-enum", "closed"], ["unknown-field", "lines.0.quantity"]]);
+  });
+
+  it("invalid-type catches a string where the spec wants an integer", () => {
+    expect(of(shop, "invalid-type", ["kind", "found", "expected"])).toEqual([["invalid-type", "string", "integer"]]);
+  });
+
+  it("holes are filled with values the contract accepts and are never a finding", () => {
+    expect(of(shop, "holes")).toEqual([]);
+    expect(of(shop, "get-order")).toEqual([]);
+    expect(shop.judged).toContain("holes");
+  });
+
+  it("unknown-response-field: a response sample field the success schema lacks", () => {
+    expect(of(shop, "order-response", ["kind", "found"])).toEqual([["unknown-response-field", "state"]]);
+  });
+
+  it("treats a schema with declared additionalProperties as a map, not a closed object", () => {
+    expect(of(shop, "metrics-response")).toEqual([]);
+  });
+
+  it("a response sample with no operation is unbound, and other hosts are not judged", () => {
+    expect(shop.notJudged).toEqual(expect.arrayContaining([
+      { block: "unbound-response", reason: "unbound" },
+      { block: "third-party", reason: "host-third-party" },
+      { block: "app-code", reason: "not-api" },
+    ]));
+  });
+
+  it("required-mismatch and unknown rows from the parameter tables", () => {
+    const rows = shop.issues.filter((issue) => issue.blocks.length === 0).map((issue) => [issue.kind, issue.found, issue.expected, issue.operation]);
+    expect(rows).toEqual([
+      ["required-mismatch", "optional", "required", "GET /orders"],
+      ["unknown-param", "state", "status", "GET /orders"],
+    ]);
+  });
+
+  it("issues yield docs claims on the reference operation", () => {
+    expect(shop.claims).toEqual(expect.arrayContaining([
+      expect.objectContaining({ artifact: "docs", operation: "GET /orders", aspect: "query-param", name: "state", value: true }),
+      expect.objectContaining({ artifact: "docs", operation: "POST /orders", aspect: "body-field", name: "lines.0.quantity", value: true }),
+      expect.objectContaining({ artifact: "docs", operation: "GET /orders/{order_id}", aspect: "response-field", name: "state", value: true }),
+      expect.objectContaining({ artifact: "docs", operation: "GET /orders", aspect: "required", name: "store_id", value: false }),
+    ]));
+  });
+
+  it("every issue carries the block evidence and no fixed blame", () => {
+    for (const issue of shop.issues) {
+      expect(issue.blame).toBeUndefined();
+      expect(issue.evidence[0]).toMatchObject({ source: "docs" });
+    }
+  });
+});
+
+describe("objects that declare additionalProperties inline or nested", () => {
+  it("accepts extra keys on inline and nested open objects and still flags a closed nested one", async () => {
+    const events = await judge("spec-events.json", "events.yaml");
+    expect(events.issues.map((issue) => [issue.kind, issue.found])).toEqual([["unknown-field", "context.ipp"]]);
+  });
+});
+
+describe("a path parameter that swallows a route the spec lacks", async () => {
+  const mail = await judge("spec-mail.json", "mail.yaml");
+
+  it("warns unknown-endpoint, not wrong-method, when a word fills an id beside sibling literal routes", () => {
+    expect(of(mail, "sending", ["kind", "severity"])).toEqual([["unknown-endpoint", "medium"]]);
+    expect(of(mail, "email-id")).toEqual([]);
+  });
+
+  it("warns when the word fails the parameter's format", () => {
+    expect(of(mail, "segment-word", ["kind", "severity"])).toEqual([["unknown-endpoint", "medium"]]);
+    expect(of(mail, "segment-uuid")).toEqual([]);
+  });
+
+  it("reports the same for an endpoint named in prose", () => {
+    expect(mail.issues.filter((issue) => issue.blocks.length === 0).map((issue) => [issue.kind, issue.severity])).toEqual([["unknown-endpoint", "medium"]]);
+  });
+});
+
+describe("query value types and required headers", async () => {
+  const typed = await judge("spec-typed.json", "typed.yaml");
+
+  it("invalid-type for a query value that is not the declared integer, number or boolean", () => {
+    expect(of(typed, "bad-values", ["kind", "severity", "found"])).toEqual([
+      ["invalid-type", "high", "limit=abc"],
+      ["invalid-type", "high", "ratio=x1"],
+      ["invalid-type", "high", "archived=maybe"],
+    ]);
+    expect(of(typed, "good-values")).toEqual([]);
+    expect(of(typed, "hole-value")).toEqual([]);
+  });
+
+  it("missing-required for a required header parameter the curl leaves out, and not for a script", () => {
+    expect(of(typed, "no-header", ["kind", "severity"])).toEqual([["missing-required", "medium"]]);
+    expect(of(typed, "no-header-script")).toEqual([]);
+  });
+});
+
+describe("without a spec", () => {
+  it("an API block is no-reference, never a pass", async () => {
+    const observation = await createSpecJudge({ contracts: [] }).run({ model: loadModel("spec-typed.json"), sdks: [], ctx, set: {} });
+    expect(observation.judged).toEqual([]);
+    expect(observation.notJudged.map((row) => row.reason)).toEqual(Array(5).fill("no-reference"));
+  });
+});

@@ -1,0 +1,6 @@
+{
+  "schema": "lockstep.sdk-model/v1", "source": "parcel-java", "label": "parcel-java", "kind": "sdk",
+  "package": { "registry": "maven", "name": "com.parcel", "manifest": "pom.xml" },
+  "languages": ["java"], "requests": [], "methods": [], "unread": [], "skipped": [], "regions": [], "graphShare": 0.9,
+  "sites": { "graph": 9, "package": 10, "witnessedUnread": 0 }, "producers": ["legacy-extractor"], "stats": { "files": 1, "bytes": 1, "ms": 1 }, "notes": []
+}

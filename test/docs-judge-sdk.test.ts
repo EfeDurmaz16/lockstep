@@ -1,0 +1,231 @@
+// SDK judges (design PR 9 section 4.5, stage E1): the static judge over PR 4's method graph (sdk.ts) and the
+// TypeScript compile tier (sdk-ts.ts, moved from docs-check/ts-check.ts). The assertions of
+// test/docs-check-sdk.test.ts are ported with the same kinds, found and expected values where the behavior is
+// the same; the TypeScript ones run the moved compiler check on the same fixture SDK.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { literalValues, sdkJudge } from "../src/docs/judge/sdk.js";
+import { checkScriptExamples, resolveTsSdk, sdkTsJudge, subpathExported, type TextEdit } from "../src/docs/judge/sdk-ts.js";
+import type { JudgeInput, Observation } from "../src/docs/judge/types.js";
+import type { DocsModel } from "../src/docs/types.js";
+import { readSdk, type ReadResult } from "../src/read/index.js";
+import type { SdkModel } from "../src/read/model.js";
+import { createRuntimeContext } from "../src/runtime/context.js";
+import { E1_DIR, expandModel, loadModel } from "./fixtures/docs/models/e1/model.js";
+
+const ctx = createRuntimeContext();
+const docsCheckFixtures = join(import.meta.dirname, "fixtures", "docs-check");
+
+function applyEdits(code: string, edits: readonly TextEdit[]): string {
+  return [...edits].sort((a, b) => b.start - a.start).reduce((text, edit) => text.slice(0, edit.start) + edit.text + text.slice(edit.end), code);
+}
+
+function readOf(file: string): ReadResult {
+  return { model: JSON.parse(readFileSync(join(E1_DIR, file), "utf8")) as SdkModel } as ReadResult;
+}
+
+function of(observation: Observation, block: string) {
+  return observation.issues.filter((issue) => issue.blocks.includes(block)).map((issue) => [issue.kind, issue.expected]);
+}
+
+describe("Python SDK calls against PR 4's method graph of the package", async () => {
+  const pyRead = await readSdk(join(docsCheckFixtures, "sdk-py"));
+  const input: JudgeInput = {
+    model: loadModel("sdk-py.json"),
+    sdks: [{ artifact: "sdk:parcel", language: "python", read: pyRead }, { artifact: "sdk:parcel-java", language: "java", read: readOf("sdk-empty-model.json") }],
+    ctx,
+    set: {},
+  };
+  const observation = await sdkJudge.run(input);
+
+  it("reads the fixture SDK's methods (the condition below depends on it)", () => {
+    expect(pyRead.model.methods.map((method) => method.callPath)).toEqual(["messages.send", "messages.list", "messages.get", "messages.cancel"]);
+  });
+
+  it("follows the client to the resource method: a clean call and its constructor are judged with no issue", () => {
+    expect(of(observation, "clean")).toEqual([]);
+    expect(observation.judged).toContain("clean");
+  });
+
+  it("unknown-sdk-method with a suggestion, and an unknown imported name", () => {
+    expect(of(observation, "typo-method")).toEqual([["unknown-sdk-method", "send"]]);
+    expect(of(observation, "typo-import")).toEqual([["unknown-sdk-method", "Parcel"]]);
+  });
+
+  it("unknown-sdk-argument and missing-sdk-argument on keyword-only params", () => {
+    expect(of(observation, "typo-argument")).toEqual([["unknown-sdk-argument", "subject"]]);
+    expect(of(observation, "missing-argument")).toEqual([["missing-sdk-argument", "subject"]]);
+  });
+
+  it("invalid-sdk-value against a Literal annotation", () => {
+    expect(of(observation, "bad-value").map(([kind]) => kind)).toEqual(["invalid-sdk-value"]);
+  });
+
+  it("a positional argument fills a required parameter", () => {
+    expect(of(observation, "positional")).toEqual([]);
+  });
+
+  it("an SDK call on a model with empty methods is no-method-graph, never a finding", () => {
+    expect(of(observation, "java-call")).toEqual([]);
+    expect(observation.notJudged).toEqual(expect.arrayContaining([expect.objectContaining({ block: "java-call", reason: "no-method-graph" })]));
+  });
+
+  it("a package no SDK was given for is no-reference", () => {
+    expect(observation.notJudged).toEqual(expect.arrayContaining([expect.objectContaining({ block: "other-package", reason: "no-reference" })]));
+  });
+
+  it("evidence is static-resolved and no blame is fixed", () => {
+    for (const issue of observation.issues) {
+      expect(issue.evidence.every((evidence) => evidence.class === "static-resolved")).toBe(true);
+      expect(issue.blame).toBeUndefined();
+    }
+  });
+});
+
+describe("object-style SDK calls against route bindings", async () => {
+  const observation = await sdkJudge.run({ model: loadModel("sdk-ts.json"), sdks: [{ artifact: "sdk:mail-node", language: "ts", read: readOf("sdk-ts-model.json") }], ctx, set: {} });
+
+  it("keys the method reads off its argument are accepted, a misspelt one is unknown-sdk-argument", () => {
+    expect(of(observation, "send-ok")).toEqual([]);
+    expect(of(observation, "send-typo")).toEqual([["unknown-sdk-argument", "subject"]]);
+  });
+
+  it("a required parameter left out is missing-sdk-argument", () => {
+    expect(of(observation, "send-none")).toEqual([["missing-sdk-argument", "params"]]);
+  });
+
+  it("named arguments are lifted to wire claims through the binding", () => {
+    expect(observation.claims).toEqual(expect.arrayContaining([
+      expect.objectContaining({ artifact: "docs", operation: "POST /emails", aspect: "body-field", name: "scheduled_at", value: true }),
+      expect.objectContaining({ artifact: "docs", operation: "GET /emails", aspect: "query-param", name: "limit", value: true }),
+    ]));
+  });
+});
+
+describe("literal types", () => {
+  it("reads Python Literal and TypeScript string unions, nothing else", () => {
+    expect(literalValues('Optional[Literal["low", "normal", "high"]]')).toEqual(["low", "normal", "high"]);
+    expect(literalValues('"a" | "b" | undefined')).toEqual(["a", "b"]);
+    expect(literalValues("string")).toBeUndefined();
+    expect(literalValues("Optional[str]")).toBeUndefined();
+  });
+});
+
+const tsSdk = resolveTsSdk(join(docsCheckFixtures, "sdk-ts"));
+
+function ts(code: string, language: "typescript" | "javascript" = "typescript") {
+  return checkScriptExamples([{ id: "x", code, language }], [tsSdk]).get("x")!;
+}
+
+const TS_HEAD = `import { Parcel } from "parcel-sdk";\nconst parcel = new Parcel({ apiKey: "k" });\n`;
+
+describe("TypeScript and JavaScript SDK examples, typechecked against the SDK source (moved ts-check)", () => {
+  it("resolves the package entry from package.json types", () => {
+    expect(tsSdk).toMatchObject({ name: "parcel-sdk", entry: join(docsCheckFixtures, "sdk-ts", "index.d.ts") });
+  });
+
+  it("unknown-sdk-method: a method the SDK does not have, with the fix", () => {
+    const code = `${TS_HEAD}await parcel.messages.sned({ to: "a", subject: "b" });`;
+    const outcome = ts(code);
+    expect(outcome.issues.map((issue) => [issue.kind, issue.expected])).toEqual([["unknown-sdk-method", "send"]]);
+    expect(applyEdits(code, outcome.issues[0]!.edits!)).toContain("parcel.messages.send(");
+  });
+
+  it("missing-sdk-argument: a required field left out", () => {
+    const code = `${TS_HEAD}await parcel.messages.send({ to: "a" });`;
+    const outcome = ts(code);
+    expect(outcome.issues.map((issue) => [issue.kind, issue.expected])).toEqual([["missing-sdk-argument", "subject"]]);
+    expect(applyEdits(code, outcome.issues[0]!.edits!)).toContain(`send({ subject: '<subject>', to: "a" })`);
+  });
+
+  it("invalid-sdk-value: a literal the SDK type does not allow", () => {
+    expect(ts(`${TS_HEAD}await parcel.messages.send({ to: "a", subject: "b", priority: "urgent" });`).issues.map((issue) => issue.kind)).toEqual(["invalid-sdk-value"]);
+  });
+
+  it("unknown-response-field: a field read from the SDK result that the result type lacks", () => {
+    const outcome = ts(`${TS_HEAD}const message = await parcel.messages.get("m_1");\nconsole.log(message.state);`);
+    expect(outcome.issues.map((issue) => [issue.kind, issue.line])).toEqual([["unknown-response-field", 3]]);
+  });
+
+  it("unknown-response-field: a field destructured from the SDK result, awaited or from a held result", () => {
+    const code = `${TS_HEAD}const { data, items } = await parcel.messages.list();\nconst { id, state: current } = await parcel.messages.get("m_1");\nconst page = await parcel.messages.list();\nconst { has_more, hasMore } = page;`;
+    const outcome = ts(code);
+    expect(outcome.issues.map((issue) => [issue.kind, issue.found, issue.line])).toEqual([
+      ["unknown-response-field", "items", 2],
+      ["unknown-response-field", "state", 3],
+      ["unknown-response-field", "hasMore", 5],
+    ]);
+    expect(applyEdits(code, outcome.issues.flatMap((issue) => issue.edits ?? []))).toContain("{ id, status: current }");
+  });
+
+  it("does not flag a destructure that matches the result type or that reads a non-SDK value", () => {
+    const outcome = ts(`${TS_HEAD}const { data, has_more } = await parcel.messages.list();\nconst { nope } = { yes: 1 };`);
+    expect(outcome.issues).toEqual([]);
+  });
+
+  it("unknown-sdk-method: an import name the SDK does not export, instead of skipping the any-typed client", () => {
+    const named = ts(`import { ParcelClient } from "parcel-sdk";\nconst p = new ParcelClient({ apiKey: "k" });\nawait p.messages.list();`);
+    expect([named.skipped, named.issues.map((issue) => [issue.kind, issue.found, issue.expected])]).toEqual([undefined, [["unknown-sdk-method", "ParcelClient", "Parcel"]]]);
+    const typo = `import { Parcle } from "parcel-sdk";\nconst p = new Parcle();\nawait p.messages.list();`;
+    const typoOutcome = ts(typo);
+    expect(typoOutcome.issues.map((issue) => [issue.kind, issue.expected])).toEqual([["unknown-sdk-method", "Parcel"]]);
+    expect(applyEdits(typo, typoOutcome.issues[0]!.edits!)).toContain(`import { Parcel } from "parcel-sdk"`);
+    const fallback = `import Parcel from "parcel-sdk";\nconst p = new Parcel();\nawait p.messages.list();`;
+    const defaultOutcome = ts(fallback);
+    expect(defaultOutcome.issues.map((issue) => [issue.kind, issue.found, issue.expected])).toEqual([["unknown-sdk-method", "default", "{ Parcel }"]]);
+    expect(applyEdits(fallback, defaultOutcome.issues[0]!.edits!)).toContain(`import { Parcel } from "parcel-sdk"`);
+    const cjs = ts(`const { ParcelClient } = require("parcel-sdk");\nconst p = new ParcelClient({ apiKey: "k" });\np.messages.list();`, "javascript");
+    expect([cjs.skipped, cjs.issues.map((issue) => [issue.kind, issue.found, issue.expected])]).toEqual([undefined, [["unknown-sdk-method", "ParcelClient", "Parcel"]]]);
+  });
+
+  it("checks CommonJS JavaScript through require()", () => {
+    const outcome = ts(`const { Parcel } = require("parcel-sdk");\nconst parcel = new Parcel();\nparcel.messages.lst();`, "javascript");
+    expect(outcome.issues.map((issue) => issue.kind)).toEqual(["unknown-sdk-method"]);
+  });
+
+  it("ignores loose ends outside SDK calls: undeclared names, JSX, other packages", () => {
+    const outcome = ts(`import express from "express";\n${TS_HEAD}const app = express();\napp.post("/", async (req, res) => {\n  const message = await parcel.messages.send({ to: req.body.to, body: <Welcome name="Ada" />, subject: "hi" });\n  res.json(message);\n});`);
+    expect(outcome.issues).toEqual([]);
+    expect(outcome.sdkCalls).toBeGreaterThan(0);
+  });
+
+  it("skips an example whose SDK module does not resolve instead of calling it clean", () => {
+    const outcome = checkScriptExamples([{ id: "x", code: `import { Parcel } from "parcel-sdk";\nnew Parcel().messages.nope();`, language: "typescript" }], [{ ...tsSdk, entry: join(docsCheckFixtures, "missing.d.ts") }]).get("x")!;
+    expect(outcome.skipped).toBe("SDK module parcel-sdk did not resolve from the --sdk folder");
+  });
+});
+
+describe("unknown-sdk-import: a subpath the package's export map does not declare", () => {
+  const flare = resolveTsSdk(join(E1_DIR, "sdk-exports"));
+
+  it("reads the export map", () => {
+    expect(flare.exports).toEqual([".", "./server"]);
+    expect([subpathExported(flare, "flare-sdk/server"), subpathExported(flare, "flare-sdk/client"), subpathExported(tsSdk, "parcel-sdk/x")]).toEqual([true, false, undefined]);
+  });
+
+  it("an import of an undeclared subpath is a finding with the nearest export, not a skip", () => {
+    const code = `import { handler } from "flare-sdk/servr";\nhandler();`;
+    const outcome = checkScriptExamples([{ id: "x", code, language: "typescript" }], [flare]).get("x")!;
+    expect([outcome.skipped, outcome.issues.map((issue) => [issue.kind, issue.found, issue.expected])]).toEqual([undefined, [["unknown-sdk-import", "flare-sdk/servr", "flare-sdk/server"]]]);
+    expect(applyEdits(code, outcome.issues[0]!.edits!)).toContain(`from "flare-sdk/server"`);
+  });
+});
+
+describe("the compile tier as a judge", () => {
+  it("judges TypeScript blocks against a TypeScript SDK given by local root, evidence compiled", async () => {
+    const model: DocsModel = expandModel({
+      blocks: [
+        { id: "ts-typo", lang: "ts", language: "ts", syntax: "code", code: `${TS_HEAD}await parcel.messages.sned({ to: "a", subject: "b" });`, lowered: [] },
+        { id: "ts-clean", lang: "ts", language: "ts", syntax: "code", code: `${TS_HEAD}await parcel.messages.send({ to: "a", subject: "b" });`, lowered: [] },
+        { id: "ts-app", lang: "ts", language: "ts", syntax: "code", kind: "app-code", hostClass: "localhost", code: `${TS_HEAD}parcel.messages.nope();`, lowered: [] },
+        { id: "go-block", lang: "go", language: "go", syntax: "code", code: `client.Messages.Send()`, lowered: [] },
+      ],
+    });
+    const observation = await sdkTsJudge.run({ model, sdks: [{ artifact: "sdk:parcel-sdk", language: "ts", root: join(docsCheckFixtures, "sdk-ts") }], ctx, set: {} });
+    expect(observation.issues.map((issue) => [issue.blocks[0], issue.kind, issue.expected, issue.evidence.map((evidence) => evidence.class)])).toEqual([["ts-typo", "unknown-sdk-method", "send", ["compiled", "compiled"]]]);
+    expect(observation.issues[0]!.edit).toMatchObject({ block: "ts-typo", text: "send" });
+    expect(observation.judged).toEqual(["ts-typo", "ts-clean"]);
+    expect(observation.notJudged).toEqual([{ block: "ts-app", reason: "not-api" }]);
+  });
+});

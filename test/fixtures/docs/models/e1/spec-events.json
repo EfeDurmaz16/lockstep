@@ -1,0 +1,7 @@
+{
+  "blocks": [
+    { "id": "track", "code": "curl -X POST https://api.acme.com/events -d '{\"name\":\"signup\",\"plan\":\"pro\",\"props\":{\"source\":\"web\",\"campaign\":\"x\"},\"context\":{\"ipp\":\"1.2.3.4\"}}'", "lowered": [{ "wire": "POST /events", "json": { "name": "signup", "plan": "pro", "props": { "source": "web", "campaign": "x" }, "context": { "ipp": "1.2.3.4" } } }] },
+    { "id": "track-response", "lang": "json", "syntax": "json", "kind": "response-sample", "code": "{\"id\":\"1\",\"received_at\":\"now\"}", "lowered": [{ "response": { "id": "1", "received_at": "now" } }] }
+  ],
+  "groups": [{ "id": "g-track", "operation": "POST /events", "requests": ["track"], "responses": ["track-response"] }]
+}
