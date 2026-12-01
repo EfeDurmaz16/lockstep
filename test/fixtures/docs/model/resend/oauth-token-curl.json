@@ -1,0 +1,67 @@
+{
+  "header": {
+    "source": "https://resend.com/docs/api-reference/oauth/token",
+    "excerpt": "https://resend.com/docs/llms-full.txt lines 21302-21334, read 2026-12-01; trimmed to the blocks below",
+    "finding": "oauth/token.md:90 POST /oauth/token is not in the spec",
+    "verdict": "True disagreement, blame unclear: the spec has no OAuth paths"
+  },
+  "page": {
+    "url": "https://resend.com/docs/api-reference/oauth/token",
+    "kind": "reference-hand",
+    "foundBy": [
+      "llms-full"
+    ]
+  },
+  "extraction": {
+    "groups": [
+      {
+        "source": "adjacent-fences",
+        "blocks": [
+          {
+            "lang": "bash",
+            "code": "curl -X POST 'https://api.resend.com/oauth/token' \\\n     -H 'Content-Type: application/x-www-form-urlencoded' \\\n     -d 'grant_type=authorization_code&client_id=550e8400-e29b-41d4-a716-446655440000&code=AUTHORIZATION_CODE&redirect_uri=http%3A%2F%2F127.0.0.1%3A49152%2Foauth%2Fcallback&code_verifier=CODE_VERIFIER_VALUE'",
+            "line": 90,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Authorization code grant",
+              "Body Parameters"
+            ],
+            "info": "bash Public client theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "Public client",
+            "proseBefore": "derived from."
+          },
+          {
+            "lang": "bash",
+            "code": "curl -X POST 'https://api.resend.com/oauth/token' \\\n     -H 'Content-Type: application/x-www-form-urlencoded' \\\n     -u '550e8400-e29b-41d4-a716-446655440000:CLIENT_SECRET' \\\n     -d 'grant_type=authorization_code&code=AUTHORIZATION_CODE&redirect_uri=http%3A%2F%2F127.0.0.1%3A49152%2Foauth%2Fcallback&code_verifier=CODE_VERIFIER_VALUE'",
+            "line": 96,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Authorization code grant",
+              "Body Parameters"
+            ],
+            "info": "bash Client Secret Basic theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "Client Secret Basic"
+          },
+          {
+            "lang": "json",
+            "code": "{\n  \"access_token\": \"eyJhbGciOiJFUzI1NiIsImtpZCI6Im9hdXRoX2tleSIsInR5cCI6ImF0K2p3dCJ9...\",\n  \"token_type\": \"Bearer\",\n  \"expires_in\": 900,\n  \"refresh_token\": \"JcL7aYfE7S9h3L4qv0o2e1w8m6n5b3x9RkP2tD4uV6Q\",\n  \"scope\": \"emails:send\"\n}",
+            "line": 115,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Authorization code grant",
+              "Body Parameters"
+            ],
+            "info": "json Response theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "Response"
+          }
+        ]
+      }
+    ],
+    "params": [],
+    "endpoints": [],
+    "generatedFromSpec": false,
+    "notes": [],
+    "adapter": "mintlify",
+    "ok": true
+  }
+}

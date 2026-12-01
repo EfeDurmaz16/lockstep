@@ -1,0 +1,70 @@
+{
+  "header": {
+    "source": "https://resend.com/docs/dashboard/domains/tracking",
+    "excerpt": "https://resend.com/docs/llms-full.txt lines 39630-39803, read 2026-12-01; trimmed to the blocks below",
+    "finding": "dashboard/domains/tracking.md:337 9 fields not in PATCH /domains/{id} response",
+    "verdict": "Ambiguous: prose says Whether creating or updating; the JSON holds // ... other records ..."
+  },
+  "page": {
+    "url": "https://resend.com/docs/dashboard/domains/tracking",
+    "kind": "guide",
+    "foundBy": [
+      "llms-full"
+    ]
+  },
+  "extraction": {
+    "groups": [
+      {
+        "source": "adjacent-fences",
+        "blocks": [
+          {
+            "lang": "ts",
+            "code": "import { Resend } from 'resend';\n\nconst resend = new Resend('re_xxxxxxxxx');\n\nconst { data, error } = await resend.domains.update({\n  id: 'd91cd9bd-1176-453e-8fc1-35364d380206',\n  openTracking: true,\n  clickTracking: true,\n  trackingSubdomain: 'links',\n});",
+            "line": 189,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Enable tracking via the API"
+            ],
+            "info": "ts Node.js theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "Node.js",
+            "proseBefore": "If you already have a verified domain, call the `update` endpoint to add a tracking subdomain and enable tracking."
+          },
+          {
+            "lang": "bash",
+            "code": "curl -X PATCH 'https://api.resend.com/domains/d91cd9bd-1176-453e-8fc1-35364d380206' \\\n    -H 'Authorization: Bearer re_xxxxxxxxx' \\\n    -H 'Content-Type: application/json' \\\n    -d $'{\n  \"open_tracking\": true,\n  \"click_tracking\": true,\n  \"tracking_subdomain\": \"links\"\n}'",
+            "line": 314,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Enable tracking via the API"
+            ],
+            "info": "bash cURL theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "cURL"
+          }
+        ]
+      },
+      {
+        "source": "single",
+        "blocks": [
+          {
+            "lang": "json",
+            "code": "{\n  \"id\": \"4dd369bc-aa82-4ff3-97de-514ae3000ee0\",\n  \"name\": \"example.com\",\n  \"created_at\": \"2026-03-28 17:12:02.059593+00\",\n  \"status\": \"not_started\",\n  \"open_tracking\": true,\n  \"click_tracking\": true,\n  \"tracking_subdomain\": \"links\",\n  \"capabilities\": {\n    \"sending\": \"enabled\",\n    \"receiving\": \"disabled\"\n  },\n  \"records\": [\n    // ... other records ...\n    {\n      \"record\": \"Tracking\",\n      \"name\": \"links.example.com\",\n      \"type\": \"CNAME\",\n      \"value\": \"links1.resend-dns.com\",\n      \"ttl\": \"Auto\",\n      \"status\": \"not_started\"\n    }\n  ],\n  \"region\": \"us-east-1\"\n}",
+            "line": 337,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Enable tracking via the API"
+            ],
+            "info": "json {15-22} API Response Example theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "API Response Example",
+            "proseBefore": "Whether creating or updating a domain, the API will return the required DNS records that need to be added to your domain provider's DNS settings. Note the `Tracking` record."
+          }
+        ]
+      }
+    ],
+    "params": [],
+    "endpoints": [],
+    "generatedFromSpec": false,
+    "notes": [],
+    "adapter": "mintlify",
+    "ok": true
+  }
+}

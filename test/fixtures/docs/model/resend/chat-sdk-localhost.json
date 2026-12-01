@@ -1,0 +1,57 @@
+{
+  "header": {
+    "source": "https://resend.com/docs/chat-sdk-proactive-outreach",
+    "excerpt": "https://resend.com/docs/llms-full.txt lines 28149-28176, read 2026-12-01; trimmed to the blocks below",
+    "finding": "chat-sdk-proactive-outreach.md:47 POST /notify is not in the spec",
+    "verdict": "False: the curl calls the reader own app on localhost:3000"
+  },
+  "page": {
+    "url": "https://resend.com/docs/chat-sdk-proactive-outreach",
+    "kind": "guide",
+    "foundBy": [
+      "llms-full"
+    ]
+  },
+  "extraction": {
+    "groups": [
+      {
+        "source": "single",
+        "blocks": [
+          {
+            "lang": "ts",
+            "code": "import type { IncomingMessage, ServerResponse } from 'node:http';\n\nasync function readBody(req: IncomingMessage): Promise<string> {\n  const chunks: Buffer[] = [];\n  for await (const chunk of req) {\n    chunks.push(Buffer.from(chunk));\n  }\n  return Buffer.concat(chunks).toString();\n}\n\nasync function handleNotify(req: IncomingMessage, res: ServerResponse) {\n  const { to, message } = JSON.parse(await readBody(req));\n\n  const threadId = await resend.openDM(to);\n  await resend.postMessage(threadId, message);\n\n  res.writeHead(200, { 'Content-Type': 'application/json' });\n  res.end(JSON.stringify({ ok: true, threadId }));\n}",
+            "line": 23,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Triggering via HTTP"
+            ],
+            "info": "ts theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "proseBefore": "A common pattern is exposing an HTTP endpoint that triggers outbound emails. This lets external systems (cron jobs, webhooks from other services, admin dashboards) send emails through your bot."
+          }
+        ]
+      },
+      {
+        "source": "single",
+        "blocks": [
+          {
+            "lang": "bash",
+            "code": "curl -X POST http://localhost:3000/notify \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"to\": \"user@example.com\", \"message\": \"Your order has shipped!\"}'",
+            "line": 47,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Triggering via HTTP"
+            ],
+            "info": "bash theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "proseBefore": "Then call it:"
+          }
+        ]
+      }
+    ],
+    "params": [],
+    "endpoints": [],
+    "generatedFromSpec": false,
+    "notes": [],
+    "adapter": "mintlify",
+    "ok": true
+  }
+}
