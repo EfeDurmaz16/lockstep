@@ -8,6 +8,7 @@
 import type { EmittedSymbols } from "../client/bind.js";
 import type { ClientModel } from "../client/model.js";
 import type { ApiGraph, GraphIndex } from "../graph/types.js";
+import type { KitFile } from "../kit/generate.js";
 import type { GenerationInputs } from "../kit/inputs.js";
 import { packageNamesOf } from "../package-artifacts.js";
 import { kitConstants, SDK_TARGETS, type SdkTarget } from "./contract.js";
@@ -103,6 +104,19 @@ function memo<T>(render: () => T): () => T {
   return () => (value ??= { v: render() }).v;
 }
 
+/**
+ * The files' texts, in order: a file with a start hook is started now and read on the first call; every other
+ * file is read now, so no closure of the pack's is kept for later.
+ */
+function deferredTexts(files: readonly KitFile[]): () => Readonly<Record<string, string>> {
+  const entries = files.map((file): readonly [string, string | KitFile] => {
+    if (!file.start) return [file.path, file.text()];
+    file.start();
+    return [file.path, file];
+  });
+  return memo(() => Object.fromEntries(entries.map(([path, entry]) => [path, typeof entry === "string" ? entry : entry.text()] as const)));
+}
+
 function nativeRun(pack: LanguagePack, ctx: EmitContext): SdkGroupRun {
   const result = pack.emit(ctx);
   const files: Record<string, string> = {};
@@ -112,19 +126,23 @@ function nativeRun(pack: LanguagePack, ctx: EmitContext): SdkGroupRun {
     files[file.path] = file.text();
     if (file.ownership === "user") userOwned.push(file.path);
   }
-  const packageFiles = result.packageFiles ? Object.fromEntries(result.packageFiles.map((file) => [file.path, file.text()] as const)) : undefined;
+  // A package file whose work can start (the TypeScript SDK's compile, on generate's transpile workers) starts now
+  // and is read when the packages group first asks, so the compile overlaps the groups rendered in between.
+  const packageFiles = result.packageFiles ? deferredTexts(result.packageFiles) : undefined;
   // The texts and the pack's account, not the EmitResult: its files' text closures hold the pack's emitter
   // state, which on Stripe was about 180 MB the kit kept to the end of generation. apiMd may be a getter.
   const apiMd = result.apiMd;
-  return {
+  const run: SdkGroupRun = {
     files,
     userOwned,
     emitted: [result.emitted],
-    ...(packageFiles ? { packageFiles } : {}),
     stamp: result.stamp,
     stats: result.stats,
     ...(apiMd !== undefined ? { apiMd } : {}),
   };
+  // A getter defined on the object, not spread into it: a spread reads it, which would wait for the compile now.
+  if (packageFiles) Object.defineProperty(run, "packageFiles", { get: packageFiles, enumerable: true });
+  return run;
 }
 
 /**

@@ -14,3 +14,14 @@ let compiler: typeof TypeScript | undefined;
 export function typescript(): typeof TypeScript {
   return (compiler ??= createRequire(import.meta.url)("typescript") as typeof TypeScript);
 }
+
+let installedVersion: string | undefined;
+
+/**
+ * The compiler's version, without loading the compiler: its package.json's version, which is the compiler's
+ * `version` (test/ts-transpile.test.ts). Generation names the version (the kit's devDependencies, the
+ * precompiled runtime table) on a thread that never loads the compiler (src/ts-transpile.ts).
+ */
+export function typescriptVersion(): string {
+  return compiler?.version ?? (installedVersion ??= (createRequire(import.meta.url)("typescript/package.json") as { version: string }).version);
+}

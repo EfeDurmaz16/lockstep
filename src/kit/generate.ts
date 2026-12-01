@@ -46,6 +46,11 @@ export interface KitFile {
    * artifact manifest does not list it, the way lockstep.yaml is handled.
    */
   readonly ownership?: "user";
+  /**
+   * Begins the work text() does (a compile on generate's transpile workers, src/ts-transpile.ts) without waiting
+   * for it, so the work overlaps what renders before text() is read. text() is the same with or without it.
+   */
+  readonly start?: () => void;
 }
 
 export interface GeneratedKit {
