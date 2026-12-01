@@ -1,0 +1,387 @@
+{
+  "schema": "bench.pr6-mutations/v1",
+  "writtenBy": "pr6-stick-relabel, an agent that wrote no runtime or emitter code",
+  "writtenAt": "2026-11-26",
+  "measuredAt": "eb6c2df0 (runtime unchanged since 09b16e62)",
+  "note": "One mutation per vector area per language, applied with applyMutation to a copy of runtime/<language>. Measured bite: a (vector, target, mint) triple that passes on the unmutated runtime and fails on the mutant. 39 of 42 bite. The three compat mutations bite no vector: every compat vector fails on the runtime subject before any mutation because the runner does not support call.via, call.then and result.warnings yet. Python mutations in lockstep_runtime/_async/ reach python-async only; the sync twin is generated.",
+  "mutations": [
+    {
+      "id": "ts-auth-bearer-scheme",
+      "language": "ts",
+      "area": "auth",
+      "file": "src/auth.ts",
+      "find": "headers.set(\"authorization\", `Bearer ${value}`)",
+      "replace": "headers.set(\"authorization\", `Token ${value}`)",
+      "describe": "a bearer credential is sent with the scheme word Token"
+    },
+    {
+      "id": "ts-compat-deprecation-header",
+      "language": "ts",
+      "area": "compat",
+      "file": "src/client.ts",
+      "find": "if (notes.length) this.warnOnce(",
+      "replace": "if (false && notes.length) this.warnOnce(",
+      "describe": "deprecation and sunset response headers are never warned about"
+    },
+    {
+      "id": "ts-decode-vendor-json",
+      "language": "ts",
+      "area": "decode",
+      "file": "src/client.ts",
+      "find": "media.endsWith(\"+json\")",
+      "replace": "media.endsWith(\"+jsonx\")",
+      "describe": "a vendor +json content type is not decoded as JSON"
+    },
+    {
+      "id": "ts-errors-status-kind",
+      "language": "ts",
+      "area": "errors",
+      "file": "src/errors.ts",
+      "find": "constants.contract.errors.byStatus[String(status)]",
+      "replace": "constants.contract.errors.byStatus[String(status + 1)]",
+      "describe": "the error kind is looked up for the wrong status"
+    },
+    {
+      "id": "ts-idempotency-key-ignored",
+      "language": "ts",
+      "area": "idempotency",
+      "file": "src/client.ts",
+      "find": "(op.retry === \"safe\" || op.retry === \"idempotent\" || key !== undefined)",
+      "replace": "(op.retry === \"safe\" || op.retry === \"idempotent\")",
+      "describe": "a request that carries an idempotency key is not retried"
+    },
+    {
+      "id": "ts-oauth-grant-type",
+      "language": "ts",
+      "area": "oauth",
+      "file": "src/oauth.ts",
+      "find": "grant_type: \"client_credentials\"",
+      "replace": "grant_type: \"password\"",
+      "describe": "the token request names the wrong grant type"
+    },
+    {
+      "id": "ts-options-default-headers",
+      "language": "ts",
+      "area": "options",
+      "file": "src/client.ts",
+      "find": "setHeaders(headers, this.options.defaultHeaders);",
+      "replace": "setHeaders(headers, {});",
+      "describe": "client default headers are never sent"
+    },
+    {
+      "id": "ts-pagination-cursor-path",
+      "language": "ts",
+      "area": "pagination",
+      "file": "src/pagination.ts",
+      "find": "const cursor = step.next.length ? pathValue(body, step.next) : looseCursor(body);",
+      "replace": "const cursor = step.next.length ? undefined : looseCursor(body);",
+      "describe": "the declared next-cursor field is never read, so a cursor list stops after one page"
+    },
+    {
+      "id": "ts-request-form-delimiter",
+      "language": "ts",
+      "area": "request",
+      "file": "src/request.ts",
+      "find": "{ form: \",\", spaceDelimited: \" \", pipeDelimited: \"|\" }",
+      "replace": "{ form: \";\", spaceDelimited: \" \", pipeDelimited: \"|\" }",
+      "describe": "a non-exploded form query array is joined with semicolons"
+    },
+    {
+      "id": "ts-retry-per-request-max",
+      "language": "ts",
+      "area": "retry",
+      "file": "src/client.ts",
+      "find": "options.maxRetries ?? this.options.maxRetries ?? contract.retry.maxRetries",
+      "replace": "this.options.maxRetries ?? options.maxRetries ?? contract.retry.maxRetries",
+      "describe": "the client max retries wins over the per-request value"
+    },
+    {
+      "id": "ts-security-upper-case-dot",
+      "language": "ts",
+      "area": "security",
+      "file": "src/request.ts",
+      "find": "text.replace(/%2e/gi, \".\")",
+      "replace": "text.replace(/%2e/g, \".\")",
+      "describe": "an upper-case percent-encoded dot segment is not refused"
+    },
+    {
+      "id": "ts-streaming-skip-events",
+      "language": "ts",
+      "area": "streaming",
+      "file": "src/streaming.ts",
+      "find": "if (dialect.skipEvents.includes(event.event)) continue;",
+      "replace": "if (dialect.skipEvents.includes(\"\\u0000\")) continue;",
+      "describe": "events the dialect drops (ping) reach the caller"
+    },
+    {
+      "id": "ts-timeout-per-request",
+      "language": "ts",
+      "area": "timeout",
+      "file": "src/client.ts",
+      "find": "return options.timeout ?? this.options.timeout ?? this.constants.contract.timeouts.requestMs;",
+      "replace": "return this.options.timeout ?? options.timeout ?? this.constants.contract.timeouts.requestMs;",
+      "describe": "the client timeout wins over the per-request timeout"
+    },
+    {
+      "id": "ts-upload-filename",
+      "language": "ts",
+      "area": "upload",
+      "file": "src/multipart.ts",
+      "find": "filename=\"${quote(filename)}\"",
+      "replace": "filename=\"${quote(name)}\"",
+      "describe": "a file part carries the field name as its filename"
+    },
+    {
+      "id": "py-auth-bearer-scheme",
+      "language": "python",
+      "area": "auth",
+      "file": "lockstep_runtime/_auth.py",
+      "find": "else \"Bearer \" + text",
+      "replace": "else \"Token \" + text",
+      "describe": "a bearer credential is sent with the scheme word Token"
+    },
+    {
+      "id": "py-compat-deprecation-header",
+      "language": "python",
+      "area": "compat",
+      "file": "lockstep_runtime/_async/_client.py",
+      "find": "for name in self._constants.contract.deprecation_headers if name in response.headers]",
+      "replace": "for name in () if name in response.headers]",
+      "describe": "deprecation and sunset response headers are never warned about (async client)"
+    },
+    {
+      "id": "py-decode-vendor-json",
+      "language": "python",
+      "area": "decode",
+      "file": "lockstep_runtime/_response.py",
+      "find": "media == \"application/json\" or media.endswith(\"+json\") or",
+      "replace": "media == \"application/json\" or",
+      "describe": "a vendor +json content type is not decoded as JSON"
+    },
+    {
+      "id": "py-errors-status-kind",
+      "language": "python",
+      "area": "errors",
+      "file": "lockstep_runtime/_response.py",
+      "find": "constants.contract.error_by_status.get(status)",
+      "replace": "constants.contract.error_by_status.get(status + 1)",
+      "describe": "the error kind is looked up for the wrong status"
+    },
+    {
+      "id": "py-idempotency-key-ignored",
+      "language": "python",
+      "area": "idempotency",
+      "file": "lockstep_runtime/_retry.py",
+      "find": "return retry_class in (\"safe\", \"idempotent\") or keyed",
+      "replace": "return retry_class in (\"safe\", \"idempotent\")",
+      "describe": "a request that carries an idempotency key is not retried"
+    },
+    {
+      "id": "py-oauth-grant-type",
+      "language": "python",
+      "area": "oauth",
+      "file": "lockstep_runtime/_async/_oauth.py",
+      "find": "{\"grant_type\": \"client_credentials\",",
+      "replace": "{\"grant_type\": \"password\",",
+      "describe": "the token request names the wrong grant type (async client)"
+    },
+    {
+      "id": "py-options-default-headers",
+      "language": "python",
+      "area": "options",
+      "file": "lockstep_runtime/_async/_client.py",
+      "find": "self._layer(headers, self._default_headers)",
+      "replace": "self._layer(headers, {})",
+      "describe": "client default headers are never sent (async client)"
+    },
+    {
+      "id": "py-pagination-cursor-stops",
+      "language": "python",
+      "area": "pagination",
+      "file": "lockstep_runtime/_paging.py",
+      "find": "return _slot_edit(step[\"param\"], cursor) if _continues(cursor) else None",
+      "replace": "return None",
+      "describe": "a cursor list stops after its first page"
+    },
+    {
+      "id": "py-request-form-delimiter",
+      "language": "python",
+      "area": "request",
+      "file": "lockstep_runtime/_request.py",
+      "find": "{\"spaceDelimited\": \" \", \"pipeDelimited\": \"|\"}.get(style, \",\")",
+      "replace": "{\"spaceDelimited\": \" \", \"pipeDelimited\": \"|\"}.get(style, \";\")",
+      "describe": "a non-exploded form query array is joined with semicolons"
+    },
+    {
+      "id": "py-retry-statuses",
+      "language": "python",
+      "area": "retry",
+      "file": "lockstep_runtime/_retry.py",
+      "find": "return status in policy.statuses or status >= policy.min_server_status",
+      "replace": "return status >= policy.min_server_status",
+      "describe": "408, 409 and 429 are not retried"
+    },
+    {
+      "id": "py-security-encoded-dot",
+      "language": "python",
+      "area": "security",
+      "file": "lockstep_runtime/_request.py",
+      "find": "if text in (\"\", \".\", \"..\") or unquote(text) in (\"\", \".\", \"..\"):",
+      "replace": "if text in (\"\", \".\", \"..\"):",
+      "describe": "a percent-encoded dot segment is not refused"
+    },
+    {
+      "id": "py-streaming-skip-events",
+      "language": "python",
+      "area": "streaming",
+      "file": "lockstep_runtime/_sse.py",
+      "find": "event.event in dialect.skip_events",
+      "replace": "event.event in ()",
+      "describe": "events the dialect drops (ping) reach the caller"
+    },
+    {
+      "id": "py-timeout-per-request",
+      "language": "python",
+      "area": "timeout",
+      "file": "lockstep_runtime/_async/_client.py",
+      "find": "timeout = self._timeout if isinstance(options.timeout, NotGiven) else options.timeout",
+      "replace": "timeout = self._timeout",
+      "describe": "the per-request timeout is ignored (async client)"
+    },
+    {
+      "id": "py-upload-filename",
+      "language": "python",
+      "area": "upload",
+      "file": "lockstep_runtime/_multipart.py",
+      "find": "filename=\"{_safe(filename, \"filename\")}\"",
+      "replace": "filename=\"{_safe(key, \"filename\")}\"",
+      "describe": "a file part carries the field name as its filename"
+    },
+    {
+      "id": "go-auth-bearer-scheme",
+      "language": "go",
+      "area": "auth",
+      "file": "internal/runtime/auth.go",
+      "find": "\"Bearer \"+value",
+      "replace": "\"Token \"+value",
+      "describe": "a bearer credential is sent with the scheme word Token"
+    },
+    {
+      "id": "go-compat-deprecation-header",
+      "language": "go",
+      "area": "compat",
+      "file": "internal/runtime/client.go",
+      "find": "range c.constants.Contract.Deprecation.Headers {",
+      "replace": "range c.constants.Contract.Deprecation.Headers[:0] {",
+      "describe": "deprecation and sunset response headers are never warned about"
+    },
+    {
+      "id": "go-decode-vendor-json",
+      "language": "go",
+      "area": "decode",
+      "file": "internal/runtime/request.go",
+      "find": "strings.HasSuffix(media, \"+json\")",
+      "replace": "strings.HasSuffix(media, \"+jsonx\")",
+      "describe": "a vendor +json content type is not decoded as JSON"
+    },
+    {
+      "id": "go-errors-status-kind",
+      "language": "go",
+      "area": "errors",
+      "file": "internal/runtime/contract.go",
+      "find": "c.Errors.ByStatus[strconv.Itoa(status)]",
+      "replace": "c.Errors.ByStatus[strconv.Itoa(status+1)]",
+      "describe": "the error kind is looked up for the wrong status"
+    },
+    {
+      "id": "go-idempotency-key-ignored",
+      "language": "go",
+      "area": "idempotency",
+      "file": "internal/runtime/client.go",
+      "find": "allowed := class == \"safe\" || class == \"idempotent\" || p.key != \"\"",
+      "replace": "allowed := class == \"safe\" || class == \"idempotent\"",
+      "describe": "a request that carries an idempotency key is not retried"
+    },
+    {
+      "id": "go-oauth-grant-type",
+      "language": "go",
+      "area": "oauth",
+      "file": "internal/runtime/oauth.go",
+      "find": "\"grant_type\": {\"client_credentials\"}",
+      "replace": "\"grant_type\": {\"password\"}",
+      "describe": "the token request names the wrong grant type"
+    },
+    {
+      "id": "go-options-default-headers",
+      "language": "go",
+      "area": "options",
+      "file": "internal/runtime/request.go",
+      "find": "applyEdits(header, clientEdits)",
+      "replace": "applyEdits(header, nil)",
+      "describe": "client default headers are never sent"
+    },
+    {
+      "id": "go-pagination-cursor-path",
+      "language": "go",
+      "area": "pagination",
+      "file": "internal/runtime/pagination.go",
+      "find": "cursor := valueAt(body, step.Next)",
+      "replace": "cursor := valueAt(body, step.Done)",
+      "describe": "the next cursor is read from the wrong field, so a cursor list stops after one page"
+    },
+    {
+      "id": "go-request-form-delimiter",
+      "language": "go",
+      "area": "request",
+      "file": "internal/runtime/query.go",
+      "find": "out = append(out, pair{p.name, strings.Join(texts, \",\")})",
+      "replace": "out = append(out, pair{p.name, strings.Join(texts, \";\")})",
+      "describe": "a non-exploded form query array is joined with semicolons"
+    },
+    {
+      "id": "go-retry-statuses",
+      "language": "go",
+      "area": "retry",
+      "file": "internal/runtime/retry.go",
+      "find": "slices.Contains(contract.Retry.Statuses, status)",
+      "replace": "slices.Contains(contract.Retry.Statuses, status+1)",
+      "describe": "the retryable status list is read for the wrong status"
+    },
+    {
+      "id": "go-security-encoded-dot",
+      "language": "go",
+      "area": "security",
+      "file": "internal/runtime/path.go",
+      "find": "for range 3 {",
+      "replace": "for range 0 {",
+      "describe": "a percent-encoded dot segment is not decoded before the refusal check"
+    },
+    {
+      "id": "go-streaming-skip-events",
+      "language": "go",
+      "area": "streaming",
+      "file": "internal/runtime/stream.go",
+      "find": "slices.Contains(s.dialect.SkipEvents, event)",
+      "replace": "slices.Contains(s.dialect.SkipEvents[:0], event)",
+      "describe": "events the dialect drops (ping) reach the caller"
+    },
+    {
+      "id": "go-timeout-attempt",
+      "language": "go",
+      "area": "timeout",
+      "file": "internal/runtime/client.go",
+      "find": "\t\treturn cfg.timeout\n",
+      "replace": "\t\treturn cfg.timeout / 1000\n",
+      "describe": "the configured timeout is a thousand times shorter"
+    },
+    {
+      "id": "go-upload-filename",
+      "language": "go",
+      "area": "upload",
+      "file": "internal/runtime/multipart.go",
+      "find": "quoteEscape(filename)))",
+      "replace": "quoteEscape(p.name)))",
+      "describe": "a file part carries the field name as its filename"
+    }
+  ]
+}
