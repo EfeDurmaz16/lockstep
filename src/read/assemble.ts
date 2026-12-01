@@ -226,7 +226,7 @@ export interface AssembleContext {
  */
 function linkReached(method: MethodNode, reach: MethodReach, judged: readonly RequestFact[]): MethodNode {
   const inside = (fact: RequestFact): boolean => fact.site.file === reach.file && fact.site.line >= reach.from && fact.site.line <= reach.to;
-  const facts = judged.filter((fact) => reach.impls.has(fact.impl) || inside(fact));
+  const facts = judged.filter((fact) => reach.impls.has(`${fact.site.file}#${fact.impl}`) || inside(fact));
   if (facts.length === 0) return method;
   return {
     ...method,

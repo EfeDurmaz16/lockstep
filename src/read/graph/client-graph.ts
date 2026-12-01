@@ -32,7 +32,7 @@ export interface ClientGraph {
   reach?: Map<string, MethodReach>;
 }
 
-/** What one method reaches: impl names through the call graph, and its own body's lines (a request sent from a closure inside it). */
+/** What one method reaches: functions through the call graph, as "<file>#<impl>" (two classes of one name in two files stay apart), and its own body's lines (a request sent from a closure inside it). */
 export interface MethodReach {
   impls: Set<string>;
   file: string;
@@ -540,7 +540,7 @@ class Walk {
       while (stack.length > 0 && seen.size <= MAX_REACH) {
         const id = stack.pop()!;
         const fn = this.idx.fnById.get(id);
-        if (fn) impls.add(implOf(fn));
+        if (fn) impls.add(`${fn.file}#${implOf(fn)}`);
         for (const next of edges.get(id) ?? []) {
           if (seen.has(next)) continue;
           seen.add(next);

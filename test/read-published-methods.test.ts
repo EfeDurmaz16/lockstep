@@ -112,11 +112,27 @@ const TS_PRIVATE = {
     "}",
     "",
   ].join("\n"),
+  // A second class of the same name in another file, which no method of the client reaches (Fern writes one
+  // PreferencesClient per resource): its request is linked to no public method.
+  "src/legacy/widgets.ts": [
+    FERN,
+    'import * as core from "../core";',
+    "export class WidgetsClient {",
+    "  constructor(private readonly _options: { baseUrl: string }) {}",
+    "  private async __retrieve(request: { widget_id: string }): Promise<unknown> {",
+    "    return core.fetcher({",
+    "      url: core.url.join(this._options.baseUrl, `legacy/widgets/${core.url.encodePathParam(request.widget_id)}`),",
+    '      method: "GET",',
+    "    });",
+    "  }",
+    "}",
+    "",
+  ].join("\n"),
   "src/core.ts": [FERN, "export declare function fetcher(args: unknown): Promise<unknown>;", "export declare const url: { join(...parts: string[]): string; encodePathParam(value: string): string };", ""].join("\n"),
 };
 
 describe("client graph: a TypeScript method whose request is sent by a function it reaches", () => {
-  it("links the public method to the request of the private function it calls, and of a closure inside it", async () => {
+  it("links the public method to the request of the private function it calls, and of a closure inside it, and not to a namesake in another file", async () => {
     const model = await readSnippetModel(["ts"], TS_PRIVATE);
     const paths = reach(model);
     expect(paths["widgets.retrieve"]).toEqual(["GET /widgets/{widgetId}"]);
