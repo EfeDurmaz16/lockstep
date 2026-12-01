@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { formatVerify, formatVerifyMarkdown, verifyExitCode, verifyKit } from "../kit/verify.js";
+import { comparePublished, formatPublishedCompare, PublishedUnavailable } from "../publish.js";
 import { invocationCwd } from "../project.js";
 import { arg, positionals } from "./flags.js";
 import type { CommandContext } from "./registry.js";
@@ -15,13 +16,56 @@ const VERIFY_ONLY_VALUE = new Set(["--report"]);
  * generation. Exit 0 clean, custom or a generator upgrade; 1 drift (or a generator upgrade with --strict);
  * 2 no usable record.
  */
-export async function run(context: CommandContext): Promise<void> {
+/** argv without the named value flags, and their values. A flag given without a value is an error. */
+function takeValueFlags(argv: readonly string[], names: readonly string[]): { argv: string[]; values: Map<string, string> } {
+  const out: string[] = [];
+  const values = new Map<string, string>();
+  for (let index = 0; index < argv.length; index += 1) {
+    const item = argv[index] ?? "";
+    const name = names.find((flag) => item === flag || item.startsWith(`${flag}=`));
+    if (!name) {
+      out.push(item);
+      continue;
+    }
+    const value = item.includes("=") ? item.slice(name.length + 1) : argv[(index += 1)];
+    if (value === undefined || value === "" || value.startsWith("--")) throw new Error(`${name} needs a value`);
+    values.set(name, value);
+  }
+  return { argv: out, values };
+}
+
+/**
+ * verify --published npm|pypi [--registry <url>]: what the registry serves for the kit's version against what the kit
+ * builds, file by file (design-pr8 2.13, DM-10). Exit 0 the same, 1 a file differs, 2 nothing to compare.
+ */
+async function runPublished(context: CommandContext, kitDir: string, registry: string, registryUrl: string | undefined, json: boolean): Promise<number> {
+  if (registry !== "npm" && registry !== "pypi") throw new Error(`--published ${registry}: expected npm or pypi`);
+  try {
+    const compare = await comparePublished(kitDir, registry, context.runtime, registryUrl ? { registryUrl } : {});
+    const state = compare.differs.length ? "drift" : "clean";
+    context.stdout.write(json ? `${JSON.stringify({ format: 2, mode: "published", ok: state === "clean", state, ...compare }, null, 2)}\n` : formatPublishedCompare(compare));
+    return compare.differs.length ? 1 : 0;
+  } catch (error) {
+    if (!(error instanceof PublishedUnavailable)) throw error;
+    context.stderr.write(`verify --published ${registry}: cannot compare: ${error.message}\n`);
+    return 2;
+  }
+}
+
+export async function run(context: CommandContext): Promise<number | void> {
   // --kit names the kit folder, as --out does. It is not in the global value-flag table, so it is taken out
   // before the spec is read from the positionals.
   const kitAt = context.argv.indexOf("--kit");
   const kitFlag = kitAt >= 0 ? context.argv[kitAt + 1] : undefined;
   if (kitAt >= 0 && (kitFlag === undefined || kitFlag.startsWith("--"))) throw new Error("--kit needs the kit folder");
-  const argv = kitAt >= 0 ? [...context.argv.slice(0, kitAt), ...context.argv.slice(kitAt + 2)] : context.argv;
+  const withoutKit = kitAt >= 0 ? [...context.argv.slice(0, kitAt), ...context.argv.slice(kitAt + 2)] : context.argv;
+  // --published and --registry take values that the global positional parser does not know, so they are taken out first.
+  const { argv, values } = takeValueFlags(withoutKit, ["--published", "--registry"]);
+  if (values.has("--published")) {
+    const project = projectOf(argv);
+    return runPublished(context, kitFlag ? userOut(kitFlag) : generateOutOf(argv, project), values.get("--published") ?? "", values.get("--registry"), argv.includes("--json"));
+  }
+  if (values.has("--registry")) throw new Error("--registry is read only with --published npm|pypi");
   const project = projectOf(argv);
   const named = positionals(argv)[0];
   const file = specFrom(argv, project);
