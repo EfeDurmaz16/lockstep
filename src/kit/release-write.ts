@@ -4,8 +4,10 @@
  * and nothing reads them back.
  *
  * Idempotent per (base spec digest, head spec digest): a rerun on the same pair replaces its own entry, and
- * writes nothing when the entry it would write is the one already there ("Already bumped"). The date comes
- * from the caller (runtime.now()), never from a clock in here.
+ * writes nothing when the entry it would write is the one already there ("Already bumped"). A newer push of
+ * the same change (the newest entry has this base and another head: a pull request whose diff grew or shrank)
+ * replaces that entry, decided again from the same base, so an unreleased version never stacks on itself.
+ * The date comes from the caller (runtime.now()), never from a clock in here.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -32,9 +34,19 @@ function sameEntry(a: ReleaseEntry, b: ReleaseEntry): boolean {
   return canonicalJson(left) === canonicalJson(right);
 }
 
-/** Pure: the next state. */
-export function nextRelease(state: ReleaseState, set: ChangeSet, notes: { changelog: string; migration?: string }, date: string): { state: ReleaseState; entry: ReleaseEntry; changed: boolean } {
+/**
+ * The entry an earlier push of this change wrote: the newest entry, cut from the same base spec at another head.
+ * Only the newest: an older entry with the same base was released before, and is history.
+ */
+export function supersededEntry(entries: readonly ReleaseEntry[], base: string, head: string): ReleaseEntry | undefined {
+  const newest = entries[0];
+  return newest?.head !== undefined && newest.base === base && newest.head !== head ? newest : undefined;
+}
+
+/** Pure: the next state. `dropped` is an earlier push's entry this one replaces or, with nothing to release, removes. */
+export function nextRelease(state: ReleaseState, set: ChangeSet, notes: { changelog: string; migration?: string }, date: string): { state: ReleaseState; entry: ReleaseEntry; changed: boolean; dropped?: ReleaseEntry } {
   const existing = state.entries.find((entry) => entry.base === set.base.digest && entry.head === set.head.digest);
+  const dropped = existing ? undefined : supersededEntry(state.entries, set.base.digest, set.head.digest);
   const level = set.kit.level === "none" ? undefined : set.kit.level;
   const packages = Object.fromEntries(Object.entries(set.decisions).map(([key, decision]) => [key, decision.level]));
   const entry: ReleaseEntry = {
@@ -52,6 +64,11 @@ export function nextRelease(state: ReleaseState, set: ChangeSet, notes: { change
     if (sameEntry(existing, entry)) return { state, entry: existing, changed: false };
     const replaced = { ...entry, version: existing.version };
     return { state: { ...state, entries: state.entries.map((candidate) => (candidate === existing ? replaced : candidate)) }, entry: replaced, changed: true };
+  }
+  if (dropped) {
+    const rest = { ...state, entries: state.entries.filter((candidate) => candidate !== dropped) };
+    if (!level) return { state: { ...rest, version: set.kit.from }, entry, changed: true, dropped };
+    return { state: { ...withEntry(rest, entry), version: entry.version }, entry, changed: true, dropped };
   }
   if (!level) return { state, entry, changed: false };
   return { state: { ...withEntry(state, entry), version: entry.version }, entry, changed: true };
@@ -74,7 +91,9 @@ export function applyRelease(kitDir: string, set: ChangeSet, notes: { changelog:
   const path = join(kitDir, RELEASE_FILE);
   if (next.changed) atomicWriteGenerated(kitDir, RELEASE_FILE, formatRelease(next.state));
   const note = next.changed
-    ? `Wrote ${next.entry.version} to ${RELEASE_FILE}`
+    ? next.dropped && set.kit.level === "none"
+      ? `No release: nothing changed since the base spec; removed the unreleased ${next.dropped.version} entry an earlier push wrote to ${RELEASE_FILE}`
+      : `Wrote ${next.entry.version} to ${RELEASE_FILE}${next.dropped ? ` (replaces the unreleased ${next.dropped.version} entry an earlier push of this change wrote)` : ""}`
     : set.kit.level === "none" && !before.entries.includes(next.entry)
       ? `No release: nothing changed, ${RELEASE_FILE} left as it is`
       : `Already bumped to ${next.entry.version} for this spec pair`;

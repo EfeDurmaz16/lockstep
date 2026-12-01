@@ -231,6 +231,28 @@ describe("lockstep bump", () => {
     expect(JSON.parse(readFileSync(join(kit, "release-manifest.json"), "utf8")).version).toBe("2.0.0");
   }, 120_000);
 
+  it("re-bumps from the same base when the diff grows, and keeps one entry", async () => {
+    const kit = tempDir();
+    const runtime = runtimeOf();
+    const bump = async (head: string) => {
+      const run = capture();
+      expect(await runBump([join(SPECS, head), "--base-spec", join(SPECS, "acme-v1.yaml"), "--kit", kit, "--write"], run.io, runtime, { cwd: kit, env: {} }), run.err()).toBe(0);
+      generateInto(kit, join(SPECS, head));
+      return run.out();
+    };
+    // First push on a pull request: only an added endpoint, a minor.
+    expect(await bump("T02.yaml")).toContain("kit: minor 1.0.0 -> 1.1.0");
+    // Second push on the same pull request: now breaking. Still measured from 1.0.0, not from 1.1.0.
+    expect(await bump("T05.yaml")).toContain("kit: major 1.0.0 -> 2.0.0");
+    expect(entries(kit).map((entry) => entry.version)).toEqual(["2.0.0"]);
+    const changelog = readFileSync(join(kit, "CHANGELOG.md"), "utf8");
+    expect(changelog).not.toContain("## [1.1.0]");
+    expect(changelog.match(/^## \[2\.0\.0\]/gm)).toHaveLength(1);
+    // Back to the first head: the same base again, so it is re-decided, not stacked.
+    expect(await bump("T02.yaml")).toContain("kit: minor 1.0.0 -> 1.1.0");
+    expect(entries(kit).map((entry) => entry.version)).toEqual(["1.1.0"]);
+  }, 120_000);
+
   it("with --base, reads the version at the merge base, so a committed bump is not bumped again", async () => {
     const dir = tempDir();
     const git = (...args: string[]): string => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: dir, encoding: "utf8" });

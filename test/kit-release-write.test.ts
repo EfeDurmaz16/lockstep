@@ -58,6 +58,24 @@ describe("nextRelease", () => {
     expect(entry.level).toBe("minor");
   });
 
+  it("replaces the unreleased entry of an earlier push of the same change (same base, another head), and removes it when nothing is left", () => {
+    const set = fixture("acme");
+    const earlier = nextRelease(empty("1.4.2"), { ...set, head: { ...set.head, digest: `sha256:${"e".repeat(64)}` }, kit: { ...set.kit, level: "minor", to: "1.5.0" } }, { changelog: "minor" }, "2026-12-01");
+    expect(earlier.state.entries.map((entry) => entry.version)).toEqual(["1.5.0"]);
+    const grown = nextRelease(earlier.state, set, { changelog: renderNotes(set) }, "2026-12-02");
+    expect(grown).toMatchObject({ changed: true, dropped: { version: "1.5.0" } });
+    expect(grown.state.entries.map((entry) => entry.version)).toEqual(["2.0.0"]);
+    expect(grown.state.version).toBe("2.0.0");
+    const none = fixture("no-change");
+    const shrunk = nextRelease(grown.state, { ...none, base: { ...none.base, digest: set.base.digest } }, { changelog: "" }, "2026-12-03");
+    expect(shrunk).toMatchObject({ changed: true, dropped: { version: "2.0.0" } });
+    expect(shrunk.state.entries).toEqual([]);
+    expect(shrunk.state.version).toBe(none.kit.from);
+    // An older entry with the same base was released before: it stays.
+    const released = { ...grown.state, entries: [{ version: "2.1.0", notes: "", base: `sha256:${"a".repeat(64)}`, head: `sha256:${"b".repeat(64)}` }, ...grown.state.entries] } as ReleaseState;
+    expect(nextRelease(released, { ...set, head: { ...set.head, digest: `sha256:${"c".repeat(64)}` } }, { changelog: "x" }, "2026-12-04").dropped).toBeUndefined();
+  });
+
   it("writes nothing for a change set with nothing to release", () => {
     const set = fixture("no-change");
     const before = empty("1.4.2");
