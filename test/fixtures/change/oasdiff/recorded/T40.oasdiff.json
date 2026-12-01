@@ -1,0 +1,20 @@
+[
+  {
+    "id": "request-body-media-type-removed",
+    "text": "removed the media type `application/json` from the request body",
+    "level": 3,
+    "operation": "POST",
+    "operationId": "createNote",
+    "path": "/v1/notes",
+    "section": "paths"
+  },
+  {
+    "id": "request-body-media-type-added",
+    "text": "added the media type `application/x-www-form-urlencoded` to the request body",
+    "level": 1,
+    "operation": "POST",
+    "operationId": "createNote",
+    "path": "/v1/notes",
+    "section": "paths"
+  }
+]

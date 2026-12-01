@@ -1,0 +1,11 @@
+[
+  {
+    "id": "request-body-became-required",
+    "text": "request body became required",
+    "level": 3,
+    "operation": "PATCH",
+    "operationId": "updateWidget",
+    "path": "/v1/widgets/{id}",
+    "section": "paths"
+  }
+]
