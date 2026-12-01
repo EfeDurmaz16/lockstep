@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: "false"
       - name: "Install Lockstep, then lockstep check"
-        uses: EfeDurmaz16/lockstep@66af559ab7dd981af7141da0b59c00ed5fe72378 # lockstep-action
+        uses: EfeDurmaz16/lockstep@5cf196e3a3704b408047bebd0abac699696ac3ba # lockstep-action
         with:
           config: "examples/harbor/lockstep.yaml"
           verify: "false"
@@ -42,7 +42,7 @@ jobs:
         with:
           persist-credentials: "false"
       - name: "Install Lockstep"
-        uses: EfeDurmaz16/lockstep@66af559ab7dd981af7141da0b59c00ed5fe72378 # lockstep-action
+        uses: EfeDurmaz16/lockstep@5cf196e3a3704b408047bebd0abac699696ac3ba # lockstep-action
         with:
           verify: "false"
           check: "false"

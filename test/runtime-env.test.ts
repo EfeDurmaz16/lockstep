@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -152,7 +152,8 @@ describe("runtime context", () => {
       const answer = await ctx.http(`${ctx.endpoints.githubApi}/rate_limit`);
       expect(answer.json()).toEqual({ ok: true });
       expect(server.exchanges()[0]?.request.headers).toContainEqual(["user-agent", `lockstep/${ctx.version}`]);
-      expect(ctx.spawn.which("sh")).toBe("/bin/sh");
+      // The first sh on the PATH it was given: /usr/bin/sh where /usr is merged (Ubuntu runners), else /bin/sh.
+      expect(ctx.spawn.which("sh")).toBe(existsSync("/usr/bin/sh") ? "/usr/bin/sh" : "/bin/sh");
       expect(() => createRuntimeContext({ cwd: dir, envFile: "missing.env" })).toThrow(/--env-file missing\.env/);
     } finally {
       await server.close();

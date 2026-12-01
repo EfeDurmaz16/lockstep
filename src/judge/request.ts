@@ -154,6 +154,27 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return scalar(a) && scalar(b) && String(a) === String(b);
 }
 
+const INSTANT = /^(\d{4})-(\d{2})-(\d{2})[Tt ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?([Zz]|[+-]\d{2}:?\d{2})$/;
+
+/**
+ * Two texts of one instant, as RFC 3339 (and so OpenAPI's date-time) allows: `...:00.000Z`, `...:00Z` and
+ * `...:00+00:00` are one value. A text without an offset is a local time and only equals itself.
+ */
+export function sameInstant(a: unknown, b: unknown): boolean {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const read = (text: string): { seconds: number; fraction: string } | undefined => {
+    const match = INSTANT.exec(text);
+    if (!match) return undefined;
+    const [, year, month, day, hour, minute, second, fraction = "", zone] = match;
+    const offset = /^[Zz]$/.test(zone!) ? 0 : (zone!.startsWith("-") ? -1 : 1) * (Number(zone!.slice(1, 3)) * 60 + Number(zone!.slice(-2)));
+    const utc = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second));
+    return Number.isNaN(utc) ? undefined : { seconds: utc / 1000 - offset * 60, fraction: fraction.replace(/0+$/, "") };
+  };
+  const left = read(a);
+  const right = read(b);
+  return left !== undefined && right !== undefined && left.seconds === right.seconds && left.fraction === right.fraction;
+}
+
 /** Equal once every scalar is read as text: what a query or a form can carry. */
 function sameText(a: unknown, b: unknown): boolean {
   const text = (value: unknown): unknown => (Array.isArray(value) ? value.map(text) : isRecord(value) ? Object.fromEntries(Object.entries(value).sort(([x], [y]) => (x < y ? -1 : 1)).map(([name, item]) => [name, text(item)])) : value === null || value === undefined ? value : String(value));
@@ -161,6 +182,12 @@ function sameText(a: unknown, b: unknown): boolean {
 }
 
 const SLOT = { query: "query", path: "path", header: "headers", cookie: "cookies" } as const;
+
+/** The `format` of a declared query parameter's schema, by wire name. */
+function formatOf(op: ContractOperation, wire: string): unknown {
+  const param = op.params.find((one) => one.decl.in === "query" && one.decl.wire === wire);
+  return param ? param.schema.node().format : undefined;
+}
 
 /* --------------------------------------------------------------- result */
 
@@ -473,6 +500,8 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
       const a = want.get(name) ?? [];
       const b = got.get(name) ?? [];
       if (isDeepStrictEqual(a, b)) continue;
+      // A date-time parameter written as another text of the same instant is the same value.
+      if (a.length === 1 && b.length === 1 && formatOf(op, name) === "date-time" && sameInstant(a[0], b[0])) continue;
       flagged.add(`query:${name.toLowerCase()}`);
       const show = (values: string[]): string => (values.length ? values.map((value) => `${name}=${value}`).join("&") : `no ${name}`);
       push("query", { code: "LS-REQ-QUERY-VALUE", kind: "query-value", at: { in: "query", name, pointer: `/query/${escapePart(owner(name) === name.toLowerCase() ? name : name.split("[")[0]!)}` }, ...pair(short(show(a), 100), short(show(b), 100)), wireEqualsInput: false });
@@ -608,6 +637,7 @@ function diffJson(expected: unknown, observed: unknown, path: string, handle: Sc
     return;
   }
   if (isDeepStrictEqual(expected, observed)) return;
+  if (node?.format === "date-time" && sameInstant(expected, observed)) return;
   count.n += 1;
   const name = path === "" ? undefined : unescapePart(path.split("/").pop()!);
   emit({ code: "LS-REQ-BODY-FIELD-CHANGED", kind: "body-field-changed", at: { in: "body", ...(name !== undefined ? { name } : {}), pointer: `/body${path}` }, ...pair(short(expected), short(observed)), wireEqualsInput: false });

@@ -9,6 +9,7 @@ import { unaccounted, witnessFor, type LiteralIndex } from "./claims/witness.js"
 import type { SourceFile } from "./files.js";
 import type { AnswerKey } from "./inputs.js";
 import { compareProvenance, hasNameGuess, weakestProvenance, type EntryPlan, type Provenance, type MethodNode, type RegionCoverage, type RequestFact, type SdkModel, type SkippedFile, type SourceRef, type UnreadSite, type ViaStep } from "./model.js";
+import type { MethodReach } from "./graph/client-graph.js";
 import { referenceBasePaths, referenceOperations, referenceTable, type ReferenceModel } from "./reference.js";
 
 export interface ProducerOutput {
@@ -17,6 +18,8 @@ export interface ProducerOutput {
   unread: UnreadSite[];
   methods?: MethodNode[];
   entry?: EntryPlan;
+  /** ClientGraph.reach: per method with no request of this producer's, the impl names it reaches. Not part of the model. */
+  reach?: ReadonlyMap<string, MethodReach>;
 }
 
 const VERSION_SEGMENT = /^(v\d+(?:\.\d+)?|\d{4}-\d{2}-\d{2})$/i;
@@ -216,6 +219,30 @@ export interface AssembleContext {
   unreached?: ReadonlySet<string>;
 }
 
+/**
+ * A method the evaluator linked to no request, linked to the facts another producer read in a function the
+ * method reaches through the call graph (Fern's public `retrieve` calls the private `__retrieve` a pack read).
+ * Its route keeps the fact's own binding when the fact has one; otherwise its holes are unknown.
+ */
+function linkReached(method: MethodNode, reach: MethodReach, judged: readonly RequestFact[]): MethodNode {
+  const inside = (fact: RequestFact): boolean => fact.site.file === reach.file && fact.site.line >= reach.from && fact.site.line <= reach.to;
+  const facts = judged.filter((fact) => reach.impls.has(`${fact.site.file}#${fact.impl}`) || inside(fact));
+  if (facts.length === 0) return method;
+  return {
+    ...method,
+    requests: facts.map((fact) => fact.id),
+    routes: facts.map((fact) => ({
+      request: fact.id,
+      site: fact.site,
+      shape: fact.shape,
+      path: fact.pathTemplate,
+      holes: fact.binding?.holes ?? fact.segments.filter((segment) => "hole" in segment).map(() => undefined),
+      ...(fact.binding?.query ? { query: fact.binding.query } : {}),
+      via: fact.impl !== method.impl ? [fact.impl.split(".").pop() ?? fact.impl] : [],
+    })),
+  };
+}
+
 /** The model of one source from the outputs of its producers, before the judgment. */
 export function assemble(
   identity: Pick<SdkModel, "source" | "label" | "kind" | "package" | "commit" | "languages" | "generator">,
@@ -238,7 +265,10 @@ export function assemble(
   const producers: SdkModel["producers"] = [];
   for (const output of outputs) if (!producers.includes(output.producer)) producers.push(output.producer);
   const methods: MethodNode[] = [];
-  for (const output of outputs) for (const method of output.methods ?? []) methods.push(method);
+  // Only a fact no method of the evaluator reaches is linked through reach: a helper (call(verb, id)) holds the sink of its callers' requests.
+  const owned = new Set(outputs.flatMap((output) => (output.methods ?? []).flatMap((method) => method.requests)));
+  const free = judged.filter((fact) => !owned.has(fact.id));
+  for (const output of outputs) for (const method of output.methods ?? []) methods.push(output.reach?.has(method.callPath) && free.length > 0 ? linkReached(method, output.reach.get(method.callPath)!, free) : method);
   const entry = outputs.find((output) => output.entry)?.entry;
   return {
     schema: "lockstep.sdk-model/v1",
