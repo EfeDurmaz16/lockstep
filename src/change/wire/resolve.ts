@@ -9,6 +9,7 @@ import type { GraphIndex, MediaBody, OperationNode, ResponseDecl, TypeDecl, Type
 import type { OperationKey } from "../../match/key.js";
 import { routeShape, type HttpVerb } from "../../match/route.js";
 import type { SourceDocument } from "../../source/document.js";
+import { isJsonSpecText } from "../../source/document.js";
 import { specLines, type SpecLines } from "../../source/lines.js";
 import { pointerChild, pointerParts, type JsonPointer } from "../../source/pointers.js";
 import type { Direction, WireChange, WireLevel, WireLocation } from "../model.js";
@@ -228,6 +229,22 @@ function linesFor(doc: SourceDocument): SpecLines {
     linesOf.set(doc, lines);
   }
   return lines;
+}
+
+/**
+ * A YAML spec's line table and parsed tree from one parse: the ChangeSet builder hands `root` to the loader
+ * (LoadOptions.parsed) and records the table here for the document it loads, so locating rows never parses
+ * the text a second time. Undefined for JSON text (JSON.parse is the cheaper read) or a text with YAML errors.
+ */
+export function parseWithLines(text: string): SpecLines | undefined {
+  if (isJsonSpecText(text)) return undefined;
+  const lines = specLines(text);
+  return lines.clean ? lines : undefined;
+}
+
+/** Record the table parseWithLines made for the document loaded from its root. */
+export function primeLines(doc: SourceDocument, lines: SpecLines): void {
+  if (doc.text !== undefined && !linesOf.has(doc)) linesOf.set(doc, lines);
 }
 
 /**

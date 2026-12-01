@@ -11,6 +11,7 @@ import type { ChangeSet, ReleasePolicy, SurfaceTarget } from "../change/model.js
 import { observeChangeSet, observeSummary, type ObserveResult } from "../change/observe.js";
 import { policyOf } from "../change/policy.js";
 import { renderTerminal } from "../change/render/terminal.js";
+import { fixedGeneratorRef, lockstepVersion } from "../generator-identity.js";
 import { EngineRefused, type EngineOptions } from "../change/wire/engine.js";
 import { EngineFailed } from "../change/wire/oasdiff.js";
 import { EXIT } from "../exit-policy.js";
@@ -127,6 +128,9 @@ export function sideInputs(options: { input: string; text: string; project: Proj
     specOverride: options.input,
     specText: options.text,
     ...(options.version ? { version: options.version } : {}),
+    // Both sides are generated in memory by this one build, so their records name the same generator and
+    // never differ by it: the build's tree digest (a hash of dist, about 25 ms) is not taken.
+    generator: fixedGeneratorRef(lockstepVersion()),
   });
 }
 

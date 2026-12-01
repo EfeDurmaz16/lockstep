@@ -59,7 +59,7 @@ import { EngineRefused, native, resolveEngine, type EngineOptions, type Resolved
 import { causeFindingKey, groupCauses } from "./wire/group.js";
 import { nativeWire } from "./wire/native.js";
 import { oasdiffInput, onlyLocalRefsInText, runOasdiff, type OasdiffRow } from "./wire/oasdiff.js";
-import { lineOf, resolveRows, warmLines } from "./wire/resolve.js";
+import { lineOf, parseWithLines, primeLines, resolveRows, warmLines } from "./wire/resolve.js";
 
 export type { EngineOptions };
 
@@ -129,11 +129,14 @@ interface Side {
 const sides = new WeakMap<GenerationInputs, Side>();
 
 /** One side, loaded once per inputs object: buildChangeSet and observe read the same graph. */
-function loadSide(inputs: GenerationInputs): Side {
+function loadSide(inputs: GenerationInputs, withLines = false): Side {
   const known = sides.get(inputs);
   if (known) return known;
   const graphqlName = isGraphqlSource(inputs.spec.input) ? inputs.project?.name : undefined;
-  const { doc, graph, index } = openApi(inputs.spec.input, { text: inputs.spec.text, ...projectLoadOptions(inputs.project), ...(graphqlName ? { graphqlName } : {}) });
+  // When rows will be located, one YAML parse gives both the tree the loader reads and the line table.
+  const lines = withLines && !graphqlName && !isGraphqlSource(inputs.spec.input) ? parseWithLines(inputs.spec.text) : undefined;
+  const { doc, graph, index } = openApi(inputs.spec.input, { text: inputs.spec.text, ...(lines ? { parsed: lines.root } : {}), ...projectLoadOptions(inputs.project), ...(graphqlName ? { graphqlName } : {}) });
+  if (lines) primeLines(doc, lines);
   const side = { inputs, doc, graph, index, model: planClient(graph, inputs.client, inputs.lock) };
   sides.set(inputs, side);
   return side;
@@ -350,8 +353,8 @@ export async function buildChangeSet(input: ChangeInput, runtime: RuntimeContext
   const early = looksOpenApi3(input.base) && looksOpenApi3(input.head) ? startWire(input.base, input.head, runtime, options) : undefined;
   early?.catch(() => undefined);
   if (early) await new Promise((resolve) => setImmediate(resolve));
-  const base = loadSide(input.base);
-  const head = loadSide(input.head);
+  const base = loadSide(input.base, input.lines !== false);
+  const head = loadSide(input.head, input.lines !== false);
   const policy = input.policy;
   const today = runtime.now().toISOString().slice(0, 10);
   const from = input.from ?? input.base.release.version;
