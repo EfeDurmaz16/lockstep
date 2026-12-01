@@ -156,7 +156,8 @@ async function referenceOf(args: SurfaceArgs, siblings: readonly ReadResult[]): 
     const { extractDocs } = await import("../routes/docs.js");
     return { reference: referenceFromDocs(await extractDocs(args.docs)), lineage: { built: {} } };
   }
-  const judged = siblings.map((read) => read.model).filter((model) => !model.abstain);
+  const { withoutVersionedTwins } = await import("../surface-audit/index.js");
+  const judged = siblings.map((read) => read.model).filter((model) => !model.abstain).map(withoutVersionedTwins);
   if (judged.length) return { reference: referenceFromConsensus(judged, Math.min(2, judged.length)), lineage: { built: {} } };
   return { lineage: { built: {} } };
 }

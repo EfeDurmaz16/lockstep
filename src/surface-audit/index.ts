@@ -186,6 +186,21 @@ export function sharedPrefix(claims: ClaimSet): string | undefined {
   return best && best[1] >= 2 && best[1] * 2 >= total ? best[0] : undefined;
 }
 
+/**
+ * An SDK model without the requests that repeat another request with a version segment in front: notion-sdk-js
+ * builds most paths after its "/v1" base and two in Client.ts with "/v1" written out, so its consensus held
+ * GET /v1/ai/plugins/{id} next to GET /ai/plugins/{id} and counted 81 operations where it has 79.
+ */
+// TODO(core change request, PR 4: one base path per read, applied to every request): delete once the read does it.
+export function withoutVersionedTwins(model: SdkModel): SdkModel {
+  const plain = new Set(model.requests.map((fact) => `${fact.verb} ${fact.pathTemplate.replace(/\{[^}]*\}/g, "{}")}`));
+  const requests = model.requests.filter((fact) => {
+    const rest = /^\/v\d+(\/.+)$/.exec(fact.pathTemplate)?.[1];
+    return rest === undefined || !plain.has(`${fact.verb} ${rest.replace(/\{[^}]*\}/g, "{}")}`);
+  });
+  return requests.length === model.requests.length ? model : { ...model, requests };
+}
+
 /** The read with `prefix` taken off the front of every request path that starts with it. */
 function withoutPrefix(read: ReadResult, prefix: string): ReadResult {
   const requests = read.model.requests.map((fact) => {

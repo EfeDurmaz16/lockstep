@@ -8,10 +8,10 @@ import { makeFinding } from "../src/findings/fingerprint.js";
 import type { OrgFact } from "../src/org/facts.js";
 import { referenceFromSpec } from "../src/read/reference.js";
 import { loadSpecView } from "../src/read/spec-view.js";
-import type { RequestFact } from "../src/read/model.js";
+import type { RequestFact, SdkModel } from "../src/read/model.js";
 import { createRuntimeContext } from "../src/runtime/context.js";
 import { outputSchemaProblems } from "../src/surface-audit/blackbox.js";
-import { auditSurface, probeDefaultHosts } from "../src/surface-audit/index.js";
+import { auditSurface, probeDefaultHosts, withoutVersionedTwins } from "../src/surface-audit/index.js";
 import { applySurfaceRules, hintContradiction, SURFACE_RULES, type RuleContext } from "../src/surface-audit/rules.js";
 import type { SurfaceEntry, SurfaceInventory } from "../src/surface-audit/types.js";
 import { SURFACE_CODES } from "../src/surface-audit/wording.js";
@@ -222,5 +222,13 @@ describe("auditSurface on netlify-shaped tools (fix-review regressions)", () => 
     expect(verb[0]!.claim).toContain("DELETE or GET or PATCH");
     const hint = report.findings.filter((finding) => finding.kind === "hint-contradicts-method");
     expect(hint.map((finding) => [finding.anchors?.[1], finding.blame, finding.severity])).toEqual([["get_counts", "ambiguous", "low"]]);
+  });
+});
+
+describe("an SDK reference without versioned twins (notion-sdk-js: 81 keys for 79 operations)", () => {
+  it("drops /v1/x when the same verb on /x is read, and keeps a /v1 path with no twin", () => {
+    const fact = (verb: string, pathTemplate: string) => ({ verb, pathTemplate }) as unknown as RequestFact;
+    const model = { requests: [fact("GET", "/ai/plugins/{id}"), fact("GET", "/v1/ai/plugins/{plugin_id}"), fact("POST", "/v1/blocks/query"), fact("POST", "/v2/search"), fact("GET", "/v2/search")] } as unknown as SdkModel;
+    expect(withoutVersionedTwins(model).requests.map((item) => `${item.verb} ${item.pathTemplate}`)).toEqual(["GET /ai/plugins/{id}", "POST /v1/blocks/query", "POST /v2/search", "GET /v2/search"]);
   });
 });
