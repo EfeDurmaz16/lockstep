@@ -2,10 +2,13 @@
 // Those commands now print a ChangeSet (src/change/changeset.ts), whose `findings` array already holds
 // every cause and surface change as a kernel Finding: it is returned as it is. The legacy documents
 // (an ImpactReport, or pr-check's wrapper with its `report`) are still read, for recorded outputs.
-import type { Change, ImpactReport } from "../../impact.js";
 import type { Evidence, Finding, Severity, Tool } from "../types.js";
 import { isFinding, makeFinding } from "../fingerprint.js";
 import { asArray, asObject, asOperationKey, codePart, num, sentence, str } from "./read.js";
+
+/** The fields of a recorded legacy change this adapter reads (the old src/impact.ts Change, retired by PR 8). */
+interface LegacyChange { id: string; kind: string; category: string; path: string; operationId?: string; before?: unknown; after?: unknown; observed?: boolean }
+interface LegacyReport { changes: LegacyChange[] }
 
 const SEVERITY: Record<string, Severity> = { breaking: "high", warning: "medium", safe: "info" };
 
@@ -27,11 +30,11 @@ export function fromImpactJson(json: unknown): Finding[] {
   // pr-check wraps the impact report; diff prints it bare.
   const wrapped = doc.report && typeof doc.report === "object" && !Array.isArray(doc.changes);
   const tool: Tool = wrapped ? "pr-check" : "diff";
-  const report = (wrapped ? asObject(doc.report, "pr-check report") : doc) as Partial<ImpactReport> & Record<string, unknown>;
+  const report = (wrapped ? asObject(doc.report, "pr-check report") : doc) as Partial<LegacyReport> & Record<string, unknown>;
   const lines = wrapped && doc.lines && typeof doc.lines === "object" ? (doc.lines as Record<string, unknown>) : {};
   const specPath = wrapped ? str(doc.specPath) : undefined;
   return asArray(report.changes, `${tool} changes`).map((value, index) => {
-    const change = asObject(value, `${tool} change ${index}`) as Partial<Change> & Record<string, unknown>;
+    const change = asObject(value, `${tool} change ${index}`) as Partial<LegacyChange> & Record<string, unknown>;
     const category = str(change.category) ?? "change";
     const level = str(change.kind) ?? "warning";
     const path = str(change.path) ?? "";

@@ -1,15 +1,11 @@
-import { type ApiIR, type AuthScheme, type Operation, type Resource, IDEMPOTENCY_HEADER, operationForRef } from "../ir.js";
+import { type ApiIR, type AuthScheme, type Operation, type Resource, IDEMPOTENCY_HEADER } from "../ir.js";
 import { asObject, declaredArg } from "../schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./reference-values.js";
 import { packageNamesOf, type PackageNames } from "../package-artifacts.js";
 import { buildCliModel, pathParamsInPathOrder } from "../cli-kit/model.js";
 import { renderKitDocs } from "../kit-docs.js";
-import type { ExampleHints } from "../example-synth.js";
 import { viewExampleHints } from "../graph/legacy.js";
-import { buildDocCall } from "../doc-calls.js";
-import { renderChangelogEntry, renderInitialChangelogEntry, renderMigrationGuide, type ChangeSide } from "../kit-changelog.js";
-import { parseChangelog, renderChangelog, withEntry, type ReleaseState } from "../kit/release.js";
-import { diffIr } from "../impact.js";
+import { renderChangelog, renderMigration, type ReleaseState } from "../kit/release.js";
 import type { PublishConfig } from "../project.js";
 import { classicToolBase } from "../client/names/collisions.js";
 import { MCP_CLASSIC_MAX, type McpMode } from "../kit/options.js";
@@ -607,9 +603,9 @@ export function kitDocFiles(
     names: PackageNames;
     version: string;
     pythonFloor: string;
-    /** The kit's release state: CHANGELOG.md is rendered from it. */
+    /** The kit's release state: CHANGELOG.md is rendered from it (src/kit/generate.ts puts the first-release entry on a fresh kit). */
     release: ReleaseState;
-    /** The spec the kit was generated from before (`--previous`), planned with this generation's settings. */
+    /** Not read: the `--previous` changelog path is retired (design-pr8 4.3); `lockstep bump --write` records a release. */
     previous?: PreviousKit;
     options?: GenerateOptions;
   },
@@ -618,7 +614,8 @@ export function kitDocFiles(
   const { planned } = ctx;
   const errorNames = ctx.options?.naming?.errors;
   const hints = ctx.options?.exampleHints ?? viewExampleHints(api, ctx.options?.specText);
-  const notes = releaseNotesFor(api, ctx.version, planned.surface, hints, ctx.release, ctx.previous);
+  // MIGRATION.md is the release state's migration sections (empty, and no file, when no entry carries any).
+  const migration = renderMigration(ctx.release, api.name);
   // The docs type CLI calls the way the kit CLI (#93) parses them: its command table
   // says which path ids are positional and what each parameter's flag is.
   const cliEnv = cliEnvOf(planned.model.identity);
@@ -643,8 +640,8 @@ export function kitDocFiles(
     agentSurface: agentSurfaceLines(api, planned),
     isPageable: (op) => legacyPageable(planned, op),
     pagerName: { js: PAGER_PRIMARY.js, py: PAGER_PRIMARY.py, jsDeprecated: PAGER_DEPRECATED.js },
-    changelog: notes.changelog,
-    ...(notes.migration ? { migration: notes.migration } : {}),
+    changelog: renderChangelog(ctx.release, api.name),
+    ...(migration ? { migration } : {}),
     cliShape: (plan) => {
       const command = cliCommands.get(`${plan.cli.resource} ${plan.cli.command}`);
       if (!command) return undefined;
@@ -679,67 +676,10 @@ function referenceHeadings(planned: LegacyNames, files: Record<string, string>):
   });
 }
 
-function changeSide(api: ApiIR, version: string, plan: SurfacePlan, hints: ExampleHints | undefined): ChangeSide {
-  const rowFor = (ref: string) => {
-    let op: Operation | undefined;
-    try {
-      op = operationForRef(api, ref);
-    } catch {
-      return undefined;
-    }
-    const resource = api.resources.find((item) => item.operations.includes(op!));
-    const row = plan.operations.find((item) => item.operationId === op!.id && item.method === op!.method.toUpperCase() && item.path === op!.path);
-    return resource && row ? { op, resource, row } : undefined;
-  };
-  return {
-    api,
-    version,
-    nameOf: (ref) => {
-      const found = rowFor(ref);
-      return found ? `${found.row.semantic.ts.resource}.${found.row.semantic.ts.method}` : undefined;
-    },
-    callOf: (ref) => {
-      const found = rowFor(ref);
-      return found ? buildDocCall(api, found.resource, found.op, { ts: found.row.semantic.ts, py: found.row.semantic.py, cli: found.row.cli }, { hints }) : undefined;
-    },
-  };
-}
-
 /** The kit `--previous` names: its view, its spec text, the version it shipped under, and its names. */
 export interface PreviousKit {
   readonly api: ApiIR;
   readonly specText?: string;
   readonly version?: string;
   readonly planned: LegacyNames;
-}
-
-/**
- * CHANGELOG.md and MIGRATION.md. CHANGELOG.md is the release state rendered (src/kit/release.ts renderChangelog,
- * the only writer): a kit that had a changelog keeps it, a kit with none gets the first-release entry, and a
- * `--previous` spec puts its entry on top, replacing an earlier entry of the same version.
- */
-function releaseNotesFor(
-  api: ApiIR,
-  version: string,
-  plan: SurfacePlan,
-  hints: ExampleHints | undefined,
-  release: ReleaseState,
-  previous: PreviousKit | undefined,
-): { changelog: string; migration?: string } {
-  const top = (entryText: string): ReleaseState => {
-    const entry = parseChangelog(entryText).entries[0];
-    return entry ? withEntry(release, entry) : release;
-  };
-  if (!previous) {
-    const fresh = !release.entries.length && release.preamble === undefined;
-    return { changelog: renderChangelog(fresh ? top(renderInitialChangelogEntry(api, version)) : release, api.name) };
-  }
-  const previousVersion = previous.version ?? release.entries[0]?.version ?? previous.planned.model.identity.version;
-  const input = {
-    before: changeSide(previous.api, previousVersion, previous.planned.surface, viewExampleHints(previous.api, previous.specText)),
-    after: changeSide(api, version, plan, hints),
-    report: diffIr(previous.api, api),
-  };
-  const migration = renderMigrationGuide(input);
-  return { changelog: renderChangelog(top(renderChangelogEntry(input)), api.name), ...(migration ? { migration } : {}) };
 }

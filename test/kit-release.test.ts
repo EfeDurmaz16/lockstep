@@ -1,21 +1,19 @@
-// Release state as data (design-pr3 3.12, cut C4): renderChangelog writes CHANGELOG.md byte for byte as today's
-// writers do (generateSurfaces' release notes for a fresh kit, a kept history and a --previous entry, and the
-// changelog `lockstep bump` writes), and readRelease reads release.json when it exists and the legacy sources
+// Release state as data (design-pr3 3.12, cut C4): renderChangelog writes CHANGELOG.md byte for byte as the
+// writers did (generateSurfaces' release notes for a fresh kit and a kept history, and the changelog the old
+// `lockstep bump` wrote, kept below as its recorded bytes since that writer is retired), and readRelease reads release.json when it exists and the legacy sources
 // (publish.version, info.version, CHANGELOG.md) when it does not. Nothing writes release.json. No HTTP: this is a
 // file format; the kits are generated in process and written to a temporary folder.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { changelogEntry, mergeChangelog as bumpMerge } from "../src/github/bump.js";
 import type { ApiIR } from "../src/ir.js";
-import { renderInitialChangelogEntry } from "../src/kit-changelog.js";
+import { initialReleaseEntry } from "../src/kit/generate.js";
 import { formatRelease, parseChangelog, parseRelease, readRelease, RELEASE_FILE, RELEASE_SCHEMA, renderChangelog, renderMigration, withEntry, type ReleaseState } from "../src/kit/release.js";
 import type { ProjectConfig } from "../src/project.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 
 const HARBOR = resolve("examples/harbor/openapi.yaml");
-const HARBOR_V2 = resolve("examples/harbor/openapi-v2.yaml");
 const WIDGET = resolve("examples/widget/openapi.yaml");
 const dirs: string[] = [];
 
@@ -48,16 +46,12 @@ function rendered(dir: string, current: ApiIR, entry?: string): string {
   const { state, from } = readRelease(dir, undefined, current.version);
   expect(from).toBe("legacy");
   // Generation's rule: the first-release entry goes only on a state that came from no changelog at all.
-  const added = entry ?? (state.entries.length || state.preamble !== undefined ? undefined : renderInitialChangelogEntry(current, state.version));
-  return renderChangelog(added ? withEntry(state, parseChangelog(added).entries[0]!) : state, current.name);
+  const added = entry !== undefined ? parseChangelog(entry).entries[0]! : state.entries.length || state.preamble !== undefined ? undefined : initialReleaseEntry(current, state.version);
+  return renderChangelog(added ? withEntry(state, added) : state, current.name);
 }
 
-const BUMPED = bumpMerge(
-  bumpMerge(undefined, "0.1.0", changelogEntry("0.1.0", [], "First cut.")),
-  "0.2.0",
-  changelogEntry("0.2.0", [], undefined, { from: "0.1.0", base: "0123456789abcdef" }),
-  "0.1.0",
-);
+/** The CHANGELOG.md the retired github/bump.ts wrote for 0.1.0 then 0.2.0 (its recorded bytes). */
+const BUMPED = "<!-- lockstep:changelog -->\n# Changelog\n\n## [0.2.0]\n<!-- lockstep:bump from=0.1.0 base=0123456789abcdef -->\n\n- Regenerated from the API spec. No API change.\n\n## [0.1.0]\n\n- First cut.\n";
 const KEEP_A_CHANGELOG = [
   "# Changelog",
   "",
@@ -100,24 +94,7 @@ describe("renderChangelog equals today's CHANGELOG.md", () => {
     expect(rendered(kitDir({ "CHANGELOG.md": history }), current)).toBe(today);
   });
 
-  it("for a --previous entry on top of the kit's history, the same version's old entry replaced", () => {
-    const v2 = api(HARBOR_V2);
-    const history = todays(api(HARBOR));
-    const today = todays(v2, { history, previous: HARBOR });
-    // The entry --previous adds comes from kit-changelog, as today; the new path puts it on the state and renders.
-    const newest = (text: string): string => {
-      const sections = text.replace(/^# Changelog\n\n/, "");
-      return sections.slice(0, sections.indexOf("\n## [") + 1);
-    };
-    expect(newest(today)).toContain("Compared with");
-    expect(rendered(kitDir({ "CHANGELOG.md": history }), v2, newest(today))).toBe(today);
-    // A second run over that output heads its entry with the kit version and replaces the old entry of that version.
-    const again = todays(v2, { history: today, previous: HARBOR });
-    expect(again.match(/^## \[0\.1\.0\]/gm)?.length).toBe(1);
-    expect(rendered(kitDir({ "CHANGELOG.md": today }), v2, newest(again))).toBe(again);
-  });
-
-  it("keeps the bump marker title above a --previous entry (today's merge wrote a second title under it)", () => {
+  it("keeps the bump marker title above a new entry (the old merge wrote a second title under it)", () => {
     const state = readRelease(kitDir({ "CHANGELOG.md": BUMPED }), undefined, "1").state;
     const text = renderChangelog(withEntry(state, { version: "0.3.0", notes: "New things." }), "Harbor");
     expect(text.startsWith("<!-- lockstep:changelog -->\n# Changelog\n\n## [0.3.0]\n\nNew things.\n\n## [0.2.0]\n<!-- lockstep:bump from=0.1.0 base=0123456789abcdef -->")).toBe(true);

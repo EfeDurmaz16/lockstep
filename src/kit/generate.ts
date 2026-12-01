@@ -9,13 +9,15 @@
  * generateKit is pure: no file read or write, no environment, no clock, no
  * module state. Everything it reads is in its arguments, which is why the
  * caller hands it the legacy view it already loaded (the view keeps the
- * loaded document the loss pass and the example projections read) and, for
- * `--previous`, the previous spec's view. writeKit is the only writer.
+ * loaded document the loss pass and the example projections read). writeKit and applyKit are the writers.
  *
  * The kit-root lockstep.yaml is the user's file once it exists: it is output
  * only when the inputs say the kit dir has none, and writeKit never writes over
- * one. CHANGELOG.md is rendered from the release state the inputs carry
- * (src/kit/release.ts); generateKit never reads the file.
+ * one. CHANGELOG.md and MIGRATION.md are rendered from the release state the
+ * inputs carry (src/kit/release.ts renderChangelog and renderMigration, called
+ * by the docs group); a fresh kit's state gets its first-release entry here
+ * (docsRelease). generateKit never reads either file. `--previous` is retired (design-pr8 4.3):
+ * `lockstep bump --write` records a release, and this renders it.
  */
 import { createHash } from "node:crypto";
 import { unlinkSync } from "node:fs";
@@ -31,11 +33,11 @@ import type { ApiIR } from "../ir.js";
 import type { Digest } from "../source/document.js";
 import { atomicWriteGenerated, ensureSafeDirectory, readRegularFileWithin } from "../safe-write.js";
 import { legacyNamesOf } from "../legacy-emit/adapter.js";
-import type { PreviousKit } from "../legacy-emit/docs.js";
 import { kitGroups } from "../legacy-emit/kit.js";
 import type { GenerateOptions } from "../legacy-emit/plan.js";
 import { hygieneFiles } from "./hygiene.js";
 import { PROJECT_FILE, viewInputs, type GenerationInputs } from "./inputs.js";
+import { parseChangelog, withEntry, type ReleaseEntry, type ReleaseState } from "./release.js";
 import { ARTIFACT_MANIFEST_FILE, readArtifactManifest, renderArtifactManifest } from "./manifest.js";
 import { MCP_CLASSIC_MAX } from "./options.js";
 import { treeOfFiles } from "./tree.js";
@@ -75,7 +77,7 @@ export interface LoadedViews {
    * toLegacyIr(graph) with no document.
    */
   readonly view?: ApiIR;
-  /** The view of inputs.previousSpec. Required when inputs.previousSpec is set. */
+  /** Not read: the `--previous` changelog path is retired (design-pr8 4.3). */
   readonly previous?: ApiIR;
 }
 
@@ -117,8 +119,7 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
   const lock = lockFrom(model, indexGraph(graph), inputs.lock);
   const sanitize = inputs.options.sanitizeIds;
   const planned = legacyNamesOf(view, graph, model, sanitize);
-  if (inputs.previousSpec && !loaded.previous) throw new Error("generateKit: inputs.previousSpec needs its loaded view");
-  const previous = loaded.previous ? previousKit(loaded.previous, inputs) : undefined;
+  const release = docsRelease(view, inputs.release, model.identity.version);
   const { groups, notices } = kitGroups({
     view,
     graph,
@@ -126,8 +127,7 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
     lock,
     options: emitterOptions(inputs),
     mcpMode: inputs.client.mcpMode,
-    release: inputs.release,
-    ...(previous ? { previous } : {}),
+    release,
     writeProjectFile: inputs.options.writeProjectFile,
     ...(inputs.options.projectFileText !== undefined ? { projectFileText: inputs.options.projectFileText } : {}),
     generator: inputs.generator,
@@ -169,22 +169,16 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
   };
 }
 
-/**
- * The kit `--previous` names, planned with this generation's settings and the kit's lock, so an operation
- * both specs hold has the name the kit shipped. Explicit per-operation names are left out: a key may name an
- * operation only the new spec has.
- */
-function previousKit(previousView: ApiIR, inputs: GenerationInputs): PreviousKit {
-  const graph = graphOfView(previousView);
-  const { names, naming: _naming, ...rest } = inputs.client;
-  const config = { ...rest, ...(names ? { names: { ...names, operations: undefined } } : {}) };
-  const model = planClient(graph, config, inputs.lock);
-  return {
-    api: previousView,
-    ...(inputs.previousSpec?.text ? { specText: inputs.previousSpec.text } : {}),
-    ...(inputs.previousSpec?.version ? { version: inputs.previousSpec.version } : {}),
-    planned: legacyNamesOf(previousView, graph, model, inputs.options.sanitizeIds),
-  };
+/** The first-release entry a fresh kit's CHANGELOG.md gets (it was renderInitialChangelogEntry in the retired src/kit-changelog.ts). */
+export function initialReleaseEntry(api: ApiIR, version: string): ReleaseEntry {
+  const operations = api.resources.flatMap((resource) => resource.operations).length;
+  return parseChangelog(`## [${version}]\n\nFirst release of the ${api.name} SDKs, built from ${api.name} ${api.version}: ${operations} operations across ${api.resources.length} resources.\n`).entries[0]!;
+}
+
+/** The release state the docs render: a kit with no history at all (no entry, no changelog title) gets its first-release entry. */
+export function docsRelease(api: ApiIR, release: ReleaseState, version: string): ReleaseState {
+  const fresh = !release.entries.length && release.preamble === undefined;
+  return fresh ? withEntry(release, initialReleaseEntry(api, version)) : release;
 }
 
 /**

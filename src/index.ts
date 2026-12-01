@@ -10,6 +10,5 @@ export { planCheck } from "./engine/plan.js";
 export { runCheck } from "./engine/run.js";
 export { runAudit, loadAuditConfig } from "./audit.js";
 export { findProject, loadProjectFile } from "./project.js";
-export { diffIr, formatImpact, impactExitCode, observeImpact } from "./impact.js";
 export { startReferenceServer } from "./serve.js";
 export { NORMALIZE_RULES } from "./normalize.js";

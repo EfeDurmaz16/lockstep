@@ -38,11 +38,12 @@ async function generateAndWrite(argv: string[], runtime: CommandContext["runtime
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
   const specText = sources.read(file);
-  const previousPath = arg("--previous", argv);
+  // --previous is retired (design-pr8 4.3): a release is recorded by `lockstep bump --write`, and generate renders
+  // CHANGELOG.md and MIGRATION.md from it. The flag is still accepted so old scripts run; it changes nothing.
+  if (arg("--previous", argv)) process.stderr.write("generate --previous is retired and was not read: use lockstep bump --write to record the release (it writes .lockstep/release.json), then lockstep generate.\n");
   const { inputs, view, loaded } = commandGeneration(argv, project, out, file, specText, {
     pythonLie: argv.includes("--python-lie"),
     strict: argv.includes("--strict"),
-    ...(previousPath ? { previousSpec: previousPath } : {}),
   });
   for (const note of inputs.lockNotes) process.stderr.write(`${note}\n`);
   let kit;

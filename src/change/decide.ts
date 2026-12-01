@@ -5,8 +5,8 @@
  * a wire break that leaves a package's source untouched fails the API axis and, by default, leaves that
  * package's level alone.
  *
- * nextVersion is the only semver arithmetic in src (src/github/bump.ts and src/kit-changelog.ts keep
- * theirs until W1-flip deletes them). Pure: no clock, no file, no network.
+ * nextVersion is the only semver arithmetic in src (the release train calls it for each target's version).
+ * Pure: no clock, no file, no network.
  */
 import type { Severity } from "../findings/types.js";
 import type { OperationKey } from "../match/key.js";
