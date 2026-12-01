@@ -138,6 +138,47 @@ describe("the routes view (docs/legacy/routes-view.ts) that src/routes/docs.ts r
     }
   });
 
+  it("reads HTML through parse5: highlighted curl, a curl in an attribute or a script template, entities, page lines", async () => {
+    const { extractDocsText } = await import("../src/routes/docs.js");
+    const html = [
+      "<!doctype html><html><body>",
+      '<h2 id="list">List events</h2>',
+      '<pre><span class="token function">curl</span> https://api.x.test/v1/projects/<span>{</span>project<span>}</span>/events/ <span>\\</span>',
+      " <span>-H</span> <span>&#39;Authorization: Bearer sk_live_abcdefgh123&#39;</span></pre>",
+      '<div data-props="{&quot;code&quot;:&quot;curl -X DELETE https://api.x.test/v1/labels/42&quot;}"></div>',
+      '<script type="text/template"><pre><code>curl --request PUT &#39;https://api.x.test/v1/labels/7&#39;</code></pre></script>',
+      "<p>Call <code>GET /v1/labels?limit=2&amp;page=3</code> first.</p>",
+      "</body></html>",
+    ].join("\n");
+    const rows = extractDocsText(html, "api.html").map((endpoint) => `${endpoint.shape} ${endpoint.notation} ${endpoint.context} @${endpoint.line} ${endpoint.anchor ?? ""}`);
+    expect(rows).toEqual([
+      "GET /v1/projects/{}/events curl code @3 #list",
+      "DELETE /v1/labels/{} curl code @5 #list",
+      "PUT /v1/labels/{} curl code @6 #list",
+      "GET /v1/labels verb-path code @7 #list",
+    ]);
+    expect(extractDocsText(html, "api.html").map((endpoint) => endpoint.snippet).join(" ")).not.toContain("sk_live_abcdefgh123");
+  });
+
+  it("reads one .txt, .rst or .adoc file given by path through the src/routes/docs.ts shim, as v1 did", async () => {
+    const { extractDocs } = await import("../src/routes/docs.js");
+    const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(join(tmpdir(), "routes-view-one-"));
+    try {
+      for (const extension of [".txt", ".rst", ".adoc"]) {
+        const file = join(dir, `api${extension}`);
+        writeFileSync(file, "Orders\n\nGET /v1/orders returns orders.\n\n    curl https://api.shop.test/v1/orders -d sku=1\n");
+        const view = await extractDocs(file);
+        expect(view.filesRead).toBe(1);
+        expect(view.endpoints.map((endpoint) => `${endpoint.shape} ${endpoint.file}:${endpoint.line} ${endpoint.notation}`)).toEqual([`GET /v1/orders ${file}:3 verb-path`, `POST /v1/orders ${file}:5 curl`]);
+        expect(view.hosts).toEqual(["api.shop.test"]);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("lists each request example and each endpoint named outside code, as the v1 reader did", async () => {
     const { extractDocs } = await import("../src/docs/legacy/routes-view.js");
     const view = await extractDocs(join(root, "docs"));

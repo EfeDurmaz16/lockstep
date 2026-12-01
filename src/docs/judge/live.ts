@@ -18,7 +18,8 @@ import type { Digest } from "../../source/document.js";
 import type { JsonValue } from "../../source/json.js";
 import type { ArtifactClaim } from "../../triangulate/claims.js";
 import { bodyJson, bodyText, header, type Exchange } from "../../wirekit/exchange.js";
-import { docValueToJson, type DocBlock, type DocsModel, type ExampleGroup, type Hole, type ResponseSample, type WireCall } from "../types.js";
+import { holeValue } from "../holes.js";
+import { docValueToJson, type DocBlock, type DocsModel, type ExampleGroup, type ResponseSample, type WireCall } from "../types.js";
 import { notSentReason, type DocsTarget } from "./target.js";
 import type { Judge, JudgeInput, Observation } from "./types.js";
 
@@ -218,12 +219,6 @@ function showsAuth(block: DocBlock, call: WireCall): boolean {
   return call.headers.some(([name]) => AUTH_HEADER.test(name)) || call.query.some(([name]) => AUTH_QUERY.test(name)) || block.holes.some((hole) => hole.kind === "credential");
 }
 
-/** The value of a hole from --set, by its name or its raw text. */
-function setValue(hole: Hole, set: Readonly<Record<string, string>>): string | undefined {
-  if (hole.name !== undefined && Object.hasOwn(set, hole.name)) return set[hole.name];
-  return Object.hasOwn(set, hole.raw) ? set[hole.raw] : undefined;
-}
-
 /** The first record of a list answer: the body itself when it is an array, else its first array field (data, items, results). */
 function firstRecord(body: unknown): Record<string, unknown> | undefined {
   const list = Array.isArray(body) ? body : body && typeof body === "object" ? Object.values(body).find(Array.isArray) : undefined;
@@ -312,7 +307,7 @@ export async function judgeLive(input: JudgeInput, options: LiveOptions = {}): P
     const pathSegments = segmentsOf(call.path.split("?")[0]!);
     const offset = pathSegments.length - template.length;
     for (const [index, hole] of block.holes.entries()) {
-      const given = setValue(hole, input.set);
+      const given = holeValue(hole, input.set);
       if (given !== undefined) {
         values.set(index, given);
         continue;

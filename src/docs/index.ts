@@ -13,7 +13,6 @@ import { openApi } from "../graph/lower.js";
 import type { LanguageId } from "../lang.js";
 import { claimsFor } from "../read/claims/claim.js";
 import type { ReadResult } from "../read/index.js";
-import { readSdkSized, warmReaderFor } from "../read/sized.js";
 import { referenceFromSpec } from "../read/reference.js";
 import { specView, type SpecView } from "../read/spec-view.js";
 import type { RuntimeContext } from "../runtime/context.js";
@@ -31,7 +30,6 @@ import type { AgentDocsFacts } from "./judge/agent-docs.js";
 import { cliJudge } from "./judge/cli.js";
 import type { RunOptions } from "./judge/run.js";
 import { sdkJudge } from "./judge/sdk.js";
-import { sdkTsJudge } from "./judge/sdk-ts.js";
 import { sdkPyJudge } from "./judge/sdk-py.js";
 import { specJudge } from "./judge/spec.js";
 import { tabsJudge } from "./judge/tabs.js";
@@ -78,7 +76,29 @@ export class DocsInputError extends Error {
 
 /** The judges in the order of design 4.8. run and live and agent-docs need inputs JudgeInput does not carry, so
  *  checkDocs calls them with their options; their Judge objects stay in their modules. */
-export const JUDGES: readonly Judge[] = [tabsJudge, specJudge, sdkJudge, sdkTsJudge, sdkPyJudge, cliJudge];
+export const JUDGES: readonly Judge[] = [tabsJudge, specJudge, sdkJudge, lazySdkTsJudge(), sdkPyJudge, cliJudge];
+
+/**
+ * The TypeScript compile tier (judge/sdk-ts.ts and the 9 MB compiler it imports) loads only when a TypeScript or
+ * JavaScript SDK is given: a run with none never compiles, and the import cost every docs-check about 100 ms
+ * (fix-review, the speed rule). prefetchSdkTs starts the import early, while the SDK reads wait on python3.
+ */
+let sdkTsModule: Promise<typeof import("./judge/sdk-ts.js")> | undefined;
+function prefetchSdkTs(): Promise<typeof import("./judge/sdk-ts.js")> {
+  return (sdkTsModule ??= import("./judge/sdk-ts.js"));
+}
+function compilesTs(language: LanguageId | undefined): boolean {
+  return language === "ts" || language === "js";
+}
+function lazySdkTsJudge(): Judge {
+  return {
+    id: "sdk-ts",
+    async run(input) {
+      if (!input.sdks.some((sdk) => compilesTs(sdk.language) && sdk.root)) return { judge: "sdk-ts", judged: [], notJudged: [], issues: [], claims: [] };
+      return (await prefetchSdkTs()).sdkTsJudge.run(input);
+    },
+  };
+}
 
 const URL_SOURCE = /^https?:\/\//i;
 
@@ -214,16 +234,24 @@ async function readSdks(refs: readonly string[], spec: LoadedSpec | undefined): 
     labels.add(label);
     planned.push({ root, language, label });
   }
+  if (!planned.length) return [];
+  // The reader (src/read and its language frontends) loads only when an SDK is given.
+  const { readSdkSized } = await import("../read/sized.js");
   // The reads run at the same time (small ones in process, others in the reader's worker pool); the result keeps the --sdk order.
-  return Promise.all(
-    planned.map(async ({ root, language, label }) => {
-      // A TypeScript package often ships JavaScript (and a JavaScript one .d.ts files): both are read for either prefix.
-      const languages: LanguageId[] = language === "ts" || language === "js" ? ["ts", "js"] : [language];
-      const read = await readSdkSized(root, { label, languages, ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
-      const names = [...new Set([read.model.package?.name, basename(root), label].filter((name): name is string => Boolean(name)))];
-      return { artifact: `sdk:${label}`, language, root, read, names };
-    }),
-  );
+  const readOne = async ({ root, language, label }: (typeof planned)[number]): Promise<SdkInput> => {
+    // A TypeScript package often ships JavaScript (and a JavaScript one .d.ts files): both are read for either prefix.
+    const languages: LanguageId[] = language === "ts" || language === "js" ? ["ts", "js"] : [language];
+    const read = await readSdkSized(root, { label, languages, ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
+    const names = [...new Set([read.model.package?.name, basename(root), label].filter((name): name is string => Boolean(name)))];
+    return { artifact: `sdk:${label}`, language, root, read, names };
+  };
+  // A Python read spawns python3 and waits on it, so Python reads start first and the others run in that wait.
+  const order = [...planned.filter(({ language }) => language === "python"), ...planned.filter(({ language }) => language !== "python")];
+  const started = new Map(order.map((plan) => [plan, readOne(plan)]));
+  const reads = Promise.all(planned.map((plan) => started.get(plan)!));
+  // The reads have started (a Python read has spawned python3): the compiler loads while they wait.
+  if (planned.some(({ language }) => compilesTs(language))) prefetchSdkTs().catch(() => undefined);
+  return reads;
 }
 
 /* ------------------------------------------------------------------------------------------------ helpers */
@@ -416,7 +444,7 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
   // The user's specs are loaded by loadSpecs, not by the site probe: a local path is not a site URL.
   // Start a reader worker now, while the site and the spec load (the CLI warms one only for readsSource rows).
   // Small local sources are read in process (read/sized.ts), so a worker is warmed only for a large one.
-  if (options.sdks.length || options.cli?.source) warmReaderFor([...options.sdks.map((raw) => ({ root: resolve(parseSdkRef(raw).path) })), ...(options.cli?.source ? [{ root: resolve(options.cli.source) }] : [])]);
+  if (options.sdks.length || options.cli?.source) (await import("../read/sized.js")).warmReaderFor([...options.sdks.map((raw) => ({ root: resolve(parseSdkRef(raw).path) })), ...(options.cli?.source ? [{ root: resolve(options.cli.source) }] : [])]);
   // A crawled site's pages go to the workspace's page store, so the next run sends conditional GETs (and, with
   // --reuse-pages, reads recent pages with no request at all).
   const store = /^https?:\/\//i.test(options.source) ? openFactStore({ dir: join(ctx.workspace.root, "docs-pages"), now: () => ctx.now() }) : undefined;

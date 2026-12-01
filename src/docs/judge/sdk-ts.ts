@@ -7,12 +7,46 @@
 // unknown-sdk-import (the Vercel README case) instead of a skip; the issues become DocsIssues in sdkTsJudge.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import ts from "typescript";
+import type * as TS from "typescript";
+import { typescript } from "../../typescript-lazy.js";
 import type { Evidence } from "../../findings/types.js";
 import type { DocBlock, SdkCall } from "../types.js";
 import { nearestName } from "../names.js";
 import { blockEvidence, outsideReason } from "./common.js";
 import type { DocsIssue, Judge, JudgeInput, Observation } from "./types.js";
+
+// The compiler through typescript-lazy (require), not `import ts from "typescript"`: an ES module that imports
+// the compiler makes Node scan its 9 MB source for export names first, about 30 ms of every docs-check with a
+// TypeScript SDK. The namespace below names the compiler's types this file uses.
+const ts = typescript();
+declare namespace ts {
+  export type BindingElement = TS.BindingElement;
+  export type BindingName = TS.BindingName;
+  export type CallExpression = TS.CallExpression;
+  export type CompilerOptions = TS.CompilerOptions;
+  export type Diagnostic = TS.Diagnostic;
+  export type DiagnosticMessageChain = TS.DiagnosticMessageChain;
+  export type Expression = TS.Expression;
+  export type Identifier = TS.Identifier;
+  export type ImportDeclaration = TS.ImportDeclaration;
+  export type JsxEmit = TS.JsxEmit;
+  export type ModuleKind = TS.ModuleKind;
+  export type ModuleResolutionKind = TS.ModuleResolutionKind;
+  export type NamespaceImport = TS.NamespaceImport;
+  export type NewExpression = TS.NewExpression;
+  export type Node = TS.Node;
+  export type ObjectBindingPattern = TS.ObjectBindingPattern;
+  export type PropertyAccessExpression = TS.PropertyAccessExpression;
+  export type ScriptKind = TS.ScriptKind;
+  export type ScriptTarget = TS.ScriptTarget;
+  export type SourceFile = TS.SourceFile;
+  export type StringLiteral = TS.StringLiteral;
+  export type Type = TS.Type;
+  export type TypeChecker = TS.TypeChecker;
+  export type TypeFlags = TS.TypeFlags;
+  export type TypeReference = TS.TypeReference;
+  export type VariableDeclaration = TS.VariableDeclaration;
+}
 
 /** The kinds this check reports (v1 names, plus unknown-sdk-import). */
 export type TsIssueKind =
