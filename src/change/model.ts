@@ -110,7 +110,7 @@ export interface WireCause {
 
 export type EngineInfo =
   | { name: "oasdiff"; version: string; sha256: string; from: "cache" | "download" | "env"; /** model-table version */ table: string }
-  | { name: "native"; why: "no-binary" | "dialect" | "requested"; coverage: "reduced" | "full-for-dialect"; detail: string };
+  | { name: "native"; why: "no-binary" | "dialect" | "external-refs" | "requested"; coverage: "reduced"; detail: string };
 
 /* ------------------------------------------------------------------------
  * 2.3 The surface ledger.

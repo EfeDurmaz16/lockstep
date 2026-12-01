@@ -104,7 +104,7 @@ describe("resolveEngine without a network", () => {
 
   it("runs native for another dialect or on request, and refuses an unsupported platform only when oasdiff is demanded", async () => {
     const runtime = runtimeFor(tempDir());
-    expect((await resolveEngine(runtime, { dialect: "swagger2" })).info).toMatchObject({ name: "native", why: "dialect", coverage: "full-for-dialect" });
+    expect((await resolveEngine(runtime, { dialect: "swagger2" })).info).toMatchObject({ name: "native", why: "dialect", coverage: "reduced" });
     expect((await resolveEngine(runtime, { engine: "native" })).info).toMatchObject({ name: "native", why: "requested" });
     expect((await resolveEngine(runtime, { platform: "unsupported" })).info).toMatchObject({ name: "native", why: "no-binary" });
     await expect(resolveEngine(runtime, { platform: "unsupported", engine: "oasdiff" })).rejects.toMatchObject({ code: "platform" });

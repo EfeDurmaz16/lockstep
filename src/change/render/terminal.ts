@@ -9,7 +9,7 @@ import { causeSentence, decisionLine, isBreakingCause, orderedCauses, packageLab
 export function reducedBanner(context: RenderContext): string | undefined {
   const engine = context.set.engine;
   if (engine.name !== "native" || engine.coverage !== "reduced" || engine.why === "requested") return undefined;
-  return `REDUCED WIRE COVERAGE: the pinned diff engine was not used (${engine.why}: ${engine.detail}). Some wire changes may be missing.`;
+  return `REDUCED WIRE COVERAGE: the pinned diff engine was not used (${engine.why}: ${engine.detail}). Some wire changes may be missing; pass --engine native to accept the native differ.`;
 }
 
 function engineLine(context: RenderContext): string {

@@ -21,7 +21,7 @@ export interface EngineOptions {
   engine?: "auto" | "oasdiff" | "native";
   /** Never download. */
   offline?: boolean;
-  /** The dialect of the two documents. Anything but OpenAPI 3.x runs native with full coverage for that dialect. */
+  /** The dialect of the two documents. Anything but OpenAPI 3.x runs native, with reduced coverage. */
   dialect?: Dialect;
   /** Test seam: the platform to resolve for. Default: this process. */
   platform?: Platform | "unsupported";
@@ -31,7 +31,7 @@ export type ResolvedEngine =
   | { kind: "oasdiff"; path: string; info: Extract<EngineInfo, { name: "oasdiff" }> }
   | { kind: "native"; info: Extract<EngineInfo, { name: "native" }> };
 
-export type EngineRefusedCode = "version" | "checksum" | "platform" | "download" | "unpack";
+export type EngineRefusedCode = "version" | "checksum" | "platform" | "download" | "unpack" | "refs";
 
 export class EngineRefused extends Error {
   readonly code: EngineRefusedCode;
@@ -74,8 +74,10 @@ function fileSha256(path: string): string {
   return sha256Hex(readFileSync(path));
 }
 
-function native(why: "no-binary" | "dialect" | "requested", detail: string): ResolvedEngine {
-  return { kind: "native", info: { name: "native", why, coverage: why === "dialect" ? "full-for-dialect" : "reduced", detail } };
+export function native(why: "no-binary" | "dialect" | "external-refs" | "requested", detail: string): ResolvedEngine {
+  // The native differ models a fraction of oasdiff's rules whatever the dialect, so it is never full coverage:
+  // a Swagger 2.0 or GraphQL pair is reduced too, and only --engine native accepts that without exit 3.
+  return { kind: "native", info: { name: "native", why, coverage: "reduced", detail } };
 }
 
 function oasdiff(path: string, sha256: string, from: "cache" | "download" | "env", pin: OasdiffPin): ResolvedEngine {
@@ -193,6 +195,7 @@ export async function resolveEngine(runtime: RuntimeContext, options: EngineOpti
 
 /** The banner's first line when the engine is native with reduced coverage (design-pr8 3.2). */
 export function reducedCoverageBanner(info: Extract<EngineInfo, { name: "native" }>, families: number, pin: OasdiffPin = OASDIFF_PIN): string | undefined {
-  if (info.why !== "no-binary") return undefined;
-  return `REDUCED WIRE COVERAGE: oasdiff ${pin.version} was not available (${info.detail}); ${families} rule families were not checked`;
+  if (info.why === "requested") return undefined;
+  if (info.why === "no-binary") return `REDUCED WIRE COVERAGE: oasdiff ${pin.version} was not available (${info.detail}); ${families} rule families were not checked`;
+  return `REDUCED WIRE COVERAGE: ${info.detail}; ${families} rule families were not checked`;
 }

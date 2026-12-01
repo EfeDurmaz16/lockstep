@@ -243,16 +243,22 @@ export function verdictOf(set: Pick<ChangeSet, "causes" | "surface" | "decisions
   const decisions = Object.values(set.decisions) as SemverDecision[];
   const surfaceCount = surfaces.reduce((sum, list) => sum + list.length, 0);
   const fileCount = fileLists.reduce((sum, list) => sum + list.length, 0);
-  const noChange = set.causes.length === 0 && surfaceCount === 0 && fileCount === 0;
   const reducedCoverage = isReducedCoverage(set.engine);
+  // The native fallback models a fraction of the wire rules: an empty ledger from it is not proof of no change.
+  const empty = set.causes.length === 0 && surfaceCount === 0 && fileCount === 0;
+  const noChange = empty && !reducedCoverage;
   const gateFails = decisions.filter((decision) => decision.gate === "fail");
   const gatePending = decisions.filter((decision) => decision.gate === "needs-approval");
 
   let title: string;
-  if (noChange) {
+  if (empty && reducedCoverage) {
+    title = "No wire change found, but the native differ checked only part of the wire rules";
+  } else if (noChange) {
     title = "No API change";
   } else if (set.causes.length === 0 && surfaceCount === 0) {
-    title = `No API or signature change. ${plural(fileCount, "generated file")} change (docs or comments)`;
+    title = reducedCoverage
+      ? `No wire or signature change found by the native differ, which checked only part of the wire rules. ${plural(fileCount, "generated file")} change`
+      : `No API or signature change. ${plural(fileCount, "generated file")} change (docs or comments)`;
   } else {
     const parts: string[] = [];
     if (set.api.breaking.length) parts.push(`${set.api.breaking.length} breaking for existing clients`);
