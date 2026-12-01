@@ -10,7 +10,6 @@ import { languageInfo, type LanguageId } from "../../lang.js";
 import { operationKey } from "../../match/key.js";
 import { dottedText, fromMatches } from "../../read/eval/program.js";
 import type { Expr, FnIR, ImportIR, ProgramFacts } from "../../read/facts.js";
-import { programFactsOf } from "../../read/index.js";
 import { hasNameGuess, type SdkModel } from "../../read/model.js";
 import { findHoles, holeTable, type HoleTable } from "../holes.js";
 import type { DocValue, NotLowered, SdkCall, Span, WireCall } from "../types.js";
@@ -509,6 +508,8 @@ export async function lowerSdkBatch(items: ReadonlyArray<{ code: string; languag
         prepared.set(index, ready.prepared);
       }
       const languages = [...new Set(indexes.map((index) => full[index]!.language))];
+      // The reader's frontends load only when a page has a snippet in an SDK language.
+      const { programFactsOf } = await import("../../read/index.js");
       const { facts } = await programFactsOf(sub, { languages });
       for (const [index, { rel, shift }] of prepared) {
         const item = full[index]!;
