@@ -7,6 +7,7 @@ import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { pool } from "../../core/runner.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { canned, cannedTree, dataPathOf, exitLine, jsonOf, labelsOf, parseJson, printed, runOnce, SYSTEM } from "../check-engine/support.js";
+import { asChangeDoc, breakingMethods, changeCount, observeCounts, reportsRename, sentencesOf, showsAddedOperation } from "./changeset.js";
 import { bump, ownPairs, pairKits, prCheck, prCheckDoc, type Pair } from "./support.js";
 
 const TOOL = SYSTEM;
@@ -37,10 +38,12 @@ function realPairs(ctx: RunContext): Array<RealPair & { pair: Pair }> | undefine
   return file.pairs.map((row) => ({ ...row, pair: { id: row.id, change: `real pair ${row.id}`, base: join(root, row.base), head: join(root, row.head) } }));
 }
 
+// v2: the methods listed as breaking come from the legacy impact.surfaces or from the ChangeSet's
+// TypeScript surface changes that are breaking or need a major (a parameter change counts for its method).
 export const ch05 = defineCriterion({
   id: "change-impact/CH-05",
   area: "change-impact",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -51,12 +54,13 @@ export const ch05 = defineCriterion({
   async run(ctx) {
     const intercom = realPairs(ctx)?.find((row) => row.id === "intercom" && row.affected);
     if (!intercom) return ctx.unknown("the Intercom pair with its affected set (wire/change-impact/real-pairs) is not committed yet");
-    const doc = prCheckDoc(await prCheck(ctx, intercom.pair));
-    const breaking = (doc?.impact?.surfaces?.find((surface) => surface.surface === "typescript")?.methods ?? []).filter((method) => method.breaking).map((method) => method.name ?? "");
-    if (!breaking.length) return ctx.unknown("pr-check listed no breaking TypeScript method on the Intercom pair");
-    const affected = new Set(intercom.affected);
-    const inSet = breaking.filter((name) => affected.has(name)).length;
-    const evidence: EvidenceRef[] = [{ kind: "result", summary: `${inSet} of ${breaking.length} breaking methods are in the labeled affected set` }];
+    const listed = breakingMethods(asChangeDoc(jsonOf(await prCheck(ctx, intercom.pair))), "typescript");
+    const breaking = listed.names;
+    if (!breaking.length) return ctx.unknown(`pr-check listed no breaking TypeScript method on the Intercom pair${listed.unresolved ? ` (${listed.unresolved} breaking changes with no method)` : ""}`);
+    const bare = (name: string): string => name.replace(/^(client|sdk)\./, "");
+    const affected = new Set((intercom.affected ?? []).map(bare));
+    const inSet = breaking.filter((name) => affected.has(bare(name))).length;
+    const evidence: EvidenceRef[] = [{ kind: "result", summary: `${inSet} of ${breaking.length} breaking methods are in the labeled affected set${listed.unresolved ? `; ${listed.unresolved} breaking changes name no method` : ""}` }];
     if (inSet / breaking.length >= 0.95) return ctx.pass(`${inSet} of ${breaking.length} breaking methods are reached by a breaking change`, evidence);
     return ctx.fail(`${breaking.length - inSet} of ${breaking.length} methods marked breaking are not in the labeled affected set`, evidence);
   },
@@ -68,6 +72,27 @@ export const ch05 = defineCriterion({
         cannedTree(fx, "tree", {
           "labels/wire/change-impact/real-pairs.json": JSON.stringify({ pairs: [{ id: "intercom", base: "a.yaml", head: "b.yaml", affected: ["client.contacts.create"] }] }),
           "tool/pr-check.json": canned(1, JSON.stringify({ impact: { surfaces: [{ surface: "typescript", methods: [{ name: "client.contacts.create", breaking: true }, { name: "client.admins.list", breaking: true }, { name: "client.teams.list", breaking: true }] }] } })),
+        }),
+    },
+    {
+      id: "changeset-substring-attribution",
+      describe: "pr-check --json prints a ChangeSet that marks three TypeScript methods breaking where one is reached",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "labels/wire/change-impact/real-pairs.json": JSON.stringify({ pairs: [{ id: "intercom", base: "a.yaml", head: "b.yaml", affected: ["client.contacts.create"] }] }),
+          "tool/pr-check.json": canned(
+            1,
+            JSON.stringify({
+              format: "lockstep.changeset/1", wire: [], causes: [], decisions: {}, findings: [],
+              surface: {
+                "ts:intercom": [
+                  { package: "ts:intercom", symbol: "ts:client.contacts.create(email)", symbolKind: "param", change: "now-required", compat: "breaking", requires: "major" },
+                  { package: "ts:intercom", symbol: "ts:client.admins.list", symbolKind: "method", change: "type-changed", compat: "breaking", requires: "major", before: { name: "client.admins.list", kind: "method" } },
+                  { package: "ts:intercom", symbol: "ts:client.teams.list", symbolKind: "method", change: "type-changed", compat: "breaking", requires: "major", before: { name: "client.teams.list", kind: "method" } },
+                ],
+              },
+            }),
+          ),
         }),
     },
   ],
@@ -87,18 +112,12 @@ export function wrongDirection(sentence: string, direction: "request" | "respons
   return direction === "response" ? request && !response : response && !request;
 }
 
-/** The explanation sentences pr-check and bump print, one per change. */
-function sentencesOf(prCheckOut: ReturnType<typeof prCheckDoc>, bumpJson: unknown): string[] {
-  const out = (prCheckOut?.annotations ?? []).map((row) => row.message ?? "").filter(Boolean);
-  const changelog = (bumpJson as { changelog?: string } | undefined)?.changelog ?? "";
-  for (const line of changelog.split("\n")) if (/^- /.test(line)) out.push(line.slice(2));
-  return out;
-}
-
+// v2: the sentences are the legacy annotations and changelog lines, and the ChangeSet's wire texts and
+// surface sentences (pr-check --json and bump --json print the ChangeSet, which has no annotations).
 export const ch06 = defineCriterion({
   id: "change-impact/CH-06",
   area: "change-impact",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -112,7 +131,7 @@ export const ch06 = defineCriterion({
     const wrong: string[] = [];
     let judged = 0;
     await pool(own, 3, async (pair) => {
-      const sentences = sentencesOf(prCheckDoc(await prCheck(ctx, pair)), jsonOf(await bump(ctx, pair)));
+      const sentences = sentencesOf(asChangeDoc(jsonOf(await prCheck(ctx, pair))), asChangeDoc(jsonOf(await bump(ctx, pair))));
       for (const sentence of sentences) {
         judged += 1;
         if (wrongDirection(sentence, pair.direction!)) {
@@ -134,6 +153,15 @@ export const ch06 = defineCriterion({
         cannedTree(fx, "tree", {
           "tool/pr-check.json": canned(1, JSON.stringify({ annotations: [{ title: "C01 breaking: now required", message: "phone is now required in Customer. Requests without it are rejected." }] })),
           "tool/bump.json": canned(0, JSON.stringify({ changelog: "" })),
+        }),
+    },
+    {
+      id: "changeset-response-said-as-request",
+      describe: "a ChangeSet surface sentence explains a response field that becomes required as a request rule",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "tool/pr-check.json": canned(1, JSON.stringify({ format: "lockstep.changeset/1", wire: [], causes: [], decisions: {}, findings: [], surface: { "ts:harbor": [{ package: "ts:harbor", symbol: "ts:Customer.phone", symbolKind: "field", change: "now-required", sentence: "TypeScript: Customer.phone is now required. Requests without it are rejected." }] } })),
+          "tool/bump.json": canned(0, JSON.stringify({ format: "lockstep.changeset/1", wire: [], causes: [], decisions: {}, findings: [], surface: {} })),
         }),
     },
   ],
@@ -189,10 +217,13 @@ export const ch07 = defineCriterion({
 // CH-08: an operationId change on an existing method and path is a rename, not an added operation.
 // ------------------------------------------------------------------------------------------------
 
+// v2: a rename is a legacy rename row, a wire row about the operation id, or a renamed surface change of
+// the ChangeSet; "shown as added" is a legacy added row, or an added endpoint or an added method with no
+// rename beside it.
 export const ch08 = defineCriterion({
   id: "change-impact/CH-08",
   area: "change-impact",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -214,9 +245,10 @@ export const ch08 = defineCriterion({
     }
     const result = await prCheck(ctx, pair);
     const doc = prCheckDoc(result);
-    const rows = doc?.report?.changes ?? [];
-    const rename = rows.some((row) => /rename|operation-?id/i.test(`${row.kind} ${row.category}`));
-    const added = (doc?.impact?.surfaces ?? []).some((surface) => (surface.methods ?? []).some((method) => method.status === "added")) || rows.some((row) => /added-operation/.test(String(row.category)));
+    const changeDoc = asChangeDoc(jsonOf(result));
+    const rows = doc?.report?.changes ?? changeDoc?.wire ?? [];
+    const rename = reportsRename(changeDoc);
+    const added = showsAddedOperation(changeDoc);
     const text = `${printed(result)}\n${doc?.comment ?? ""}`;
     const named = text.includes(oldName) && text.includes(newName);
     const evidence: EvidenceRef[] = [exitLine("pr-check on Harbor with listOrderItems renamed", result), { kind: "result", summary: `${rows.length} change rows; rename row: ${rename}; shown as added: ${added}; names ${oldName} and ${newName}: ${named}` }];
@@ -232,6 +264,25 @@ export const ch08 = defineCriterion({
       id: "rename-as-added",
       describe: "pr-check lists the renamed operation as an added method and says nothing of the old one",
       build: (fx) => cannedTree(fx, "tree", { "tool/pr-check.json": canned(0, JSON.stringify({ report: { changes: [{ id: "C01", kind: "safe", category: "added-operation" }] }, impact: { surfaces: [{ surface: "typescript", methods: [{ name: "client.orders.listItemsOfOrder", status: "added" }] }] } })) }),
+    },
+    {
+      id: "changeset-rename-as-added",
+      describe: "a ChangeSet lists the renamed operation as a removed and an added method, with no rename",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "tool/pr-check.json": canned(
+            1,
+            JSON.stringify({
+              format: "lockstep.changeset/1", wire: [], causes: [], decisions: {}, findings: [],
+              surface: {
+                "ts:harbor": [
+                  { package: "ts:harbor", symbol: "ts:client.orders.listItems", symbolKind: "method", change: "removed", before: { name: "client.orders.listItems", kind: "method" } },
+                  { package: "ts:harbor", symbol: "ts:client.orders.listItemsOfOrder", symbolKind: "method", change: "added", after: { name: "client.orders.listItemsOfOrder", kind: "method" } },
+                ],
+              },
+            }),
+          ),
+        }),
     },
   ],
 });
@@ -258,10 +309,11 @@ export function bigPair(dir: string, n: number): Pair {
   return { id: "bulk", change: `${n} required response fields renamed`, base, head };
 }
 
+// v2: the changes are the legacy changes array or the ChangeSet's wire rows plus surface changes.
 export const ch11 = defineCriterion({
   id: "change-impact/CH-11",
   area: "change-impact",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -274,9 +326,9 @@ export const ch11 = defineCriterion({
     const pair = bigPair(ctx.scratch, n);
     const result = await runOnce(ctx, "diff", [pair.base, pair.head, "--json"], { timeoutMs: 180_000, fresh: true });
     const evidence: EvidenceRef[] = [exitLine(`diff --json on ${n} renamed fields, read through a pipe`, result), { kind: "result", summary: `${result.stdout.length} bytes on stdout` }];
-    const doc = parseJson(result.stdout) as { changes?: unknown[] } | undefined;
+    const doc = asChangeDoc(parseJson(result.stdout));
     if (!doc) return ctx.fail(`diff --json through a pipe is not valid JSON (${result.stdout.length} bytes; cut short?)`, evidence);
-    const count = Array.isArray(doc.changes) ? doc.changes.length : 0;
+    const count = changeCount(doc);
     if (count < n) return ctx.fail(`diff --json through a pipe holds ${count} changes for ${n} renamed fields`, evidence);
     return ctx.pass(`diff --json through a pipe is valid and holds ${count} changes`, evidence);
   },
@@ -285,6 +337,11 @@ export const ch11 = defineCriterion({
       id: "pipe-truncated",
       describe: "diff --json through a pipe stops after 512 bytes",
       build: (fx) => cannedTree(fx, "tree", { "tool/diff.json": canned(0, `{\n  "mode": "predicted",\n  "changes": [\n    { "id": "C001", "kind": "breaking", "category": "field-re`) }),
+    },
+    {
+      id: "changeset-pipe-truncated",
+      describe: "a ChangeSet written to a pipe stops after 1024 bytes",
+      build: (fx) => cannedTree(fx, "tree", { "tool/diff.json": canned(1, JSON.stringify({ format: "lockstep.changeset/1", wire: Array.from({ length: 40 }, (_, index) => ({ rule: "response-required-property-removed", level: "error", direction: "response", text: `removed the required property label from the response of getR${index}` })) }).slice(0, 1024)) }),
     },
   ],
 });
@@ -298,10 +355,12 @@ interface ObserveSet {
   pairs: Array<{ id: string; base: string; head: string; observedFailures: number; predictedBreaking: number }>;
 }
 
+// v2: the counts are the legacy observedFailures and breaking, or the ChangeSet's observe block and
+// api.breaking (design bend of stage L0: a ChangeSet made with --observe carries observe.observedFailures).
 export const ch12 = defineCriterion({
   id: "change-impact/CH-12",
   area: "change-impact",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -317,9 +376,9 @@ export const ch12 = defineCriterion({
     const off: string[] = [];
     for (const row of set.pairs) {
       const result = await runOnce(ctx, "diff", [join(root, row.base), join(root, row.head), "--observe", "--json"], { timeoutMs: 300_000 });
-      const doc = jsonOf(result) as { observedFailures?: number; breaking?: number } | undefined;
-      evidence.push({ kind: "result", summary: `${row.id}: observed ${doc?.observedFailures ?? "?"} (label ${row.observedFailures}), predicted breaking ${doc?.breaking ?? "?"} (label ${row.predictedBreaking})` });
-      if (doc?.observedFailures !== row.observedFailures || doc?.breaking !== row.predictedBreaking) off.push(row.id);
+      const counts = observeCounts(asChangeDoc(jsonOf(result)));
+      evidence.push({ kind: "result", summary: `${row.id}: observed ${counts.observed ?? "?"} (label ${row.observedFailures}), predicted breaking ${counts.breaking ?? "?"} (label ${row.predictedBreaking})` });
+      if (counts.observed !== row.observedFailures || counts.breaking !== row.predictedBreaking) off.push(row.id);
     }
     if (off.length) return ctx.fail(`observe counts differ from the labels on ${off.join(", ")}`, evidence);
     return ctx.pass(`observe counts equal the labels on ${set.pairs.length} pairs`, evidence);
@@ -332,6 +391,15 @@ export const ch12 = defineCriterion({
         cannedTree(fx, "tree", {
           "labels/wire/change-impact/observe.json": JSON.stringify({ pairs: [{ id: "acme", base: "a.yaml", head: "b.yaml", observedFailures: 7, predictedBreaking: 8 }] }),
           "tool/diff.json": canned(1, JSON.stringify({ observedFailures: 9, breaking: 8 })),
+        }),
+    },
+    {
+      id: "changeset-observe-missing",
+      describe: "diff --observe --json prints a ChangeSet with 8 breaking causes and no observed count",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "labels/wire/change-impact/observe.json": JSON.stringify({ pairs: [{ id: "acme", base: "a.yaml", head: "b.yaml", observedFailures: 7, predictedBreaking: 8 }] }),
+          "tool/diff.json": canned(1, JSON.stringify({ format: "lockstep.changeset/1", wire: [], surface: {}, api: { breaking: ["wc_1", "wc_2", "wc_3", "wc_4", "wc_5", "wc_6", "wc_7", "wc_8"] } })),
         }),
     },
   ],

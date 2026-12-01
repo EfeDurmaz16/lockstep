@@ -6,7 +6,8 @@ import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { pool } from "../../core/runner.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { canned, cannedTree, harborSpec, harborV2Spec, jsonOf, labelsOf, printed, runOnce, SYSTEM } from "../check-engine/support.js";
-import { bareName, bump, codeDiff, fixtureKit, labeledSingles, manifestNames, ownPairs, pairKits, prCheck, prCheckDoc, saysNoChange, type Pair } from "./support.js";
+import { asChangeDoc, changeCount, dottedMatch, goKey, levelsByLanguage, printedNames, saysNoChange } from "./changeset.js";
+import { bareName, bump, codeDiff, fixtureKit, labeledSingles, manifestNames, ownPairs, pairKits, prCheck, type Pair } from "./support.js";
 
 const TOOL = SYSTEM;
 
@@ -14,10 +15,13 @@ const TOOL = SYSTEM;
 // CH-01: pr-check never says "No API change" when the two kits' SDK, CLI or MCP code differs.
 // ------------------------------------------------------------------------------------------------
 
+// v2: reads the ChangeSet of design-pr8.md 2.5 as well as the legacy document. A ChangeSet says
+// "No API change" by verdict.noChange or by the words; a ChangeSet success that lists changes is not one
+// (v1 counted every success with no report.changes as "No API change", which a ChangeSet never has).
 export const ch01 = defineCriterion({
   id: "change-impact/CH-01",
   area: "change-impact",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: true,
@@ -34,7 +38,7 @@ export const ch01 = defineCriterion({
     let judged = 0;
     await pool(pairs, 3, async (pair) => {
       const result = await prCheck(ctx, pair);
-      const doc = prCheckDoc(result);
+      const doc = asChangeDoc(jsonOf(result));
       if (!saysNoChange(doc, printed(result))) {
         judged += 1;
         return;
@@ -64,6 +68,16 @@ export const ch01 = defineCriterion({
           "kits/H05-required-query/head/sdk/resources/orders.ts": "export function list(params: { region: string; cursor?: string }) {}\n",
         }),
     },
+    {
+      id: "changeset-no-change-with-code-diff",
+      describe: "pr-check --json prints a ChangeSet with verdict.noChange true while the SDK file changed",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "tool/pr-check.json": canned(0, JSON.stringify({ format: "lockstep.changeset/1", wire: [], causes: [], surface: {}, decisions: {}, findings: [], verdict: { conclusion: "success", title: "Lockstep", noChange: true, reducedCoverage: false } })),
+          "kits/H05-required-query/base/sdk/resources/orders.ts": "export function list(params?: { cursor?: string }) {}\n",
+          "kits/H05-required-query/head/sdk/resources/orders.ts": "export function list(params: { region: string; cursor?: string }) {}\n",
+        }),
+    },
   ],
 });
 
@@ -71,15 +85,12 @@ export const ch01 = defineCriterion({
 // CH-02: diff reports at least 38 of the 40 labeled changes (partial from 32).
 // ------------------------------------------------------------------------------------------------
 
-function diffChanges(json: unknown): number {
-  const doc = json as { changes?: unknown[] } | undefined;
-  return Array.isArray(doc?.changes) ? doc.changes.length : 0;
-}
-
+// v2: a ChangeSet reports a change through its wire rows, its surface changes or its findings (v1 read
+// only the legacy changes array, so every ChangeSet counted as nothing detected).
 export const ch02 = defineCriterion({
   id: "change-impact/CH-02",
   area: "change-impact",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: true,
@@ -93,7 +104,7 @@ export const ch02 = defineCriterion({
     const missed: string[] = [];
     await pool(labeled, 4, async (pair) => {
       const result = await runOnce(ctx, "diff", [pair.base, pair.head, "--json"], { timeoutMs: 120_000 });
-      if (diffChanges(jsonOf(result)) === 0) missed.push(pair.id);
+      if (changeCount(asChangeDoc(jsonOf(result))) === 0) missed.push(pair.id);
     });
     const found = labeled.length - missed.length;
     const evidence: EvidenceRef[] = [{ kind: "result", summary: `diff reports ${found} of ${labeled.length} labeled changes; missed ${missed.sort().slice(0, 12).join(", ")}` }];
@@ -111,6 +122,15 @@ export const ch02 = defineCriterion({
           "tool/diff.json": canned(0, JSON.stringify({ changes: [] })),
         }),
     },
+    {
+      id: "changeset-empty-on-singles",
+      describe: "diff --json prints an empty ChangeSet on every labeled single",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "labels/wire/change-impact/singles.json": JSON.stringify({ base: "acme-v1.yaml", cases: Array.from({ length: 40 }, (_, index) => ({ id: `T${String(index + 1).padStart(2, "0")}`, change: "one change", bucket: "break", spec: `single/T${index + 1}.yaml` })) }),
+          "tool/diff.json": canned(0, JSON.stringify({ format: "lockstep.changeset/1", wire: [], causes: [], surface: {}, decisions: {}, findings: [], verdict: { conclusion: "success", title: "Lockstep", noChange: true, reducedCoverage: false } })),
+        }),
+    },
   ],
 });
 
@@ -125,10 +145,12 @@ interface CompileBreaks {
 }
 const LANGS = ["typescript", "python", "go"] as const;
 
+// v2: the level per language is the ChangeSet decision's required level (before the pre-1.0 shift: compile
+// truth is about the break, not the version policy), or the legacy sdks[].level.
 export const ch03 = defineCriterion({
   id: "change-impact/CH-03",
   area: "change-impact",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: true,
@@ -144,11 +166,11 @@ export const ch03 = defineCriterion({
     await pool(breaks.cases, 4, async (row) => {
       const pair = singles.find((single) => single.id === row.id);
       if (!pair) return;
-      const doc = jsonOf(await bump(ctx, pair)) as { sdks?: Array<{ surface?: string; level?: string }> } | undefined;
+      const levels = levelsByLanguage(asChangeDoc(jsonOf(await bump(ctx, pair))));
       for (const lang of LANGS) {
         if (!row[lang]) continue;
         tally[lang]!.breaks += 1;
-        const level = doc?.sdks?.find((sdk) => sdk.surface === lang)?.level;
+        const level = levels[lang];
         if (level === "major") tally[lang]!.major += 1;
         else tally[lang]!.missed.push(`${row.id} ${level ?? "none"}`);
       }
@@ -169,6 +191,28 @@ export const ch03 = defineCriterion({
           "tool/bump.json": canned(0, JSON.stringify({ sdks: [{ surface: "typescript", level: "patch" }, { surface: "python", level: "patch" }, { surface: "go", level: "patch" }] })),
         }),
     },
+    {
+      id: "changeset-shifted-level",
+      describe: "bump --json prints a ChangeSet whose Go decision requires minor on a Go compile break (TypeScript and Python major)",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "labels/wire/change-impact/singles.json": JSON.stringify({ base: "acme-v1.yaml", cases: [{ id: "T05", change: "new required query param", bucket: "break", spec: "single/T05.yaml" }] }),
+          "labels/surface/change-impact/compile-breaks.json": JSON.stringify({ cases: [{ id: "T05", typescript: 3, python: 2, go: 2 }] }),
+          "tool/bump.json": canned(
+            0,
+            JSON.stringify({
+              format: "lockstep.changeset/1",
+              wire: [],
+              surface: {},
+              decisions: {
+                "ts:acme": { package: { key: "ts:acme", target: "ts", name: "acme", version: "0.1.0" }, required: "major", level: "minor" },
+                "python:acme": { package: { key: "python:acme", target: "python", name: "acme", version: "0.1.0" }, required: "major", level: "minor" },
+                "go:github.com/acme/acme-go": { package: { key: "go:github.com/acme/acme-go", target: "go", name: "github.com/acme/acme-go", version: "0.1.0" }, required: "minor", level: "patch" },
+              },
+            }),
+          ),
+        }),
+    },
   ],
 });
 
@@ -184,10 +228,14 @@ async function namePairs(ctx: RunContext): Promise<Pair[]> {
   return [v2, ...own, ...(labeledSingles(ctx) ?? [])];
 }
 
+// v2: names come from the legacy impact.surfaces or from the ChangeSet's surface changes (methods,
+// commands, tools; a flag change counts as a flag of its command). Go names compare in one form
+// ("(*WidgetsService).List" and "Widgets.List" are the same method); TypeScript and Python names compare
+// on whole dotted segments, because the two shapes prefix the client differently.
 export const ch04 = defineCriterion({
   id: "change-impact/CH-04",
   area: "change-impact",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: true,
@@ -200,8 +248,8 @@ export const ch04 = defineCriterion({
     const evidence: EvidenceRef[] = [];
     const counts: Record<string, { printed: number; found: number; wrong: Set<string> }> = {};
     await pool(pairs, 3, async (pair) => {
-      const doc = prCheckDoc(await prCheck(ctx, pair));
-      if (!doc?.impact?.surfaces) return;
+      const rows = printedNames(asChangeDoc(jsonOf(await prCheck(ctx, pair))));
+      if (!rows.length) return;
       let names: { base: ReturnType<typeof manifestNames>; head: ReturnType<typeof manifestNames> };
       if (ctx.subject.kind === "fixture") {
         const fixtureNames = labelsOf<Record<string, string[]>>(ctx, "manifest-names") ?? {};
@@ -212,22 +260,23 @@ export const ch04 = defineCriterion({
         const kits = await pairKits(ctx, pair);
         names = { base: manifestNames(kits.base.manifest), head: manifestNames(kits.head.manifest) };
       }
-      for (const surface of doc.impact.surfaces) {
-        const key = SURFACE_KEYS[surface.surface];
+      for (const method of rows) {
+        const key = SURFACE_KEYS[method.surface];
         if (!key) continue;
-        const row = (counts[surface.surface] ??= { printed: 0, found: 0, wrong: new Set() });
-        for (const method of surface.methods ?? []) {
-          if (!method.name) continue;
+        if (method.name) {
+          const row = (counts[method.surface] ??= { printed: 0, found: 0, wrong: new Set() });
           row.printed += 1;
-          const bare = key === "cli" || key === "go" ? method.name : bareName(method.name);
-          if (names.head[key].has(bare) || names.base[key].has(bare)) row.found += 1;
+          const known = [...names.head[key], ...names.base[key]];
+          const bare = key === "cli" ? method.name : bareName(method.name);
+          const found = known.includes(bare) || (key === "go" ? known.some((name) => goKey(name) === goKey(method.name)) : key !== "cli" && dottedMatch(method.name, known));
+          if (found) row.found += 1;
           else row.wrong.add(method.name);
-          for (const flag of method.flags ?? []) {
-            const flags = (counts.flags ??= { printed: 0, found: 0, wrong: new Set() });
-            flags.printed += 1;
-            if (names.head.flags.has(flag) || names.base.flags.has(flag)) flags.found += 1;
-            else flags.wrong.add(flag);
-          }
+        }
+        for (const flag of method.flags) {
+          const flags = (counts.flags ??= { printed: 0, found: 0, wrong: new Set() });
+          flags.printed += 1;
+          if (names.head.flags.has(flag) || names.base.flags.has(flag)) flags.found += 1;
+          else flags.wrong.add(flag);
         }
       }
     });
@@ -251,6 +300,26 @@ export const ch04 = defineCriterion({
         cannedTree(fx, "tree", {
           "labels/manifest-names.json": JSON.stringify({ go: ["Customers.Create", "Customers.Get"], typescript: ["customers.create"] }),
           "tool/pr-check.json": canned(1, JSON.stringify({ impact: { surfaces: [{ surface: "go", methods: [{ name: "CreateCustomer" }, { name: "GetCustomer" }] }, { surface: "typescript", methods: [{ name: "client.customers.create" }] }] } })),
+        }),
+    },
+    {
+      id: "changeset-names-not-in-kit",
+      describe: "pr-check --json prints a ChangeSet whose Go method and CLI flag names are not in either kit",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "labels/manifest-names.json": JSON.stringify({ go: ["Customers.Create", "Customers.Get"], typescript: ["customers.create"], cli: ["customers list"], flags: ["--limit"] }),
+          "tool/pr-check.json": canned(
+            1,
+            JSON.stringify({
+              format: "lockstep.changeset/1",
+              wire: [],
+              surface: {
+                "go:github.com/acme/acme-go": [{ package: "go:github.com/acme/acme-go", symbol: "go:CreateCustomer", symbolKind: "method", change: "removed", before: { name: "CreateCustomer", kind: "method" } }],
+                "cli:acme": [{ package: "cli:acme", symbol: "cli:customers list --region", symbolKind: "flag", change: "added", after: { name: "--regions", kind: "flag" } }],
+                "ts:acme": [{ package: "ts:acme", symbol: "ts:client.customers.create", symbolKind: "method", change: "removed", before: { name: "client.customers.create", kind: "method" } }],
+              },
+            }),
+          ),
         }),
     },
   ],
