@@ -30,13 +30,14 @@ import type { ApiGraph } from "../graph/types.js";
 import type { ApiIR } from "../ir.js";
 import type { Digest } from "../source/document.js";
 import { atomicWriteGenerated, ensureSafeDirectory, readRegularFileWithin } from "../safe-write.js";
-import { parseArtifactManifest, type ArtifactManifest } from "../release-artifacts.js";
 import { legacyNamesOf } from "../legacy-emit/adapter.js";
 import type { PreviousKit } from "../legacy-emit/docs.js";
 import { kitGroups } from "../legacy-emit/kit.js";
 import type { GenerateOptions } from "../legacy-emit/plan.js";
 import { PROJECT_FILE, viewInputs, type GenerationInputs } from "./inputs.js";
+import { ARTIFACT_MANIFEST_FILE, readArtifactManifest, renderArtifactManifest } from "./manifest.js";
 import { MCP_CLASSIC_MAX } from "./options.js";
+import { treeOfFiles } from "./tree.js";
 
 export interface KitFile {
   readonly path: string;
@@ -139,11 +140,21 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
     },
     ledger: model.ledger,
     files: function* (): Iterable<KitFile> {
-      const seen = new Set<string>();
+      const seen = new Map<string, string>();
+      let recorded = false;
       for (const emitter of groups) {
         for (const [path, text] of Object.entries(emitter.files())) {
           if (seen.has(path)) throw new Error(`generateKit: ${path} is written by two emitter groups (${emitter.name} is the second)`);
-          seen.add(path);
+          if (recorded) throw new Error(`generateKit: ${path} comes after ${ARTIFACT_MANIFEST_FILE}, which records every file before it`);
+          if (path === ARTIFACT_MANIFEST_FILE) {
+            // The record (design-pr8 2.8): rendered here over every file before it. The emitter group only names its place.
+            const record = renderArtifactManifest({ files: [...seen].map(([file, body]) => ({ path: file, text: body })), graph: model.graph }, inputs);
+            recorded = true;
+            seen.set(path, record);
+            yield { path, text: () => record };
+            continue;
+          }
+          seen.set(path, text);
           yield { path, text: () => text };
         }
       }
@@ -227,12 +238,15 @@ export function writeKit(kit: GeneratedKit, outDir: string): { written: string[]
 
 /** The retired files the folder's own artifact-manifest.json lists with the bytes they still have. */
 function retiredFiles(outDir: string): string[] {
-  let manifest: ArtifactManifest;
+  let text: string;
   try {
-    manifest = parseArtifactManifest(JSON.parse(readRegularFileWithin(outDir, "artifact-manifest.json", "artifact manifest").toString("utf8")));
+    text = readRegularFileWithin(outDir, ARTIFACT_MANIFEST_FILE, "artifact manifest").toString("utf8");
   } catch {
     return [];
   }
+  const read = readArtifactManifest(treeOfFiles({ [ARTIFACT_MANIFEST_FILE]: text }));
+  if (!read.ok) return [];
+  const manifest = read.manifest;
   return RETIRED_FILES.filter((path) => {
     const entry = manifest.files.find((row) => row.path === path);
     if (!entry) return false;
