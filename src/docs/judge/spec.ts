@@ -20,11 +20,11 @@ import type { DocBlock, DocValue, ExampleGroup, ParamDoc, ResponseSample, SdkCal
 import { classifyHost } from "../hosts.js";
 import { readsValue } from "../lower/reads.js";
 import { docsKindOf } from "./pr5-kinds.js";
-import { assembleWireRequest, judgeWireRequest, openDocsContract } from "./target.js";
+import { assembleWireRequest, docsContractOf, judgeWireRequest, openDocsContract } from "./target.js";
 import { cleanDocPath, isDocPlaceholder, isValuePlaceholder, levenshtein, nearestName } from "../names.js";
 import { blockEvidence, docsClaim, groupOf, outsideReason } from "./common.js";
 import { sdkMayName } from "./sdk-text.js";
-import type { DocsIssue, Judge, JudgeInput, NotJudgedReason, Observation } from "./types.js";
+import type { DocsIssue, Judge, JudgeInput, NotJudgedReason, Observation, OpenedSpec } from "./types.js";
 
 /** The PR 5 contract of one spec file, as target.ts opens it. */
 export type DocsContract = ReturnType<typeof openDocsContract>;
@@ -459,12 +459,15 @@ export interface SpecJudgeOptions {
 const CONTRACTS = new WeakMap<SpecView, readonly DocsContract[]>();
 
 /** The contracts of a spec: from the paths it was loaded from when given, else from SpecView.files. */
-function contractsFor(view: SpecView, paths?: readonly string[]): readonly DocsContract[] {
+function contractsFor(view: SpecView, paths?: readonly string[], opened?: ReadonlyArray<OpenedSpec>): readonly DocsContract[] {
   let found = CONTRACTS.get(view);
   if (!found) {
-    found = (paths ?? view.files).flatMap((file) => {
+    const files = paths ?? view.files;
+    // The documents the run parsed already (docs/index.ts loadSpecs), one per path; else each file is read again.
+    const parsed = opened && opened.length === files.length ? opened : undefined;
+    found = files.flatMap((file, index) => {
       try {
-        return [openDocsContract(file)];
+        return [parsed ? docsContractOf(parsed[index]!) : openDocsContract(file)];
       } catch {
         return [];
       }
@@ -494,7 +497,7 @@ export function createSpecJudge(options: SpecJudgeOptions = {}): Judge {
     id: "spec",
     async run(input: JudgeInput): Promise<Observation> {
       const observation: Observation = { judge: "spec", judged: [], notJudged: [], issues: [], claims: [] };
-      const contracts = options.contracts ?? (input.spec ? contractsFor(input.spec.view, input.spec.paths) : []);
+      const contracts = options.contracts ?? (input.spec ? contractsFor(input.spec.view, input.spec.paths, input.spec.opened) : []);
       for (const block of input.model.blocks) {
         const wires = block.lowered.filter((item): item is WireCall => item.kind === "wire");
         const responses = block.lowered.filter((item): item is ResponseSample => item.kind === "response");

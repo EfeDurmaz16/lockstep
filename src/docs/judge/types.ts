@@ -2,12 +2,13 @@
 // assembles them into the JUDGES list (judge/index.ts), which is not declared here so this file imports no
 // judge body.
 import type { Blame, Evidence, Severity } from "../../findings/types.js";
-import type { ApiGraph } from "../../graph/types.js";
+import type { ApiGraph, GraphIndex } from "../../graph/types.js";
 import type { LanguageId } from "../../lang.js";
 import type { OperationKey } from "../../match/key.js";
 import type { ReadResult } from "../../read/index.js";
 import type { SpecView } from "../../read/spec-view.js";
 import type { RuntimeContext } from "../../runtime/context.js";
+import type { SourceDocument } from "../../source/document.js";
 import type { SurfaceInventory } from "../../surface-audit/types.js";
 import type { ArtifactClaim } from "../../triangulate/claims.js";
 import type { DocsModel } from "../types.js";
@@ -79,13 +80,21 @@ export interface Observation {
 export interface JudgeInput {
   model: DocsModel;
   /** paths: the spec files or URLs the view was loaded from; the spec judge opens the PR 5 contract from them. */
-  spec?: { view: SpecView; graphs: readonly ApiGraph[]; paths?: readonly string[] };
+  /** `opened`: the documents the run already parsed, one per path, so a judge does not parse the spec again. */
+  spec?: { view: SpecView; graphs: readonly ApiGraph[]; paths?: readonly string[]; opened?: ReadonlyArray<OpenedSpec> };
   sdks: ReadonlyArray<{ artifact: `sdk:${string}`; language: LanguageId; root?: string; read?: ReadResult }>;
   cli?: { artifact: `cli:${string}`; bin: string; inventory?: SurfaceInventory };
   target?: DocsTarget;
   ctx: RuntimeContext;
   /** --set name=value: values for holes. */
   set: Readonly<Record<string, string>>;
+}
+
+/** One spec document as graph/lower.ts openApi returns it. */
+export interface OpenedSpec {
+  doc: SourceDocument;
+  graph: ApiGraph;
+  index: GraphIndex;
 }
 
 export interface Judge {

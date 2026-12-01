@@ -35,7 +35,7 @@ import { sdkPyJudge } from "./judge/sdk-py.js";
 import { specJudge } from "./judge/spec.js";
 import { tabsJudge } from "./judge/tabs.js";
 import { openDocsTarget, type DocsTarget } from "./judge/target.js";
-import type { DocsIssue, Judge, JudgeInput, NotJudgedReason, Observation, RunTier } from "./judge/types.js";
+import type { DocsIssue, Judge, JudgeInput, NotJudgedReason, Observation, OpenedSpec, RunTier } from "./judge/types.js";
 import { probeSite, streamPages, type ManifestOptions } from "./manifest.js";
 import { buildDocsModel } from "./model.js";
 import { docsReportJson, type DocsCounts, type DocsReport, type ExampleRow } from "./report.js";
@@ -139,6 +139,8 @@ interface LoadedSpec {
   paths: string[];
   /** As the user gave them, for the report. */
   shown: string[];
+  /** The parsed documents, one per path: the spec judge builds its contracts on them instead of parsing again. */
+  opened: OpenedSpec[];
 }
 
 async function fetchSpec(url: string, ctx: RuntimeContext, scratch: string, index: number): Promise<string> {
@@ -168,13 +170,13 @@ async function loadSpecs(refs: readonly string[], ctx: RuntimeContext, scratch: 
   }
   const loaded = paths.map((path, index) => {
     try {
-      const { doc, graph } = openApi(path);
-      return { doc, graph, file: path };
+      const { doc, graph, index } = openApi(path);
+      return { doc, graph, index, file: path };
     } catch (error) {
       throw new DocsInputError(`--spec ${refs[index]}: ${error instanceof Error ? error.message : String(error)}`);
     }
   });
-  return { view: specView(loaded), graphs: loaded.map((item) => item.graph), paths, shown: [...refs] };
+  return { view: specView(loaded), graphs: loaded.map((item) => item.graph), paths, shown: [...refs], opened: loaded.map(({ doc, graph, index }) => ({ doc, graph, index })) };
 }
 
 /* ------------------------------------------------------------------------------------------------ SDKs */
@@ -531,7 +533,7 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
   const facts: LineageFacts = { built: {} };
   const input: JudgeInput = {
     model,
-    ...(spec ? { spec: { view: spec.view, graphs: spec.graphs, paths: spec.paths } } : {}),
+    ...(spec ? { spec: { view: spec.view, graphs: spec.graphs, paths: spec.paths, opened: spec.opened } } : {}),
     sdks: sdks.map((sdk) => ({ artifact: sdk.artifact, language: sdk.language, root: sdk.root, read: sdk.read })),
     ...(options.cli ? { cli: { artifact: `cli:${options.cli.name}` as const, bin: options.cli.name, ...(inventory ? { inventory } : {}) } } : {}),
     ...(target ? { target } : {}),

@@ -9,7 +9,7 @@
 // describes without sending it; the spec judge (E1) uses them.
 import { randomBytes } from "node:crypto";
 import type { BuiltMap, CaseInput } from "../../cases/types.js";
-import { openContract } from "../../contract/doc.js";
+import { contractOf, openContract } from "../../contract/doc.js";
 import { placementsOf } from "../../contract/security.js";
 import type { Contract, ContractOperation, WirePlacement } from "../../contract/types.js";
 import type { Finding, Tool } from "../../findings/types.js";
@@ -433,6 +433,11 @@ export async function openDocsTarget(ctx: RuntimeContext, options: OpenDocsTarge
  */
 export function openDocsContract(spec: string): Contract {
   return openContract(spec);
+}
+
+/** openDocsContract over a document the run already parsed: the same contract, without reading the spec again. */
+export function docsContractOf(opened: { doc: Parameters<typeof contractOf>[0]; graph: Parameters<typeof contractOf>[1]; index: Parameters<typeof contractOf>[2] }): Contract {
+  return contractOf(opened.doc, opened.graph, opened.index);
 }
 
 /** The docs subject as PR 5's judge sees it: blamed as docs, every field sent as given. Mirrors subjects/docs.ts. */
