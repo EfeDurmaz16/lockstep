@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Candidate, FileExtraction } from "./types.js";
 
-// The reader runs under `python3 -I` (isolated mode: no site, no user paths, no
-// PYTHON* environment) and only calls ast.parse on file text. SDK code is never
-// imported or executed.
+// The reader runs under `python3 -I -S` (isolated mode: no user paths, no PYTHON*
+// environment; -S: no site module, which also starts about 10 ms sooner) and only
+// calls ast.parse on file text. SDK code is never imported or executed.
 const READER = String.raw`
 import ast, json, sys
 
@@ -417,7 +417,7 @@ export interface PythonExtraction extends FileExtraction {
 /** Extract candidates from Python files in one subprocess. Returns undefined when python3 is missing. */
 export function extractPythonFiles(files: { path: string; rel: string }[]): PythonExtraction | undefined {
   if (files.length === 0) return { candidates: [], errors: [] };
-  const run = spawnSync("python3", ["-I", "-c", READER], {
+  const run = spawnSync("python3", ["-I", "-S", "-c", READER], {
     input: files.map((file) => `${file.path}\t${file.rel}`).join("\n"),
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
@@ -456,7 +456,7 @@ export function extractPythonFilesAsync(files: { path: string; rel: string }[], 
   return new Promise<PythonExtraction | undefined>((resolve) => {
     let child: ReturnType<typeof spawn>;
     try {
-      child = spawn("python3", ["-I", "-c", READER], { stdio: [input, "pipe", "ignore"], timeout: PYTHON_READER_TIMEOUT_MS, killSignal: "SIGKILL" });
+      child = spawn("python3", ["-I", "-S", "-c", READER], { stdio: [input, "pipe", "ignore"], timeout: PYTHON_READER_TIMEOUT_MS, killSignal: "SIGKILL" });
     } catch {
       resolve(undefined);
       return;
