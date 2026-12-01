@@ -118,6 +118,9 @@ function evidenceOf(block: DocBlock, context: BindContext): Held[] {
       const operation = parsed ? operationFor(parsed.method, parsed.path, undefined, context) ?? (context.table ? undefined : call.resolved.operation) : undefined;
       if (operation) out.push({ by: "sdk-resolved", confidence: "high", detail: `${block.id} ${call.resolved.callPath}`, operation });
     }
+    if (call.kind === "cli" && call.resolved?.operation && context.table) {
+      out.push({ by: "cli-resolved", confidence: "high", detail: `${block.id} ${call.resolved.entry}`, operation: call.resolved.operation });
+    }
     if (call.kind === "wire") {
       const operation = operationFor(call.method, call.path, block, context);
       if (operation && context.table) out.push({ by: "url", confidence: "high", detail: `${block.id} ${call.method} ${call.path}`, operation });
@@ -190,7 +193,7 @@ export function bindGroups(groups: readonly TabGroup[], context: BindContext): E
     if (group.source === "spec-samples" && sampled) held.push({ by: "x-codeSamples", confidence: "certain", operation: sampled });
     if ((endpoint?.source === "frontmatter" || endpoint?.source === "page-data") && declared && shows) held.push({ by: "frontmatter", confidence: "certain", operation: declared });
     const own = group.blocks.flatMap((block) => evidenceOf(block, context));
-    held.push(...own.filter((item) => item.by === "sdk-resolved"), ...own.filter((item) => item.by === "url"));
+    held.push(...own.filter((item) => item.by === "sdk-resolved" || item.by === "cli-resolved"), ...own.filter((item) => item.by === "url"));
     const strong = held.find((item) => item.operation !== undefined);
     if (strong && group.blocks.length > 1) held.push({ by: "tab-group", confidence: "high", detail: `bound through ${strong.by}`, operation: choose(held) ?? strong.operation! });
     const heading = group.headingPath.at(-1);

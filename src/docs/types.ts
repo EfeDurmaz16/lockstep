@@ -259,7 +259,7 @@ export interface TabGroup {
 }
 
 export interface BindingEvidence {
-  by: "frontmatter" | "x-codeSamples" | "sdk-resolved" | "url" | "tab-group" | "heading" | "prose-verb" | "adjacency";
+  by: "frontmatter" | "x-codeSamples" | "sdk-resolved" | "cli-resolved" | "url" | "tab-group" | "heading" | "prose-verb" | "adjacency";
   confidence: Confidence;
   detail?: string;
 }

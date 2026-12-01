@@ -55,3 +55,15 @@ describe("without an inventory", () => {
     expect(new Set(observation.notJudged.map((row) => row.reason))).toEqual(new Set(["no-reference"]));
   });
 });
+
+describe("the inventory entry a CLI call runs (binding a CLI tab to its operation)", () => {
+  it("walks command words, then literal positionals that name a subcommand", async () => {
+    const { cliEntryOf, commandTree } = await import("../src/docs/judge/cli.js");
+    const tree = commandTree(inventory, "parcel");
+    const first = inventory.entries.find((entry) => entry.kind === "command" && entry.name.split(/\s+/).length >= 2)!;
+    const words = first.name.split(/\s+/);
+    expect(cliEntryOf(tree, { command: words, positionals: [] })?.name).toBe(first.name);
+    expect(cliEntryOf(tree, { command: [words[0]!], positionals: words.slice(1).map((word) => ({ t: "lit" as const, v: word })) })?.name).toBe(first.name);
+    expect(cliEntryOf(tree, { command: ["no-such-command"], positionals: [] })).toBeUndefined();
+  });
+});

@@ -7,7 +7,7 @@
 //   out-of-scope languages (no LanguageId): a lexical scan of quoted keys before ":", "=>" or "=", the same subset
 //     rule; an issue from it is static-lexical at severity low.
 import type { Evidence } from "../../findings/types.js";
-import type { DocBlock, DocValue, ExampleGroup, SdkCall, WireCall } from "../types.js";
+import type { CliCall, DocBlock, DocValue, ExampleGroup, SdkCall, WireCall } from "../types.js";
 import { cleanDocPath, isDocPlaceholder, isValuePlaceholder, levenshtein } from "../names.js";
 import { operationFor } from "../bind.js";
 import { parseOperationKey } from "../../match/key.js";
@@ -177,7 +177,7 @@ function operationsOf(group: ExampleGroup, view: NonNullable<JudgeInput["spec"]>
     for (const call of block.lowered) {
       let operation: string | undefined;
       if (call.kind === "wire") operation = operationFor(call.method, call.path, block, context);
-      if (call.kind === "sdk" && call.resolved?.operation) {
+      if ((call.kind === "sdk" || call.kind === "cli") && call.resolved?.operation) {
         const parsed = parseOperationKey(call.resolved.operation);
         operation = parsed ? operationFor(parsed.method, parsed.path, undefined, context) : undefined;
       }
@@ -293,6 +293,25 @@ function judgeGroup(group: ExampleGroup, observation: Observation): void {
         const mine = literalOf(value);
         const theirs = literalOf(allowed.get(key));
         if (mine !== undefined && theirs !== undefined && !sameLiteral(mine, theirs)) issue(member, `${name} = ${mine}`, `${name} = ${theirs}`, evidence("static-resolved"));
+      }
+      continue;
+    }
+    const cli = block.lowered.find((item): item is CliCall => item.kind === "cli");
+    if (cli?.resolved?.operation) {
+      // A CLI tab (resolved through --cli-source to this operation): a flag whose name folds to a request name is
+      // compared by value. A flag the request lacks is not reported, since a CLI has flags of its own (--json,
+      // --yes, --profile) that are no API field.
+      observation.judged.push(block.id);
+      for (const [flag, value] of cli.flags) {
+        if (value === true) continue;
+        const key = foldKey(flag.replace(/^-+/, "").replace(/^no-/, ""));
+        if (!allowed.has(key)) continue;
+        // A JSON value on a flag goes through the CLI's own code (resend-cli hands --column-map to the SDK, which
+        // renames its keys), so only a plain scalar is compared.
+        if (value.t === "lit" && typeof value.v === "string" && /^\s*[[{]/.test(value.v)) continue;
+        const mine = literalOf(value);
+        const theirs = literalOf(allowed.get(key));
+        if (mine !== undefined && theirs !== undefined && !sameLiteral(mine, theirs)) issue(member, `${flag} ${mine}`, `${flag.replace(/^-+/, "")} = ${theirs}`, evidence("static-resolved"));
       }
       continue;
     }

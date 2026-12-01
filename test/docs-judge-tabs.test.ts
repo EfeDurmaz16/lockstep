@@ -138,3 +138,26 @@ describe("adjacent fences on a Mintlify .md page (Resend: PHP, Ruby, Java and CL
     expect(observation.issues).toEqual([]);
   });
 });
+
+describe("a CLI tab bound through --cli-source (Resend: 59 of 67 CLI calls resolve through resend-cli to resend-node)", async () => {
+  const { expandModel } = await import("./fixtures/docs/models/e1/model.js");
+  const { loadSpecView } = await import("../src/read/spec-view.js");
+  const { join } = await import("node:path");
+  const view = loadSpecView([join(import.meta.dirname, "fixtures", "docs", "models", "e1", "shop.yaml")]);
+  const lit = (v: string) => ({ t: "lit", v });
+  const cli = (flags: Array<[string, string]>) => ({ id: "cli", tab: { group: "g", label: "CLI" }, syntax: "shell", code: "shop orders create", lowered: [{ kind: "cli", bin: "shop", command: ["orders", "create"], flags: flags.map(([name, value]) => [name, lit(value)]), positionals: [], resolved: { entry: "orders create", operation: "POST /orders" }, span: { start: 0, end: 1 } }] });
+  const run = async (flags: Array<[string, string]>) => {
+    const blocks = [{ id: "c", tab: { group: "g", label: "cURL" }, code: "curl -X POST https://api.shop.test/v2/orders", lowered: [{ wire: "POST /v2/orders", json: { id: "o_1", status: "open", note: "{}" } }] }, cli(flags)];
+    const model = expandModel({ blocks, groups: [{ id: "g", requests: ["c", "cli"] }] } as Parameters<typeof expandModel>[0]);
+    for (const group of model.groups) (group as { source?: string }).source = "adjacent-fences";
+    return tabsJudge.run({ model, spec: { view, graphs: [] }, sdks: [], ctx: createRuntimeContext(), set: {} });
+  };
+  it("compares a flag that names a request field by value, and reports no flag the request lacks", async () => {
+    const observation = await run([["--status", "paid"], ["--json", "true"], ["--id", "o_1"]]);
+    expect(observation.issues.map((issue) => issue.found)).toEqual(['CLI: --status "paid"']);
+  });
+  it("does not compare a JSON value, which the CLI hands to its own code", async () => {
+    const observation = await run([["--note", '{"firstName":"A"}']]);
+    expect(observation.issues).toEqual([]);
+  });
+});

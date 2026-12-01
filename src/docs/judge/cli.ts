@@ -71,6 +71,21 @@ function wordOf(value: DocValue | true): string | undefined {
   return value.t === "lit" && typeof value.v === "string" ? value.v : undefined;
 }
 
+/**
+ * The inventory entry a documented CLI call runs: its command words, then literal positionals that name a
+ * subcommand, walked down the tree. Undefined when the walk stops on a node with no entry.
+ */
+export function cliEntryOf(tree: CliTree, call: Pick<CliCall, "command" | "positionals">): SurfaceEntry | undefined {
+  let node = tree.root;
+  const words = [...call.command, ...call.positionals.map(wordOf)];
+  for (const word of words) {
+    const child = word !== undefined ? node.children.get(word) : undefined;
+    if (!child) break;
+    node = child;
+  }
+  return node === tree.root ? undefined : node.entry;
+}
+
 /** Check one documented CLI call against the tree. Returns issues without block or evidence. */
 export function checkCliCall(tree: CliTree, call: Pick<CliCall, "command" | "flags" | "positionals">): Array<Omit<DocsIssue, "blocks" | "evidence">> {
   const issues: Array<Omit<DocsIssue, "blocks" | "evidence">> = [];

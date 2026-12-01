@@ -492,14 +492,18 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
   // SDK reads and the CLI inventory are independent: they run together.
   const cliSource = options.cli?.source;
   const cliName = options.cli?.name ?? "";
+  // The CLI inventory waits for the SDK reads only when there is a CLI source: a CLI that calls the API through
+  // the vendor's SDK (resend-cli through resend-node) reaches its requests by delegation to the --sdk models.
+  const sdkReads = readSdks(options.sdks, spec);
   const [sdks, inventory] = await Promise.all([
-    readSdks(options.sdks, spec),
+    sdkReads,
     (async (): Promise<SurfaceInventory | undefined> => {
       if (!cliSource) return undefined;
+      const siblings = (await sdkReads).filter((sdk) => !sdk.read.model.abstain).map((sdk) => sdk.read.model);
       const root = resolve(cliSource);
       if (!existsSync(root)) throw new DocsInputError(`--cli-source ${cliSource}: ${root} not found`);
       const { buildInventory } = await import("../surface-audit/static.js");
-      const built = await buildInventory({ kind: "cli", label: cliName, root, ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
+      const built = await buildInventory({ kind: "cli", label: cliName, root, ...(siblings.length ? { siblings } : {}), ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
       if (!built.inventory.entries.length) throw new DocsInputError(`--cli-source ${cliSource}: no command declarations found (cobra, urfave/cli, commander, oclif, click or typer)`);
       return built.inventory;
     })(),
@@ -512,6 +516,7 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
     hosts: options.hosts,
     sdks: sdks.flatMap((sdk) => sdk.names.map((name) => ({ name, language: sdk.language, model: sdk.read.model }))),
     cliBins: options.cli ? [options.cli.name] : [],
+    ...(inventory ? { cliInventory: inventory } : {}),
     scratch: join(scratch, "model"),
   });
 
