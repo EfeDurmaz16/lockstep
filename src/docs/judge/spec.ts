@@ -217,6 +217,7 @@ function allFieldNames(node: RawNode | undefined, deref: Deref, out = new Set<st
 }
 
 /** A value the schema accepts, for a hole: example, default, enum, const, then by type and format. */
+// Kept apart from sampleValue in src/surface-audit/blackbox.ts on purpose: that one calls live MCP tools and uses false as its boolean.
 function sampleOf(node: RawNode | undefined, deref: Deref, name: string, depth = 0): JsonValue {
   if (!node || depth > 6) return "x";
   if (node.example !== undefined) return node.example as JsonValue;

@@ -450,6 +450,7 @@ export function readOnlyEntry(entry: SurfaceEntry, factById: ReadonlyMap<string,
 type InputSchemaNode = { type?: unknown; enum?: unknown; default?: unknown; examples?: unknown; example?: unknown; const?: unknown };
 
 /** A value for one required input: const, an example, the default, the first enum value, else a plain value of the type. */
+// Kept apart from sampleOf in src/docs/judge/spec.ts on purpose: this one calls live MCP tools, so its boolean is false (the safe choice).
 export function sampleValue(node: InputSchemaNode | undefined, type?: string): unknown {
   if (node?.const !== undefined) return node.const;
   if (node?.example !== undefined) return node.example;
