@@ -128,7 +128,9 @@ describe("runtime workspace clone", () => {
   it("runs no hook and no LFS filter, from the repository or from the user's git config", async () => {
     // The canary is armed: a plain clone under the user's config runs the hook and the filter.
     const armed = join(root, "armed-clone");
-    await run("git", ["clone", "-q", `${smart.url}${sdk.path}`, armed], { env: { PATH: process.env.PATH, HOME: fakeHome } });
+    // The system config is left out: a runner image installs git-lfs there (filter.lfs.process), which wins over the
+    // user's smudge and fetches from the LFS server instead of running the canary. No prompt may wait for a credential.
+    await run("git", ["clone", "-q", `${smart.url}${sdk.path}`, armed], { env: { PATH: process.env.PATH, HOME: fakeHome, GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0" } });
     expect(existsSync(marker)).toBe(true);
     rmSync(marker);
     rmSync(armed, { recursive: true, force: true });
