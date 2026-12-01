@@ -93,10 +93,18 @@ function endpointsIn(props: Json): Array<{ endpoint: FernEndpoint; count: number
     if (Array.isArray(examples) && examples.some((example) => isObject(example) && (isObject(example.snippets) || Array.isArray(example.codeSamples)))) {
       let count = 0;
       const read: FernEndpoint["examples"] = [];
+      // Fern keeps one example per documented response (200, then each error status) and repeats the same request
+      // snippets in each: the page shows one request with several responses. An example whose samples repeat an
+      // earlier example's exactly is that same request, read once (and counted once against the platform count).
+      const seenSamples = new Set<string>();
       for (const example of examples) {
         if (!isObject(example)) continue;
+        const samples = [...samplesOf(example.snippets), ...samplesOf(example.codeSamples)];
+        const signature = JSON.stringify(samples.map((sample) => [sample.language, sample.name ?? "", sample.code]));
+        if (samples.length && seenSamples.has(signature)) continue;
+        seenSamples.add(signature);
         count += countSamples(example.snippets) + countSamples(example.codeSamples);
-        read.push({ samples: [...samplesOf(example.snippets), ...samplesOf(example.codeSamples)] });
+        read.push({ samples });
       }
       const path = pathOf(node.path);
       out.push({
