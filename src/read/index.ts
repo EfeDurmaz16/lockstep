@@ -18,13 +18,12 @@ import { resolveCalls } from "./eval/callgraph.js";
 import { sendsOf, summarize } from "./eval/summaries.js";
 import type { ProgramFacts } from "./facts.js";
 import { listSourceFiles, type SourceFile } from "./files.js";
-import { lowerTree } from "./frontends/treesitter.js";
-import { lowerTypeScript } from "./frontends/ts.js";
 import { CLIENT_GRAPH_LANGUAGES, clientGraph, reachedRequests } from "./graph/client-graph.js";
 import { declaredSurface, entryOf, hasDeclarations, type DeclaredSurface } from "./graph/entry.js";
 import { startThread } from "./isolate.js";
 import type { GeneratorInfo } from "./inputs.js";
 import { judge } from "./judge.js";
+import { lowerProgram, programsOf, type Program } from "./program.js";
 import { readLexical, type LexicalInput, type LexicalInputs, type LexicalMessage, type LexicalRest } from "./lexical.js";
 import { fromExtraction } from "./legacy/from-extraction.js";
 import { hasNameGuess, type SdkModel, type SkippedFile, type SourceRef, type UnreadSite } from "./model.js";
@@ -133,30 +132,6 @@ function repeatedFiles(files: readonly SourceFile[], frontendOnly: (language: La
     }
   }
   return dropped;
-}
-
-/** One program the syntax frontends read: TypeScript and JavaScript together (imports cross them), else one language. */
-interface Program {
-  languages: LanguageId[];
-  files: SourceFile[];
-}
-
-function programsOf(files: readonly SourceFile[], languages: readonly LanguageId[]): Program[] {
-  const out: Program[] = [];
-  const compiler = languages.filter((language) => languageInfo(language).frontend === "ts-compiler");
-  if (compiler.length) out.push({ languages: compiler, files: files.filter((file) => compiler.includes(file.language)) });
-  for (const language of languages) {
-    if (languageInfo(language).frontend === "tree-sitter") out.push({ languages: [language], files: files.filter((file) => file.language === language) });
-  }
-  return out;
-}
-
-/** The facts of one program, and the files its frontend could not read at all (a missing grammar). */
-async function lowerProgram(program: Program): Promise<{ facts: ProgramFacts; skipped: SkippedFile[]; missing?: string }> {
-  const [first] = program.languages;
-  if (languageInfo(first!).frontend === "ts-compiler") return { facts: lowerTypeScript(program.files, program.languages.includes("ts") ? "ts" : "js"), skipped: [] };
-  const lowered = await lowerTree(first!, program.files);
-  return { facts: lowered.facts, skipped: lowered.skipped, ...(lowered.grammarMissing ? { missing: lowered.grammarMissing } : {}) };
 }
 
 /** A syntax error the frontend recovered from, as an unread site of its file: the file may hold a request no fact shows. */
@@ -458,3 +433,4 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
 }
 
 export { readSdkIsolated, type IsolatedReadOptions } from "./isolate.js";
+export { programFactsOf, requestsReachedBy, sendsOfFunction, type ProgramFactsOptions } from "./program.js";
