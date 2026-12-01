@@ -157,3 +157,23 @@ describe("the routes view (docs/legacy/routes-view.ts) that src/routes/docs.ts r
     await expect(extractDocs(join(root, "missing"))).rejects.toThrow(/does not exist/);
   }, 60_000);
 });
+
+describe("one docs mistake is one finding (fix-review: unknown-endpoint also came out as operation-disagreement)", () => {
+  it("a misspelt route gives unknown-endpoint and no disagreement finding for the same block", async () => {
+    const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(join(tmpdir(), "docs-one-finding-"));
+    try {
+      writeFileSync(join(dir, "orders.md"), "# Orders\n\n```bash\ncurl https://api.shop.test/v2/orderz/ord_123\n```\n");
+      const report = await checkDocs(
+        { source: dir, spec: [join(import.meta.dirname, "fixtures/docs/models/e1/shop.yaml")], sdks: [], hosts: [], mode: "static", run: false, set: {}, agentDocs: false },
+        createRuntimeContext({ cwd: dir, processEnv: {} }),
+      );
+      const kinds = report.findings.map((finding) => finding.kind);
+      expect(kinds).toContain("unknown-endpoint");
+      expect(kinds.filter((kind) => kind.endsWith("-disagreement"))).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

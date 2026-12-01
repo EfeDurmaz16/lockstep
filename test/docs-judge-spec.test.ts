@@ -3,7 +3,7 @@
 // assertions belong to the lowering (stage D1) and stay with its tests.
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createSpecJudge, specJudge } from "../src/docs/judge/spec.js";
+import { createSpecJudge, methodEdit, specJudge } from "../src/docs/judge/spec.js";
 import { openDocsContract } from "../src/docs/judge/target.js";
 import type { JudgeInput, Observation } from "../src/docs/judge/types.js";
 import { loadSpecView } from "../src/read/spec-view.js";
@@ -28,6 +28,19 @@ describe("each v1 kind against the spec", async () => {
 
   it("unknown-endpoint names the closest route", () => {
     expect(of(shop, "unknown-endpoint")).toEqual([["unknown-endpoint", "GET /orders/{order_id}"]]);
+  });
+
+  it("unknown-endpoint carries the corrected path as an edit, ids kept (fix-review: v1's suggested example)", () => {
+    const issue = shop.issues.find((item) => item.blocks.includes("unknown-endpoint") && item.kind === "unknown-endpoint")!;
+    expect(issue.edit).toMatchObject({ block: "unknown-endpoint", text: "/v2/orders/o_1" });
+    const code = "curl https://api.shop.test/v2/order/o_1";
+    expect(code.slice(0, issue.edit!.start) + issue.edit!.text + code.slice(issue.edit!.end)).toBe("curl https://api.shop.test/v2/orders/o_1");
+  });
+
+  it("wrong-method with one allowed method carries the method as an edit", () => {
+    const block = { id: "b", code: "curl -X PUT https://api.shop.test/v2/orders/o_1" } as Parameters<typeof methodEdit>[0];
+    const call = { method: "PUT", span: { start: 0, end: block.code.length } } as Parameters<typeof methodEdit>[1];
+    expect(methodEdit(block, call, "PATCH")).toEqual({ block: "b", start: 8, end: 11, text: "PATCH" });
   });
 
   it("wrong-method", () => {

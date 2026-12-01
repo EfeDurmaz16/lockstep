@@ -499,11 +499,15 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
     }
   }
   const covered = new Set(issues.filter((issue) => issue.operation).map((issue) => issue.operation));
+  // A block that already has an issue is not reported a second time as a disagreement, whether or not the issue
+  // names an operation (an unknown-endpoint issue has none: fix-review found it reported twice).
+  const blocksWithIssue = new Set(issues.flatMap((issue) => issue.blocks));
   for (const disagreement of disagreements) {
     if (!disagreement.voices.some((voice) => voice.artifacts.includes("docs"))) continue;
     if (covered.has(disagreement.key.operation)) continue;
-    const raw = disagreementToFinding(disagreement, { tool: "docs-check" });
     const docsBlocks = disagreement.voices.flatMap((voice) => voice.claims.filter((claim) => claim.artifact === "docs").map((claim) => claim.evidence.anchor)).filter((anchor): anchor is string => anchor !== undefined);
+    if (docsBlocks.length && docsBlocks.every((block) => blocksWithIssue.has(block))) continue;
+    const raw = disagreementToFinding(disagreement, { tool: "docs-check" });
     const group = groupOfBlock(model, docsBlocks[0]);
     const severity = capSeverity(raw.severity, raw.evidence, group);
     const finding = severity === raw.severity ? raw : { ...raw, severity };

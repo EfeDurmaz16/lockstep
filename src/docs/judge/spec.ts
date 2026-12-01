@@ -532,8 +532,9 @@ function judgeCall(context: CallContext, contracts: readonly DocsContract[], cal
   const route = routeOf(contracts, method, path);
   const ownKey = safeKey(method, path);
   if (route.kind === "none") {
+    const edit = route.nearest ? routeEdit(block, call, route.nearest.path) : undefined;
     push(
-      { kind: "unknown-endpoint", severity: severityOf("error"), found: `${method} ${path}`, ...(route.nearest ? { expected: `${route.nearest.method} ${route.nearest.path}` } : {}) },
+      { kind: "unknown-endpoint", severity: severityOf("error"), found: `${method} ${path}`, ...(route.nearest ? { expected: `${route.nearest.method} ${route.nearest.path}` } : {}), ...(edit ? { edit } : {}) },
       ownKey ? docsClaim(ownKey, "operation", undefined, true, evidence) : undefined,
     );
     return;
@@ -546,7 +547,8 @@ function judgeCall(context: CallContext, contracts: readonly DocsContract[], cal
   }
   if (route.kind === "wrong-method") {
     const key = safeKey(route.allowed[0]!, route.template);
-    push({ kind: "wrong-method", severity: severityOf("error"), found: method, expected: route.allowed.join(", ") }, key ? docsClaim(key, "method", undefined, method, evidence) : undefined);
+    const edit = route.allowed.length === 1 ? methodEdit(block, call, route.allowed[0]!) : undefined;
+    push({ kind: "wrong-method", severity: severityOf("error"), found: method, expected: route.allowed.join(", "), ...(edit ? { edit } : {}) }, key ? docsClaim(key, "method", undefined, method, evidence) : undefined);
     return;
   }
 
@@ -841,4 +843,35 @@ function itemsNode(node: RawNode | undefined, deref: Deref): RawNode | undefined
 function literalCredential(call: WireCall): boolean {
   const credentials = call.headers.filter(([name]) => /^(authorization|proxy-authorization|x-api-key|api-key|apikey|x-auth-token)$/i.test(name));
   return credentials.every(([, value]) => value.t === "lit" && typeof value.v === "string" && !/\$\{|\{\{|<[^>]+>|\$[A-Z_]/.test(value.v) && !isDocPlaceholder(value.v.replace(/^(Bearer|Basic|Token)\s+/i, "")));
+}
+
+/**
+ * The corrected path as an edit of the block (v1 printed it as "suggested:"): the written path with each literal
+ * segment of the nearest route put in, ids and placeholders kept, aligned from the end so a base path stays. Only
+ * when the written path occurs once in the block.
+ */
+export function routeEdit(block: DocBlock, call: WireCall, nearest: string): DocsIssue["edit"] {
+  const written = call.path.split("?")[0]!;
+  const segments = written.split("/");
+  const template = nearest.split("/").filter(Boolean);
+  if (segments.length - 1 < template.length) return undefined;
+  const offset = segments.length - template.length;
+  const fixed = segments.map((segment, index) => {
+    const wanted = index >= offset ? template[index - offset]! : undefined;
+    return wanted === undefined || wanted.startsWith("{") ? segment : wanted;
+  });
+  const text = fixed.join("/");
+  if (text === written) return undefined;
+  const at = block.code.indexOf(written);
+  if (at < 0 || block.code.indexOf(written, at + 1) >= 0) return undefined;
+  return { block: block.id, start: at, end: at + written.length, text };
+}
+
+/** The method token of the call (`-X POST`, `--request POST`, an HTTP request line) as an edit, when it is written once. */
+export function methodEdit(block: DocBlock, call: WireCall, allowed: string): DocsIssue["edit"] {
+  const span = block.code.slice(call.span.start, call.span.end);
+  const found = new RegExp(`(?:-X\\s*|--request[=\\s]+|^)['"]?(${call.method})\\b`, "im").exec(span);
+  if (!found) return undefined;
+  const start = call.span.start + found.index + found[0].length - found[1]!.length;
+  return { block: block.id, start, end: start + found[1]!.length, text: allowed };
 }
