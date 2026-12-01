@@ -223,7 +223,7 @@ async function readProgram(
     notes.push(`${program.languages.join(", ")}: ${unreached.length} of ${sent.requests.length} request(s) read are reached by no public method of the client (${entryText(client.entry!)}) and are not counted in the graph share`);
   }
   return {
-    output: { producer: "evaluator", requests: sent.requests, unread: [...sent.unread, ...parseErrorSites(facts, missing !== undefined)], methods: client.methods, ...(client.entry ? { entry: client.entry } : {}) },
+    output: { producer: "evaluator", requests: sent.requests, unread: [...sent.unread, ...parseErrorSites(facts, missing !== undefined)], methods: client.methods, ...(client.entry ? { entry: client.entry } : {}), ...(client.reach?.size ? { reach: client.reach } : {}) },
     skipped,
     passThrough: sent.passThrough,
     dispatchRead: readDispatch(facts),

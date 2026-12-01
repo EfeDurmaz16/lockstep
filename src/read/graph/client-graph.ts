@@ -24,6 +24,20 @@ export interface ClientGraph {
   methods: MethodNode[];
   /** FnIR ids of the public methods and of every function they call. */
   reachedFns: Set<string>;
+  /**
+   * For a method that reached no request of the evaluator's: the functions (by impl name) it reaches through
+   * the call graph. assemble links it to a fact another producer read in one of them (a generator pack read
+   * Fern's private `__retrieve`, which the public `retrieve` calls).
+   */
+  reach?: Map<string, MethodReach>;
+}
+
+/** What one method reaches: impl names through the call graph, and its own body's lines (a request sent from a closure inside it). */
+export interface MethodReach {
+  impls: Set<string>;
+  file: string;
+  from: number;
+  to: number;
 }
 
 /** A model ParamRef for a method parameter and a key path inside it. */
@@ -190,6 +204,8 @@ const MAX_CLASSES = 5000;
 const MAX_METHODS = 50_000;
 /** Call paths longer than this many segments are not followed (a.b.a.b...). */
 const MAX_PATH_SEGMENTS = 10;
+/** Functions one method's reach walk visits at most: a public method reaches its request in a few calls. */
+const MAX_REACH = 64;
 
 const HIDDEN = /^(constructor|__init__|__new__|__getattr__|__getattribute__|__call__|__repr__|__str__|__enter__|__exit__|__aenter__|__aexit__|__del__|__eq__|__hash__|<init>|<module>)$/;
 
@@ -378,6 +394,17 @@ class Walk {
     return this.hierarchy(cls).some((one) => one.fields.some((other) => other.name === value.name)) ? value.name : undefined;
   }
 
+  /** The resource a getter returns when it returns a field of the class (`return self._accounts`): what the field is built as, else its declared type. */
+  fieldClass(cls: ClassIR, value: Expr): ClassIR | undefined {
+    if (value.k !== "field" || value.obj.k !== "var" || !/^(this|self)$/.test(value.obj.name)) return undefined;
+    for (const one of this.hierarchy(cls)) {
+      const field = one.fields.find((entry) => entry.name === value.name);
+      if (!field) continue;
+      return (field.value ? this.classBuiltBy(field.value, one.file) : undefined) ?? (field.type ? this.classNamed(field.type, one.file) : undefined);
+    }
+    return undefined;
+  }
+
   /** One class at one prefix: its methods, then the resources it holds. Under an alias every path names the original's. */
   expand(cls: ClassIR, prefix: string, statics: boolean, aliasOf: string | undefined, chain: readonly string[]): void {
     for (const fn of this.callable(cls, statics)) this.addMethod(join(prefix, fn.name), fn, aliasOf !== undefined ? join(aliasOf, fn.name) : undefined);
@@ -399,7 +426,7 @@ class Walk {
       for (const getter of one.getters) {
         if (!isPublicName(getter.name)) continue;
         for (const value of getter.returns) {
-          const built = this.classBuiltBy(value, one.file);
+          const built = this.classBuiltBy(value, one.file) ?? this.fieldClass(cls, value);
           if (built) {
             this.enqueue(built, join(prefix, getter.name), false, aliasOf !== undefined ? join(aliasOf, getter.name) : undefined, below);
             break;
@@ -493,6 +520,38 @@ class Walk {
     this.run();
   }
 
+  /** Per method with no request of its own: the impl names of the functions it reaches, itself included. */
+  reachOf(graph: CallGraph | undefined): Map<string, MethodReach> {
+    const out = new Map<string, MethodReach>();
+    if (!graph) return out;
+    const edges = new Map<string, string[]>();
+    for (const call of graph.calls) {
+      if (!("fn" in call.target)) continue;
+      const list = edges.get(call.caller);
+      if (list) list.push(call.target.fn);
+      else edges.set(call.caller, [call.target.fn]);
+    }
+    this.methods.forEach((method, index) => {
+      if (method.requests.length > 0) return;
+      const start = this.methodFns[index]!;
+      const seen = new Set<string>([start.id]);
+      const stack = [start.id];
+      const impls = new Set<string>();
+      while (stack.length > 0 && seen.size <= MAX_REACH) {
+        const id = stack.pop()!;
+        const fn = this.idx.fnById.get(id);
+        if (fn) impls.add(implOf(fn));
+        for (const next of edges.get(id) ?? []) {
+          if (seen.has(next)) continue;
+          seen.add(next);
+          stack.push(next);
+        }
+      }
+      out.set(method.callPath, { impls, file: start.file, from: start.at.line, to: start.endLine ?? start.at.line });
+    });
+    return out;
+  }
+
   /** The public methods and every function they reach through the call graph. */
   reached(graph: CallGraph | undefined): Set<string> {
     const out = new Set(this.methodFns.map((fn) => fn.id));
@@ -526,7 +585,7 @@ export function clientGraph(facts: ProgramFacts, summaries: ReadonlyMap<string, 
   const walk = new Walk(facts, summaries, options);
   walk.fromEntry(entry);
   const walked: EntryPlan = walk.rootClass ? { ...entry, file: walk.rootClass.file } : entry;
-  return { entry: walked, methods: walk.methods, reachedFns: walk.reached(options.graph) };
+  return { entry: walked, methods: walk.methods, reachedFns: walk.reached(options.graph), reach: walk.reachOf(options.graph) };
 }
 
 /** The request fact ids a client graph's methods reach. */
