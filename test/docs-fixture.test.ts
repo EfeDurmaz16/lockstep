@@ -120,7 +120,7 @@ describe("docs-check on the v1 fixture, through checkDocs", () => {
   });
 });
 
-describe("the routes view (docs/legacy/routes-view.ts) that src/routes/docs.ts will re-export", () => {
+describe("the routes view (docs/legacy/routes-view.ts) that src/routes/docs.ts re-exports", () => {
   it("lists each request example and each endpoint named outside code, as the v1 reader did", async () => {
     const { extractDocs } = await import("../src/docs/legacy/routes-view.js");
     const view = await extractDocs(join(root, "docs"));
@@ -135,7 +135,7 @@ describe("the routes view (docs/legacy/routes-view.ts) that src/routes/docs.ts w
       ["POST /v1/messages", "quickstart.md", 8, "curl"],
     ]));
     const curl = view.endpoints.find((endpoint) => endpoint.line === 41)!;
-    expect(curl.body).toEqual(["priority", "subjct", "to"]);
+    expect([...curl.body].sort()).toEqual(["priority", "subjct", "to"]);
     expect(view.endpoints.every((endpoint) => !/pk_test_123/.test(endpoint.snippet))).toBe(true);
     await expect(extractDocs(join(root, "missing"))).rejects.toThrow(/does not exist/);
   }, 60_000);

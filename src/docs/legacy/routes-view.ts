@@ -2,9 +2,10 @@
 // routes/command.ts, recover/command.ts, read/reference.ts and PR 2's probe consume, built from the new docs
 // model instead of a second reader. src/routes/docs.ts becomes a shim over this file (stage F2); until then both
 // exist and nothing imports this one but its test.
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+// Stage F2: the shim is in place. extractDocs reads pages through the new site layer (robots, budget, policy fetch)
+// and takes endpoints with the v1 text reader (text-reader.ts); toDocsExtraction is the model-based view, kept
+// for callers that already hold a DocsModel.
+import { existsSync } from "node:fs";
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../../match/route.js";
 import { memoryFactStore } from "../../org/store.js";
 import type { FetchLike } from "../../routes/registry.js";
@@ -13,10 +14,10 @@ import { adapterFor } from "../adapters/index.js";
 import type { FetchedPage } from "../adapters/types.js";
 import { probeSite, streamPages } from "../manifest.js";
 import { hostName, isLocalHost } from "../hosts.js";
-import { buildDocsModel } from "../model.js";
 import { createPageFetcher, crawlBudget, type FetchedText, type PageFetcher } from "../site/fetcher.js";
 import { localPages, localSiteManifest } from "../site/local.js";
 import type { DocsModel, EndpointRef, SiteManifest, WireCall } from "../types.js";
+import { extractDocsText } from "./text-reader.js";
 
 /** The 12 fields of src/routes/docs.ts:11-33, unchanged. */
 export interface DocumentedEndpoint {
@@ -183,8 +184,7 @@ function fetchLikeFetcher(fetchImpl: FetchLike, deadline: number): PageFetcher {
  */
 export async function extractDocs(source: string, fetchImpl?: FetchLike): Promise<DocsExtraction> {
   if (!/^https?:\/\//i.test(source) && !existsSync(source)) throw new Error(`docs: ${source} does not exist`);
-  const scratch = mkdtempSync(join(tmpdir(), "lockstep-docs-routes-"));
-  try {
+  {
     let site: SiteManifest;
     let pages: AsyncIterable<FetchedPage>;
     if (/^https?:\/\//i.test(source)) {
@@ -203,9 +203,19 @@ export async function extractDocs(source: string, fetchImpl?: FetchLike): Promis
       site = localSiteManifest(source);
       pages = localPages(source, site);
     }
-    const model = await buildDocsModel({ site, pages, sdks: [], cliBins: [], scratch });
-    return toDocsExtraction(model, source);
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
+    // Endpoints come from the v1 text reader over each page's text: it knows tables, lists and script templates,
+    // which the docs model's EndpointRefs (headings, prose, page data) do not, and fleet results rest on them.
+    const endpoints: DocumentedEndpoint[] = [];
+    let filesRead = 0;
+    const local = !/^https?:\/\//i.test(source);
+    for await (const page of pages) {
+      const rendition = page.renditions.find((r) => r.rendition !== "html") ?? page.renditions[0];
+      if (!rendition) continue;
+      filesRead += 1;
+      endpoints.push(...extractDocsText(rendition.text, local ? page.ref.url : rendition.url));
+    }
+    const hosts = [...new Set(endpoints.map((endpoint) => endpoint.host).filter((host): host is string => host !== undefined))].sort();
+    const notes = site.complete ? [] : [`the docs crawl stopped early (${site.stoppedBy ?? "a limit"}); endpoints on pages after that point were not read`];
+    return { source, filesRead, endpoints, hosts, notes };
   }
 }
