@@ -260,8 +260,8 @@
       "metric": "operations whose three rendered descriptors, parsed back, differ from descriptorJson",
       "op": "==",
       "value": 0,
-      "today": "not applicable (no descriptors exist)",
-      "note": "cannot run until a command dumps each language's rendered descriptors (C0 core change request)"
+      "today": "not applicable (no descriptors exist); measured by this scorer on the PR 6 round 4 build, 2026-11-26: 0 of 1824 operations differ over the five kits",
+      "note": "lockstep vectors descriptors <spec> --kit <dir> --json reads the rendered literals back; the scorer compares them with the printed descriptorJson, key-sorted, per operation and language"
     },
     {
       "id": "G6-18.per-op",

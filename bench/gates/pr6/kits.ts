@@ -194,10 +194,51 @@ export async function runtimeIdentity(ctx: Pr6Context): Promise<OrgMeasure> {
 }
 
 // ------------------------------------------------------------------------------------------------
-// G6-17: needs a dump of each language's rendered descriptors, which no command gives yet.
+// G6-17: the descriptors each language rendered in the five gate kits, read back by `lockstep vectors
+// descriptors <spec> --kit <dir> --json`, compared here with the descriptorJson the same command prints.
+// The comparison is this scorer's own (key-sorted JSON per operation), not the command's problem list.
 
-export async function descriptorParity(): Promise<OrgMeasure> {
-  throw new CannotScore("not measured: no Lockstep command dumps the rendered ts, python and go descriptors of a kit to compare with descriptorJson (requested in the C0 report)");
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+interface DescriptorDump {
+  targets?: Partial<Record<"ts" | "python" | "go", { rendered?: Record<string, Json>; expected?: Record<string, Json>; errors?: string[] }>>;
+}
+
+const sortedJson = (value: Json | undefined): string => {
+  const sort = (item: Json): Json => (Array.isArray(item) ? item.map(sort) : item && typeof item === "object" ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, sort(item[key]!)])) : item);
+  return value === undefined ? "absent" : JSON.stringify(sort(value));
+};
+
+export async function descriptorParity(ctx: Pr6Context): Promise<OrgMeasure> {
+  const lines: MeasureLine[] = [];
+  const notes: string[] = [];
+  let differing = 0;
+  for (const specId of GATE_KITS) {
+    const kit = await ctx.goodKit(specId);
+    const cwd = ctx.scratch(`descriptors-${specId}`);
+    const result = await runProcess(process.execPath, [ctx.inputs.lockstepCli, "vectors", "descriptors", kit.specFile, "--kit", kit.dir, "--json"], { cwd, env: ctx.childEnv(cwd), timeoutMs: 300_000 });
+    let dump: DescriptorDump;
+    try {
+      dump = JSON.parse(result.stdout) as DescriptorDump;
+    } catch {
+      throw new CannotScore(`not measured: lockstep vectors descriptors printed no JSON on ${specId} (exit ${result.exit}): ${lastLines(result.stderr || result.stdout)}`);
+    }
+    const keys = new Set<string>();
+    const per: Record<string, number> = {};
+    for (const target of ["ts", "python", "go"] as const) {
+      const row = dump.targets?.[target];
+      if (!row?.expected) throw new CannotScore(`not measured: no ${target} descriptors in the dump of ${specId}`);
+      const rendered = row.rendered ?? {};
+      const own = [...new Set([...Object.keys(row.expected), ...Object.keys(rendered)])].filter((key) => sortedJson(rendered[key]) !== sortedJson(row.expected![key]));
+      per[target] = own.length;
+      for (const key of own) keys.add(key);
+      for (const key of own.slice(0, 5)) notes.push(`${specId} ${target} ${key}: rendered ${sortedJson(rendered[key]).slice(0, 160)}; expected ${sortedJson(row.expected[key]).slice(0, 160)}`);
+      for (const error of (row.errors ?? []).slice(0, 3)) notes.push(`${specId} ${target}: ${error}`);
+    }
+    const operations = new Set((["ts", "python", "go"] as const).flatMap((target) => Object.keys(dump.targets![target]!.expected!))).size;
+    differing += keys.size;
+    lines.push({ key: specId, n: operations, value: keys.size, detail: `${keys.size} of ${operations} operations differ (ts ${per.ts}, python ${per.python}, go ${per.go})` });
+  }
+  return count(differing, lines, notes);
 }
 
 // ------------------------------------------------------------------------------------------------
