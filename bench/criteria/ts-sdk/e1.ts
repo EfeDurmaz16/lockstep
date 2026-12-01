@@ -2,6 +2,8 @@
 // 403, 404, 409, 422, 429 and 5xx; connection, timeout and user-abort classes; an unknown status falls
 // back to the base. Each status is scripted on the recording server; a probe adapter reports the
 // thrown error's prototype chain, so "instanceof the base" is read from the real object.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { OpBinding } from "../../../src/wirekit/index.js";
 import { defineCriterion } from "../../core/criterion.js";
 import { replaceInFile } from "../../core/mutation.js";
@@ -19,8 +21,8 @@ export const e1 = defineCriterion({
   // v2: the probe adapter constructs the client as the subject is built (its own construct adapter when
   // it has one) instead of new Client({ baseUrl }); the gold control caught v1 building stripe-node with
   // an object for its key, so every scripted status came back as an authentication error.
-  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
-  version: 3,
+  // v4: red fixtures mutate the native runtime of PR 6, or a legacy kit's modules where no native runtime is vendored; run() unchanged.
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -106,6 +108,7 @@ export const e1 = defineCriterion({
       describe: "a 404 no longer maps to its own class",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
+        if (!existsSync(join(base.root, "dist/sdk/core/auth.mjs"))) return fx.mutate(base, replaceInFile("dist/sdk/core/errors.mjs", "if (status === 404) {", "if (status === -404) {", "404 falls through to the base error"));
         return fx.mutate(base, replaceInFile("dist/sdk/core/errors.mjs", "export function kindOfStatus(constants, status) {\n", 'export function kindOfStatus(constants, status) {\n    if (status === 404)\n        return "api";\n', "404 falls through to the base error"));
       },
     },
