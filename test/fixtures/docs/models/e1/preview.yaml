@@ -1,0 +1,39 @@
+openapi: 3.1.0
+info: { title: Acme, version: 1.0.0 }
+servers: [{ url: https://api.acme.com }]
+paths:
+  /preview:
+    post:
+      operationId: preview
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PreviewRequest' }
+      responses:
+        '200': { description: OK }
+  /render:
+    post:
+      operationId: render
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RenderRequest' }
+      responses:
+        '200': { description: OK }
+components:
+  schemas:
+    PreviewRequest:
+      title: Preview request
+      oneOf:
+        - description: Any type
+        - description: Any type
+    RenderRequest:
+      oneOf:
+        - type: object
+          required: [templateId]
+          properties: { templateId: { type: integer } }
+        - type: object
+          required: [html]
+          properties: { html: { type: string } }

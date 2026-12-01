@@ -3,7 +3,7 @@
 // assertions belong to the lowering (stage D1) and stay with its tests.
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createSpecJudge, methodEdit, specJudge } from "../src/docs/judge/spec.js";
+import { acceptsNoValue, createSpecJudge, methodEdit, specJudge } from "../src/docs/judge/spec.js";
 import { openDocsContract } from "../src/docs/judge/target.js";
 import type { JudgeInput, Observation } from "../src/docs/judge/types.js";
 import { loadSpecView } from "../src/read/spec-view.js";
@@ -133,6 +133,28 @@ describe("oneOf variants told apart by a one-value tag, with no discriminator ma
 
   it("a tag no variant allows is still invalid, and names every allowed value", () => {
     expect(of(content, "bad-tag", ["kind", "found", "expected"]).filter(([kind]) => kind === "invalid-enum")).toEqual([["invalid-enum", "video", "text, image_url"]]);
+  });
+});
+
+describe("a schema that accepts no value is the spec's defect, not the example's type (precision harness: Brevo)", async () => {
+  const preview = await judge("spec-preview.json", "preview.yaml");
+
+  it("reports it once for the operation, on every example, with blame on the spec and no invalid-type", () => {
+    const issues = preview.issues.filter((issue) => issue.operation === "POST /preview");
+    expect(issues.map((issue) => [issue.kind, issue.found, issue.expected, issue.blame, issue.blocks])).toEqual([
+      ["spec-schema-unsatisfiable", "#/components/schemas/PreviewRequest", "oneOf", "spec", ["preview-curl", "preview-go"]],
+    ]);
+  });
+
+  it("a oneOf whose branches can be told apart still judges the example", () => {
+    expect(of(preview, "render-bad", ["kind"]).map(([kind]) => kind)).not.toContain("spec-schema-unsatisfiable");
+    expect(of(preview, "render-bad", ["kind"]).length).toBeGreaterThan(0);
+  });
+
+  it("reads unsatisfiable schemas conservatively", () => {
+    const none = (node: unknown) => acceptsNoValue(node, () => ({}));
+    expect([none({ enum: [] }), none(false), none({ not: {} }), none({ allOf: [{ type: "string" }, { enum: [] }] }), none({ anyOf: [{ enum: [] }, false] })]).toEqual([true, true, true, true, true]);
+    expect([none({}), none({ oneOf: [{}, { type: "string" }] }), none({ oneOf: [{ type: "string" }, { type: "integer" }] }), none({ anyOf: [{}, {}] }), none({ allOf: [{ type: "string" }, { type: "integer" }] })]).toEqual([false, false, false, false, false]);
   });
 });
 

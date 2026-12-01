@@ -52,6 +52,7 @@ const NEW_KINDS = [
   "llms-dead-link",
   "twin-lossy",
   "spec-advertised-differs",
+  "spec-schema-unsatisfiable",
 ] as const;
 
 export const DOCS_CODES: Readonly<Record<string, FindingCode>> = Object.freeze(Object.fromEntries([...V1_KINDS, ...NEW_KINDS].map((kind) => [kind, codeFor(kind)])));
