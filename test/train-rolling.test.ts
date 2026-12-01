@@ -4,7 +4,8 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { gitBlobId, sha256Hex } from "../src/kit/manifest.js";
-import { loadTrain, parseTrain, type TrainManifest, type TrainTarget } from "../src/train/manifest.js";
+import { includes, loadTrain, parseLegacyFleet, parseTrain, repoPathOf, type TrainManifest, type TrainTarget } from "../src/train/manifest.js";
+import { branchOf } from "../src/train/plan.js";
 import { assertBranchAllowed } from "../src/train/rolling-pr.js";
 import { FakeGitHub } from "./helpers/github-fake.js";
 import { cleanup, kitOf, specOf, tempDir, trainRun, withSealedEdit } from "./helpers/train-fixture.js";
@@ -197,6 +198,37 @@ describe("the train file", () => {
     expect(() => parseTrain("schema: lockstep.train/v2\ntargets: []\n", "/x/train.yml")).toThrow(/schema must be lockstep.train\/v1/);
     expect(() => parseTrain(text.replace("acme/acme-node", "acme"), "/x/train.yml")).toThrow(/owner\/name/);
     expect(() => parseTrain(`${text}  - id: node\n    repo: a/b\n`, "/x/train.yml")).toThrow(/used twice/);
+  });
+
+  // Ported from the deleted test/github-handwritten.test.ts ("fleet file"), onto the train file and the legacy reader.
+  it("refuses a typo, a repository without an owner, an id used twice, a folder outside the repository and a hand-written SDK without a language, in the old fleet file too", () => {
+    expect(() => parseLegacyFleet("sdks:\n  - { id: a, repo: acme/x, pth: sdk }\n", "f.yml")).toThrow(/unknown key "pth"/);
+    expect(() => parseLegacyFleet("sdks:\n  - { id: a, repo: acme }\n", "f.yml")).toThrow(/owner\/name/);
+    expect(() => parseLegacyFleet("sdks:\n  - { id: a, repo: acme/x }\n  - { id: a, repo: acme/y }\n", "f.yml")).toThrow(/used twice/);
+    expect(() => parseLegacyFleet("sdks:\n  - { id: a, repo: acme/x, path: ../other }\n", "f.yml")).toThrow(/inside the repository/);
+    expect(() => parseLegacyFleet("sdks:\n  - { id: a, repo: acme/x, kind: handwritten }\n", "f.yml")).toThrow(/language/);
+    const train = "schema: lockstep.train/v1\ntargets:\n  - id: a\n    repo: acme/x\n";
+    expect(() => parseTrain(`${train}    path: ../other\n`, "/x/train.yml")).toThrow(/inside the repository/);
+    expect(() => parseTrain(`${train}    ownership: handwritten\n`, "/x/train.yml")).toThrow(/needs language/);
+  });
+
+  it("gives each target its own lockstep/ branch and normalizes the kit folder", () => {
+    const legacy = parseLegacyFleet("sdks:\n  - { id: node, repo: acme/x, path: ./packages/sdk/ }\n", "f.yml").targets[0]!;
+    expect(legacy).toMatchObject({ ownership: "generated", path: "packages/sdk" });
+    expect(branchOf(legacy)).toBe("lockstep/node");
+    const target = parseTrain("schema: lockstep.train/v1\ntargets:\n  - id: node\n    repo: acme/x\n    path: ./packages/sdk/\n", "/x/train.yml").targets[0]!;
+    expect(target.path).toBe("packages/sdk");
+    expect(branchOf(target)).toBe("lockstep/node");
+    expect(repoPathOf(target, "sdk.ts")).toBe("packages/sdk/sdk.ts");
+  });
+
+  it("matches include globs the way a reader expects", () => {
+    const target = (include?: string[]): TrainTarget => ({ id: "t", kind: "sdk", repo: "acme/x", path: "", ownership: "generated", versionPolicy: "kit", ...(include ? { include } : {}) });
+    expect(includes(target(), "anything/at/all.ts")).toBe(true);
+    expect(includes(target(["src/**"]), "src/harbor/__init__.py")).toBe(true);
+    expect(includes(target(["*.py"]), "sdk.py")).toBe(true);
+    expect(includes(target(["*.py"]), "src/a.py")).toBe(false);
+    expect(includes(target(["sdk.ts"]), "sdk.tsx")).toBe(false);
   });
 
   it("reads the example legacy fleet file as targets, with a notice", () => {
