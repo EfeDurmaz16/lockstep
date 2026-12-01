@@ -110,6 +110,36 @@ export function changeCount(doc: ChangeDoc | undefined): number {
   return count > 0 ? count : Array.isArray(doc.findings) ? doc.findings.length : 0;
 }
 
+/** An oasdiff rule id as a ChangeSet carries it: the native differ's twin `lockstep/<family>.<id>` reads as `<id>`. */
+export function bareRule(rule: string): string {
+  return rule.replace(/^lockstep\/[^.]*\./, "");
+}
+
+/** The wire rules a document reports: a ChangeSet's wire rows, or a legacy document's change kinds. */
+export function reportedRules(doc: ChangeDoc | undefined): Set<string> {
+  const out = new Set<string>();
+  if (!doc) return out;
+  if (isChangeSet(doc)) {
+    for (const row of doc.wire ?? []) if (row.rule) out.add(bareRule(row.rule));
+    return out;
+  }
+  for (const row of [...(Array.isArray(doc.changes) ? doc.changes : []), ...(doc.report?.changes ?? [])] as Array<{ kind?: string; category?: string }>) {
+    if (row.kind) out.add(row.kind);
+    if (row.category) out.add(row.category);
+  }
+  return out;
+}
+
+/** The rules of a ChangeSet's causes at severity high or critical (empty for a legacy document). */
+export function highCauseRules(doc: ChangeDoc | undefined): Set<string> {
+  const out = new Set<string>();
+  if (!isChangeSet(doc)) return out;
+  for (const cause of (doc!.causes ?? []) as Array<{ rule?: string; severity?: string }>) {
+    if (cause.rule && (cause.severity === "high" || cause.severity === "critical")) out.add(bareRule(cause.rule));
+  }
+  return out;
+}
+
 /**
  * The run says "No API change": the words anywhere in what it printed, the ChangeSet's own verdict.noChange,
  * or (legacy only) a success that reports zero changes. A ChangeSet success with changes is not "no change".

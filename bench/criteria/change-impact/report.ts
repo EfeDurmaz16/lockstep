@@ -114,10 +114,12 @@ export function wrongDirection(sentence: string, direction: "request" | "respons
 
 // v2: the sentences are the legacy annotations and changelog lines, and the ChangeSet's wire texts and
 // surface sentences (pr-check --json and bump --json print the ChangeSet, which has no annotations).
+// v3: every own pair must give at least one sentence. v2 judged only the sentences it got, so a build that
+// printed nothing about a change (its wire rows dropped) passed with fewer sentences.
 export const ch06 = defineCriterion({
   id: "change-impact/CH-06",
   area: "change-impact",
-  version: 2,
+  version: 3,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -129,9 +131,14 @@ export const ch06 = defineCriterion({
     const own = ownPairs(ctx, join(ctx.scratch, "pairs")).pairs.filter((pair) => pair.direction);
     const evidence: EvidenceRef[] = [];
     const wrong: string[] = [];
+    const silent: string[] = [];
     let judged = 0;
     await pool(own, 3, async (pair) => {
       const sentences = sentencesOf(asChangeDoc(jsonOf(await prCheck(ctx, pair))), asChangeDoc(jsonOf(await bump(ctx, pair))));
+      if (!sentences.length) {
+        silent.push(pair.id);
+        evidence.push({ kind: "result", summary: `${pair.id} (${pair.direction} side): no sentence about the change` });
+      }
       for (const sentence of sentences) {
         judged += 1;
         if (wrongDirection(sentence, pair.direction!)) {
@@ -142,6 +149,7 @@ export const ch06 = defineCriterion({
     });
     const acme = realPairs(ctx)?.find((row) => row.id === "acme" && row.changes?.some((change) => change.direction));
     if (wrong.length) return ctx.fail(`${wrong.length} sentence(s) describe the wrong side of the wire (${[...new Set(wrong)].join(", ")})`, evidence);
+    if (silent.length) return ctx.fail(`${silent.length} of ${own.length} own pair(s) give no sentence about their change (${silent.sort().join(", ")})`, evidence);
     if (!acme) return ctx.unknown(`${judged} sentences on own pairs state the right side; the labeled Acme pair is not committed yet`, evidence);
     return ctx.pass(`${judged} sentences state the direction of their change`, evidence);
   },
@@ -161,6 +169,15 @@ export const ch06 = defineCriterion({
       build: (fx) =>
         cannedTree(fx, "tree", {
           "tool/pr-check.json": canned(1, JSON.stringify({ format: "lockstep.changeset/1", wire: [], causes: [], decisions: {}, findings: [], surface: { "ts:harbor": [{ package: "ts:harbor", symbol: "ts:Customer.phone", symbolKind: "field", change: "now-required", sentence: "TypeScript: Customer.phone is now required. Requests without it are rejected." }] } })),
+          "tool/bump.json": canned(0, JSON.stringify({ format: "lockstep.changeset/1", wire: [], causes: [], decisions: {}, findings: [], surface: {} })),
+        }),
+    },
+    {
+      id: "changeset-says-nothing",
+      describe: "pr-check and bump print ChangeSets with no wire text and no sentence on every own pair",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "tool/pr-check.json": canned(0, JSON.stringify({ format: "lockstep.changeset/1", wire: [], causes: [], decisions: {}, findings: [], surface: {} })),
           "tool/bump.json": canned(0, JSON.stringify({ format: "lockstep.changeset/1", wire: [], causes: [], decisions: {}, findings: [], surface: {} })),
         }),
     },
