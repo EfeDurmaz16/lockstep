@@ -126,6 +126,7 @@ function apiHosts(input: SurfaceAuditInput, inventory: SurfaceInventory): Set<st
 }
 
 /** The fact with a joined API URL turned back into its path; undefined for a fact sent to another host. */
+// TODO(core change request, PR 4: cleanPath on absolute URLs joined after a base): delete once PR 4 fixes it.
 export function apiFact(fact: RequestFact, hosts: ReadonlySet<string>): RequestFact | undefined {
   const joined = JOINED_URL.exec(fact.pathTemplate);
   if (!joined) return fact;
@@ -165,6 +166,7 @@ function entryRead(read: ReadResult, inventory: SurfaceInventory, hosts: Readonl
  * consensus or docs reference has no server to say so. The leading literal segments most "prefix" path claims
  * add, when at least two claims and half of them agree; undefined otherwise. A spec states its base paths itself.
  */
+// TODO(core change request, PR 4: base paths in referenceFromConsensus and docs references): delete once they carry them.
 export function sharedPrefix(claims: ClaimSet): string | undefined {
   const counts = new Map<string, number>();
   let total = 0;

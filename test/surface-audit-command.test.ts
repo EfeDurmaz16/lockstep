@@ -94,6 +94,11 @@ describe("audit-surface exit codes", () => {
 const clone = (repo: string): string => join(CLONES, repo.replace("/", "_"));
 
 describe("known items on pinned sources", () => {
+  // LOCKSTEP_REQUIRE_PINNED=1 (the nightly) turns a missing clone into a failure instead of a skip (fix-review).
+  it.runIf(process.env.LOCKSTEP_REQUIRE_PINNED === "1")("every pinned clone is present", () => {
+    const repos = ["netlify/netlify-mcp", "netlify/open-api", "makenotion/notion-mcp-server", "makenotion/notion-sdk-js", "launchdarkly/ldcli"];
+    expect(repos.filter((repo) => !existsSync(clone(repo)))).toEqual([]);
+  });
   it.skipIf(!existsSync(clone("netlify/netlify-mcp")) || !existsSync(clone("netlify/open-api")))(
     "netlify-mcp: three tools send PUT /api/v1/sites/{site_id}, with no blame",
     async () => {
@@ -103,15 +108,19 @@ describe("known items on pinned sources", () => {
       // The source names the hole {siteId}; the spec names it {site_id}. The spec has GET, PATCH and DELETE there.
       const put = report.findings.filter((finding) => /sends PUT \/api\/v1\/sites\/\{site_?[iI]d\},/.test(finding.claim));
       expect(put.map((finding) => finding.anchors?.[1]).sort()).toEqual(["update-forms", "update-project-name", "update-visitor-access-controls"]);
+      // Since fix-review: a verb difference, as bench/data/labels/wire/surface/known.json labels it.
       for (const finding of put) {
-        expect(["entry-verb-differs", "entry-calls-unknown"]).toContain(finding.kind);
+        expect(finding.kind).toBe("entry-verb-differs");
         expect(finding.blame).toBe("ambiguous");
       }
-      // A request to another host (the extension service) is never an unknown operation of this API.
+      // A request to another host (the extension service at api.netlifysdk.com, reached through the constant
+      // sdkBaseUrl) is never an unknown operation of this API: get-extensions gives no calls-unknown.
       expect(report.findings.filter((finding) => finding.kind === "entry-calls-unknown" && finding.claim.includes("netlify.com"))).toEqual([]);
-      // A readOnly tool that queries with POST is a hint contradiction; static evidence keeps it at medium.
+      expect(report.findings.filter((finding) => finding.kind === "entry-calls-unknown" && finding.anchors?.[1] === "get-extensions")).toEqual([]);
+      // A readOnly tool that queries with POST: a POST to a query endpoint is a read, so it stays low and unblamed.
       const hints = report.findings.filter((finding) => finding.kind === "hint-contradicts-method" && finding.claim.includes("readOnlyHint"));
       expect(hints.map((finding) => finding.anchors?.[1]).sort()).toEqual(["get-counts", "get-request-logs", "get-timeseries", "get-topk"]);
+      for (const finding of hints) expect([finding.severity, finding.blame]).toEqual(["low", "ambiguous"]);
     },
     180_000,
   );

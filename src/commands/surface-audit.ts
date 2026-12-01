@@ -140,6 +140,7 @@ async function referenceOf(args: SurfaceArgs, siblings: readonly ReadResult[]): 
     const [{ openApi }, { specView }] = await Promise.all([import("../graph/lower.js"), import("../read/spec-view.js")]);
     const opened = args.specs.map((file) => ({ file, ...openApi(resolve(file)) }));
     let view = specView(opened.map((item) => ({ graph: item.graph, doc: item.doc, file: item.file })));
+    // TODO(core change request, PR 3: Swagger 2 host and basePath into servers): delete this block once PR 3 lowers them.
     // PR 3 does not lower a Swagger 2 basePath into a server, so the view has no base path and every request of a
     // client that prefixes it ("/api/v1/sites") would miss its operation. Read it here until the graph carries it.
     const swagger = opened.map((item) => item.doc.root).filter((root) => typeof root.swagger === "string");

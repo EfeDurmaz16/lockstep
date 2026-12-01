@@ -55,6 +55,11 @@ const PINNED = [
 ] as const;
 
 describe("buildInventory on pinned hand-built sources", () => {
+  // In a tier that must run the pinned evidence (LOCKSTEP_REQUIRE_PINNED=1, the nightly), a missing clone fails
+  // instead of skipping (fix-review: the evidence for G9-01 and G9-03 skipped silently everywhere).
+  it.runIf(process.env.LOCKSTEP_REQUIRE_PINNED === "1")("every pinned clone is present", () => {
+    expect(PINNED.filter(({ repo }) => !existsSync(cloneOf(repo).dir)).map(({ repo }) => repo)).toEqual([]);
+  });
   for (const { repo, label } of PINNED) {
     const { dir, source } = cloneOf(repo);
     it.skipIf(!existsSync(dir))(`${repo}@${source.sha.slice(0, 8)}: entries listed, at least 80 percent linked or local-only`, async () => {
