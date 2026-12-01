@@ -183,6 +183,8 @@ func send(reply map[string]any) {
 	if err != nil {
 		data, _ = json.Marshal(map[string]any{"v": 1, "id": reply["id"], "type": "error", "code": "host-crash", "message": "unencodable reply: " + err.Error()})
 	}
+	// The stderr mark first (ready.stderrMarks): whatever the call wrote to stderr is ahead of it in the pipe.
+	fmt.Fprintf(os.Stderr, "\\n\\x1fwirekit-mark:%v\\n", reply["id"])
 	proto.Write(data)
 	proto.WriteByte('\\n')
 	proto.Flush()
@@ -1318,7 +1320,7 @@ func main() {
 				id := *m.ID
 				switch m.Type {
 				case "hello":
-					reply(id, "ready", map[string]any{"language": "go", "runtime": runtime.Version(), "host": "wirekit-go/1", "modes": []string{"call", "iterate", "stream", "raw"}})
+					reply(id, "ready", map[string]any{"language": "go", "runtime": runtime.Version(), "host": "wirekit-go/1", "modes": []string{"call", "iterate", "stream", "raw"}, "stderrMarks": true})
 				case "load":
 					operations, missingKeys, err := load(&m)
 					if err != nil {
