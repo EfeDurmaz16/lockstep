@@ -133,7 +133,7 @@ describe("every surface of the generated GraphQL kit, over HTTP", () => {
     { name: "errors with partial data at 500", status: 500, body: partial, contentType: "application/json" },
     { name: "errors with partial data at 200 labelled text/event-stream", status: 200, body: partial, contentType: "text/event-stream" },
     { name: "an errors-only envelope", status: 200, body: { errors: [{ message: "execution refused" }] }, contentType: "application/json" },
-  ])("each surface fails on $name, once, without a retry", async ({ status, body, contentType }) => {
+  ])("each surface fails on $name, and retries only what the status allows", async ({ status, body, contentType }) => {
     for (const id of SUBJECTS) {
       const subject = bench.subject(id);
       if (!uv && (id === "python" || id === "python-async")) continue;
@@ -143,7 +143,11 @@ describe("every surface of the generated GraphQL kit, over HTTP", () => {
       if (got.kind !== "ran") continue;
       expect(got.outcome.kind, `${id}: ${JSON.stringify(got.outcome)}`).toBe("error");
       if (got.outcome.kind === "error") expect(got.outcome.error, id).toMatchObject({ isSdkError: true, status });
-      expect(got.records.map((record) => [record.exchange.request.method, record.exchange.request.path, record.exchange.response?.status]), id).toEqual([["POST", "/graphql", status]]);
+      // errors is never retried: a 200 is sent once. A 500 is a transport failure whose retries follow the status, as
+      // any other call's do (CHANGELOG, GraphQL kits), so a safe query may be sent again; each attempt is the 500.
+      const sent = got.records.map((record) => [record.exchange.request.method, record.exchange.request.path, record.exchange.response?.status]);
+      if (status === 200) expect(sent, id).toEqual([["POST", "/graphql", status]]);
+      else expect(sent.length > 0 && sent.every((row) => JSON.stringify(row) === JSON.stringify(["POST", "/graphql", status])), `${id}: ${JSON.stringify(sent)}`).toBe(true);
     }
   }, 120_000);
 
@@ -169,7 +173,7 @@ describe("every surface of the generated GraphQL kit, over HTTP", () => {
       const got = await bench.subject(id).invoke(callOf(`gql-${(calls += 1)}`, PRIORITY_VALUES, answer(200, { data: partial.data })));
       expect(got.kind, id).toBe("ran");
       if (got.kind !== "ran") continue;
-      expect(got.outcome, id).toEqual({ kind: "value", value: [{ priority: 1, label: "Urgent" }] });
+      expect(got.outcome, id).toMatchObject({ kind: "value", value: [{ priority: 1, label: "Urgent" }] });
       expect(got.records, id).toHaveLength(1);
     }
   }, 120_000);

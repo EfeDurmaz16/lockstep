@@ -259,9 +259,10 @@ describe("kitSubjects when a subject cannot start", () => {
       expect(ts.bound().size).toBe(0);
       expect([...new Set([...ts.unbound().values()].map((row) => row.reason))]).toEqual(["load-failed"]);
       expect(await ts.invoke({ callId: "b-1", operationKey: GET_CUSTOMER, input: { path: { id: "cus_1" }, query: {}, headers: {}, cookies: {} }, mode: "call", script: getCustomer })).toMatchObject({ kind: "not-provable", reason: "load-failed" });
-      // The CLI of the same kit is its own file and still runs.
-      expect(cli.loadFailure()).toBeUndefined();
-      expect((await cli.invoke({ callId: "b-2", operationKey: GET_CUSTOMER, input: { path: { id: "cus_1" }, query: {}, headers: {}, cookies: {} }, mode: "call", script: getCustomer })).kind).toBe("ran");
+      // The native CLI calls the kit's TypeScript SDK (dist/cli.mjs imports dist/sdk.mjs), so it fails with it, as
+      // its own load failure and not a crash.
+      expect(cli.loadFailure()).toMatchObject({ subject: "cli", reason: "load-failed" });
+      expect((await cli.invoke({ callId: "b-2", operationKey: GET_CUSTOMER, input: { path: { id: "cus_1" }, query: {}, headers: {}, cookies: {} }, mode: "call", script: getCustomer })).kind).toBe("not-provable");
     } finally {
       for (const subject of subjects) await subject.close();
     }

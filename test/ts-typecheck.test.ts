@@ -106,10 +106,11 @@ describe("generated TypeScript is typechecked, not transpiled", () => {
   });
 
   it("turns the local check red when a generated surface does not typecheck", async () => {
-    const report = await engineCheck("examples/harbor/openapi.yaml", { edit: (dir) => editKit(dir, "sdk.ts", (sdk) => `${sdk}${PLANTED}`) });
+    const { module } = plant(kit("harbor", "examples/harbor/openapi.yaml").files);
+    const report = await engineCheck("examples/harbor/openapi.yaml", { edit: (dir) => editKit(dir, module, (text) => `${text}${PLANTED}`) });
     expect(report.ok).toBe(false);
     expect(report.failures.filter((line) => line.startsWith("LS-KIT-COMPILE "))).not.toEqual([]);
-    expect(report.gating.find((finding) => finding.code === "LS-KIT-COMPILE")?.claim).toMatch(/sdk\.ts/);
+    expect(report.gating.find((finding) => finding.code === "LS-KIT-COMPILE")?.claim).toContain(module);
   }, 180_000);
 
   it("keeps the local check green on a kit that typechecks", async () => {

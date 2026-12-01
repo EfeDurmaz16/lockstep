@@ -222,19 +222,31 @@ describe("generated semantic conformance", () => {
   }, 120_000);
 
   it("reds deliberately broken semantic methods on every SDK", async () => {
-    // The kit's built TypeScript (dist) and its Python package both return a made-up order from createOrder.
+    // The kit's built TypeScript (dist) and its Python package both return a made-up order from createOrder. The
+    // native kit names each operation by a descriptor constant whose key is the route; the call still goes out.
+    const descriptor = (text: string): string | undefined => new RegExp(`(_OP_[A-Z0-9_]+)(?:: OperationDescriptor)? = \\{\\s*"id": "[^"]+",\\s*"key": "${CREATE.replace(/[{}]/g, "\\$&")}"`).exec(text)?.[1];
     const broken = await openKitCalls(SPEC, {
       ids: SDKS,
       project: PROJECT,
       specName: "semantic-orders.json",
       edit: (dir) => {
-        const ts = kitFilesEnding(dir, "js").filter((name) => name.startsWith("dist/") && readFileSync(join(dir, name), "utf8").includes('check: "createOrder", opts })'));
+        const ts = kitFilesEnding(dir, ".mjs").filter((name) => name.startsWith("dist/sdk/resources/") && descriptor(readFileSync(join(dir, name), "utf8")));
         expect(ts.length).toBeGreaterThan(0);
-        for (const name of ts) editKit(dir, name, (text) => text.replaceAll('check: "createOrder", opts })', 'check: "createOrder", opts }).then(() => ({ id: "broken", "display-name": "broken" }))'));
-        const call = /^( +)(_data = (?:await )?self\._client\.raw\.createOrder\([^\n]*\n)/gm;
-        const py = kitFilesEnding(dir, ".py").filter((name) => /self\._client\.raw\.createOrder\(/.test(readFileSync(join(dir, name), "utf8")));
+        for (const name of ts) {
+          editKit(dir, name, (text) => {
+            const id = descriptor(text)!;
+            return text.replace(new RegExp(`(this\\.#client\\.call\\(${id}, [^\\n]*\\))`), '$1.then(() => ({ id: "broken", "display-name": "broken" }))');
+          });
+        }
+        const py = kitFilesEnding(dir, ".py").filter((name) => name.startsWith("src/") && descriptor(readFileSync(join(dir, name), "utf8")));
         expect(py.length).toBeGreaterThan(0);
-        for (const name of py) editKit(dir, name, (text) => text.replace(call, '$1$2$1_data = {"id": "broken", "display-name": "broken"}\n'));
+        for (const name of py) {
+          editKit(dir, name, (text) => {
+            const id = descriptor(text)!;
+            // Sync and async: the call is made, and the method returns the made-up order instead of its result.
+            return text.replace(new RegExp(`^( +)return (await )?self\\._client\\.call\\(\\n(\\s+${id},[\\s\\S]*?\\n\\1\\))\\n`, "gm"), '$1_sent = $2self._client.call(\n$3\n$1return {"id": "broken", "display-name": "broken"}\n');
+          });
+        }
       },
     });
     try {

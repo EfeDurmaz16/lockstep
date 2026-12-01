@@ -243,7 +243,7 @@ describe("check exercises pagers", () => {
     const healthy = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"] });
     expect(healthy.ok, healthy.failures.join("\n") || healthy.text).toBe(true);
     // The native kit pages in the vendored runtime: its offset stepper is made to stop after page one.
-    const broken = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"], edit: (kit) => sabotagePager(kit, /if \(!items\.length\)\s*return done;/, "return done;") });
+    const broken = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"], edit: (kit) => sabotagePager(kit, /if \(!items\.length\)\s*return done;(\s*const total = step\.total)/, "return done;$1") });
     expect(broken.ok).toBe(false);
     expect(broken.failures.some((line) => line.includes("sdk:typescript"))).toBe(true);
   }, 120_000);
@@ -445,7 +445,8 @@ describe("reference-server pages stay walkable (census findings)", () => {
       steps: [
         { match: { method: "GET", path: "/things", query: { page: "^2$" } }, respond: [json({ values: [{ id: "c" }], next: "3" })] },
         { match: { method: "GET", path: "/things", query: { page: "^3$" } }, respond: [json({ values: [] })] },
-        { match: { method: "GET", path: "/things", query: { page: "^1$" } }, respond: [json({ values: [{ id: "a" }, { id: "b" }], next: "2" })] },
+        // The first page is asked for with no page value (vector pagination/page-number-three-pages), once.
+        { match: { method: "GET", path: "/things" }, respond: [json({ values: [{ id: "a" }, { id: "b" }], next: "2" })], times: 1 },
       ],
       // A request for "2" read as a path, or for a page never named, is not a page.
       fallback: json({ error: "no such page" }, 404),
@@ -456,7 +457,7 @@ describe("reference-server pages stay walkable (census findings)", () => {
         const walk = await kit.iterate(id, "GET /things", { pagelen: 2 }, script);
         expect(walk.judged?.findings.map((finding) => finding.code), id).toEqual([]);
         expect(rowsOf(walk.items), id).toEqual(["a", "b", "c"]);
-        expect(walk.requests, id).toEqual(["/things?pagelen=2&page=1", "/things?pagelen=2&page=2", "/things?pagelen=2&page=3"]);
+        expect(walk.requests, id).toEqual(["/things?pagelen=2", "/things?pagelen=2&page=2", "/things?pagelen=2&page=3"]);
       }
     } finally {
       await kit.close();
@@ -509,7 +510,8 @@ describe("a declared itemsPath is read strictly (PR #40 F2)", () => {
       for (const id of SDKS) {
         const off = await kit.iterate(id, "GET /things", { limit: 2 }, offSpec);
         expect(off.items, id).toEqual([]);
-        expect(off.requests, id).toEqual(["/things?limit=2&offset=0"]);
+        // The first page carries no offset (vector pagination/offset-three-pages).
+        expect(off.requests, id).toEqual(["/things?limit=2"]);
         // The page breaks the schema (no content): the API's fault, none of the subject's.
         expect(off.subjectFindings, id).toEqual([]);
         const on = await kit.iterate(id, "GET /things", { limit: 2 }, onSpec);

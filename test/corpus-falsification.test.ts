@@ -5,12 +5,13 @@ import { editKit, engineCheck, kitFilesEnding } from "./helpers/engine-check.js"
 
 describe("corpus result falsification", () => {
   it("turns Widget red when a generated Python route is wrong", async () => {
-    // check runs the package under src/widget/, so break the route wherever Python code carries it.
+    // check runs the package under src/widget/, so break the route where the Python package carries it: the path
+    // template of each operation descriptor (only Python files, so TypeScript and HTTP still agree).
     let routed: string[] = [];
     const report = await engineCheck("examples/widget/openapi.yaml", {
       edit: (kit) => {
-        routed = kitFilesEnding(kit, ".py").filter((path) => readFileSync(join(kit, path), "utf8").includes('f"/users'));
-        for (const path of routed) editKit(kit, path, (text) => text.replaceAll('f"/users', 'f"/broken-users'));
+        routed = kitFilesEnding(kit, ".py").filter((path) => path.startsWith("src/widget/") && readFileSync(join(kit, path), "utf8").includes('"path": "/users'));
+        for (const path of routed) editKit(kit, path, (text) => text.replaceAll('"path": "/users', '"path": "/broken-users'));
       },
     });
     expect(routed).toContain("src/widget/resources/users.py");

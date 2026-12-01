@@ -184,9 +184,11 @@ describe("pagination walk", () => {
     const healthy = await engineCheck(BLOCKS_SPEC, { subjects: ["ts"] });
     expect(healthy.ok, healthy.failures.join("\n") || healthy.text).toBe(true);
     const lastIdAsAfter = (kit: string): void => {
-      const files = kitFilesEnding(kit, ".mjs").filter((path) => path.startsWith("dist/sdk/") && readFileSync(join(kit, path), "utf8").includes("let next = page?.next_cursor;"));
+      // The native pager reads the cursor in the vendored runtime's cursor stepper (sdk/core/pagination.ts).
+      const read = "const cursor = step.next.length ? pathValue(body, step.next) : looseCursor(body);";
+      const files = kitFilesEnding(kit, ".mjs").filter((path) => path.startsWith("dist/sdk/") && readFileSync(join(kit, path), "utf8").includes(read));
       expect(files.length, "the plant found the pager's cursor read").toBeGreaterThan(0);
-      for (const path of files) editKit(kit, path, (text) => text.replace("let next = page?.next_cursor;", "let next = rows[rows.length - 1]?.id;"));
+      for (const path of files) editKit(kit, path, (text) => text.replace(read, "const cursor = items[items.length - 1]?.id;"));
     };
     const broken = await engineCheck(BLOCKS_SPEC, { subjects: ["ts"], edit: lastIdAsAfter });
     expect(broken.ok).toBe(false);
@@ -561,9 +563,19 @@ describe("cursor zero and repeated cursor termination", () => {
     }
   }, 120_000);
 
-  it("stops a multi-node cursor cycle before fetching a cursor twice", async () => {
+  it("ends a repeated cursor, and walks a multi-node cursor cycle only to the caller's bound", async () => {
+    // design-pr6 5.4 and vector pagination/repeat-guard: a native list ends when the next request equals the one just
+    // sent, in every runtime. A cycle through two or more cursors (B, A, B, ...) is not that, so the native pagers
+    // walk it until the caller's bound; the legacy pagers kept every cursor they had sent and stopped at the first
+    // repeat. Whether the runtimes should keep a seen set is an open founder decision (DECISIONS 2026-12-01, merge).
     const kit = await startPagerKit(thingsSpec({ next_cursor: { type: "string", nullable: true } }), SDKS);
-    const script: Script = {
+    const repeated: Script = {
+      steps: [
+        { match: { method: "GET", path: "/things", query: { cursor: "^B$" } }, respond: [json({ data: [{ id: "b" }], next_cursor: "B" })] },
+        { match: { method: "GET", path: "/things" }, respond: [json({ data: [{ id: "a" }], next_cursor: "B" })] },
+      ],
+    };
+    const cycle: Script = {
       steps: [
         { match: { method: "GET", path: "/things", query: { cursor: "^B$" } }, respond: [json({ data: [{ id: "b" }], next_cursor: "A" })] },
         { match: { method: "GET", path: "/things", query: { cursor: "^A$" } }, respond: [json({ data: [{ id: "c" }], next_cursor: "B" })] },
@@ -572,10 +584,13 @@ describe("cursor zero and repeated cursor termination", () => {
     };
     try {
       for (const id of SDKS) {
-        const walk = await kit.iterate(id, "GET /things", {}, script);
-        expect(rowsOf(walk.items), id).toEqual(["a", "b", "c"]);
-        expect(walk.requests, id).toEqual(["/things", "/things?cursor=B", "/things?cursor=A"]);
-        expect(walk.judged?.findings.map((finding) => finding.code), id).toEqual([]);
+        const stopped = await kit.iterate(id, "GET /things", {}, repeated);
+        expect(rowsOf(stopped.items), id).toEqual(["a", "b"]);
+        expect(stopped.requests, id).toEqual(["/things", "/things?cursor=B"]);
+        expect(stopped.judged?.findings.map((finding) => finding.code), id).toEqual([]);
+        const bounded = await kit.iterate(id, "GET /things", {}, cycle, 7);
+        expect(rowsOf(bounded.items), id).toEqual(["a", "b", "c", "b", "c", "b", "c"]);
+        expect(bounded.requests.slice(0, 4), id).toEqual(["/things", "/things?cursor=B", "/things?cursor=A", "/things?cursor=B"]);
       }
     } finally {
       await kit.close();

@@ -6,6 +6,7 @@
  * id on results and with_raw_response. The classification list is in the flip-py stage report.
  */
 import { createServer } from "node:http";
+import { seededIds } from "./helpers/reference.js";
 import { spawnPython } from "../src/python-floor.js";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -167,21 +168,23 @@ client.token.get()
   it("hands back the raw response and the request id from a Harbor GET, sync and async (PY-07)", async () => {
     const dir = writeHarborPy();
     const server = await startReferenceServer(ir);
+    // The reference server is the stand-in: an id is read from its list, not assumed.
+    const [id] = await seededIds(server, "/v1/customers");
     try {
       const result = await runPy(dir, `
 import asyncio
 client = Client(base_url=${JSON.stringify(server.url)}, api_key=${JSON.stringify(server.token)})
-raw = client.customers.with_raw_response.get("customer_1")
+raw = client.customers.with_raw_response.get(${JSON.stringify(id)})
 async def main():
     aclient = sdk.Async${className}(base_url=${JSON.stringify(server.url)}, api_key=${JSON.stringify(server.token)})
-    araw = await aclient.customers.with_raw_response.get("customer_1")
+    araw = await aclient.customers.with_raw_response.get(${JSON.stringify(id)})
     return araw.status_code, araw.headers.get("content-type")
 astatus, atype = asyncio.run(main())
 print(json.dumps({"status": raw.status_code, "type": raw.headers.get("content-type"), "id": raw.parse().id, "astatus": astatus, "atype": atype}))
 `);
       expect(result.stderr, result.stderr).toBe("");
       const body = JSON.parse(result.stdout) as { status: number; type: string; id: string; astatus: number; atype: string };
-      expect(body).toMatchObject({ status: 200, id: "customer_1", astatus: 200 });
+      expect(body).toMatchObject({ status: 200, id, astatus: 200 });
       expect(body.type).toMatch(/json/);
       expect(body.atype).toMatch(/json/);
     } finally {

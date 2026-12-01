@@ -270,13 +270,15 @@ print(json.dumps({"metadata_rejected": rejected}))
     expect(honest.ok).toBe(true);
     expect(honest.verdict?.findings.filter((finding) => finding.subject === "sdk:typescript")).toEqual([]);
 
-    // The SDK entry is dist/sdk/index.mjs; the bundles carry the same line, so every copy gets the plant.
+    // The SDK entry is dist/sdk/index.mjs; a bundle that carries the same line gets the plant too.
     const lie = await engineCheck(BINARY_SPEC, {
       subjects: ["ts"],
       edit: (dir) => {
-        const built = kitFilesEnding(dir, "js").filter((name) => name.startsWith("dist/") && readFileSync(join(dir, name), "utf8").includes("appendMultipartBody(fd, payload);"));
-        expect(built).toContain("dist/sdk/core/client.mjs");
-        for (const name of built) editKit(dir, name, (text) => text.replace("appendMultipartBody(fd, payload);", 'appendMultipartBody(fd, { ...payload, auth_token: "client-wrong" });'));
+        // The native runtime encodes every multipart body in one place (sdk/core/request.ts, built to dist).
+        const call = "encodeMultipart(body, spec.files ?? [], boundary())";
+        const built = kitFilesEnding(dir, "js").filter((name) => name.startsWith("dist/") && readFileSync(join(dir, name), "utf8").includes(call));
+        expect(built).toContain("dist/sdk/core/request.mjs");
+        for (const name of built) editKit(dir, name, (text) => text.replaceAll(call, 'encodeMultipart({ ...body, auth_token: "client-wrong" }, spec.files ?? [], boundary())'));
       },
     });
     expect(lie.ok).toBe(false);

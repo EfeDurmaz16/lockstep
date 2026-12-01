@@ -20,11 +20,12 @@ export const HARBOR = join(REPO, "examples", "harbor", "openapi.yaml");
  */
 export const PLANTED_PATH = "/v1/orders/{id}/items";
 export const PLANTED_OPERATION = "GET /v1/orders/{id}/items";
+// The native kit names the route once per SDK, in the operation's descriptor (the list's comes first in each file).
+// The CLI and the MCP server call the TypeScript SDK (dist/sdk.mjs re-exports dist/sdk), so its plant reaches them too.
 const PLANTS: ReadonlyArray<{ file: string; find: string; replace: string }> = [
-  { file: "dist/sdk/resources/orders-items.mjs", find: "}/items`", replace: "}/line-items`" },
-  { file: "src/harbor/resources/orders_items.py", find: "}/items\"", replace: "}/line-items\"" },
-  { file: "go/orders_items.go", find: "\"/items\"", replace: "\"/line-items\"" },
-  { file: "bin/harbor.mjs", find: "}/items`", replace: "}/line-items`" },
+  { file: "dist/sdk/resources/orders/items.mjs", find: '"path": "/v1/orders/{id}/items"', replace: '"path": "/v1/orders/{id}/line-items"' },
+  { file: "src/harbor/resources/orders/items.py", find: '"path": "/v1/orders/{id}/items"', replace: '"path": "/v1/orders/{id}/line-items"' },
+  { file: "go/orders_items.go", find: 'Path:   "/v1/orders/{id}/items"', replace: 'Path:   "/v1/orders/{id}/line-items"' },
 ];
 
 export interface Ran {
