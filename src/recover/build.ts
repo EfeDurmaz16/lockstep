@@ -9,6 +9,7 @@
 //   - Disputes traffic cannot see (two SDKs, two verbs, nothing recorded) keep
 //     both sides in the draft and become review items.
 //   - Every element carries x-lockstep-source. Nothing is invented silently.
+import { levenshtein } from "../docs/names.js";
 import { pathShape } from "../match/route.js";
 import { buildFleet, surfaceFromDocs, surfaceFromExtraction, type SurfaceInput } from "../routes/fleet.js";
 import type { DocsExtraction } from "../routes/docs.js";
@@ -163,22 +164,6 @@ function basePathOf(paths: string[]): string | undefined {
   return best && best[1] / paths.length >= 0.8 ? `/${best[0]}` : undefined;
 }
 
-/** Levenshtein distance, capped: only "one small edit" matters here. */
-function distance(a: string, b: string): number {
-  if (Math.abs(a.length - b.length) > 2) return 3;
-  const row = Array.from({ length: b.length + 1 }, (_, index) => index);
-  for (let i = 1; i <= a.length; i += 1) {
-    let previous = row[0]!;
-    row[0] = i;
-    for (let j = 1; j <= b.length; j += 1) {
-      const current = row[j]!;
-      row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
-      previous = current;
-    }
-  }
-  return row[b.length]!;
-}
-
 /** True when two path shapes differ in exactly one static segment by a typo or a plural. */
 function nearMiss(left: string, right: string): boolean {
   const a = left.split("/");
@@ -188,7 +173,7 @@ function nearMiss(left: string, right: string): boolean {
   for (let index = 0; index < a.length; index += 1) {
     if (a[index] === b[index]) continue;
     if (a[index] === "{}" || b[index] === "{}") return false;
-    if (singular(a[index]!) !== singular(b[index]!) && distance(a[index]!, b[index]!) > 2) return false;
+    if (singular(a[index]!) !== singular(b[index]!) && levenshtein(a[index]!, b[index]!) > 2) return false;
     differs += 1;
   }
   return differs === 1;
@@ -200,7 +185,7 @@ function oneEdit(left: string, right: string): boolean {
   const b = right.split("/");
   const index = a.findIndex((segment, at) => segment !== b[at]);
   if (index === -1) return false;
-  return singular(a[index]!) === singular(b[index]!) || distance(a[index]!, b[index]!) === 1;
+  return singular(a[index]!) === singular(b[index]!) || levenshtein(a[index]!, b[index]!) === 1;
 }
 
 function success(status: number): boolean {
