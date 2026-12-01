@@ -8,7 +8,7 @@
  * change/surface and change/witness only as types (a lint test holds this).
  */
 import type { OperationKey } from "../../match/key.js";
-import type { ChangeKind, ChangeSet, PackageRef, SemverDecision, SurfaceChange, SurfaceTarget, WireCause, WireChange } from "../model.js";
+import { TYPED_CALLER_NOTE, type ChangeKind, type ChangeSet, type PackageRef, type SemverDecision, type SurfaceChange, type SurfaceTarget, type WireCause, type WireChange } from "../model.js";
 
 /** What one probe said about one cause. The shape ObserveResult (change/observe.ts) must satisfy. */
 export interface ObservedCause {
@@ -182,4 +182,29 @@ export function causeAt(cause: WireCause, rows: readonly WireChange[]): WireChan
     if (at) return at;
   }
   return undefined;
+}
+
+/** "Customer.phone": the owner type's last word and the property path of a cause, when it has an owner. */
+export function causeSubject(cause: WireCause): string | undefined {
+  if (!cause.owner) return undefined;
+  const type = cause.owner.type.split("/").pop()!.replace(/^(?:[a-z]:)+/, "").replace(/^p\./, "");
+  return [type, ...cause.owner.path].join(".");
+}
+
+/**
+ * The fields a package's typed callers read or send that a wire rule alone made breaking (the interim level
+ * while the surface ledger is not built), named as "Customer.phone". Empty when no reason is of that kind.
+ */
+export function typedCallerSubjects(decision: SemverDecision, causes: readonly WireCause[]): string[] {
+  const byId = new Map(causes.map((cause) => [cause.id, cause]));
+  const names = new Set<string>();
+  for (const reason of decision.reasons) {
+    if (reason.source !== "wire" || !reason.note.includes(TYPED_CALLER_NOTE)) continue;
+    for (const ref of reason.refs) {
+      const cause = byId.get(ref);
+      const subject = cause ? causeSubject(cause) : undefined;
+      if (subject) names.add(subject);
+    }
+  }
+  return [...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }

@@ -14,6 +14,7 @@ import { compareVersionsByParts } from "../org/versions.js";
 import { compareText } from "./surface/snapshot.js";
 import {
   maxLevel,
+  TYPED_CALLER_NOTE,
   type ApiVerdict,
   type ChangeSet,
   type FileDelta,
@@ -172,7 +173,7 @@ export function decidePackage(
       if (wanted === "none") continue;
       level = maxLevel(level, wanted);
       const typed = !isHighCause(cause.id, byId) && typedLevel(cause.rule, pkg.target) === wanted;
-      reasons.push({ level: wanted, source: "wire", refs: [cause.id], note: typed ? `${cause.rule} (${cause.severity}): a typed caller of this field or argument stops compiling, rule only` : `${cause.rule} (${cause.severity}), rule only` });
+      reasons.push({ level: wanted, source: "wire", refs: [cause.id], note: typed ? `${cause.rule} (${cause.severity}): ${TYPED_CALLER_NOTE}, rule only` : `${cause.rule} (${cause.severity}), rule only` });
       // Approval is asked of wire breaks; a major only the typed client needs asks a version, not an approval.
       if (wanted === "major" && !typed && !cause.approval) needsApproval = true;
     }

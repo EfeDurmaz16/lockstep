@@ -4,7 +4,7 @@
  * wire ledger came from the reduced native engine, the first line says so.
  */
 import type { SemverDecision, SurfaceChange } from "../model.js";
-import { causeSentence, decisionLine, isBreakingCause, orderedCauses, packageLabel, plain, surfaceSentence, type RenderContext } from "./sentences.js";
+import { causeSentence, decisionLine, isBreakingCause, orderedCauses, packageLabel, plain, surfaceSentence, typedCallerSubjects, type RenderContext } from "./sentences.js";
 
 export function reducedBanner(context: RenderContext): string | undefined {
   const engine = context.set.engine;
@@ -50,6 +50,8 @@ export function renderTerminal(context: RenderContext): string {
   for (const decision of decisions.sort((a, b) => (a.package.key < b.package.key ? -1 : 1))) {
     const files = set.files[decision.package.key] ?? [];
     lines.push(`  ${plain(decisionLine(decision))}, ${files.length} file${files.length === 1 ? "" : "s"}`);
+    const typed = typedCallerSubjects(decision, set.causes);
+    if (typed.length) lines.push(`    breaking for typed callers of ${plain(typed.join(", "))} (from the wire rule)`);
   }
   const docs = set.files.docs ?? [];
   if (docs.length) lines.push(`  docs: ${docs.length} file${docs.length === 1 ? "" : "s"}`);

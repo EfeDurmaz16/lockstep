@@ -301,6 +301,12 @@ export interface ReleasePolicy {
   failOn: NonNullable<ReleaseSettings["failOn"]>;
 }
 
+/**
+ * The note a SemverDecision reason carries when a wire rule alone sets a typed SDK's level (the interim rule while
+ * the surface ledger is not built): renderers name the field a typed caller reads or sends.
+ */
+export const TYPED_CALLER_NOTE = "a typed caller of this field or argument stops compiling";
+
 export const DEFAULT_POLICY: ReleasePolicy = Object.freeze({
   mode: "compile",
   wireOnlyBreak: "none",

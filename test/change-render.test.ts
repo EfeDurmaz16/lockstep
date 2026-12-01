@@ -7,7 +7,8 @@ import { renderNotes } from "../src/change/render/changelog.js";
 import { renderMigrationNotes, type MigrationProgram } from "../src/change/render/migration.js";
 import { commentMarker, renderComment } from "../src/change/render/pr-comment.js";
 import { renderSarif } from "../src/change/render/sarif.js";
-import { causeSentence, decisionLine, surfaceSentence, type RenderContext } from "../src/change/render/sentences.js";
+import { causeSentence, causeSubject, decisionLine, surfaceSentence, typedCallerSubjects, type RenderContext } from "../src/change/render/sentences.js";
+import { TYPED_CALLER_NOTE, type SemverDecision } from "../src/change/model.js";
 import { renderTerminal } from "../src/change/render/terminal.js";
 import { BODY_LIMIT, marker } from "../src/github/upsert.js";
 
@@ -234,5 +235,20 @@ describe("render imports", () => {
       for (const match of text.matchAll(/import\(\s*["']([^"']+)["']\s*\)/g)) if (/(wire|surface|witness)/.test(match[1]!)) offenders.push(`${name}: dynamic ${match[1]}`);
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("typed callers named from the wire rule", () => {
+  const cause = { id: "wc_1", rule: "response-optional-property-removed", severity: "info", owner: { type: "c:Customer", path: ["phone"] } } as unknown as WireCause;
+  const decision = (note: string): SemverDecision =>
+    ({ reasons: [{ level: "major", source: "wire", refs: ["wc_1"], note }] }) as unknown as SemverDecision;
+
+  it("names the owner type and the field of the cause behind an interim typed major", () => {
+    expect(causeSubject(cause)).toBe("Customer.phone");
+    expect(typedCallerSubjects(decision(`response-optional-property-removed (info): ${TYPED_CALLER_NOTE}, rule only`), [cause])).toEqual(["Customer.phone"]);
+  });
+
+  it("names nothing for a wire reason that is not about a typed caller", () => {
+    expect(typedCallerSubjects(decision("response-optional-property-removed (info), rule only"), [cause])).toEqual([]);
   });
 });
