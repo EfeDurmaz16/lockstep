@@ -13,7 +13,7 @@ import { openApi } from "../graph/lower.js";
 import type { LanguageId } from "../lang.js";
 import { claimsFor } from "../read/claims/claim.js";
 import type { ReadResult } from "../read/index.js";
-import { readSdkIsolated } from "../read/isolate.js";
+import { readSdkIsolated, warmReader } from "../read/isolate.js";
 import { referenceFromSpec } from "../read/reference.js";
 import { specView, type SpecView } from "../read/spec-view.js";
 import type { RuntimeContext } from "../runtime/context.js";
@@ -202,7 +202,7 @@ export function parseSdkRef(raw: string): { language?: LanguageId; path: string 
 }
 
 async function readSdks(refs: readonly string[], spec: LoadedSpec | undefined): Promise<SdkInput[]> {
-  const out: SdkInput[] = [];
+  const planned: Array<{ root: string; language: LanguageId; label: string }> = [];
   const labels = new Set<string>();
   for (const raw of refs) {
     const parsed = parseSdkRef(raw);
@@ -213,11 +213,16 @@ async function readSdks(refs: readonly string[], spec: LoadedSpec | undefined): 
     let label = basename(root).replace(/\.[a-z]+$/i, "");
     for (let n = 2; labels.has(label); n += 1) label = `${basename(root)}-${n}`;
     labels.add(label);
-    const read = await readSdkIsolated(root, { label, languages: [language], ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
-    const names = [...new Set([read.model.package?.name, basename(root), label].filter((name): name is string => Boolean(name)))];
-    out.push({ artifact: `sdk:${label}`, language, root, read, names });
+    planned.push({ root, language, label });
   }
-  return out;
+  // The reads run in the reader's worker pool at the same time; the result keeps the --sdk order.
+  return Promise.all(
+    planned.map(async ({ root, language, label }) => {
+      const read = await readSdkIsolated(root, { label, languages: [language], ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
+      const names = [...new Set([read.model.package?.name, basename(root), label].filter((name): name is string => Boolean(name)))];
+      return { artifact: `sdk:${label}`, language, root, read, names };
+    }),
+  );
 }
 
 /* ------------------------------------------------------------------------------------------------ helpers */
@@ -403,6 +408,8 @@ export async function checkDocsWithModel(options: CheckDocsOptions, ctx: Runtime
 
 async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, scratch: string): Promise<{ report: DocsReport; model: DocsModel }> {
   // The user's specs are loaded by loadSpecs, not by the site probe: a local path is not a site URL.
+  // Start a reader worker now, while the site and the spec load (the CLI warms one only for readsSource rows).
+  if (options.sdks.length || options.cli?.source) warmReader();
   const opened = await openSite(options.source, ctx, options.budget ? { budget: options.budget } : {});
   const site = opened.site;
   if (options.siteOut) writeFileSync(options.siteOut, `${JSON.stringify(site, null, 2)}\n`);
@@ -411,15 +418,20 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
   const specRefs = options.spec?.length ? options.spec : site.specs.filter((link) => link.sniffed === "openapi" || link.sniffed === "swagger").slice(0, MAX_SNIFFED_SPECS).map((link) => link.url);
   const spec = await loadSpecs(specRefs, ctx, scratch);
   if (spec && spec.paths.length > 1) notes.push(`${spec.paths.length} specs given: requests are sent and judged against the first, ${spec.shown[0]}`);
-  const sdks = await readSdks(options.sdks, spec);
-  let inventory: SurfaceInventory | undefined;
-  if (options.cli?.source) {
-    const root = resolve(options.cli.source);
-    if (!existsSync(root)) throw new DocsInputError(`--cli-source ${options.cli.source}: ${root} not found`);
-    const built = await buildInventory({ kind: "cli", label: options.cli.name, root, ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
-    if (!built.inventory.entries.length) throw new DocsInputError(`--cli-source ${options.cli.source}: no command declarations found (cobra, urfave/cli, commander, oclif, click or typer)`);
-    inventory = built.inventory;
-  }
+  // SDK reads and the CLI inventory are independent: they run together.
+  const cliSource = options.cli?.source;
+  const cliName = options.cli?.name ?? "";
+  const [sdks, inventory] = await Promise.all([
+    readSdks(options.sdks, spec),
+    (async (): Promise<SurfaceInventory | undefined> => {
+      if (!cliSource) return undefined;
+      const root = resolve(cliSource);
+      if (!existsSync(root)) throw new DocsInputError(`--cli-source ${cliSource}: ${root} not found`);
+      const built = await buildInventory({ kind: "cli", label: cliName, root, ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
+      if (!built.inventory.entries.length) throw new DocsInputError(`--cli-source ${cliSource}: no command declarations found (cobra, urfave/cli, commander, oclif, click or typer)`);
+      return built.inventory;
+    })(),
+  ]);
 
   const model = await buildDocsModel({
     site,
