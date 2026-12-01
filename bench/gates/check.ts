@@ -40,6 +40,7 @@ import {
   type OrgReplays,
   type OrgStoreIndex,
 } from "../truth/tools/org.js";
+import { PR9_SCORERS } from "./pr9.js";
 
 export type GateOp = ">=" | "<=" | "==";
 export interface GateRow {
@@ -102,8 +103,19 @@ class GateContext {
   private indexMemo?: OrgStoreIndex;
   private replaysMemo?: Promise<OrgReplay[]>;
   private scratch?: string;
+  private readonly memos = new Map<string, Promise<unknown>>();
 
   constructor(readonly inputs: GateInputs) {}
+
+  /** A value the rows of one check share (a clone, a CLI run, a criterion run), made once per key. */
+  memo<T>(key: string, make: () => Promise<T>): Promise<T> {
+    let value = this.memos.get(key) as Promise<T> | undefined;
+    if (!value) {
+      value = make();
+      this.memos.set(key, value);
+    }
+    return value;
+  }
 
   labels(): OrgLabels {
     this.labelsMemo ??= (() => {
@@ -169,7 +181,7 @@ async function defaultCanaries(repoRoot: string): Promise<unknown> {
   }
 }
 
-type Scorer = (ctx: GateContext) => Promise<OrgMeasure>;
+type Scorer = (ctx: GateContext, row: GateRow) => Promise<OrgMeasure>;
 export const SCORERS: Record<string, Scorer> = {
   discovery: async (ctx) => scoreDiscovery(ctx.labels(), await ctx.byOrg()),
   classification: async (ctx) => scoreClassification(ctx.labels(), await ctx.byOrg()),
@@ -188,6 +200,8 @@ export const SCORERS: Record<string, Scorer> = {
   "speed-artifacts": async (ctx) => scoreSpeed(ctx.inputs.dataDir, "artifacts", ctx.indexOrUndefined()),
   crashes: async (ctx) => scoreCrashes(ctx.index(), await ctx.replays()),
   install: async (ctx) => scoreInstall(ctx.inputs.smoke, ctx.inputs.repoRoot),
+  // PR 9 (bench/gates/pr9.ts): one scorer per row name of bench/data/gates/pr9.json.
+  ...PR9_SCORERS,
 };
 
 export function compare(op: GateOp, measured: number, value: number): boolean {
@@ -227,7 +241,7 @@ export async function checkGates(file: GateFile, ids: readonly string[] | "all",
       }
       inputs.log?.(`${row.id}: ${row.scorer}`);
       try {
-        const measure = await scorer(ctx);
+        const measure = await scorer(ctx, row);
         results.push({ row, status: judge(row, measure) ? "met" : "not-met", measure });
       } catch (error) {
         if (!(error instanceof CannotScore)) throw error;
