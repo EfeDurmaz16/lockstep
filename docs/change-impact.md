@@ -22,12 +22,18 @@ The CLI command and flag (`acme widgets list --region`), the MCP tool and its pr
 
 ## The engine
 
-`auto` (the default) uses `LOCKSTEP_OASDIFF` when it reports 1.38.0, else the cached binary (its sha256 rechecked on
-every start), else downloads the release from GitHub and checks its sha256 before unpacking. When none of that works
+`auto` (the default) uses `LOCKSTEP_OASDIFF` when it reports 1.38.0, else the cached binary (its sha256 checked on
+every start against the pinned binary sha256), else downloads the release from GitHub and checks its sha256 before unpacking. When none of that works
 the native graph differ runs: the first line says `REDUCED WIRE COVERAGE` and a run that would pass exits 3.
 `--engine native` chooses it on purpose and drops the warning; `--engine oasdiff` refuses to run without the binary
 (exit 2). `--offline` never downloads. Swagger 2.0 and GraphQL always use the native differ, because oasdiff 1.38.0
-does not read Swagger 2.0 schema changes.
+does not read Swagger 2.0 schema changes; that is reduced coverage too (the banner, exit 3), unless you pass
+`--engine native`.
+
+oasdiff never reads a `$ref` that leaves the document: it would fetch URLs and read local files outside Lockstep's
+network policy. A spec split over sibling files is handed to it bundled by Lockstep's own loader; a ref the loader did
+not follow (a URL not fetched with `--fetch-refs`, a path outside the spec folder) sends the pair to the native
+differ, with the banner.
 
 ## Predicted and observed
 

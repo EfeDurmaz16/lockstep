@@ -1,7 +1,8 @@
 # Custom code in a generated kit
 
 You can change a generated file by hand, delete one you do not want, and add your own files next to the
-generated ones. `lockstep generate` keeps all three. `lockstep verify` still fails on a change nobody has
+generated ones. `lockstep generate` keeps all three, and so does every command that writes the kit (`lockstep
+<spec>`, `polish`, `upgrade`). `lockstep verify` still fails on a change nobody has
 recorded, so an accidental edit cannot slip through CI.
 
 ## The loop
