@@ -372,3 +372,31 @@ describe("one SDK mistake is one issue (Resend: automations.runs.cancel was repo
     expect(out[1]!.issues.map((item) => item.found)).toEqual(["cancel"]);
   });
 });
+
+describe("response fields on the SDK's declared result type (Resend scheduled_at: the docs and the Node SDK agree, the spec lacks it)", () => {
+  const head = `import { Parcel } from "parcel-sdk";\nconst parcel = new Parcel({ apiKey: "k" });\n`;
+  const probe = (call: string, fields: string[]) => checkScriptExamples([{ id: "p", code: `${head}const result = await ${call};\n`, language: "typescript", probeFields: fields }], [tsSdk]).get("p")!.responseFields;
+  it("says which fields the result type declares, and which it declares absent", () => {
+    expect(probe(`parcel.messages.get("m_1")`, ["id", "created_at", "state"])).toEqual({ id: true, created_at: true, state: false });
+  });
+  it("reads a list sample's own data field on the result, not as a wrapper", () => {
+    expect(probe(`parcel.messages.list()`, ["data", "data.id", "data.state", "has_more"])).toEqual({ data: true, "data.id": true, "data.state": false, has_more: true });
+  });
+  it("reads a chained call as the SDK method it chains on", () => {
+    expect(probe(`parcel.messages.get("a").then((message) => message.to)`, ["id", "state"])).toEqual({ id: true, state: false });
+  });
+  it("probes nothing when the example makes two SDK calls", () => {
+    expect(probe(`parcel.messages.get("a").then(() => parcel.messages.get("b"))`, ["id"])).toBeUndefined();
+  });
+});
+
+describe("response fields through a { data, error } result wrapper", () => {
+  const sdk = resolveTsSdk(join(docsCheckFixtures, "sdk-ts-wrapped"));
+  const probe = (call: string, fields: string[]) => checkScriptExamples([{ id: "w", code: `import { Wrapped } from "wrapped-sdk";\nconst client = new Wrapped("k");\nconst { data, error } = await ${call};\n`, language: "typescript", probeFields: fields }], [sdk]).get("w")!.responseFields;
+  it("reads a sample of the wrapped value on data", () => {
+    expect(probe(`client.emails.get("e_1")`, ["id", "object", "scheduled_at", "tags"])).toEqual({ id: true, object: true, scheduled_at: true, tags: false });
+  });
+  it("reads a list sample with its own data field on the wrapped value, once for the whole sample", () => {
+    expect(probe(`client.emails.list()`, ["data", "data.scheduled_at", "has_more", "object"])).toEqual({ data: true, "data.scheduled_at": true, has_more: true, object: true });
+  });
+});
