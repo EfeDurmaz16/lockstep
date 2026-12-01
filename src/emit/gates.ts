@@ -236,7 +236,7 @@ export async function runKitGates(kitDir: string, identity: KitIdentity, options
 
 /** The kit gates of one generate: started while the kit renders (hooks), finished once it is written. */
 export interface KitGateRun {
-  /** For writeKit: starts the Go gate and the TypeScript checks on the files about to be written. */
+  /** For writeKit: starts the Go and Python gates and the TypeScript checks on the files about to be written. */
   readonly hooks: WriteKitHooks;
   /** The kit is written: every gate's outcome, the three languages concurrently. */
   finish(): Promise<GateOutcome[]>;
@@ -260,37 +260,55 @@ function typescriptReads(path: string): boolean {
 
 /**
  * Start the kit gates. Without the hooks, finish runs every gate on the written kit. With them (generate), the
- * Go gate and the TypeScript checks start while the rest of the kit still renders, on the files as the folder
- * will hold them: Go in a scratch copy of the go folder, TypeScript in the waiting checker processes
- * (TsChecks.early). finish keeps an early result only where the written kit is what it checked (the go folder
- * byte for byte; every file system answer the checkers got), and otherwise runs that gate on the written kit.
+ * Go gate, the Python gate (at the offline level) and the TypeScript checks start while the rest of the kit still
+ * renders, on the files as the folder will hold them: Go and Python in a scratch copy of the files their gates read
+ * (EARLY_SCOPE), TypeScript in the waiting checker processes (TsChecks.early). finish keeps an early result only
+ * where the written kit is what it checked (the copied files byte for byte; every file system answer the checkers
+ * got), and otherwise runs that gate on the written kit.
  */
 export function startKitGates(kitDir: string, identity: KitIdentity, options: RunKitGatesOptions): KitGateRun {
   const targets = SDK_TARGETS.filter((target) => (options.targets ?? SDK_TARGETS).includes(target));
   const abort = new AbortController();
   const signal = options.signal ? AbortSignal.any([options.signal, abort.signal]) : abort.signal;
-  let goEarly: EarlyGo | undefined;
+  const early = new Map<EarlyTarget, EarlyRun>();
   let closed = false;
+  const startEarly = (target: EarlyTarget, rendered: ReadonlyMap<string, RenderedKitFile>): void => {
+    if (!targets.includes(target) || early.has(target)) return;
+    const run = startEarlyCopy(kitDir, identity, target, rendered, { ...options, signal });
+    if (run) early.set(target, run);
+  };
   const hooks: WriteKitHooks = {
     afterGroup(group, rendered) {
       if (closed) return;
-      try {
-        if (group === GO_RENDERED && targets.includes("go") && !goEarly) goEarly = startEarlyGo(kitDir, identity, rendered, { ...options, signal });
-        if (group === TS_RENDERED && targets.includes("ts") && options.tsChecks && typeof options.tsChecks !== "string") {
+      // Starting early saves time only: a gate that cannot start here runs on the written kit.
+      const attempt = (step: () => void): void => {
+        try {
+          step();
+        } catch {
+          // The gate runs on the written kit.
+        }
+      };
+      if (group === GO_RENDERED) attempt(() => startEarly("go", rendered));
+      if (group === TS_RENDERED) {
+        attempt(() => {
+          if (!targets.includes("ts") || !options.tsChecks || typeof options.tsChecks === "string") return;
           const overlay = new Map<string, string>();
           for (const [path, file] of rendered) if (typescriptReads(path)) overlay.set(path, textAfterWrite(kitDir, path, file));
           options.tsChecks.early(kitDir, overlay);
-        }
-      } catch {
-        // Starting early saves time only: the gate then runs on the written kit.
+        });
+        // Python's files are all rendered with the package files (pyproject.toml, the webhooks module).
+        if (options.level === "offline") attempt(() => startEarly("python", rendered));
       }
     },
+  };
+  const discardEarly = (): void => {
+    for (const run of early.values()) run.discard();
   };
   const close = (): void => {
     if (closed) return;
     closed = true;
     abort.abort();
-    goEarly?.discard();
+    discardEarly();
     if (options.tsChecks && typeof options.tsChecks !== "string") options.tsChecks.close();
   };
   return {
@@ -299,8 +317,9 @@ export function startKitGates(kitDir: string, identity: KitIdentity, options: Ru
     async finish(): Promise<GateOutcome[]> {
       try {
         const runs = await Promise.all(targets.map(async (target) => {
-          if (target === "go" && goEarly) {
-            const kept = await goEarly.result(kitDir);
+          const started = target === "ts" ? undefined : early.get(target);
+          if (started) {
+            const kept = await started.result(kitDir);
             if (kept) return kept;
           }
           return runLanguage(kitDir, identity, target, { ...options, signal });
@@ -308,18 +327,37 @@ export function startKitGates(kitDir: string, identity: KitIdentity, options: Ru
         return runs.flat();
       } finally {
         closed = true;
-        goEarly?.discard();
+        discardEarly();
         if (options.tsChecks && typeof options.tsChecks !== "string") options.tsChecks.close();
       }
     },
   };
 }
 
-interface EarlyGo {
-  /** The outcomes when the written go folder is the copy they checked, else undefined (the copy's run is stopped). */
+/** The languages whose gates can run early in a scratch copy of the files they read. */
+type EarlyTarget = "go" | "python";
+
+interface EarlyRun {
+  /** The outcomes when the written kit holds the files the copy held, else undefined (the copy's run is stopped). */
   result(kitDir: string): Promise<GateOutcome[] | undefined>;
   /** Stop the run and remove the copy. */
   discard(): void;
+}
+
+/**
+ * The kit files a language's default gates read: whole folders and single files, kit-relative, and the file
+ * without which the language's gates do not run. Go: the go folder (gofmt, vet and build run in it, GOWORK off).
+ * Python: py-links reads src/ and sdk.py, py-compile compiles src/<package>, and uv runs in the kit folder,
+ * where pyproject.toml is (offline level only: the fast level's import resolves the project's dependencies).
+ */
+const EARLY_SCOPE: Readonly<Record<EarlyTarget, { readonly folders: readonly string[]; readonly files: readonly string[]; readonly marker: string }>> = {
+  go: { folders: [GO_ROOT], files: [], marker: `${GO_ROOT}/go.mod` },
+  python: { folders: [PY_SRC], files: ["sdk.py", "pyproject.toml"], marker: "pyproject.toml" },
+};
+
+function inScope(target: EarlyTarget, path: string): boolean {
+  const scope = EARLY_SCOPE[target];
+  return scope.files.includes(path) || scope.folders.some((folder) => path.startsWith(`${folder}/`));
 }
 
 /** Every entry under `dir` (kit-relative `prefix`), or undefined when one is not a folder or a regular file. */
@@ -336,22 +374,62 @@ function regularTree(dir: string, prefix: string, out = new Map<string, Buffer>(
   return out;
 }
 
+/** The scope's files `kitDir` holds now, or undefined when one of them is not a regular file (or folder). */
+function scopeFiles(kitDir: string, target: EarlyTarget): Map<string, Buffer> | undefined {
+  const scope = EARLY_SCOPE[target];
+  const out = new Map<string, Buffer>();
+  for (const folder of scope.folders) {
+    const path = join(kitDir, folder);
+    if (existsSync(path) && !lstatSync(path).isDirectory()) return undefined;
+    if (!regularTree(path, folder, out)) return undefined;
+  }
+  for (const file of scope.files) {
+    const path = join(kitDir, file);
+    if (!existsSync(path)) continue;
+    if (!lstatSync(path).isFile()) return undefined;
+    out.set(file, readFileSync(path));
+  }
+  return out;
+}
+
 function sameTree(left: ReadonlyMap<string, Buffer>, right: ReadonlyMap<string, Buffer>): boolean {
   if (left.size !== right.size) return false;
   for (const [path, bytes] of left) if (!right.get(path)?.equals(bytes)) return false;
   return true;
 }
 
+/** Files and folders by which uv reads settings (uv.toml, pyproject.toml) or picks an interpreter (.venv). */
+const UV_DISCOVERED = ["uv.toml", "pyproject.toml", ".venv"] as const;
+
 /**
- * The Go gate on a scratch copy of the go folder as writeKit will leave it: what the folder holds now, with every
- * rendered go/ file laid over it. Undefined when the folder holds something that is not a regular file.
+ * True when uv, run in `kitDir` and in `scratch`, finds the same settings and environments: neither folder's
+ * parents hold a file uv discovers, and the kit folder holds none but the pyproject.toml the copy carries.
+ * Otherwise the early run could pick another interpreter or settings than the run in the kit folder.
  */
-function startEarlyGo(kitDir: string, identity: KitIdentity, rendered: ReadonlyMap<string, RenderedKitFile>, options: RunKitGatesOptions): EarlyGo | undefined {
-  const expected = regularTree(join(kitDir, GO_ROOT), GO_ROOT);
+function uvSeesTheSame(kitDir: string, scratch: string): boolean {
+  const parents = (dir: string): string[] => {
+    const out: string[] = [];
+    for (let at = dirname(resolve(dir)); ; at = dirname(at)) {
+      out.push(at);
+      if (dirname(at) === at) return out;
+    }
+  };
+  const holds = (dir: string, names: readonly string[]) => names.some((name) => existsSync(join(dir, name)));
+  if (holds(kitDir, UV_DISCOVERED.filter((name) => name !== "pyproject.toml"))) return false;
+  return ![...parents(kitDir), ...parents(scratch)].some((dir) => holds(dir, UV_DISCOVERED));
+}
+
+/**
+ * A language's gates on a scratch copy of the files they read as writeKit will leave them: what the folder holds
+ * now, with every rendered file of the scope laid over it. Undefined when the copy cannot stand in for the kit
+ * (an entry that is not a regular file, no marker file, uv settings that could differ).
+ */
+function startEarlyCopy(kitDir: string, identity: KitIdentity, target: EarlyTarget, rendered: ReadonlyMap<string, RenderedKitFile>, options: RunKitGatesOptions): EarlyRun | undefined {
+  const expected = scopeFiles(kitDir, target);
   if (!expected) return undefined;
-  for (const [path, file] of rendered) if (path.startsWith(`${GO_ROOT}/`)) expected.set(path, Buffer.from(textAfterWrite(kitDir, path, file), "utf8"));
-  if (!expected.has(`${GO_ROOT}/go.mod`)) return undefined;
-  const scratch = mkdtempSync(join(tmpdir(), "lockstep-go-gate-"));
+  for (const [path, file] of rendered) if (inScope(target, path)) expected.set(path, Buffer.from(textAfterWrite(kitDir, path, file), "utf8"));
+  if (!expected.has(EARLY_SCOPE[target].marker)) return undefined;
+  const scratch = mkdtempSync(join(tmpdir(), `lockstep-${target === "go" ? "go" : "py"}-gate-`));
   const stop = new AbortController();
   let removed = false;
   const remove = () => {
@@ -361,11 +439,15 @@ function startEarlyGo(kitDir: string, identity: KitIdentity, rendered: ReadonlyM
   };
   let running: Promise<GateOutcome[]>;
   try {
+    if (target === "python" && !uvSeesTheSame(kitDir, scratch)) {
+      remove();
+      return undefined;
+    }
     for (const [path, bytes] of expected) {
       mkdirSync(dirname(join(scratch, path)), { recursive: true });
       writeFileSync(join(scratch, path), bytes);
     }
-    running = runLanguage(scratch, identity, "go", { ...options, signal: options.signal ? AbortSignal.any([options.signal, stop.signal]) : stop.signal });
+    running = runLanguage(scratch, identity, target, { ...options, signal: options.signal ? AbortSignal.any([options.signal, stop.signal]) : stop.signal });
   } catch (error) {
     remove();
     throw error;
@@ -379,7 +461,7 @@ function startEarlyGo(kitDir: string, identity: KitIdentity, rendered: ReadonlyM
   return {
     discard,
     async result(dir: string) {
-      const written = regularTree(join(dir, GO_ROOT), GO_ROOT);
+      const written = scopeFiles(dir, target);
       if (!written || !sameTree(written, expected)) {
         discard();
         await settled;
