@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import type { KitIdentity } from "../src/client/model.js";
 import { runKitGates } from "../src/emit/gates.js";
-import type { SpawnResult, Spawner } from "../src/runtime/spawn.js";
+import type { SpawnOptions, SpawnResult, Spawner } from "../src/runtime/spawn.js";
 
 const kit = mkdtempSync(join(tmpdir(), "lockstep-gates-order-"));
 mkdirSync(join(kit, "go"));
@@ -17,11 +17,13 @@ afterAll(() => rmSync(kit, { recursive: true, force: true }));
 /** A Spawner that answers each command after `ms` with the exit `exits` gives it, and records when each ran. */
 function recording(exits: Record<string, number>, ms = 60) {
   const events: string[] = [];
+  const options = new Map<string, SpawnOptions>();
   const spawn: Spawner = {
     which: (command) => `/usr/bin/${command}`,
-    run(command, args) {
+    run(command, args, given) {
       const id = command === "gofmt" ? "gofmt" : command === "go" ? `go-${args[0]}` : "python";
       events.push(`start ${id}`);
+      options.set(id, given);
       return new Promise<SpawnResult>((resolve) => setTimeout(() => {
         events.push(`end ${id}`);
         const exit = exits[id] ?? 0;
@@ -29,7 +31,7 @@ function recording(exits: Record<string, number>, ms = 60) {
       }, ms));
     },
   };
-  return { spawn, events };
+  return { spawn, events, options };
 }
 
 const identity = {} as KitIdentity;
@@ -49,6 +51,27 @@ describe("the Go gate's command order", () => {
       ["gofmt", true, ""], ["go-vet", false, ""], ["go-build", false, ""], ["go-test", true, "go-build failed"],
     ]);
     expect(events).not.toContain("start go-test");
+  });
+
+  it("runs every Go command below normal CPU priority, and Python's at normal priority", async () => {
+    // The Go toolchain has about 0.1 s of slack on a small kit; at normal priority its compiles took CPU from the
+    // checker processes while they loaded the compiler, and the typecheck is what ends last.
+    const go = recording({});
+    await runKitGates(kit, identity, { level: "full", spawn: go.spawn, targets: ["go"] });
+    expect([...go.options.keys()]).toEqual(["gofmt", "go-vet", "go-build", "go-test"]);
+    for (const [id, given] of go.options) expect([id, given.lowPriority]).toEqual([id, true]);
+
+    const python = mkdtempSync(join(tmpdir(), "lockstep-gates-priority-py-"));
+    mkdirSync(join(python, "src", "pkg"), { recursive: true });
+    writeFileSync(join(python, "pyproject.toml"), "[project]\nname = \"pkg\"\n");
+    writeFileSync(join(python, "src", "pkg", "__init__.py"), "thing = 1\n");
+    try {
+      const py = recording({});
+      await runKitGates(python, { packages: { pyImport: "pkg" } } as KitIdentity, { level: "offline", spawn: py.spawn, targets: ["python"] });
+      expect(py.options.get("python")?.lowPriority).toBeUndefined();
+    } finally {
+      rmSync(python, { recursive: true, force: true });
+    }
   });
 
   it("waits for go build before go test", async () => {

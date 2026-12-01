@@ -21,20 +21,29 @@ async function main(): Promise<void> {
   }
   // A command that reads a source starts the reader's worker first: it loads while this thread loads the
   // runtime and the command. It shares this thread's environment, so it reads with the one cut down below.
-  if (findCommand(argv[0] ?? "")?.readsSource) void import("./read/isolate.js").then((reader) => reader.warmReader());
-  // The runtime reads the environment once, through an allowlist; .env is read only with --env-file.
-  const { bootstrapRuntime } = await import("./runtime/bootstrap.js");
-  const boot = await bootstrapRuntime(argv);
-  if (boot.exit !== undefined) {
-    process.exitCode = boot.exit;
-    return;
+  const row = findCommand(argv[0] ?? "");
+  if (row?.readsSource) void import("./read/isolate.js").then((reader) => reader.warmReader());
+  // generate starts its typecheck processes next, before the runtime, the flag table and the command load: they load
+  // the compiler and parse the standard library meanwhile, and their check is what ends a small kit's generate.
+  const tsChecks = row?.startsTypecheck ? (await import("./emit/ts-check-entry.js")).startTsChecksAtEntry(argv.slice(1)) : undefined;
+  try {
+    // The runtime reads the environment once, through an allowlist; .env is read only with --env-file.
+    const { bootstrapRuntime } = await import("./runtime/bootstrap.js");
+    const boot = await bootstrapRuntime(argv);
+    if (boot.exit !== undefined) {
+      process.exitCode = boot.exit;
+      return;
+    }
+    // Legacy code still reads process.env and the global fetch: both are cut down to the runtime's rules.
+    const { installLegacyGuards } = await import("./runtime/legacy.js");
+    installLegacyGuards(boot.runtime, { allowPrivateHosts: boot.flags.allowPrivateHosts });
+    // Set the status and return: process.exit() would drop the tail of a verdict
+    // larger than the 64 KiB pipe buffer.
+    process.exitCode = await dispatch(boot.argv, { runtime: boot.runtime, ...(tsChecks !== undefined ? { tsChecks } : {}) });
+  } finally {
+    // A no-op once generate's gates ran; stops the processes when the start was refused or the command threw first.
+    if (tsChecks !== undefined && typeof tsChecks !== "string") tsChecks.close();
   }
-  // Legacy code still reads process.env and the global fetch: both are cut down to the runtime's rules.
-  const { installLegacyGuards } = await import("./runtime/legacy.js");
-  installLegacyGuards(boot.runtime, { allowPrivateHosts: boot.flags.allowPrivateHosts });
-  // Set the status and return: process.exit() would drop the tail of a verdict
-  // larger than the 64 KiB pipe buffer.
-  process.exitCode = await dispatch(boot.argv, { runtime: boot.runtime });
 }
 
 // Exit 2 is "cannot judge": a thrown error is never a finding. See docs/cli.md.
