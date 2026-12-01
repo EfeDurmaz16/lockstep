@@ -11,7 +11,7 @@
 // spec has becomes one disagreement with three voices in triangulation.
 import type { Evidence } from "../../findings/types.js";
 import type { LanguageId } from "../../lang.js";
-import { operationKey, type OperationKey } from "../../match/key.js";
+import { operationKey, parseOperationKey, type OperationKey } from "../../match/key.js";
 import type { MethodNode, SdkModel } from "../../read/model.js";
 import type { SpecView } from "../../read/spec-view.js";
 import type { ArtifactClaim } from "../../triangulate/claims.js";
@@ -174,6 +174,12 @@ function judgeCall(input: JudgeInput, block: DocBlock, call: SdkCall, issues: Do
     const siblings = call.chain.length === 1
       ? [...(model.entry?.exportName ? [model.entry.exportName] : []), ...model.methods.filter((item) => !item.callPath.includes(".")).map((item) => item.callPath)]
       : model.methods.filter((item) => item.callPath.slice(0, item.callPath.lastIndexOf(".")).toLowerCase() === prefix.toLowerCase()).map((item) => item.callPath.slice(item.callPath.lastIndexOf(".") + 1));
+    // PR 4's method graph can be partial (a nested class or a class alias it does not model: resend-python's
+    // Automations.Runs, Contacts.Segments = ContactSegments). A call whose parent namespace holds no method in the
+    // graph says nothing about the SDK, so it is not judged. Only a missing leaf under a known namespace is a finding.
+    if (call.chain.length > 1 && !siblings.length) {
+      return { reason: "no-method-graph", detail: `${model.label}: no method under ${prefix} in the method graph (the graph may not model this namespace)` };
+    }
     const suggestion = nearestName(last, siblings);
     push({ kind: "unknown-sdk-method", found: call.chain.join("."), ...(suggestion ? { expected: suggestion } : {}) });
     return undefined;
@@ -213,17 +219,37 @@ function judgeCall(input: JudgeInput, block: DocBlock, call: SdkCall, issues: Do
     });
   }
 
-  if (operation) {
-    for (const [name] of named) {
-      const wire = wireOf(method, name);
-      const spec = input.spec?.view.operations.find((item) => item.key === operation);
-      const aspect = wire?.aspect ?? (spec?.queryParams.includes(name) ? "query-param" : spec?.bodyFields.includes(name) ? "body-field" : method.routes?.some((route) => route.query) ? "query-param" : "body-field");
-      claims.push(docsClaim(operation, aspect, wire?.wire ?? name, true, evidence));
-    }
-  }
+  if (operation) for (const claim of argumentClaims(operation, method, named.map(([name]) => name), input.spec?.view)) claims.push(docsClaim(operation, claim.aspect, claim.wire, true, evidence));
   // A spread argument hides keys: what was read is judged above, but the call is not passed as clean.
   if (call.spread) return { reason: "not-lowered", detail: `${call.chain.join(".")} passes a spread argument whose keys were not read` };
   return undefined;
+}
+
+/**
+ * The wire claims the named arguments of one call make. An argument that fills a path template ("api_key_id" for
+ * DELETE /api-keys/{api_key_id}, "automationId" for {automation_id}) makes none: it is not a field. A GET, HEAD or
+ * DELETE request has no body, so an argument there is a query parameter or nothing.
+ */
+export function argumentClaims(operation: OperationKey, method: MethodNode, names: readonly string[], view: SpecView | undefined): Array<{ aspect: "query-param" | "body-field"; wire: string }> {
+  const parsed = parseOperationKey(operation);
+  const verb = parsed?.method.toUpperCase() ?? "";
+  const spec = view?.operations.find((item) => item.key === operation);
+  const pathNames = new Set([...(parsed ? [...parsed.path.matchAll(/\{([^}]+)\}/g)].map((match) => foldKey(match[1]!)) : []), ...(spec?.pathParams ?? []).map(foldKey)]);
+  const bodiless = verb === "GET" || verb === "HEAD" || verb === "DELETE";
+  const out: Array<{ aspect: "query-param" | "body-field"; wire: string }> = [];
+  for (const name of names) {
+    if (pathNames.has(foldKey(name))) continue;
+    const wire = wireOf(method, name);
+    if (wire && !(bodiless && wire.aspect === "body-field")) {
+      out.push(wire);
+      continue;
+    }
+    if (spec?.queryParams.includes(name)) out.push({ aspect: "query-param", wire: name });
+    else if (bodiless) {
+      if (method.routes?.some((route) => route.query)) out.push({ aspect: "query-param", wire: name });
+    } else out.push({ aspect: spec?.bodyFields.includes(name) || !method.routes?.some((route) => route.query) ? "body-field" : "query-param", wire: name });
+  }
+  return out;
 }
 
 function sdkEvidence(sdk: SdkEntry, model: SdkModel): Evidence {

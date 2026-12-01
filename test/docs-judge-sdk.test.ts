@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { literalValues, sdkJudge } from "../src/docs/judge/sdk.js";
+import { argumentClaims, literalValues, sdkJudge } from "../src/docs/judge/sdk.js";
 import { checkScriptExamples, resolveTsSdk, sdkTsJudge, subpathExported, type TextEdit } from "../src/docs/judge/sdk-ts.js";
 import type { JudgeInput, Observation } from "../src/docs/judge/types.js";
 import type { DocsModel } from "../src/docs/types.js";
@@ -68,6 +68,15 @@ describe("Python SDK calls against PR 4's method graph of the package", async ()
     expect(of(observation, "positional")).toEqual([]);
   });
 
+  it("a call under a namespace the method graph does not model is not judged (fix-review: resend-python Automations.Runs)", () => {
+    expect(of(observation, "unmodeled-namespace")).toEqual([]);
+    expect(of(observation, "unmodeled-root")).toEqual([]);
+    expect(observation.notJudged).toEqual(expect.arrayContaining([
+      expect.objectContaining({ block: "unmodeled-namespace", reason: "no-method-graph" }),
+      expect.objectContaining({ block: "unmodeled-root", reason: "no-method-graph" }),
+    ]));
+  });
+
   it("an SDK call on a model with empty methods is no-method-graph, never a finding", () => {
     expect(of(observation, "java-call")).toEqual([]);
     expect(observation.notJudged).toEqual(expect.arrayContaining([expect.objectContaining({ block: "java-call", reason: "no-method-graph" })]));
@@ -102,6 +111,22 @@ describe("object-style SDK calls against route bindings", async () => {
       expect.objectContaining({ artifact: "docs", operation: "POST /emails", aspect: "body-field", name: "scheduled_at", value: true }),
       expect.objectContaining({ artifact: "docs", operation: "GET /emails", aspect: "query-param", name: "limit", value: true }),
     ]));
+  });
+});
+
+describe("argument claims (fix-review: path ids and GET arguments were claimed as body fields)", () => {
+  const method = readOf("sdk-ts-model.json").model.methods[0]!;
+  const bare = { ...method, routes: [] };
+  it("an argument that fills a path template makes no claim, in any spelling", () => {
+    expect(argumentClaims("DELETE /api-keys/{api_key_id}", bare, ["api_key_id"], undefined)).toEqual([]);
+    expect(argumentClaims("POST /automations/{automation_id}/runs/{run_id}/cancel", bare, ["automationId", "runId"], undefined)).toEqual([]);
+  });
+  it("a GET argument is never a body field", () => {
+    expect(argumentClaims("GET /automations/{automation_id}/runs", bare, ["automationId", "status"], undefined)).toEqual([]);
+    expect(argumentClaims("GET /emails", readOf("sdk-ts-model.json").model.methods[1]!, ["limit"], undefined)).toEqual([{ aspect: "query-param", wire: "limit" }]);
+  });
+  it("a POST argument with no binding is still a body-field claim", () => {
+    expect(argumentClaims("POST /emails", bare, ["subject"], undefined)).toEqual([{ aspect: "body-field", wire: "subject" }]);
   });
 });
 
