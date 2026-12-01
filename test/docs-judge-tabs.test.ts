@@ -24,7 +24,9 @@ describe("tab consistency on a planted group", async () => {
   it("a reader-lowered tab: method, body names and a literal value compared", () => {
     expect(byTab("send-go")).toEqual([
       ["Go: method PUT", "medium"],
-      ["Go: body field html", "medium"],
+      // A name on one side only is low since fix-review: on real Fern pages Ruby and PHP tabs set stream:false that
+      // the curl tab leaves out, and that is not a contradiction. A misspelt name (subjct) stays medium.
+      ["Go: body field html", "low"],
       ["Go: to = \"someone@else.z\"", "medium"],
     ]);
   });
@@ -41,6 +43,35 @@ describe("tab consistency on a planted group", async () => {
 
   it("names the two tabs", () => {
     expect(observation.issues.find((issue) => issue.blocks[1] === "send-python")).toMatchObject({ expected: "cURL: no subjct in the request", operation: "POST /emails" });
+  });
+});
+
+describe("tab consistency on real page shapes (fix-review regressions)", async () => {
+  const observation = await tabsJudge.run({ model: loadModel("tabs-real.json"), sdks: [], ctx: createRuntimeContext(), set: {} });
+  const byTab = (block: string) => observation.issues.filter((issue) => issue.blocks[1] === block).map((issue) => [issue.found, issue.severity]);
+
+  it("an SDK id argument matches the concrete id in the curl path (Resend delete-api-key)", () => {
+    expect(byTab("del-python")).toEqual([]);
+  });
+
+  it("SDK arguments named after the bound operation's template parameters are path ids", () => {
+    expect(byTab("cancel-node")).toEqual([]);
+  });
+
+  it("a query literal compares as text, and a dict passed whole as params is not a field", () => {
+    expect(byTab("list-python")).toEqual([]);
+    expect(byTab("list-node")).toEqual([["Node.js: limit = 20", "medium"]]);
+  });
+
+  it("several variants of one language in a group are not compared; nested keys count for the lexical scan", () => {
+    expect(byTab("chat-ts-1")).toEqual([]);
+    expect(byTab("chat-ts-2")).toEqual([]);
+    expect(byTab("chat-swift")).toEqual([]);
+    expect(observation.notJudged.map((entry) => entry.block).sort()).toEqual(["chat-ts-1", "chat-ts-2"]);
+  });
+
+  it("an unbound group gives low only", () => {
+    expect(byTab("loose-go")).toEqual([["Go: method PUT", "low"]]);
   });
 });
 
