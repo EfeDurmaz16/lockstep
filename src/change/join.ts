@@ -45,6 +45,12 @@ function reaches(cause: WireCause, origin: SymbolOrigin, operation: OperationKey
   return false;
 }
 
+function directionFits(direction: WireCause["direction"], variance: SurfaceSymbol["variance"] | undefined): boolean {
+  if (variance === "in") return direction !== "response";
+  if (variance === "out") return direction !== "request";
+  return true;
+}
+
 function originsOf(symbol: SurfaceSymbol | undefined): readonly SymbolOrigin[] {
   return symbol?.origin ?? [];
 }
@@ -69,7 +75,11 @@ export function joinCauses(
       [originsOf(after), index.head],
     ];
     const ids = new Set<string>();
+    const variance = (after ?? before)?.variance ?? change.variance;
     for (const cause of causes) {
+      // A request-side change cannot explain an output symbol, nor a response-side change an input one:
+      // Harbor's response enum removal must not join to the request flag --status that shares the enum.
+      if (!directionFits(cause.direction, variance)) continue;
       const hit = sides.some(([origins, graph]) =>
         origins.length ? origins.some((origin) => reaches(cause, origin, change.operation, graph)) : reaches(cause, {}, change.operation, graph),
       );

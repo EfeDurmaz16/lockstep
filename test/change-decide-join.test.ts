@@ -69,8 +69,8 @@ const ref: PackageRef = { key: "cli:acme", target: "cli", name: "acme", version:
 function cause(id: string, extra: Partial<WireCause>): WireCause {
   return { id, rule: "r", level: "error", direction: "response", severity: "high", args: [], rows: [], operations: [], finding: "lsf_0000000000000000", ...extra };
 }
-function symbol(id: string, origin: SurfaceSymbol["origin"]): SurfaceSymbol {
-  return { id, name: id, kind: "flag", variance: "in", origin };
+function symbol(id: string, origin: SurfaceSymbol["origin"], variance: SurfaceSymbol["variance"] = "in"): SurfaceSymbol {
+  return { id, name: id, kind: "flag", variance, origin };
 }
 function snapshot(symbols: SurfaceSymbol[]): SurfaceSnapshot {
   return { format: "lockstep.surface-snapshot/1", package: ref, basis: "model", symbols, unlabeled: 0, digest: "sha256:00", notes: [] };
@@ -84,14 +84,23 @@ describe("joinCauses", () => {
   const region = cause("wc_region", { direction: "request", operations: ["GET /widgets"] });
   const size = cause("wc_size", { direction: "request", owner: { type: type("c:NewWidget"), path: ["size"] }, operations: ["POST /widgets"] });
   const listFlag = symbol("cli:widgets list --region", [{ operation: "GET /widgets", field: "query:region" }]);
-  const priceField = symbol("mcp:Widget.price", [{ type: type("c:Widget"), wire: "price" }]);
-  const pageField = symbol("mcp:WidgetPage.data", [{ type: type("c:WidgetPage"), wire: "data" }]);
+  const priceField = symbol("mcp:Widget.price", [{ type: type("c:Widget"), wire: "price" }], "out");
+  const pageField = symbol("mcp:WidgetPage.data", [{ type: type("c:WidgetPage"), wire: "data" }], "out");
   const teamsCmd = symbol("cli:teams list", [{ operation: "GET /teams" }]);
   const base = snapshot([listFlag, priceField, pageField, teamsCmd]);
 
   it("joins by operation when the cause has no owner type", () => {
     const [joined] = joinCauses([change(listFlag.id)], [region, size], { base, head: base }, { base: index, head: index });
     expect(joined?.causes).toEqual(["wc_region"]);
+  });
+
+  it("never joins a response-side cause to an input symbol, nor a request-side cause to an output one", () => {
+    // Harbor: a response enum removal shares its enum type with the request flag --status.
+    const input = symbol("cli:widgets get --price", [{ type: type("c:Widget"), wire: "price" }], "in");
+    const output = symbol("mcp:NewWidget.size", [{ type: type("c:NewWidget"), wire: "size" }], "out");
+    const snap = snapshot([input, output]);
+    const joined = joinCauses([change(input.id), change(output.id)], [price, size], { base: snap, head: snap }, { base: index, head: index });
+    expect(joined.map((row) => row.causes)).toEqual([[], []]);
   });
 
   it("joins by owner type and by any type that holds it, through the index closure", () => {
