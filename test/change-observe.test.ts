@@ -92,13 +92,13 @@ function sideOfText(dir: string, name: string, text: string): ChangeInput["base"
   return inputsOf({}, { cwd: dir, project: null, specOverride: input, specText: text });
 }
 
-/** observeChangeSet against `live`, and the result of the cause whose rule and path end match. */
-async function observeLive(before: string, after: string, live: Live) {
+/** observeChangeSet against `live` (the stand-in of the head spec when absent), and the result of the cause whose rule and path end match. */
+async function observeLive(before: string, after: string, live?: Live) {
   const rt = runtime();
   const dir = mkdtempSync(join(tmpdir(), "lockstep-observe-specs-"));
   const input: ChangeInput = { base: sideOfText(dir, "before.yaml", before), head: sideOfText(dir, "after.yaml", after), policy: DEFAULT_POLICY };
   const set = await buildChangeSet(input, rt, { engine: "native" });
-  const results = await observeChangeSet(set, { base: loadedSpec(input.base), head: loadedSpec(input.head) }, { baseUrl: live.url }, rt);
+  const results = await observeChangeSet(set, { base: loadedSpec(input.base), head: loadedSpec(input.head) }, live ? { baseUrl: live.url } : {}, rt);
   const of = (rule: RegExp, field?: string) => {
     const named = (cause: (typeof set.causes)[number]): string | undefined => set.wire[cause.rows[0] ?? -1]?.location.path?.at(-1);
     const cause = set.causes.find((candidate) => rule.test(candidate.rule) && (field === undefined || named(candidate) === field));
@@ -107,7 +107,7 @@ async function observeLive(before: string, after: string, live: Live) {
     expect(result, JSON.stringify(results)).toBeDefined();
     return result;
   };
-  return { set, results, of, summary: observeSummary(set, results, "base-url") };
+  return { set, results, of, summary: observeSummary(set, results, live ? "base-url" : "stand-in") };
 }
 
 const rows = (version: string, fields: string[]): string => `openapi: 3.0.3
@@ -145,6 +145,12 @@ paths:
 `;
 
 describe("observeChangeSet against a live base URL", () => {
+  it("against the stand-in, fails a field the base spec requires and the head spec no longer returns, labeled stand-in", async () => {
+    const { of, summary } = await observeLive(rows("1", ["rate"]), rows("2", []));
+    expect(of(/property-removed/, "rate")).toMatchObject({ outcome: "failed", against: "stand-in" });
+    expect(summary.observedFailures).toBe(1);
+  }, 120_000);
+
   it("marks a removed response field gone when the wire dropped it, and only that one: its neighbor the wire still returns is spec-ahead; reads only", async () => {
     const live = await serveJson([{ id: "core", burst: 5 }]);
     try {
