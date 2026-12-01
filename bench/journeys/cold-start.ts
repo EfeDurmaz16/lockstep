@@ -69,8 +69,12 @@ export const J08: ColdStartJourney = {
   steps: [
     { run: ["generate", "{base}", "--out", "{kit}"], why: "the fresh kit and its rendered workflow" },
     { registry: { tarball: "lockstep-*.tgz", name: "lockstep" }, why: "the generator version the kit records, served locally" },
-    { exec: { program: "sh", args: ["{repo}/action/install.sh"], env: { PATH: "{node-bin}:/usr/bin:/bin", HOME: "{work}", LOCKSTEP_REGISTRY: "{registry}", GITHUB_WORKSPACE: "{kit}" } }, expectOut: "artifact-manifest", why: "the action reads the generator from the kit's artifact-manifest.json and installs exactly that version" },
-    { exec: { program: INSTALLED, args: ["verify"], env: { PATH: "{node-bin}", HOME: "{work}" } }, why: "the step the workflow runs next ends green" },
+    {
+      exec: { program: "{node-bin}/node", args: ["{repo}/action/resolve.mjs"], env: { PATH: "{node-bin}:/usr/bin:/bin", HOME: "{work}", RUNNER_TEMP: "{work}", LOCKSTEP_INPUT_REGISTRY: "{registry}", LOCKSTEP_INPUT_WORKING_DIRECTORY: "{kit}" } },
+      expectOut: "matches the kit's record",
+      why: "the action reads the generator from the kit's artifact-manifest.json, installs exactly that version and checks its tree digest",
+    },
+    { exec: { program: "{work}/lockstep/bin/lockstep", args: ["verify"], env: { PATH: "{node-bin}:/usr/bin:/bin", HOME: "{work}" } }, why: "the step the workflow runs next ends green" },
   ],
 };
 
