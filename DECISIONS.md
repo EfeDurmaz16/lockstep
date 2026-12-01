@@ -2181,3 +2181,16 @@ Not done, on purpose: request and result lies of the self-test are still applied
 
 What would flip it: a founder decision that a spelling some servers refuse (`True`) should fail a run; an emitter that writes one spelling everywhere (then the advisory can become a test of the emitter).
 
+
+## PR 6 on PR 5's evidence engine: what the deleted harness carried, and one open pager question (2026-12-01)
+
+Decided when main (PR 4a's one reader, PR 5's evidence engine) was merged into the PR 6 branch. PR 5 deleted the engine before it, and with it `src/harness.ts` and `src/go/harness.ts`, where PR 6 had taught check to call the native kits. There is one check path: the engine calls each kit surface through the wirekit hosts, where PR 6's native call paths already live (the params rule of `src/wirekit/params.ts`, the native credential rule, keyword Python, TypeScript bindings, Go descriptors). What the harness did that the hosts did not, each found by a test that went red on the merged tree:
+
+- A call whose body is exactly `{}` or `null` goes through the runtime's whole-body option (TypeScript `RequestOptions.body`, Python `body=`, `JSON_NULL` for null), so an omitted body, `{}` and null stay three requests.
+- A `format: binary` multipart field a case writes as text is handed to the TypeScript, Python and Go hosts as a file (the wirekit `$file` input) under the field's name, as the contract encodes it. The CLI and MCP hosts take the text.
+- The Python host reads a model with `exclude_unset`, as the kit's `to_dict()` does: a member the answer left out is not reported as null.
+- Kept from main, over PR 6's harness fix: `check` exits 2 on GraphQL SDL (2026-11-25). PR 6's GraphQL handling in the harness is gone with it; the kit's GraphQL surfaces are tested as subjects directly (test/graphql-transport.test.ts), where a 500 retries by status as any call does and `errors` is never retried.
+
+Open, for the founder: every native runtime ends a list when the next request equals the one just sent (design-pr6 5.4, vector `pagination/repeat-guard`). A cycle through two or more cursors (B, A, B) is walked until the caller's bound; the legacy pagers kept every cursor they sent and stopped at the first repeat. test/paginate.test.ts now pins the native rule. A seen set in the three runtimes would close it, and needs a vector of its own.
+
+What would flip it: a decision that the runtimes keep a seen set (then the vector, the three runtimes and the test change together).
