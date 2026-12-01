@@ -226,7 +226,8 @@ export interface AdapterClientRef {
 /* ------------------------------------------------------------- published */
 
 export interface PublishedRef {
-  system: "npm" | "pypi";
+  /** "path": a folder on disk (a checkout of the package); `name` is its absolute path. */
+  system: "npm" | "pypi" | "path";
   name: string;
   version?: string;
 }

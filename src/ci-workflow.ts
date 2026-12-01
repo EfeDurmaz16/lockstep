@@ -32,7 +32,7 @@ const ACTION = ACTION_PINS;
 export const LOCKSTEP_ACTION_REPOSITORY = "EfeDurmaz16/lockstep";
 /** Default pin for a kit generated without a committed workflow. Bump it to a
  * commit whose generator output equals the current one (see docs/ci.md). */
-export const LOCKSTEP_ACTION_SHA = "66af559ab7dd981af7141da0b59c00ed5fe72378";
+export const LOCKSTEP_ACTION_SHA = "5cf196e3a3704b408047bebd0abac699696ac3ba";
 /** Marker comment that identifies the Lockstep action line in a workflow. */
 export const LOCKSTEP_ACTION_MARKER = "lockstep-action";
 

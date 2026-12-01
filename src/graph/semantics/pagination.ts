@@ -86,6 +86,8 @@ export const CURSOR_KEYS: readonly string[] = [
 ];
 /** Objects a response hangs its `pagination` block under, outermost first. `""` is the body itself. */
 export const CURSOR_ENVELOPES: readonly string[] = ["", "meta", "data"];
+/** The block that holds the cursor: `pagination`, or a Relay connection's `page_info` (`end_cursor`, `has_next_page`: Whop, GitHub, Shopify). */
+export const CURSOR_BLOCKS: readonly string[] = ["pagination", "page_info", "pageInfo"];
 /** A nested `next` is a cursor. A top-level `next` is usually a link and is read as a next URL. */
 export const NESTED_CURSOR_KEYS: readonly string[] = [...CURSOR_KEYS, "next"];
 /** Page-number terminal pairs: the current page and the page count. */
@@ -177,8 +179,10 @@ function holders(object: ObjectShape, index: PaginationIndex): { object: ObjectS
     if (!holder) continue;
     const prefix = envelope ? [envelope] : [];
     out.push({ object: holder, prefix });
-    const block = objectOf(field(holder, "pagination")?.type, index);
-    if (block) out.push({ object: block, prefix: [...prefix, "pagination"] });
+    for (const name of CURSOR_BLOCKS) {
+      const block = objectOf(field(holder, name)?.type, index);
+      if (block) out.push({ object: block, prefix: [...prefix, name] });
+    }
   }
   return out;
 }
@@ -191,9 +195,11 @@ export function pageCursorPath(body: Use | undefined, index: PaginationIndex): {
   if (top) return { path: [top], holder: object, field: field(object, top)! };
   for (const envelope of CURSOR_ENVELOPES) {
     const holder = envelope ? objectOf(field(object, envelope)?.type, index) : object;
-    const inner = objectOf(field(holder, "pagination")?.type, index);
-    const nested = inner ? NESTED_CURSOR_KEYS.find((key) => field(inner, key)) : undefined;
-    if (inner && nested) return { path: [...(envelope ? [envelope] : []), "pagination", nested], holder: inner, field: field(inner, nested)! };
+    for (const name of CURSOR_BLOCKS) {
+      const inner = objectOf(field(holder, name)?.type, index);
+      const nested = inner ? NESTED_CURSOR_KEYS.find((key) => field(inner, key)) : undefined;
+      if (inner && nested) return { path: [...(envelope ? [envelope] : []), name, nested], holder: inner, field: field(inner, nested)! };
+    }
   }
   return undefined;
 }

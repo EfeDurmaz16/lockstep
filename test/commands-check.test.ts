@@ -39,10 +39,26 @@ describe("check: a flag is never ignored", () => {
     expect(result.stderr).toMatch(/--gen <dir> was removed: use --kit <dir>/);
   });
 
-  it.each([[["--published", "npm:resend"]]])("a later stage's flag %j exits 2 with 'not available in this build'", async (flags) => {
+  it("--spec names the spec like the first argument, and two different specs are refused", async () => {
+    const plan = await lockstep(box, ["check", "--spec", HARBOR, "--plan", "--subject", "control"]);
+    expect(plan.status).toBe(0);
+    expect(plan.stdout).toContain(`spec       ${HARBOR}`);
+    const same = await lockstep(box, ["check", HARBOR, "--spec", HARBOR, "--plan", "--subject", "control"]);
+    expect(same.status).toBe(0);
+    const two = await lockstep(box, ["check", HARBOR, "--spec", OMITTED]);
+    expect(two.status).toBe(2);
+    expect(two.stderr).toMatch(/--spec .* and the spec argument .* name two specs; pass one of them/);
+  });
+
+  it.each([
+    [["--published", "nowhere"], /--published nowhere: not npm:<name>, pypi:<name>, or a folder/],
+    [["--published", "npm:resend", "--kit", "."], /--kit is about a Lockstep kit; --published compares published packages/],
+    [["--published", "npm:resend", "--subject", "ts"], /--subject names kit surfaces; with --published the subjects are the packages/],
+  ])("--published %j is refused with the reason, before anything is fetched", async (flags, message) => {
     const result = await lockstep(box, ["check", HARBOR, ...flags]);
     expect(result.status).toBe(2);
-    expect(result.stderr).toMatch(new RegExp(`check ${flags[0]} is not available in this build`));
+    expect(result.stderr).toMatch(message);
+    expect(leftovers(result)).toEqual([]);
   });
 
   it.each([

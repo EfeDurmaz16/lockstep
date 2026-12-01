@@ -304,6 +304,8 @@ async function one(request: CallRequest, binding: OpBinding, target: unknown): P
     }
     return { protocolError: { code: "unsupported-mode", message: `mode ${String(request.mode)}` } };
   } catch (error) {
+    // An adapter that could not hand an input over (the method takes no argument for it) says so: the host's failure, not the SDK's.
+    if ((error as { lockstepHostArg?: unknown } | null)?.lockstepHostArg === true) return { outcome: hostFailure(error instanceof Error ? error.message : String(error), "HostArgError") };
     return { outcome: { kind: "error", error: typedError(error, true) } };
   } finally {
     if (timer) clearTimeout(timer);
