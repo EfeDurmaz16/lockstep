@@ -260,3 +260,57 @@ describe("the MCP tool bindings reach the wire on a kit past the search threshol
     }
   }, 120_000);
 });
+
+describe("the MCP tool binding of a destructive operation reaches the wire", () => {
+  // The kit's server denies destructive operations unless the operator lists them, and in tools mode a denied
+  // operation is not listed at all: a load spec for calling the bound tools enables them, as tools mode lists them.
+  const KEY = "DELETE /things/{id}";
+  const script: Script = { steps: [{ match: { method: "DELETE", path: "/things/t_1" }, respond: [{ status: 204 }] }] };
+  let kit: ReturnType<typeof kitOf>;
+  let server: RecordingServer;
+  let cache: string;
+  let specDir: string;
+
+  beforeAll(async () => {
+    const spec = {
+      openapi: "3.0.3",
+      info: { title: "Things", version: "1.0.0" },
+      servers: [{ url: "https://things.example.com" }],
+      security: [{ bearer: [] }],
+      components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
+      paths: {
+        "/things/{id}": {
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          get: { operationId: "getThing", responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } } } } } } } },
+          delete: { operationId: "deleteThing", responses: { "204": { description: "gone" } } },
+        },
+      },
+    };
+    specDir = mkdtempSync(join(tmpdir(), "surface-manifest-destructive-"));
+    const path = join(specDir, "openapi.json");
+    writeFileSync(path, JSON.stringify(spec));
+    kit = kitOf(path);
+    server = await startRecordingServer();
+    cache = mkdtempSync(join(tmpdir(), "surface-manifest-cache-"));
+  });
+  afterAll(async () => {
+    await server?.close();
+    kit?.cleanup();
+    for (const dir of [cache, specDir]) if (dir) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("mcp: every bound tool loads, the delete among them, and the delete is sent", async () => {
+    expect(kit.manifest.operations.find((candidate) => candidate.key === KEY)?.mcp?.mode).toBe("tool");
+    const spec: LoadSpec = { ...loadSpecFor(kit.manifest, "mcp", kit.dir), credentials: { apiKey: "canary-things" }, bindings: bindingsFor(kit.manifest, "mcp") };
+    const worker = await startWorker(server, spec, { callTimeoutMs: 60_000, cacheDir: cache });
+    try {
+      expect((await worker.load(spec)).missing).toEqual([]);
+      const result = await worker.call(KEY, { path: { id: "t_1" } }, "call", { script });
+      expect(result.wire).toHaveLength(1);
+      expect(result.wire[0]!.request.method).toBe("DELETE");
+      expect(result.wire[0]!.request.path).toBe("/things/t_1");
+    } finally {
+      await worker.close();
+    }
+  }, 120_000);
+});

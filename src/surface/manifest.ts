@@ -457,6 +457,9 @@ export function loadSpecFor(manifest: SurfaceManifestV2, target: WorkerTarget, k
       if (!packages.mcp) throw new Error("the manifest names no MCP server");
       // A tool binding names one tool per operation, which the server lists only in tools mode. Over
       // MCP_SEARCH_THRESHOLD operations the server starts in search mode by default and lists none of them.
+      // The server also denies a destructive operation the operator has not listed, and in tools mode does not
+      // list its tool: every operation is enabled, as the bindings name every operation. What keeps a delete off a
+      // live API is the caller's target (a recording server, or the check proxy's admission policy).
       const toolBound = manifest.operations.some((row) => row.mcp?.mode === "tool");
       return {
         target,
@@ -465,7 +468,7 @@ export function loadSpecFor(manifest: SurfaceManifestV2, target: WorkerTarget, k
           options: {
             ...(env.mcp?.baseUrl ? { baseUrlEnv: env.mcp.baseUrl } : {}),
             ...(env.mcp?.credential ? { credentialEnv: env.mcp.credential } : {}),
-            ...(toolBound ? { args: ["--mode", "tools"] } : {}),
+            args: [...(toolBound ? ["--mode", "tools"] : []), "--allow-destructive", "*"],
           },
         },
       };
