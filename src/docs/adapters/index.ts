@@ -11,15 +11,15 @@ import { fernAdapter } from "./fern.js";
 import { readmeAdapter } from "./readme.js";
 import { docusaurusAdapter } from "./docusaurus.js";
 import { redocAdapter } from "./redoc.js";
+import { markdocAdapter } from "./markdoc.js";
 
-/** Markdoc points at the generic adapter until stage M adds its row. */
 export const ADAPTERS: Readonly<Record<Platform, PlatformAdapter>> = {
   mintlify: mintlifyAdapter,
   fern: fernAdapter,
   readme: readmeAdapter,
   docusaurus: docusaurusAdapter,
   redoc: redocAdapter,
-  markdoc: genericAdapter,
+  markdoc: markdocAdapter,
   generic: genericAdapter,
 };
 

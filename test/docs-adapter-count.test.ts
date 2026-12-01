@@ -7,11 +7,10 @@ import type { Platform } from "../src/docs/types.js";
 import { recordedPage, siteOf } from "./fixtures/docs/pages/load.js";
 
 describe("the adapter table", () => {
-  it("has a row for every platform; Markdoc reads as generic until stage M", () => {
+  it("has a row for every platform, each its own adapter", () => {
     const platforms: Platform[] = ["mintlify", "fern", "readme", "docusaurus", "redoc", "markdoc", "generic"];
     expect(Object.keys(ADAPTERS).sort()).toEqual([...platforms].sort());
-    for (const platform of platforms.filter((id) => id !== "markdoc")) expect(adapterFor(platform).id).toBe(platform);
-    expect(adapterFor("markdoc").id).toBe("generic");
+    for (const platform of platforms) expect(adapterFor(platform).id).toBe(platform);
   });
 });
 
