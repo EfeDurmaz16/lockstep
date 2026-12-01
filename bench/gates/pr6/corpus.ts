@@ -53,6 +53,8 @@ const STRICT_TS = {
   noUncheckedIndexedAccess: true,
   verbatimModuleSyntax: true,
   skipLibCheck: false,
+  // The kits import their own modules by .ts path; tsc accepts that only with noEmit (kept true here).
+  allowImportingTsExtensions: true,
   noEmit: true,
   target: "ES2022",
   module: "NodeNext",
@@ -84,7 +86,8 @@ async function pythonVenv(ctx: Pr6Context, requirements: readonly string[]): Pro
       if (made.exit !== 0) return { why: `uv venv failed: ${lastLines(made.stderr)}` };
     }
     if (requirements.length) {
-      const installed = await runProcess("uv", ["pip", "install", "--python", python, "--quiet", ...requirements], { timeoutMs: 600_000 });
+      // --python gets the venv directory: uv 0.11.26 refuses the symlinked interpreter inside it.
+      const installed = await runProcess("uv", ["pip", "install", "--python", venv, "--quiet", ...requirements], { timeoutMs: 600_000 });
       if (installed.exit !== 0) return { why: `uv pip install failed: ${lastLines(installed.stderr)}` };
     }
     return { venv };
