@@ -30,7 +30,8 @@ function viaRank(via: string): number {
 function normalizePath(path: string): string {
   return cleanDocPath(path)
     .split("/")
-    .map((segment) => (segment.startsWith("{") || isDocPlaceholder(segment) || /@hole/.test(segment) ? "{}" : segment))
+    .map((segment) => decodeURIComponentSafe(segment))
+    .map((segment) => (segment.startsWith("{") || isDocPlaceholder(segment) || /@hole/.test(segment) ? "{}" : segment.replace(/^(?::[A-Za-z_]\w*|\{[^}]+\}|<[^>]+>)/, "{}")))
     .join("/");
 }
 
@@ -207,6 +208,11 @@ function judgeGroup(group: ExampleGroup, observation: Observation): void {
     const evidence = (klass: Evidence["class"]) => [blockEvidence(base.block, klass), blockEvidence(block, klass)];
     const wire = block.lowered.find((item): item is WireCall => item.kind === "wire");
     const sdk = block.lowered.find((item): item is SdkCall => item.kind === "sdk");
+    // A tab whose first call goes to another host (an SDK sample that first downloads an image) is not the request.
+    if (wire && wire.host && canonical.call.host && wire.host.toLowerCase() !== canonical.call.host.toLowerCase()) {
+      observation.notJudged.push({ block: block.id, reason: "not-lowered", detail: `its first request goes to ${wire.host}, not ${canonical.call.host}` });
+      continue;
+    }
     if (wire) {
       observation.judged.push(block.id);
       if (wire.method.toUpperCase() !== canonical.call.method.toUpperCase()) issue(member, `method ${wire.method.toUpperCase()}`, `method ${canonical.call.method.toUpperCase()}`, evidence("static-resolved"));

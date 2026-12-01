@@ -67,7 +67,13 @@ describe("tab consistency on real page shapes (fix-review regressions)", async (
     expect(byTab("chat-ts-1")).toEqual([]);
     expect(byTab("chat-ts-2")).toEqual([]);
     expect(byTab("chat-swift")).toEqual([]);
-    expect(observation.notJudged.map((entry) => entry.block).sort()).toEqual(["chat-ts-1", "chat-ts-2"]);
+    expect(observation.notJudged.map((entry) => entry.block).filter((id) => id.startsWith("chat-")).sort()).toEqual(["chat-ts-1", "chat-ts-2"]);
+  });
+
+  it("a percent-encoded :id is a hole; a tab whose first request goes to another host is not compared (Cohere)", () => {
+    expect(byTab("job-go")).toEqual([]);
+    expect(byTab("job-ruby")).toEqual([["ruby: path /v1/embed-jobs/%3Aid:cancel", "medium"]]);
+    expect(byTab("job-image")).toEqual([]);
   });
 
   it("an unbound group gives low only", () => {
