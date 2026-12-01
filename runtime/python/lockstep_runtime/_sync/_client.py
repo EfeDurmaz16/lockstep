@@ -215,6 +215,9 @@ class SyncAPIClient:
         op: OperationDescriptor = {"id": f"{method.lower()} {path}", "method": method.lower(), "path": path.replace("{", "%7B").replace("}", "%7D"), "fields": [], "response": {"kind": "json"}, "retry": retry}
         if not isinstance(body, NotGiven):
             op["body"] = {"encoding": "json", "contentType": "application/json"}
+        if isinstance(body, JsonNull):
+            # JSON_NULL is the JSON null body here too, as in the body option.
+            body = None
         merged = RequestOptions(
             extra_headers={**(options.extra_headers or {}), **(headers or {})},
             extra_query={**(query or {}), **(options.extra_query or {})},

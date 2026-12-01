@@ -12,7 +12,7 @@ import { buildSurfacePlan } from "./helpers/compat.js";
 import { spawnSyncPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 
-const PY_ENV = { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" };
+const PY_ENV = { ...process.env, UV_CACHE_DIR: process.env.UV_CACHE_DIR ?? "/tmp/lockstep-uv-cache" };
 
 const ADVERSARIAL_SPEC = JSON.stringify({
   openapi: "3.0.3",

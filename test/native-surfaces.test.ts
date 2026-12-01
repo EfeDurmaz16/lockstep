@@ -73,7 +73,7 @@ const SPEC = JSON.stringify({
   },
 });
 
-const PY_ENV = { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" };
+const PY_ENV = { ...process.env, UV_CACHE_DIR: process.env.UV_CACHE_DIR ?? "/tmp/lockstep-uv-cache" };
 
 describe("one native surface plan", () => {
   it("drives the SDKs, CLI, MCP, docs, and deterministic manifest", async () => {

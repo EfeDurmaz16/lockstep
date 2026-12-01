@@ -398,6 +398,20 @@ test("the body request option sends the whole body as given: an explicit {} or J
   ]);
 });
 
+test("the request() escape hatch sends JSON null as the body or through the body option, and no body when none is given", async () => {
+  routes = (request) => (request.url === "/v1/items" ? json({ ok: true }) : undefined);
+  const client = new Client({ apiKey: "k" });
+  const mark = server.requests.length;
+  await client.request("POST", "/v1/items", { body: JSON_NULL });
+  await client.request("POST", "/v1/items", {}, { body: JSON_NULL });
+  await client.request("POST", "/v1/items", { body: null });
+  await client.request("POST", "/v1/items", { body: { note: "a" } });
+  await client.request("POST", "/v1/items");
+  assert.deepEqual(since(mark).map((request) => [request.body, request.headers["content-type"]]), [
+    ["null", "application/json"], ["null", "application/json"], ["null", "application/json"], ['{"note":"a"}', "application/json"], ["", undefined],
+  ]);
+});
+
 test("a GraphQL operation sends its document with the body fields as variables and answers data[field]", async () => {
   const query = op({ id: "issues.issue", key: "POST /graphql#issue", method: "post", path: "/graphql", body: { encoding: "json", contentType: "application/json" }, graphql: { document: "query issue($id: String!) { issue(id: $id) { id } }", field: "issue" } });
   routes = (request) => (request.url === "/graphql" ? json({ data: { issue: { id: "i_1" } } }) : undefined);

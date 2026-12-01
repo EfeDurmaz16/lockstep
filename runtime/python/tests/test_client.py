@@ -101,6 +101,21 @@ def test_the_body_option_sends_the_whole_body_as_given_and_keeps_an_omitted_body
     both.run(scenario)
 
 
+def test_the_request_escape_hatch_sends_json_null_as_the_body_or_the_body_option(both: Both) -> None:
+    async def scenario() -> None:
+        with ScriptedServer([Reply(body={}) for _ in range(4)]) as server:
+            client = both.client(server.base_url)
+            await both.wait(client.request("POST", "/v1/notes", body=JSON_NULL))
+            await both.wait(client.request("POST", "/v1/notes", options=make_options(body=JSON_NULL)))
+            await both.wait(client.request("POST", "/v1/notes", body={"note": "a"}))
+            await both.wait(client.request("POST", "/v1/notes"))
+            await both.close(client)
+        sent = [(request.body, request.headers.get("content-type")) for request in server.requests]
+        assert sent == [(b"null", "application/json"), (b"null", "application/json"), (b'{"note":"a"}', "application/json"), (b"", None)], sent
+
+    both.run(scenario)
+
+
 def test_a_caller_key_or_a_minted_key_makes_a_post_retryable_with_the_same_key(both: Both) -> None:
     declared = {"idempotency": {"header": "Idempotency-Key", "mint": True}, "body": {"encoding": "json", "contentType": "application/json"}}
 
@@ -166,6 +181,33 @@ def test_a_declared_success_field_set_to_false_raises_a_logical_error(both: Both
             # Without the descriptor field the same body is a value.
             assert await both.wait(client.call(op("post", "/v1/plain"))) == {"ok": False}
             await both.close(client)
+
+    both.run(scenario)
+
+
+class Counted(BaseModel):
+    id: str
+    count: int
+    ratio: float = 0.0
+
+
+def test_strict_responses_refuse_a_type_mismatch_instead_of_coercing_it(both: Both) -> None:
+    """strict_responses=True must not coerce "3" into 3 (pydantic lax mode); a lenient client keeps the value as sent."""
+
+    async def scenario() -> None:
+        with ScriptedServer([Reply(body={"id": "w_1", "count": "3"}), Reply(body={"id": 7, "count": 3}), Reply(body={"id": "w_1", "count": 3, "ratio": 2}), Reply(body={"id": "w_1", "count": "3"})]) as server:
+            strict = both.client(server.base_url, strict_responses=True)
+            with pytest.raises(ValidationError):
+                await both.wait(strict.call(op(), cast_to=Counted))
+            with pytest.raises(ValidationError):
+                await both.wait(strict.call(op(), cast_to=Counted))
+            fine = await both.wait(strict.call(op(), cast_to=Counted))
+            assert isinstance(fine, Counted) and fine.count == 3 and fine.ratio == 2
+            await both.close(strict)
+            lenient = both.client(server.base_url)
+            kept = await both.wait(lenient.call(op(), cast_to=Counted))
+            assert kept.count == "3"
+            await both.close(lenient)
 
     both.run(scenario)
 
