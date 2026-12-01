@@ -20,6 +20,8 @@ import { fidelityReadme } from "./fidelity.js";
 import { IR_FORMAT, irSha256Of } from "./release-artifacts.js";
 import { docsAuthScheme } from "./legacy-emit/shared.js";
 import { isAuthFallbackView } from "./legacy-emit/adapter.js";
+import { legacyOrigin } from "./graph/legacy.js";
+import { rawBodyMedia } from "./graph/resolve.js";
 import { buildDocCall, cliLine, seededPathValue, synthOptionsFor, type DocCall, type DocCallNames } from "./doc-calls.js";
 import { containsFile, synthesizeParam, type ExampleHints, type Scalar } from "./example-synth.js";
 import { renderLlmsTxt, renderSkillFrontmatter, skillName, type LlmsLink } from "./llms-txt.js";
@@ -979,15 +981,25 @@ function versioningSection(input: KitDocsInput): string[] {
 }
 
 function omittedSection(input: KitDocsInput): string[] {
-  const omitted = input.api.omitted ?? [];
+  // An operation with a raw text or bytes body is refused by the legacy view the CLI, MCP and docs read, but the
+  // SDKs send it (src/graph/legacy.ts rawBodyRefusal): the README says so instead of calling it not covered.
+  const graph = legacyOrigin(input.api)?.graph;
+  const sdkOnly = (pointer: string | undefined): boolean => graph !== undefined && pointer !== undefined
+    && [...graph.operations.values()].some((node) => node.pointer === pointer && rawBodyMedia(node.body) !== undefined);
+  const rows = input.api.omitted ?? [];
+  const omitted = rows.filter((row) => !sdkOnly(row.pointer));
+  const partial = rows.filter((row) => sdkOnly(row.pointer));
   // Constructs kept with less fidelity than the spec states (#80): a pass is a pass for what the kit carries.
   const reduced = fidelityReadme(input.api);
-  if (!omitted.length && !reduced.length) return [];
+  if (!omitted.length && !partial.length && !reduced.length) return [];
   return [
     "## Not in this package",
     "",
     ...(omitted.length
       ? [`The spec declares ${omitted.length} operation${omitted.length === 1 ? "" : "s"} this package does not cover yet:`, "", ...omitted.map((row) => `- ${omissionLine(row)}`), ""]
+      : []),
+    ...(partial.length
+      ? [`The SDKs send ${partial.length === 1 ? "this operation's" : "these operations'"} raw request body; the CLI and the MCP server do not cover ${partial.length === 1 ? "it" : "them"} yet:`, "", ...partial.map((row) => `- ${row.method ? `${row.method.toUpperCase()} ` : ""}${row.path}`), ""]
       : []),
     ...reduced,
     ...(reduced.length ? [""] : []),
