@@ -2371,3 +2371,13 @@ Follow-up: a labeled sample of reader missing-in-sdk findings, scored and export
 Then a product commit removes the skip and flips `precisionOf(finding)` in test/read-claims.test.ts.
 
 What would flip it: that labeled set existing.
+
+## Only a founder accept accepts a regression (2026-12-01)
+
+The ratchet (`ratchet` in `bench/core/ledger.ts`) counted any `accept` ledger entry as accepted, whatever its `by` said. In PR 6 an agent wrote seven accept entries (seq 546 to 552 on `feat/c2-06-native-runtimes`) whose `by` read "agent draft ... awaits founder review, not a founder approval", and the ratchet counted all seven; they were withdrawn in 0f9f8e18. A draft must not move the baseline before the founder reads it.
+
+Decided: an accept entry accepts a regression, or a changed kit set, only when its `by` is `founder`, `founder-default` or `founder-default-YYYY-MM-DD`. The spellings are the ones already used: founder-written entries in `bench/ledger/ledger.jsonl` say `founder-default` (seqs 525, 528, 555 to 558, 560) and `founder-default-2026-11-23` (seq 524), and the ratchet tests have always written accepts by `founder`. No accept entry existed on main to read a spelling from. A `by` that only mentions the founder ("on the founder decision of 2026-11-23", "for founder review") is not a founder accept. Any other `by` is still recorded, since the ledger is append-only, but accepts nothing: the regression stays unaccepted and the ratchet prints `(unaccepted: accept entry N is by "...", not a founder accept)`; a kit-set problem names the entry the same way. `bench ledger accept` says on stderr when the `by` it recorded is not a founder. Stick-change entry seq 561.
+
+This is a convention gate, not authentication: anyone who can run the CLI can type `founder-default`. The rule that agents never write accept entries (the PR 6 brief) still carries the weight; what changes is that an agent draft labelled as a draft no longer passes silently.
+
+What would flip it: a signed or otherwise authenticated founder entry (then `by` stops being the check); a founder decision that named delegates may accept.
