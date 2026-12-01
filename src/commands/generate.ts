@@ -1,7 +1,7 @@
 /**
- * `lockstep generate`. The checker processes of the TypeScript gate start first (src/emit/ts-check.ts), before
- * the generation modules load (about 45 ms on a fast machine), so their warm-up overlaps that load too; the rest
- * is src/commands/generate-kit.ts.
+ * `lockstep generate`. The checker processes of the TypeScript gate start first: at the CLI entry
+ * (src/emit/ts-check-entry.ts), else here, before the generation modules load (about 45 ms on a fast machine), so
+ * their warm-up overlaps that load too; the rest is src/commands/generate-kit.ts.
  */
 import { gateTargets } from "../emit/gate-flags.js";
 import { startTsChecks } from "../emit/ts-check.js";
@@ -22,8 +22,9 @@ export async function run(context: CommandContext): Promise<void> {
     process.stderr.write(`${targets.error}\n`);
     return exitAfterOutput(2);
   }
-  // The typecheck processes load the compiler and parse the standard library while the kit is generated.
-  const tsChecks = targets.targets.includes("ts") ? startTsChecks(context.runtime.spawn) : undefined;
+  // The typecheck processes load the compiler and parse the standard library while the kit is generated. The CLI
+  // entry started them already (src/emit/ts-check-entry.ts); a library caller or a test gets them started here.
+  const tsChecks = targets.targets.includes("ts") ? (context.tsChecks ?? startTsChecks(context.runtime.spawn)) : undefined;
   // The transpile workers load the compiler meanwhile too, and compile the kit's modules beside generation.
   const stopTranspiles = startTranspileWorkers(TRANSPILE_WORKERS);
   try {
