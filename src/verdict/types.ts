@@ -11,6 +11,7 @@ import type { NotProvable, SubjectCall, SubjectId, SubjectResult } from "../subj
 import type { JudgedCall, JudgeStage, StageState } from "../judge/types.js";
 import type { BudgetReport, CheckPlan, RunManifest } from "../engine/types.js";
 import type { SelfTestReport } from "../selftest/types.js";
+import type { CrossTable } from "./cross.js";
 
 export type CellState = "proven" | "failed" | "error-path-only" | "not-implemented" | "not-provable" | "not-run";
 
@@ -90,6 +91,8 @@ export interface Verdict {
   notes: string[];
   /** Added to DESIGN 3.9: why nothing could be judged. Set exactly when `result` is "cannot-judge". */
   cannotJudge?: string;
+  /** `check --published` with two or more packages: where the packages differ from each other on the same calls (src/verdict/cross.ts). */
+  cross?: CrossTable;
 }
 
 /**
@@ -160,6 +163,8 @@ export interface AccessReport {
   quarantined: number;
   baselined: number;
   notes: string[];
+  /** Verdict.cross, when the run compared published packages. */
+  cross?: CrossTable;
 }
 
 /** Added to DESIGN 3.9. Everything `buildAccessReport` cannot read from the verdict or the run directory. */

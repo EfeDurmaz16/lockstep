@@ -31,7 +31,7 @@ import { posix } from "node:path";
 import type { Node } from "web-tree-sitter";
 import type { Arg, ClassIR, Expr, FnIR, ParamIR, ProgramFacts } from "../../facts.js";
 import type { ExprRule, FinishCx, FnSpec, LowerCx, NodeMap, StmtRule } from "../treesitter.js";
-import { armGuards, guardsOf, joinConcat, leftmostAdd, loopParts, mergeField, named, typeTextOf, unescapeString, type GuardParts } from "./kit.js";
+import { guardsOf, ifChain, joinConcat, loopAppend, mergeField, named, typeTextOf, unescapeString, type GuardParts } from "./kit.js";
 
 type NewExpr = Extract<Expr, { k: "new" }>;
 
@@ -368,35 +368,10 @@ const ifStatement: StmtRule = (node, cx) => {
     cx.expr(node.childForFieldName("condition"));
     return;
   }
-  const branch = cx.conditional();
-  let arm = 0;
-  const conditions: Array<Node | null> = [];
-  for (let link: Node | null = node; link; ) {
-    conditions.push(link.childForFieldName("condition"));
-    const alternative: Node | null = link.childForFieldName("alternative");
-    if (alternative?.type === "if_statement") {
-      link = alternative;
-      continue;
-    }
-    if (alternative) conditions.push(null);
-    link = null;
-  }
-  const guards = armGuards(conditions, cx, goGuardParts);
-  for (let link: Node | null = node; link; ) {
+  ifChain(node, cx, goGuardParts, (link) => {
     const initializer = link.childForFieldName("initializer");
     if (initializer) cx.visit(initializer);
-    cx.expr(link.childForFieldName("condition"));
-    cx.visit(link.childForFieldName("consequence"), { arm: { branch, arm }, guards: guards[arm] ?? [] });
-    arm += 1;
-    const alternative: Node | null = link.childForFieldName("alternative");
-    if (alternative?.type === "if_statement") {
-      link = alternative;
-      continue;
-    }
-    if (alternative) cx.visit(alternative, { arm: { branch, arm }, guards: guards[arm] ?? [] });
-    arm += 1;
-    link = null;
-  }
+  });
 };
 
 const GO_STRINGS = new Set(["interpreted_string_literal", "raw_string_literal"]);
@@ -436,25 +411,11 @@ function loopJoin(statement: Node, loopVar: string, over: Expr, cx: LowerCx): bo
   const rights = named(statement.childForFieldName("right"));
   if (lefts.length !== 1 || rights.length !== 1 || lefts[0]!.type !== "identifier") return false;
   const left = lefts[0]!;
-  const right = rights[0]!;
   const name = cx.text(left);
-  if (name === loopVar) return false;
   const operator = cx.text(statement.childForFieldName("operator") ?? statement);
-  let appended: Expr | undefined;
-  if (operator === "+=") {
-    appended = cx.expr(right);
-  } else if (operator === "=") {
-    const head = leftmostAdd(right, cx, "binary_expression");
-    if (head === right || head.type !== "identifier" || cx.text(head) !== name) return false;
-    const whole = cx.expr(right);
-    if (whole.k !== "concat" || whole.parts.length < 2) return false;
-    const tail = whole.parts.slice(1);
-    appended = tail.length === 1 ? tail[0]! : { k: "concat", parts: tail };
-  }
-  if (!appended) return false;
-  const { sep, each } = loopParts(appended);
-  cx.assign(name, { k: "loopJoin", seed: cx.ident(name, left), each, over, sep }, statement);
-  return true;
+  if (operator !== "+=" && operator !== "=") return false;
+  const append = { at: statement, left, name, compound: operator === "+=", right: rights[0]! };
+  return loopAppend(cx, append, loopVar, over, { binary: "binary_expression", isName: (head) => head.type === "identifier" && cx.text(head) === name });
 }
 
 const forStatement: StmtRule = (node, cx) => {
@@ -800,8 +761,8 @@ function isDouble(cls: ClassIR): boolean {
 /**
  * Each interface gets as its base the one struct whose methods include every method the interface
  * declares (stytch-go: the field `C stytch.Client` reaches DefaultClient.NewRequest). Test doubles are left
- * out first; with two or more candidates left the interface keeps no base, since a call through it could
- * reach any of them.
+ * out first, then decorators that hold the interface in a field; with two or more candidates left the
+ * interface keeps no base, since a call through it could reach any of them.
  */
 function implementers(facts: ProgramFacts, interfaces: ReadonlyMap<string, readonly string[]>): void {
   if (interfaces.size === 0) return;
@@ -823,7 +784,10 @@ function implementers(facts: ProgramFacts, interfaces: ReadonlyMap<string, reado
     const rarest = sets.reduce<Set<string> | undefined>((best, set) => (!best || set.size < best.size ? set : best), undefined) ?? new Set<string>();
     const all = [...rarest].filter((cls) => wanted.every((name) => methodsOf.get(cls)?.has(name))).map((cls) => byId.get(cls)!).filter(Boolean);
     const real = all.filter((cls) => !isDouble(cls));
-    const only = real.length === 1 ? real[0] : undefined;
+    // A decorator holds the interface itself and forwards to it (stripe-go UsageBackend{B Backend} next to
+    // BackendImplementation): a call through the interface ends at the one implementation that does not.
+    const terminal = real.length > 1 ? real.filter((cls) => !cls.fields.some((field) => field.type !== undefined && field.type.replace(/^\*/, "").split(".").pop() === iface.name)) : real;
+    const only = terminal.length === 1 ? terminal[0] : undefined;
     if (only) iface.bases = [only.name];
   }
 }

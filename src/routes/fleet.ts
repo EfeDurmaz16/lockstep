@@ -670,6 +670,25 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
     .sort((a, b) => b.rank - a.rank || a.title.localeCompare(b.title))
     .map((finding, index) => ({ id: `F${String(index + 1).padStart(2, "0")}`, ...finding }));
 
+  // 4z. A prefix-drift pair is one operation written two ways (/v1/user/logout in the docs, /user/logout in an
+  //     SDK whose /v1 base was stripped): the finding above names the disagreement, and the matrix keeps one row
+  //     for the operation, so a surface on either side covers it. Each cell keeps its own surface's spelling.
+  const reported = matrix.slice();
+  for (const finding of findings) {
+    if (finding.kind !== "prefix-drift") continue;
+    const [prefixed, plain] = finding.operations;
+    const at = reported.findIndex((row) => row.shape === prefixed);
+    const twinAt = reported.findIndex((row) => row.shape === plain);
+    if (at === -1 || twinAt === -1) continue;
+    const row = reported[at]!;
+    const twin = reported[twinAt]!;
+    const cells: Record<string, MatrixCell> = {};
+    for (const surface of surfaces) cells[surface.id] = twin.cells[surface.id]?.present ? twin.cells[surface.id]! : row.cells[surface.id]!;
+    const presentIn = surfaces.filter((surface) => cells[surface.id]!.present).map((surface) => surface.id);
+    reported[twinAt] = { ...twin, cells, presentIn, missingIn: surfaces.filter((surface) => !cells[surface.id]!.present).map((surface) => surface.id) };
+    reported.splice(at, 1);
+  }
+
   // 5. Verdict. Drift found between judged surfaces is drift; "no drift" is only said when every
   //    surface was judged.
   const unjudged = surfaces.filter((surface) => !surface.judged);
@@ -699,9 +718,9 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
     generatedAt: now.toISOString(),
     reference,
     surfaces,
-    matrix,
+    matrix: reported,
     findings: ranked,
-    summary: { verdict, reason, operations: matrix.length, inEverySurface: matrix.filter((row) => row.missingIn.length === 0).length, findings: counts },
+    summary: { verdict, reason, operations: reported.length, inEverySurface: reported.filter((row) => row.missingIn.length === 0).length, findings: counts },
     notes,
   };
 }

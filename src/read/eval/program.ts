@@ -3,7 +3,7 @@
 // name defined once in the package), members through base classes, import specifiers resolved to
 // files of the package, and the dotted text of a callee. Built once per ProgramFacts and cached.
 import { posix } from "node:path";
-import type { ClassIR, EnumIR, Expr, FnIR, ImportIR, ProgramFacts } from "../facts.js";
+import type { Arg, ClassIR, EnumIR, Expr, FnIR, ImportIR, ProgramFacts } from "../facts.js";
 import { clip } from "../text.js";
 
 /** Names a body uses for its own instance when the frontend did not set FnIR.selfName. */
@@ -13,6 +13,9 @@ const CLASS_SELF_NAMES = new Set(["static", "cls"]);
 const SOURCE_EXTENSION = /\.(d\.ts|tsx?|mts|cts|jsx?|mjs|cjs|py|go|rb|php|java|cs)$/;
 const MAX_REEXPORT_HOPS = 4;
 const MAX_BASE_HOPS = 8;
+/** Languages whose package is a folder: a bare name means the declaration of the file's own folder first. */
+const FOLDER_PACKAGES: ReadonlySet<string> = new Set(["go", "java"]);
+const MAX_BASES = 512;
 
 export interface ProgramIndex {
   readonly facts: ProgramFacts;
@@ -25,7 +28,11 @@ export interface ProgramIndex {
   classByName(name: string, fromFile: string): ClassIR | undefined;
   enumByName(name: string, fromFile: string): EnumIR | undefined;
   /** A method of the class or of a base class. */
-  methodOf(cls: ClassIR, name: string): FnIR | undefined;
+  /**
+   * A method of the class or a base by name. With `args`, the overload whose parameters accept them (C# and
+   * Java overloads share a name: executeHttpRequest(path, params, method) and executeHttpRequest(path, body)).
+   */
+  methodOf(cls: ClassIR, name: string, args?: readonly Arg[]): FnIR | undefined;
   fieldOf(cls: ClassIR, name: string): { cls: ClassIR; field: ClassIR["fields"][number] } | undefined;
   constantOf(cls: ClassIR, name: string): { cls: ClassIR; expr: Expr } | undefined;
   getterOf(cls: ClassIR, name: string): { cls: ClassIR; getter: ClassIR["getters"][number] } | undefined;
@@ -137,6 +144,25 @@ export function isClassSelfExpr(expr: Expr, fn: FnIR): boolean {
 /** True for `super`, whose methods are looked up in the base classes only. */
 export function isSuperExpr(expr: Expr): boolean {
   return (expr.k === "var" || expr.k === "param") && (expr.name === "super" || expr.name === "parent");
+}
+
+/**
+ * The overload of a name that accepts the arguments: as many positional arguments as it has parameters (or
+ * a variadic one), every parameter without a default given, and a parameter for every named argument. The
+ * first candidate when none accepts them, or when no arguments are known.
+ */
+export function overloadFor(candidates: readonly FnIR[], args: readonly Arg[] | undefined): FnIR | undefined {
+  if (candidates.length <= 1 || !args || args.some((arg) => arg.spread)) return candidates[0];
+  const positional = args.filter((arg) => arg.name === undefined).length;
+  const names = args.flatMap((arg) => (arg.name === undefined ? [] : [arg.name]));
+  const accepts = (fn: FnIR): boolean => {
+    const variadic = fn.params.some((param) => param.variadic);
+    if (positional > fn.params.length && !variadic) return false;
+    if (!names.every((name) => fn.params.some((param) => param.name === name))) return false;
+    return fn.params.every((param, at) => at < positional || param.default !== undefined || param.variadic || names.includes(param.name));
+  };
+  const fits = candidates.filter(accepts);
+  return fits.find((fn) => fn.params.length === positional + names.length) ?? fits[0] ?? candidates[0];
 }
 
 /** True when an ImportIR's specifier is `want`, `node:want` or a subpath of it. */
@@ -356,12 +382,31 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
         }
       }
     }
+    // Go and Java: a package is its folder. A bare name of the file's own package needs no import, and an
+    // explicit import (above) wins over it: stripe-go event_notification.go's `client *Client` is
+    // stripe_client.go's Client, not account.Client; coinbase prime-sdk-java has two
+    // GetPortfolioCounterpartyIdRequest classes, one per package.
+    if (FOLDER_PACKAGES.has(facts.language) && all.length > 1 && !name.includes(".")) {
+      const folder = posix.dirname(fromFile);
+      const local = all.filter((item) => posix.dirname(fileOf(item)) === folder);
+      if (local.length === 1) return local[0];
+    }
     return all.length === 1 ? all[0] : undefined;
   };
 
   const classByName = (raw: string, fromFile: string, hops = 0): ClassIR | undefined => {
     const name = typeName(raw);
     if (!name) return undefined;
+    // A module-qualified name (rest.RESTClientObject) names the class of that module, even when packages of the
+    // same SDK each define one (hubspot-api-python: one RESTClientObject per API package).
+    const dotted = hops === 0 ? /^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/.exec(raw.trim()) : null;
+    const member = dotted ? namespaceMember(fromFile, dotted[1]!, dotted[2]!)?.cls : undefined;
+    if (member) return member;
+    // A nested class of a library class (Java `Request.Builder` with okhttp3.Request imported) is the library's,
+    // never a package class that shares its last name (a generated SDK's many nested Builder classes).
+    const head = /^([A-Za-z_$][\w$]*)\.[A-Za-z_$]/.exec(raw.trim())?.[1];
+    const headImport = head !== undefined ? importOf(fromFile, head) : undefined;
+    if (headImport && !isRelative(headImport.from) && moduleFiles(fromFile, headImport.from).length === 0) return undefined;
     return uniqueByName(classesByName, name, (cls) => cls.file, fromFile, hops, (target, imported, next) => {
       const there = (classesByName.get(imported) ?? []).find((cls) => cls.file === target);
       return there ?? classByName(imported, target, next);
@@ -380,14 +425,16 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
   const basesOf = (cls: ClassIR): ClassIR[] => {
     const out: ClassIR[] = [];
     const seen = new Set<string>([cls.id]);
-    const queue = [...cls.bases.map((base) => ({ base, file: cls.file }))];
-    while (queue.length && out.length < MAX_BASE_HOPS) {
+    // MAX_BASE_HOPS bounds the depth of the chain, MAX_BASES its breadth: okta-python's Client mixes in 116
+    // API classes, and a cap on the count alone dropped every mixin after the eighth.
+    const queue = [...cls.bases.map((base) => ({ base, file: cls.file, hop: 1 }))];
+    while (queue.length && out.length < MAX_BASES) {
       const next = queue.shift()!;
       const found = qualifiedClass(next.base, next.file);
       if (!found || seen.has(found.id)) continue;
       seen.add(found.id);
       out.push(found);
-      for (const base of found.bases) queue.push({ base, file: found.file });
+      if (next.hop < MAX_BASE_HOPS) for (const base of found.bases) queue.push({ base, file: found.file, hop: next.hop + 1 });
     }
     return out;
   };
@@ -458,10 +505,14 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
 
   const namespaceMember = (file: string, local: string, member: string): Member | undefined => {
     const imp = importOf(file, local);
-    if (!imp || (imp.imported !== "*" && imp.imported !== "default")) return undefined;
-    for (const target of moduleFiles(file, imp.from)) {
-      const found = moduleMember(target, member, 0);
-      if (found) return found;
+    if (!imp) return undefined;
+    // Python `from hubspot.crm.contacts import rest`: the name is the module hubspot.crm.contacts.rest itself.
+    const modules = imp.imported === "*" || imp.imported === "default" ? [imp.from] : facts.language === "python" ? [`${imp.from}.${imp.imported}`] : [];
+    for (const module of modules) {
+      for (const target of moduleFiles(file, module)) {
+        const found = moduleMember(target, member, 0);
+        if (found) return found;
+      }
     }
     return undefined;
   };
@@ -516,7 +567,7 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
     classOf,
     classByName: (name, fromFile) => qualifiedClass(name, fromFile),
     enumByName: (name, fromFile) => enumByName(name, fromFile),
-    methodOf: (cls, name) => inHierarchy(cls, (one) => ownMethods(one).find((fn) => fn.name === name)),
+    methodOf: (cls, name, args) => inHierarchy(cls, (one) => overloadFor(ownMethods(one).filter((fn) => fn.name === name), args)),
     fieldOf: (cls, name) => inHierarchy(cls, (one) => {
       const field = one.fields.find((item) => item.name === name);
       return field ? { cls: one, field } : undefined;

@@ -276,13 +276,6 @@
       "why": "One Reader (PLAN 14: PR 4)"
     },
     {
-      "file": "src/routes/extract.ts",
-      "kind": "child_process",
-      "max": 1,
-      "ownerPr": 4,
-      "why": "One Reader (PLAN 14: PR 4)"
-    },
-    {
       "file": "src/sdk-quality-surface.ts",
       "kind": "child_process",
       "max": 1,

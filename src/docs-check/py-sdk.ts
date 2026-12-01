@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
+import { emptyClass, fieldRequired, resolveRelative } from "../read/legacy/py-index.js";
 import type { CallIssue } from "./check-http.js";
 import { dictSpans, PY_UNKNOWN, readPythonScript, type PyArg, type PyCall, type PyScript } from "./py-parse.js";
 import { isValuePlaceholder, nearestName } from "./spec.js";
@@ -199,16 +200,6 @@ function functionalTypedDict(text: string, module: string, file: string, line: n
   return cls;
 }
 
-function fieldRequired(annotation: string, total: boolean): boolean {
-  if (/^(typing\.|typing_extensions\.)?NotRequired\[/.test(annotation)) return false;
-  if (/^(typing\.|typing_extensions\.)?Required\[/.test(annotation)) return true;
-  return total;
-}
-
-function emptyClass(name: string, module: string, file: string, line: number): PyClass {
-  return { name, module, bases: [], fields: new Map(), methods: new Map(), attrs: new Map(), classes: new Map(), aliases: new Map(), total: true, dynamic: false, file, line };
-}
-
 function moduleNameOf(root: string, packageName: string, file: string): string {
   const rel = relative(root, file).replace(/\.pyi?$/, "").split("/");
   if (rel.at(-1) === "__init__") rel.pop();
@@ -315,16 +306,6 @@ export function parsePythonModule(source: string, name: string, file: string): P
     if (alias) module.aliases.set(alias[1]!, alias[2]!);
   }
   return module;
-}
-
-function resolveRelative(current: string, spec: string, isPackage: boolean): string {
-  if (!spec.startsWith(".")) return spec;
-  const dots = /^\.+/.exec(spec)![0].length;
-  const rest = spec.slice(dots);
-  const parts = current.split(".");
-  const base = isPackage ? parts : parts.slice(0, -1);
-  const up = base.slice(0, base.length - (dots - 1));
-  return [...up, ...(rest ? rest.split(".") : [])].join(".");
 }
 
 const SKIP_PY_DIRS = new Set(["tests", "test", "examples", "docs", "__pycache__", ".venv", "venv", "node_modules", "build", "dist"]);

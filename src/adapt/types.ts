@@ -5,9 +5,16 @@
 // writes does import the SDK, at audit time, against the base URL audit gives it.
 
 import type { AdaptMapping } from "../adapt.js";
+import type { LanguageId } from "../lang.js";
 import type { HttpVerb } from "../routes/types.js";
 
-export type AdaptLanguage = "ts" | "py";
+/**
+ * The languages adapt maps and writes adapters for, keyed the way its flags, project files and adapters
+ * spell them, to the LanguageId each one is. AdaptLanguage is a key of this table, not a second language
+ * union (rubric row architecture/AR-08): "py" is LanguageId "python".
+ */
+export const ADAPT_LANGUAGES = { ts: "ts", py: "python" } as const satisfies Readonly<Record<string, LanguageId>>;
+export type AdaptLanguage = keyof typeof ADAPT_LANGUAGES;
 export type AdaptEcosystem = "npm" | "pypi" | "local";
 
 /** A value read from the SDK method's own parameters: `options.automationId` is { param: 0, path: ["automationId"] }. */

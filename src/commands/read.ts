@@ -9,6 +9,8 @@ import type { Finding } from "../findings/types.js";
 import { claimsFor, type ClaimSet, type RequestClaim } from "../read/claims/claim.js";
 import { claimToFinding, notJudgedFinding, sourceLines } from "../read/claims/findings.js";
 import { judgedBasis } from "../read/judge.js";
+import type { ReadResult } from "../read/index.js";
+import type { AnswerKey } from "../read/inputs.js";
 import { hasNameGuess, isJudged, type SdkModel } from "../read/model.js";
 import { referenceFromDocs, referenceFromSpec, type ReferenceModel } from "../read/reference.js";
 import { loadSpecView } from "../read/spec-view.js";
@@ -37,6 +39,8 @@ export interface ReadArgs {
   fetch?: FetchLike;
   /** Fetched sources go through its workspace (quota, caps, cache). */
   runtime?: RuntimeContext;
+  /** TEMPORARY build lever (ReadOptions.legacy): "off" or "dual". */
+  legacy?: string;
 }
 
 export interface ReadOutput {
@@ -126,6 +130,10 @@ export async function runRead(args: ReadArgs): Promise<ReadCommandResult> {
   if (deadline !== undefined && (!Number.isFinite(deadline) || deadline <= 0)) return usageError(`--deadline ${args.deadline}: expected a positive number of seconds`);
   // Only a CLI or an MCP server delegates; a sibling given for an SDK would be read and never used.
   if (args.siblings?.length && args.kind !== "cli" && args.kind !== "mcp") return usageError("--sibling needs --kind cli or --kind mcp");
+  if (args.legacy !== undefined && args.legacy !== "off" && args.legacy !== "dual") return usageError(`--legacy ${args.legacy}: expected off or dual`);
+  const levers = {
+    ...(args.legacy !== undefined ? { legacy: args.legacy as "off" | "dual" } : {}),
+  };
 
   // Imported here so `lockstep --version` and help never load the reader.
   const { parseLanguages, readSource } = await import("../routes/command.js");
@@ -142,22 +150,20 @@ export async function runRead(args: ReadArgs): Promise<ReadCommandResult> {
     };
     // Each sibling is read as an SDK first, in every language it has; the source then resolves its calls on them.
     const siblings = await Promise.all((args.siblings ?? []).map(async (sibling) => (await readSource(sibling, { ...common, kind: "sdk" })).read.model));
-    const result = await readSource(
-      args.source,
-      {
-        ...(languages ? { languages } : {}),
-        ...(args.kind ? { kind: args.kind as SdkModel["kind"] } : {}),
-        ...(reference ? { reference } : {}),
-        ...(siblings.length ? { siblings } : {}),
-        ...common,
-      },
-      // Claims and their excerpts are built while a fetched source is still on disk.
-      (root, sourceRead) => {
-        if (!args.claims || !reference) return undefined;
-        const claims = claimsFor(sourceRead.read, reference, { answerKeys: sourceRead.answerKeys });
-        return { claims, findings: findingsOf(claims, sourceRead.read.model, reference, root) };
-      },
-    );
+    const options = {
+      ...(languages ? { languages } : {}),
+      ...(args.kind ? { kind: args.kind as SdkModel["kind"] } : {}),
+      ...(reference ? { reference } : {}),
+      ...(siblings.length ? { siblings } : {}),
+      ...common,
+    };
+    // Claims and their excerpts are built while a fetched source is still on disk.
+    const inspect = (root: string, sourceRead: { read: ReadResult; answerKeys: AnswerKey[] }) => {
+      if (!args.claims || !reference) return undefined;
+      const claims = claimsFor(sourceRead.read, reference, { answerKeys: sourceRead.answerKeys });
+      return { claims, findings: findingsOf(claims, sourceRead.read.model, reference, root) };
+    };
+    const result = await readSource(args.source, { ...options, ...levers }, inspect);
     output = { schema: "lockstep.read/v1", model: result.read.model, ...(result.inspected ?? {}) };
     for (const sibling of siblings) {
       if (!isJudged(sibling)) output.model.notes.push(`sibling ${sibling.label} is not judged (${sibling.abstain!.code}): a call on it is copied only where it read the method, else it stays unresolved`);
@@ -186,7 +192,7 @@ export async function runRead(args: ReadArgs): Promise<ReadCommandResult> {
 }
 
 /** The flags parseReadArgs takes a value for; the command table's row for read must list each of them. */
-export const READ_VALUE_FLAGS: ReadonlySet<string> = new Set(["--spec", "--docs", "--lang", "--kind", "--sibling", "--deadline", "--out"]);
+export const READ_VALUE_FLAGS: ReadonlySet<string> = new Set(["--spec", "--docs", "--lang", "--kind", "--sibling", "--deadline", "--out", "--legacy"]);
 
 /** argv to ReadArgs: repeated --spec, --lang and --sibling collect; the first word that is not a flag or a flag's value is the source. */
 export function parseReadArgs(argv: readonly string[]): ReadArgs | { error: string } {
@@ -222,6 +228,7 @@ export function parseReadArgs(argv: readonly string[]): ReadArgs | { error: stri
     ...(values["--deadline"] ? { deadline: values["--deadline"] } : {}),
     json: argv.includes("--json"),
     ...(values["--out"] ? { out: values["--out"] } : {}),
+    ...(values["--legacy"] ? { legacy: values["--legacy"] } : {}),
   };
 }
 

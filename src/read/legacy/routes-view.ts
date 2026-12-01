@@ -69,8 +69,8 @@ function callSiteOf(fact: RequestFact): CallSite {
  * unresolved-callee and budget to "dynamic-path"). confidence.level: "high" when judged and (graphShare >= 0.95
  * or a key with rows read at 0.95 or more), "medium" when judged otherwise, "low" when not judged; confidence.basis: the
  * judgment basis or the abstain detail; methodRatio is never set. coverage: publicMethods and reached from
- * model.methods when the graph exists, else the old extractors' coverage and wrappers (model.legacyView) for
- * the languages only they read, else zeros.
+ * model.methods when the graph exists, else the old extractors' coverage (model.legacyView), else zeros; wrappers:
+ * the old extractors' transport wrappers whenever they read a language.
  */
 export function toRouteExtraction(model: SdkModel): RouteExtraction {
   const callSites = judgedRequests(model)
@@ -101,7 +101,8 @@ export function toRouteExtraction(model: SdkModel): RouteExtraction {
     callSites,
     operations: groupOperations(callSites),
     unparsed,
-    wrappers: legacy ? [...legacy.wrappers] : [],
+    // The old extractors' transport wrappers, while they read a language (next to its frontend or alone).
+    wrappers: model.legacyView ? [...model.legacyView.wrappers] : [],
     coverage: { publicMethods, reached, ratio: publicMethods === 0 ? 0 : Number((reached / publicMethods).toFixed(4)), unreached: legacy ? [...legacy.coverage.unreached] : [], silentFiles: legacy ? [...legacy.coverage.silentFiles] : [] },
     confidence: {
       ratio: model.graphShare,

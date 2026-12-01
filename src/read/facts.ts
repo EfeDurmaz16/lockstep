@@ -103,6 +103,13 @@ export interface FnIR {
   returns: Expr[];
   /** @GET("x"), [HttpGet("x")], #[Route] */
   annotations: Array<{ name: string; args: Arg[]; at: SourceRef }>;
+  /** The return annotation as written (Python `-> T`), when the frontend records one. Signature text only. */
+  returnType?: string;
+  /**
+   * The receiver parameter's source name when it is not self (a Python classmethod's `cls`). Signature text
+   * only: the walker already lowers references to it as `self`, so the evaluator never reads this (see selfName).
+   */
+  receiverName?: string;
 }
 
 export interface ClassIR {
@@ -111,6 +118,8 @@ export interface ClassIR {
   file: string;
   at: SourceRef;
   bases: string[];
+  /** Class keyword arguments as written (Python `total=False`, `metaclass=M`). Signature text only. */
+  keywords?: Record<string, string>;
   exported: boolean;
   /** this.x = new X(this), self.v1 = V1Services(...), a typed field declaration. */
   fields: Array<{ name: string; value?: Expr; type?: string }>;
