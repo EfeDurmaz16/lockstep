@@ -1,5 +1,5 @@
 {
-  "_source": "Shapes of real docs pages that gave false tab-mismatch findings on 2026-12-01: resend.com/docs/api-reference/api-keys/delete-api-key, resend.com/docs/api-reference/automations/cancel-automation-run, a list call with a numeric limit, a Python dict passed as params, docs.cohere.com/v2/reference/chat (several Python and TypeScript variants in one Fern example), and an unbound group. Values trimmed. Cohere embed-jobs pages: percent-encoded :id placeholders in the reader tabs, and a Go sample whose first request downloads an image from cohere.com.",
+  "_source": "Shapes of real docs pages that gave false tab-mismatch findings on 2026-12-01: resend.com/docs/api-reference/api-keys/delete-api-key, resend.com/docs/api-reference/automations/cancel-automation-run, a list call with a numeric limit, a Python dict passed as params, docs.cohere.com/v2/reference/chat (several Python and TypeScript variants in one Fern example), and an unbound group. Values trimmed. Cohere embed-jobs pages: percent-encoded :id placeholders in the reader tabs, and a Go sample whose first request downloads an image from cohere.com. resend.com/docs/api-reference/contacts/update-contact-topics: the curl tab sends a bare JSON array that the SDK's topics argument becomes.",
   "blocks": [
     {
       "id": "del-curl",
@@ -412,6 +412,87 @@
           "host": "cohere.com"
         }
       ]
+    },
+    {
+      "id": "topics-curl",
+      "tab": {
+        "group": "topics",
+        "label": "cURL"
+      },
+      "code": "curl -X PATCH 'https://api.resend.com/contacts/e169/topics' -d '[{\"id\":\"b6d2\",\"subscription\":\"opt_out\"}]'",
+      "lowered": [
+        {
+          "wire": "PATCH /contacts/e169/topics",
+          "json": [
+            {
+              "id": "b6d2",
+              "subscription": "opt_out"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "topics-node",
+      "tab": {
+        "group": "topics",
+        "label": "Node.js"
+      },
+      "lang": "ts",
+      "language": "ts",
+      "syntax": "code",
+      "code": "await resend.contacts.topics.update({ id: 'e169', topics: [{ id: 'b6d2', subscription: 'opt_out' }], tags: [] })",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "ts",
+          "package": "resend",
+          "chain": [
+            "contacts",
+            "topics",
+            "update"
+          ],
+          "args": [],
+          "named": {
+            "id": {
+              "t": "lit",
+              "v": "e169"
+            },
+            "topics": {
+              "t": "arr",
+              "items": [
+                {
+                  "t": "obj",
+                  "fields": [
+                    [
+                      "id",
+                      {
+                        "t": "lit",
+                        "v": "b6d2"
+                      }
+                    ],
+                    [
+                      "subscription",
+                      {
+                        "t": "lit",
+                        "v": "opt_out"
+                      }
+                    ]
+                  ]
+                }
+              ]
+            },
+            "mode": {
+              "t": "lit",
+              "v": "replace"
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
     }
   ],
   "groups": [
@@ -465,6 +546,14 @@
         "job-go",
         "job-ruby",
         "job-image"
+      ]
+    },
+    {
+      "id": "g-topics",
+      "operation": "PATCH /contacts/{contact_id}/topics",
+      "requests": [
+        "topics-curl",
+        "topics-node"
       ]
     }
   ]

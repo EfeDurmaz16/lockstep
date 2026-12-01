@@ -181,6 +181,9 @@ function judgeGroup(group: ExampleGroup, observation: Observation): void {
   const nested = new Set<string>();
   for (const [, value] of baseBody) nestedKeys(value, nested);
   const headerNames = new Set(canonical.call.headers.map(([name]) => foldKey(name)));
+  // A canonical body that is not an object (Resend's PATCH /contacts/{id}/topics sends a bare array) names no
+  // fields, so an SDK argument that becomes that whole body (topics) has no name to match: it is not compared.
+  const unnamedBody = canonical.call.body !== undefined && canonical.call.body.value.t !== "obj";
 
   // Severity: a method, path or value that differs is medium; a name present on one side only is low (a tab that
   // also sets an optional field still sends a valid request); an unbound group is low throughout, since nothing
@@ -239,6 +242,7 @@ function judgeGroup(group: ExampleGroup, observation: Observation): void {
         const key = foldKey(name);
         if (!allowed.has(key)) {
           if (CONTAINER_NAMES.test(name) && value.t !== "lit") continue;
+          if (unnamedBody && value.t !== "lit") continue;
           // The SDK passes the id the curl tab writes into its path.
           const mine = literalOf(value);
           if (mine !== undefined && pathSegments.has(String(JSON.parse(mine)))) continue;
