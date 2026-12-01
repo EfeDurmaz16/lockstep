@@ -149,3 +149,16 @@ describe("without a spec", () => {
     expect(observation.notJudged.map((row) => row.reason)).toEqual(Array(5).fill("no-reference"));
   });
 });
+
+describe("a comma-joined query array (style form, explode false), fix-review regression from the Resend metrics page", async () => {
+  const metrics = await judge("spec-metrics.json", "metrics.yaml");
+
+  it("keeps the comma as the array delimiter, so two allowed values are clean", () => {
+    expect(of(metrics, "two-values")).toEqual([]);
+    expect(of(metrics, "one-value")).toEqual([]);
+  });
+
+  it("a value outside the enum is still found, and the sentence names the allowed values", () => {
+    expect(of(metrics, "bad-value", ["kind", "expected"])).toEqual([["invalid-enum", "period, domain, tag"]]);
+  });
+});

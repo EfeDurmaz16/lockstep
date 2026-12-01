@@ -577,7 +577,9 @@ function judgeCall(context: CallContext, contracts: readonly DocsContract[], cal
   const queryPairs = call.query.map(([name, value]): string => {
     const param = paramNode("query", name.replace(/\[.*$/, ""));
     const filled = fillValue(value, param?.node, param?.deref ?? deref, name, context.input.set, holeNamer(block));
-    return `${encodeURIComponent(name)}=${encodeURIComponent(typeof filled === "string" ? filled : JSON.stringify(filled))}`;
+    // Keep the delimiters of form (explode false) and pipe-delimited arrays as the example wrote them: an encoded
+    // "period%2Cdomain" is one value to the judge, and gives a false invalid-enum.
+    return `${encodeURIComponent(name)}=${encodeQueryValue(typeof filled === "string" ? filled : JSON.stringify(filled))}`;
   });
   const headers: Array<[string, string]> = call.headers.map(([name, value]) => {
     const param = paramNode("header", name);
@@ -626,7 +628,11 @@ function judgeCall(context: CallContext, contracts: readonly DocsContract[], cal
       if (literal && isHoleValue(literal)) continue;
       const text = literal ? docValueText(literal) : name !== undefined ? route.params[name] : undefined;
       if (text !== undefined && isDocPlaceholder(text)) continue;
-      local({ kind, severity: severityOf("error"), found: name !== undefined && text !== undefined ? `${name}=${text}` : (name ?? finding.claim), expected: keyword ?? kind }, name && text !== undefined ? docsClaim(route.key, kind === "invalid-enum" ? "enum-value" : "type", kind === "invalid-enum" ? `${name}=${text}` : name, true, evidence) : undefined);
+      // Name the allowed values, not the schema keyword ("the spec allows enum." named nothing).
+      const where = queryName !== undefined ? "query" : "path";
+      const param = name !== undefined ? paramNode(where, name) : undefined;
+      const allowedValues = kind === "invalid-enum" && param ? (enumValues(param.node, param.deref) ?? enumValues(itemsNode(param.node, param.deref), param.deref)) : undefined;
+      local({ kind, severity: severityOf("error"), found: name !== undefined && text !== undefined ? `${name}=${text}` : (name ?? finding.claim), expected: allowedValues?.join(", ") ?? keyword ?? kind }, name && text !== undefined ? docsClaim(route.key, kind === "invalid-enum" ? "enum-value" : "type", kind === "invalid-enum" ? `${name}=${text}` : name, true, evidence) : undefined);
       continue;
     }
     local({ kind, severity: severityOf(finding.severity === "low" || finding.severity === "info" ? "warning" : "error"), found: anchor("body:") ?? queryName ?? headerName ?? finding.claim });
@@ -813,4 +819,17 @@ function judgeParamRow(contract: DocsContract, key: OperationKey, param: ParamDo
   if (!bodyView?.closed && op.body) return undefined;
   const suggestion = nearestName(leaf, [...query, ...path, ...bodyAll]);
   return { kind: "unknown-param", severity: "high", found: param.name, ...(suggestion ? { expected: suggestion } : {}) };
+}
+
+/** encodeURIComponent, with "," and "|" left as written (array delimiters in query style form and pipeDelimited). */
+export function encodeQueryValue(value: string): string {
+  return encodeURIComponent(value).replace(/%2C/gi, ",").replace(/%7C/gi, "|");
+}
+
+/** The items schema of an array node (query arrays carry their enum there). */
+function itemsNode(node: RawNode | undefined, deref: Deref): RawNode | undefined {
+  if (!node) return undefined;
+  const items = (node as { items?: unknown }).items;
+  if (!items || typeof items !== "object") return undefined;
+  return deref(items) as RawNode;
 }
