@@ -1,0 +1,37 @@
+# Synthetic spec for the PR 9 surface audit fixtures. No vendor text.
+openapi: 3.0.3
+info: { title: Notes, version: 1.0.0 }
+servers: [{ url: "https://api.notes.example.test" }]
+paths:
+  /v1/notes:
+    get:
+      operationId: listNotes
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Note" } } } } } }
+  /v1/notes/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      operationId: getNote
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Note" } } } } }
+    patch:
+      operationId: updateNote
+      requestBody: { content: { application/json: { schema: { type: object, properties: { title: { type: string } } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Note" } } } } }
+    delete:
+      operationId: deleteNote
+      deprecated: true
+      responses: { "204": { description: gone } }
+  /v1/notes/{id}/archive:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      operationId: archiveNote
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Note" } } } } }
+  /v1/tags:
+    get:
+      operationId: listTags
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: string } } } } } }
+components:
+  schemas:
+    Note:
+      type: object
+      required: [id, title]
+      properties: { id: { type: string }, title: { type: string }, archived: { type: boolean } }

@@ -1,0 +1,2 @@
+notes 1.0 - a small tool
+run notes with a verb, for example notes create
