@@ -1,11 +1,13 @@
 // drift-matrix rows: one criterion per drift pair of the regrade matrix, each with the regrade's own
 // plants (API toggles on the independent Harbor API, kit tampers, docs pages, hand-written SDKs,
 // planted generator bugs), plus finding quality, the fix loop and the mutation self-test.
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { applyMutation, MutationNotApplied, replaceInFile } from "../../core/mutation.js";
 import { runProcess } from "../../core/proc.js";
+import type { Script } from "../../../src/wirekit/index.js";
 import type { ToolResult } from "../../core/tools.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { API_TOGGLES, harborApiScript, HARBOR_TOKEN, type ApiToggle } from "../check-engine/harbor-api.js";
@@ -187,16 +189,21 @@ function tampered(ctx: RunContext, clean: string, tamper: Tamper): string | unde
 
 interface VerifyDoc {
   ok?: boolean;
+  /** Legacy verify --json. */
   drift?: Array<{ path: string; state: string; cause?: string }>;
+  /** VerifyReportV2 (design-pr8.md 2.8): every row that is not clean. */
+  rows?: Array<{ path: string; state: string; detail?: string }>;
   fix?: string[];
 }
 
 // v2: each tamper's evidence carries data { plant, caught } (TAMPER_PLANT names its plants case), so
 // the truth set spec-vs-kit scores this run's measurement live. The verdict rule is unchanged.
+// v3: verify --json may print the VerifyReportV2 of design-pr8.md 2.8, whose not-clean rows are in rows
+// (legacy: drift); the states named by the tampers (stale, edited, untracked, missing) are the same words.
 export const dm02 = defineCriterion({
   id: "drift-matrix/DM-02",
   area: "drift-matrix",
-  version: 2,
+  version: 3,
   owner: 8,
   mode: "machine",
   buyerFirst: true,
@@ -217,7 +224,7 @@ export const dm02 = defineCriterion({
       if (!dir) return ctx.unknown(`tamper ${tamper.id} no longer matches ${tamper.file} in a fresh kit; bump this criterion`, evidence);
       const result = await runOnce(ctx, "verify", ["--json"], { cwd: dir, timeoutMs: 120_000, fresh: true });
       const doc = jsonOf(result) as VerifyDoc | undefined;
-      const rows = doc?.drift ?? [];
+      const rows = doc?.rows ?? doc?.drift ?? [];
       const right = result.exit === 1 && rows.some((row) => row.state === tamper.state && (tamper.path === "*" || row.path === (tamper.path ?? tamper.file)));
       if (!right) missed.push(`${tamper.id} (exit ${result.exit}, ${rows.map((row) => `${row.path} ${row.state}`).slice(0, 2).join(", ") || "no drift row"})`);
       evidence.push({ kind: "exit", summary: `${tamper.id}: exit ${result.exit}, ${right ? `${tamper.state} named` : "not caught with the right state"}`, data: { plant: TAMPER_PLANT[tamper.id], caught: right } });
@@ -225,7 +232,14 @@ export const dm02 = defineCriterion({
     if (missed.length) return ctx.fail(`${TAMPERS.length - missed.length} of ${TAMPERS.length} kit tampers caught with the right state; missed ${missed.slice(0, 4).join("; ")}`, evidence);
     return ctx.pass(`all ${TAMPERS.length} kit tampers make verify exit 1 with the right state`, evidence);
   },
-  redFixtures: [{ id: "verify-blind", describe: "verify passes every tampered kit", build: (fx) => cannedTree(fx, "tree", { "tool/generate.json": canned(0), "tool/verify.json": canned(0, JSON.stringify({ ok: true, drift: [] })) }) }],
+  redFixtures: [
+    { id: "verify-blind", describe: "verify passes every tampered kit", build: (fx) => cannedTree(fx, "tree", { "tool/generate.json": canned(0), "tool/verify.json": canned(0, JSON.stringify({ ok: true, drift: [] })) }) },
+    {
+      id: "verify-v2-wrong-state",
+      describe: "a VerifyReportV2 exits 1 on every tamper but calls each file custom",
+      build: (fx) => cannedTree(fx, "tree", { "tool/generate.json": canned(0), "tool/verify.json": canned(1, JSON.stringify({ format: 2, ok: false, state: "custom", rows: [{ path: "src/harbor/resources/customers.py", state: "custom", detail: "kept" }], fix: [] })) }),
+    },
+  ],
 });
 
 // ------------------------------------------------------------------------------------------------
@@ -491,10 +505,69 @@ export const dm09 = defineCriterion({
 
 export const REGISTRY_FLAG = "--registry";
 
+/** The npm package of a kit (its root package.json), copied with the files npm would publish, one file planted. */
+async function plantedNpmPackage(ctx: RunContext, kit: string): Promise<{ name: string; version: string; tarball: Buffer; planted: string } | { why: string }> {
+  const pkgDir = join(ctx.scratch, "published", "package");
+  rmSync(join(ctx.scratch, "published"), { recursive: true, force: true });
+  mkdirSync(pkgDir, { recursive: true });
+  if (ctx.subject.kind === "fixture" && !existsSync(join(kit, "package.json"))) {
+    writeFileSync(join(pkgDir, "package.json"), JSON.stringify({ name: "harbor-bench", version: "0.1.0" }));
+    mkdirSync(join(pkgDir, "dist"), { recursive: true });
+    writeFileSync(join(pkgDir, "dist", "sdk.mjs"), "export const route = '/v1/customers';\n");
+  } else {
+    if (!existsSync(join(kit, "package.json"))) return { why: "the kit has no package.json, so it has no npm package to publish" };
+    const listed = await runProcess("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: kit, timeoutMs: 120_000 });
+    let files: string[] = [];
+    try {
+      files = ((JSON.parse(listed.stdout) as Array<{ files?: Array<{ path: string }> }>)[0]?.files ?? []).map((file) => file.path);
+    } catch {
+      files = [];
+    }
+    if (!files.length) return { why: `npm pack --dry-run listed no file (exit ${listed.exit}): ${firstLine(listed.stderr)}` };
+    for (const file of files) {
+      mkdirSync(dirname(join(pkgDir, file)), { recursive: true });
+      cpSync(join(kit, file), join(pkgDir, file));
+    }
+  }
+  const pkg = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as { name?: string; version?: string };
+  if (!pkg.name || !pkg.version) return { why: "the kit's package.json has no name or version" };
+  const candidates = ["dist/sdk.mjs", "dist/index.mjs", "dist/index.js", "README.md"].filter((file) => existsSync(join(pkgDir, file)));
+  const planted = candidates[0];
+  if (!planted) return { why: "the published files hold none of dist/sdk.mjs, dist/index.mjs, dist/index.js, README.md to plant a change in" };
+  writeFileSync(join(pkgDir, planted), `${readFileSync(join(pkgDir, planted), "utf8")}\n// changed after the build, before the upload (bench plant)\n`);
+  const out = join(ctx.scratch, "published", "package.tgz");
+  const packed = await runProcess("tar", ["-czf", out, "-C", join(ctx.scratch, "published"), "package"], { timeoutMs: 60_000 });
+  if (packed.exit !== 0 || !existsSync(out)) return { why: `tar could not pack the planted package: ${firstLine(packed.stderr)}` };
+  return { name: pkg.name, version: pkg.version, tarball: readFileSync(out), planted };
+}
+
+/** The two answers of an npm registry for one package: the packument and the tarball. */
+function npmRegistryScript(url: string, name: string, version: string, tarball: Buffer): Script {
+  const file = `${name.split("/").pop()}-${version}.tgz`;
+  const tarballUrl = `${url}/${name}/-/${file}`;
+  const packument = {
+    name,
+    "dist-tags": { latest: version },
+    versions: { [version]: { name, version, dist: { tarball: tarballUrl, shasum: createHash("sha1").update(tarball).digest("hex"), integrity: `sha512-${createHash("sha512").update(tarball).digest("base64")}` } } },
+  };
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("/", "(/|%2[fF])");
+  return {
+    name: "npm registry with one planted file",
+    steps: [
+      { match: { method: "GET", pathPattern: "\\.tgz$" }, respond: [{ status: 200, headers: { "content-type": "application/octet-stream" }, body: { base64: tarball.toString("base64") } }] },
+      { match: { method: "GET", pathPattern: `^/${escaped}/?$` }, respond: [{ status: 200, headers: { "content-type": "application/json" }, body: { json: packument } }] },
+    ],
+  };
+}
+
+// v2 (design-pr8.md 2.13, D1): the compare is verify --published npm with the registry given by
+// --registry. Bench serves an npm registry on a real socket whose tarball is the kit's own published
+// files with one file changed after the build; the row passes when verify exits 1 and names that file.
+// v1 stopped at "the planted-upload case is not built" (unknown at best), so it could never pass.
 export const dm10 = defineCriterion({
   id: "drift-matrix/DM-10",
   area: "drift-matrix",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -504,17 +577,27 @@ export const dm10 = defineCriterion({
   applies: () => true,
   async run(ctx) {
     const clean = await cleanKit(ctx);
+    if (!clean) return ctx.unknown("generate failed on the Harbor spec, so there is no kit to publish");
+    const made = await plantedNpmPackage(ctx, clean);
+    if ("why" in made) return ctx.unknown(made.why);
     const server = await ctx.server();
     server.reset();
-    server.load({ name: "empty registry", steps: [] });
-    const result = await runOnce(ctx, "verify", [REGISTRY_FLAG, server.url, "--json"], { cwd: clean ?? ctx.scratch, timeoutMs: 120_000, fresh: true });
+    server.load(npmRegistryScript(server.url, made.name, made.version, made.tarball));
+    const args = ["--published", "npm", REGISTRY_FLAG, server.url, "--json"];
+    const result = await runOnce(ctx, "verify", args, { cwd: clean, timeoutMs: 120_000, fresh: true });
     const asked = server.exchanges().length;
-    const evidence: EvidenceRef[] = [exitLine(`verify ${REGISTRY_FLAG} <registry>`, result), { kind: "wire", summary: `${asked} requests reached the registry` }];
-    if (absent(result)) return ctx.fail(`no command compares a published package with the generated tree (verify ${REGISTRY_FLAG} is refused; capability absent)`, evidence);
-    if (asked === 0) return ctx.fail(`verify accepts ${REGISTRY_FLAG} but never asks the registry (exit ${result.exit}); no registry content compare exists (capability absent)`, evidence);
-    return ctx.unknown(`verify ${REGISTRY_FLAG} exists; the planted-upload case (a registry serving a changed tarball) is not built into this criterion yet`, evidence);
+    const text = `${printed(result)}`;
+    const named = text.includes(made.planted);
+    const evidence: EvidenceRef[] = [exitLine(`verify ${args.join(" ").replace(server.url, "<registry>")} (${made.name}@${made.version}, ${made.planted} changed after the build)`, result), { kind: "wire", summary: `${asked} requests reached the registry; the report ${named ? "names" : "does not name"} ${made.planted}` }];
+    if (absent(result)) return ctx.fail(`no command compares a published package with the generated tree (verify --published npm ${REGISTRY_FLAG} is refused; capability absent)`, evidence);
+    if (asked === 0) return ctx.fail(`verify --published npm never asks the registry (exit ${result.exit}); no registry content compare exists`, evidence);
+    if (result.exit !== 1 || !named) return ctx.fail(`a registry serving ${made.planted} changed after the build: verify exits ${result.exit} and ${named ? "names" : "does not name"} the file`, evidence);
+    return ctx.pass(`verify --published npm reads the registry, exits 1 and names the planted ${made.planted}`, evidence);
   },
-  redFixtures: [{ id: "no-registry-compare", describe: "verify refuses --registry as an unknown flag", build: (fx) => cannedTree(fx, "tree", { "tool/generate.json": canned(0), "tool/verify.json": canned(2, "", `unknown flag ${REGISTRY_FLAG} for verify\n`) }) }],
+  redFixtures: [
+    { id: "no-registry-compare", describe: "verify refuses --registry as an unknown flag", build: (fx) => cannedTree(fx, "tree", { "tool/generate.json": canned(0), "tool/verify.json": canned(2, "", `unknown flag ${REGISTRY_FLAG} for verify\n`) }) },
+    { id: "published-unread", describe: "verify --published npm says the package matches without asking the registry", build: (fx) => cannedTree(fx, "tree", { "tool/generate.json": canned(0), "tool/verify.json": canned(0, JSON.stringify({ format: 2, ok: true, state: "clean", rows: [], fix: [] })) }) },
+  ],
 });
 
 // ------------------------------------------------------------------------------------------------
