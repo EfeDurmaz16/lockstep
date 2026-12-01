@@ -159,6 +159,26 @@ describe("observeChangeSet against a live base URL", () => {
     }
   }, 120_000);
 
+  // The native differ names its rules "lockstep/<family>.<oasdiff twin>": a removed read is still probed.
+  it("marks a removed GET gone when the host answers 404, and spec-ahead when it still serves it", async () => {
+    const gone = await serveJson({ message: "not found" }, 404);
+    try {
+      const { of } = await observeLive(list("1", "/legacy", "listLegacy"), list("2", "/now", "listNow"), gone);
+      expect(of(/removed/)).toMatchObject({ outcome: "failed" });
+      expect(gone.methods().every((method) => method === "GET" || method === "HEAD")).toBe(true);
+    } finally {
+      await gone.close();
+    }
+    const served = await serveJson([{ id: "a" }]);
+    try {
+      const { of, summary } = await observeLive(list("1", "/legacy", "listLegacy"), list("2", "/now", "listNow"), served);
+      expect(of(/removed/)).toMatchObject({ outcome: "passed" });
+      expect(summary.observedFailures).toBe(0);
+    } finally {
+      await served.close();
+    }
+  }, 120_000);
+
   it("does not probe a read it has no list to take an id from, and sends nothing", async () => {
     const item = (version: string, extra: boolean): string => `openapi: 3.0.3
 info: { title: Item, version: "${version}" }
