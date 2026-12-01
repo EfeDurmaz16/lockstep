@@ -1,0 +1,3162 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/fleet/jotform-samples",
+  "level": "wire",
+  "tool": "docs-check",
+  "source": "experiments/research/2026-11-17/regrade-evidence/fleet-report/jotform/docs-md (427 Markdown files, one per docs-page sample template, written by the fleet-report regrade from the <script type=\"text/template\"> samples of https://api.jotform.com/docs/); the 59 curl files are not samples of an SDK and are left out, which leaves the 368 of internal/jotform-case.md 2b. Each sample was re-judged at symbol level by a small script in the stage scratch (not committed) against the SDK sources at their fleets.lock.json sha, read with public GETs of raw.githubusercontent.com",
+  "provenance": "recorded",
+  "labeledBy": "PR 9 stage l0-labels agent, without reading src/docs",
+  "labeledAt": "2026-12-01",
+  "docs": "https://api.jotform.com/docs/",
+  "docsSnapshot": {
+    "state": "pending",
+    "rule": "G9-12 runs docs-check on a recorded snapshot of this page (design D8, outside the repository); fleet-report/FR-09 v1 passes docs to docs-check as given, so until the snapshot exists and docs points at it, an FR-09 run reads the live page (one public GET per nightly run)"
+  },
+  "evidence": {
+    "dir": "experiments/research/2026-11-17/regrade-evidence/fleet-report/jotform/docs-md",
+    "files": 427,
+    "treeSha256": "2e8cc70d109dd6cf2b3fecd43306876a778b7cd025214beeae2531003deb4ec1",
+    "treeRule": "sha256 over the sorted lines '<file name>\\0<sha256 of the file>\\n'",
+    "report": "experiments/research/2026-11-17/internal/jotform-case.md section 2b (table: 368 samples, 106 cannot run) and its verification row 5"
+  },
+  "sdks": {
+    "java": {
+      "repo": "jotform/jotform-api-java",
+      "sha": "98cf4753146f3153c0cca2ae99d5738672c87777",
+      "rule": "constructor: every sample does new JotformAPIClient(...); the class is JotForm (JotForm.java:42), per jotform-case.md 2b; the Java source was not re-read in this stage"
+    },
+    "nodejs": {
+      "repo": "jotform/jotform-api-nodejs",
+      "sha": "2d5f235414a16815a08e5c640abd1fc752dc4747",
+      "rule": "0.x shape: require(\"JotForm\"), jf.options(...), .fail(...); npm 1.0.1 exports one default class (jotform-case.md 2b); the Node source was not re-read in this stage"
+    },
+    "ruby": {
+      "repo": "jotform/jotform-api-ruby",
+      "sha": "4dab968eac37d499d19c1830ac18b819a34e490d",
+      "file": "JotForm.rb",
+      "sha256": "3c60c2ccb52787a40dd86d5776f2c9e274d254300f4bb77d4ead5a8ae3af17db",
+      "rule": "every jotform*.<method>( call must be a def in JotForm.rb"
+    },
+    "go": {
+      "repo": "jotform/jotform-api-go",
+      "sha": "035fd932c865bcc97e9d54a8273f0518a2929812",
+      "file": "v2/JotForm.go",
+      "sha256": "158d205e3d98de00283dcdccf01d9c0e7a16fbac74404bfe8763a10311dd5fe6",
+      "rule": "every client.<Method>( call must be a func of the v2 module; the 3 misses exist in the root module JotForm.go (sha256 d2eb1a5abc847e4c71accbf302c3f9ca85bdfdc06863deaeae6baab2f34c95f2)"
+    },
+    "python": {
+      "repo": "jotform/jotform-api-python",
+      "sha": "492db1de6a386aa5dcc9e9ee4fa275a4ba25b88e",
+      "file": "jotform.py",
+      "sha256": "59f9b181910bbe20580c7456d520e4f773e2741bed15b03bab33ba7c4c70fdac",
+      "rule": "every jotformAPI.<method>( call must be a def in jotform.py"
+    },
+    "scala": {
+      "repo": "jotform/jotform-api-scala",
+      "sha": "9bab32e464322a70a5117f0611ea51ac81ccc7bb",
+      "file": "src/com/jotform/api/JotForm.scala",
+      "sha256": "f303637c071981aa57d0ae407e258f3cb6075e5b9f207359b8148e35c2a793bd",
+      "rule": "every client.<method>( call other than setAPIKey must be a def in JotForm.scala"
+    },
+    "csharp": {
+      "repo": "jotform/jotform-api-csharp",
+      "rule": "0 broken per jotform-case.md 2b (the C# SDK exports the same getFormSubmissons typo the docs use); not re-read in this stage"
+    },
+    "php": {
+      "repo": "jotform/jotform-api-php",
+      "rule": "0 broken per jotform-case.md 2b; not re-read in this stage"
+    }
+  },
+  "counts": {
+    "samples": 368,
+    "broken": 106,
+    "byLanguage": {
+      "csharp": {
+        "samples": 49,
+        "broken": 0
+      },
+      "go": {
+        "samples": 50,
+        "broken": 3
+      },
+      "java": {
+        "samples": 49,
+        "broken": 49
+      },
+      "nodejs": {
+        "samples": 25,
+        "broken": 25
+      },
+      "php": {
+        "samples": 49,
+        "broken": 0
+      },
+      "python": {
+        "samples": 49,
+        "broken": 1
+      },
+      "ruby": {
+        "samples": 48,
+        "broken": 27
+      },
+      "scala": {
+        "samples": 49,
+        "broken": 1
+      }
+    },
+    "curlLeftOut": 59
+  },
+  "note": "The 368 and 106 of jotform-case.md reproduce exactly (java 49, nodejs 25, ruby 27, go 3, python 1, scala 1). Symbol level, not compiled: a lower bound. Arity is not checked (form-id-ruby calls getForm() with no id; form-id-files-ruby calls getFormFiles() with none), so those stay not broken. Go is judged against the v2 module as the report did; against the root module Go has 0 misses, and at compile level against v2 every Go sample breaks (single return value), so the total is 103 to 153 depending on the module (jotform-case.md verification row 5). post-form-id-reports-ruby calls jotformAPI.createReport on a variable the sample never defines and a method the SDK lacks. Sample ids are '<template>-<language>', the docs-md file stem; the template part is the sample template's name on the docs page as the regrade wrote it (INFERRED: the id docs-check emits is fixed by PR 9's DocBlock id, so FR-09 needs docs-check to emit this id or a map from it)",
+  "samples": [
+    {
+      "id": "delete-folder-id-csharp",
+      "template": "delete-folder-id",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/delete-folder-id-csharp.md",
+      "sha256": "ac9aed79ffe198bcaca39a2b59f0465c49382dca1733b6421ff1cc3ea6e6b0ec"
+    },
+    {
+      "id": "delete-folder-id-go",
+      "template": "delete-folder-id",
+      "language": "go",
+      "broken": true,
+      "reason": "method(s) not in the go SDK v2 module: DeleteFolder; in the root module: true",
+      "file": "docs-md/delete-folder-id-go.md",
+      "sha256": "068e508c8565bf52a96abad0c43985be66394519e4f2b03358a6052fe08c5ede"
+    },
+    {
+      "id": "delete-folder-id-java",
+      "template": "delete-folder-id",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/delete-folder-id-java.md",
+      "sha256": "757e8c269c3de35955709e62e498ac60230c8d41d6680ec5a825c965d6091f00"
+    },
+    {
+      "id": "delete-folder-id-nodejs",
+      "template": "delete-folder-id",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/delete-folder-id-nodejs.md",
+      "sha256": "46428b96e53efe9c3f0dfc0e596e66caa476994f37c1afcdd3fd317dfca0169d"
+    },
+    {
+      "id": "delete-folder-id-php",
+      "template": "delete-folder-id",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/delete-folder-id-php.md",
+      "sha256": "e307572bc1fbc26bf36321eb7370031a51c5584e79bded3489650bf3f584acaa"
+    },
+    {
+      "id": "delete-folder-id-python",
+      "template": "delete-folder-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/delete-folder-id-python.md",
+      "sha256": "672c067c9bdd4e4d32d3321c09d6d67def2c6547ae73d17990aafb5a86ecb3f6"
+    },
+    {
+      "id": "delete-folder-id-ruby",
+      "template": "delete-folder-id",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: deleteFolder",
+      "file": "docs-md/delete-folder-id-ruby.md",
+      "sha256": "030a53f6b46cbda60608f04174b9f92f324d2965f1cbe63505e6f07e30e0ef68"
+    },
+    {
+      "id": "delete-folder-id-scala",
+      "template": "delete-folder-id",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/delete-folder-id-scala.md",
+      "sha256": "dca56e198394db655ac8f6a3a8a4956213483676cd37d4fef37dab27990b969b"
+    },
+    {
+      "id": "delete-form-id-csharp",
+      "template": "delete-form-id",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/delete-form-id-csharp.md",
+      "sha256": "644bcd8e114f8694160c7fe5a9ba0b7286b46ab6327d7eaef651b0439fe8f55d"
+    },
+    {
+      "id": "delete-form-id-go",
+      "template": "delete-form-id",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/delete-form-id-go.md",
+      "sha256": "cc749f45f158d2ed288d9cfe92cf6ca8b14521e19e5f378b355c5ddeae60ac94"
+    },
+    {
+      "id": "delete-form-id-java",
+      "template": "delete-form-id",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/delete-form-id-java.md",
+      "sha256": "2ddb1f8a2824389df0b1487b9890a25b2ec6d28098db18c95b5a052ab39290b9"
+    },
+    {
+      "id": "delete-form-id-php",
+      "template": "delete-form-id",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/delete-form-id-php.md",
+      "sha256": "443399616a5d415b11eefd83e52a4d1fcfa69831c2b4e776023a84845875fb24"
+    },
+    {
+      "id": "delete-form-id-python",
+      "template": "delete-form-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/delete-form-id-python.md",
+      "sha256": "d6a4fbad2c6a41bf56ba93e08794283cb58cd1af04f217227d6596de036b412b"
+    },
+    {
+      "id": "delete-form-id-question-id-csharp",
+      "template": "delete-form-id-question-id",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/delete-form-id-question-id-csharp.md",
+      "sha256": "dfa54741465b9630c5c049d7f1f3d2bbb5dd1e43f2f85c11e62da99711061749"
+    },
+    {
+      "id": "delete-form-id-question-id-go",
+      "template": "delete-form-id-question-id",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/delete-form-id-question-id-go.md",
+      "sha256": "32b65b9e86d2d1764e4f1f9a2602650488f4ac4271361661b1c3bcffb7b72fff"
+    },
+    {
+      "id": "delete-form-id-question-id-java",
+      "template": "delete-form-id-question-id",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/delete-form-id-question-id-java.md",
+      "sha256": "aa653efc2dfc4953557bec84c22cc04fdb934041849fb9387b1e0de4b18e94dd"
+    },
+    {
+      "id": "delete-form-id-question-id-php",
+      "template": "delete-form-id-question-id",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/delete-form-id-question-id-php.md",
+      "sha256": "a2823e108bc7ab616b2f48877d40226b220f9019d267e74b0beb6b7f10289ca2"
+    },
+    {
+      "id": "delete-form-id-question-id-python",
+      "template": "delete-form-id-question-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/delete-form-id-question-id-python.md",
+      "sha256": "6e12e2941e7370a60120df1c1be36906af0f28dbdca1cd584b33bcf88cd89dcb"
+    },
+    {
+      "id": "delete-form-id-question-id-ruby",
+      "template": "delete-form-id-question-id",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: deleteFormQuestion",
+      "file": "docs-md/delete-form-id-question-id-ruby.md",
+      "sha256": "08b92e72ac267710955f27ecd20e88107162970d07aa33de4fbd207f600f2736"
+    },
+    {
+      "id": "delete-form-id-question-id-scala",
+      "template": "delete-form-id-question-id",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/delete-form-id-question-id-scala.md",
+      "sha256": "d6fbf6e74a77ca088f09b72259647abf97e1943c5c3b4bf7b381749ed89c67ac"
+    },
+    {
+      "id": "delete-form-id-ruby",
+      "template": "delete-form-id",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: deleteForm",
+      "file": "docs-md/delete-form-id-ruby.md",
+      "sha256": "3beb6a650fad8f1c72db025bea48cf4309fff3d2652c196123920145838ccc71"
+    },
+    {
+      "id": "delete-form-id-scala",
+      "template": "delete-form-id",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/delete-form-id-scala.md",
+      "sha256": "b1a92ee7596f37e79bbe18b13ff78c0ea42085f7edf57357102ba19a4227859f"
+    },
+    {
+      "id": "delete-form-id-webhooks-csharp",
+      "template": "delete-form-id-webhooks",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/delete-form-id-webhooks-csharp.md",
+      "sha256": "c3de217b56057f23e37b309321e2cba5ec7dc4b71f447619913205cb00fbb9cd"
+    },
+    {
+      "id": "delete-form-id-webhooks-go",
+      "template": "delete-form-id-webhooks",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/delete-form-id-webhooks-go.md",
+      "sha256": "b10690df9b2d0dbb99b4ef1002e2fa99fc4c29c2afdc16d3b352034c880eccba"
+    },
+    {
+      "id": "delete-form-id-webhooks-java",
+      "template": "delete-form-id-webhooks",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/delete-form-id-webhooks-java.md",
+      "sha256": "7f4e9721f94dfeab76f679d5dd18efcd71fff9ea52d77a46ced8cc4fbb0aa0db"
+    },
+    {
+      "id": "delete-form-id-webhooks-php",
+      "template": "delete-form-id-webhooks",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/delete-form-id-webhooks-php.md",
+      "sha256": "bbc1a4a5616127845e05cba1a13e693df8f0fd91c59ba52c66a51dfeba33c7b1"
+    },
+    {
+      "id": "delete-form-id-webhooks-python",
+      "template": "delete-form-id-webhooks",
+      "language": "python",
+      "broken": true,
+      "reason": "method(s) not in the python SDK: delete",
+      "file": "docs-md/delete-form-id-webhooks-python.md",
+      "sha256": "72010462a033bb707d07270065055d1d0f697adb805b3311721f6aa1aa9a9c74"
+    },
+    {
+      "id": "delete-form-id-webhooks-scala",
+      "template": "delete-form-id-webhooks",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/delete-form-id-webhooks-scala.md",
+      "sha256": "be302a2f66d99c5a6fedf5775f456a318c34b219b26e7dfddea94235bb4db27a"
+    },
+    {
+      "id": "delete-report-id-csharp",
+      "template": "delete-report-id",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/delete-report-id-csharp.md",
+      "sha256": "481bdf65b68746a9ffca8550912f51209af80c452a668f7de26471b105b0b2d5"
+    },
+    {
+      "id": "delete-report-id-go",
+      "template": "delete-report-id",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/delete-report-id-go.md",
+      "sha256": "ba62b4459156bd6e04f51e357c42b0643514dc6eab8254c31c2fabf6a6174222"
+    },
+    {
+      "id": "delete-report-id-java",
+      "template": "delete-report-id",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/delete-report-id-java.md",
+      "sha256": "96900d06c25d0e1085ed3c99198b17a63e12a5cdfc52d9a397c01cc7ca4893ee"
+    },
+    {
+      "id": "delete-report-id-php",
+      "template": "delete-report-id",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/delete-report-id-php.md",
+      "sha256": "1dbf8d10f5a1d6b27e8a72455b1083a482a585cebf42f4795b92bf4dc8538f72"
+    },
+    {
+      "id": "delete-report-id-python",
+      "template": "delete-report-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/delete-report-id-python.md",
+      "sha256": "389a63ce4780dae3e378ee15f4dc362810659788b64234b73d2fc11a6f5ddfb4"
+    },
+    {
+      "id": "delete-report-id-ruby",
+      "template": "delete-report-id",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: deleteReport",
+      "file": "docs-md/delete-report-id-ruby.md",
+      "sha256": "7a0fde0b50de6fa9ad98546ac3a33c7bf035fb2efbb1309bc6bcf687df069c69"
+    },
+    {
+      "id": "delete-report-id-scala",
+      "template": "delete-report-id",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/delete-report-id-scala.md",
+      "sha256": "67f8b4050cb28d453df3797bb589b42957cb58f8ea847b431300304250927040"
+    },
+    {
+      "id": "delete-submission-id-csharp",
+      "template": "delete-submission-id",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/delete-submission-id-csharp.md",
+      "sha256": "69bab17d7e8155bd76ba3c317dd4cd9b83bc8fbe93bae266d6f7fe16fc226a96"
+    },
+    {
+      "id": "delete-submission-id-go",
+      "template": "delete-submission-id",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/delete-submission-id-go.md",
+      "sha256": "cdb5787d8a49cc8dcb7ab67bb86c0a8206d96caae0426733ed9633249f1644cc"
+    },
+    {
+      "id": "delete-submission-id-java",
+      "template": "delete-submission-id",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/delete-submission-id-java.md",
+      "sha256": "3ec8df7e4f63ebedb40f7276c12db707455166509c2d2c1fdad2a43704986390"
+    },
+    {
+      "id": "delete-submission-id-php",
+      "template": "delete-submission-id",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/delete-submission-id-php.md",
+      "sha256": "9e31bcafb4d95c44c0441f577cc4362020c31b9c7cec0281d1de642850168736"
+    },
+    {
+      "id": "delete-submission-id-python",
+      "template": "delete-submission-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/delete-submission-id-python.md",
+      "sha256": "f592c8e8abe93283770d298d5554edd3daa0d47f12aee0792422e5a6234e5bdc"
+    },
+    {
+      "id": "delete-submission-id-ruby",
+      "template": "delete-submission-id",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: deleteSubmission",
+      "file": "docs-md/delete-submission-id-ruby.md",
+      "sha256": "8f406d29ee0b69a97810899bfec674ac2c3f89f9d52442b95896a37d0bf4aceb"
+    },
+    {
+      "id": "delete-submission-id-scala",
+      "template": "delete-submission-id",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/delete-submission-id-scala.md",
+      "sha256": "447b4be84bae7a0bd4921feb472b12252f385ad261c38038d25089d588292ef2"
+    },
+    {
+      "id": "folder-id-csharp",
+      "template": "folder-id",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/folder-id-csharp.md",
+      "sha256": "576e53c0420c2050dade44a5b3b12085f2e4d2f3e8eaba52381501ef4e524153"
+    },
+    {
+      "id": "folder-id-go",
+      "template": "folder-id",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/folder-id-go.md",
+      "sha256": "101a3a1d940665664a4c02c3166d841efb3baadeb0e3e7f2eaa354d259de34df"
+    },
+    {
+      "id": "folder-id-java",
+      "template": "folder-id",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/folder-id-java.md",
+      "sha256": "ecc2fe5e27c1dc5fcdc9a346ffbc54c2d91f728d7520aa30bfb2100aeea1ad16"
+    },
+    {
+      "id": "folder-id-nodejs",
+      "template": "folder-id",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/folder-id-nodejs.md",
+      "sha256": "25e81c05007212782d2712ea360b119db66a99634935dba0e444ab75925ed8ae"
+    },
+    {
+      "id": "folder-id-php",
+      "template": "folder-id",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/folder-id-php.md",
+      "sha256": "d01f37c9750de302f122b5175d03676c1d42eea913c7a23f986fe41d30eed32e"
+    },
+    {
+      "id": "folder-id-python",
+      "template": "folder-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/folder-id-python.md",
+      "sha256": "caf37c0ab659b525ee4e9907f93ef1e848d39ad613a2e5858cf0d63b9aa87177"
+    },
+    {
+      "id": "folder-id-ruby",
+      "template": "folder-id",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/folder-id-ruby.md",
+      "sha256": "8247705d061e0c6f258fa4cd88320b6fa433c6bb9e9ddd849b3143f2618c6d15"
+    },
+    {
+      "id": "folder-id-scala",
+      "template": "folder-id",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/folder-id-scala.md",
+      "sha256": "b26ddc7359da89f42beeaef5aeea60104306f1b11a59fa522d8344bfefa8aab7"
+    },
+    {
+      "id": "form-id-csharp",
+      "template": "form-id",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/form-id-csharp.md",
+      "sha256": "5804eaac5e596c8d8798f89a846319e07eb65392b4c7cb959e16f65707dbfe23"
+    },
+    {
+      "id": "form-id-files-csharp",
+      "template": "form-id-files",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/form-id-files-csharp.md",
+      "sha256": "3864b83744240c819943699f99c9d90223d8ff0068fc269561fce11b15e0fe26"
+    },
+    {
+      "id": "form-id-files-go",
+      "template": "form-id-files",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/form-id-files-go.md",
+      "sha256": "68b37e3f47a711d88f9816fdfa0c09c06770ebfd399c003dae4e0dbf65fa3c5b"
+    },
+    {
+      "id": "form-id-files-java",
+      "template": "form-id-files",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/form-id-files-java.md",
+      "sha256": "600b95a64e0557e3d6ea895b69cd45fd9e7bde7ececec87077d10d79a5211d74"
+    },
+    {
+      "id": "form-id-files-nodejs",
+      "template": "form-id-files",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/form-id-files-nodejs.md",
+      "sha256": "48002c9b64fe3bb46558e03d607a831868f25d6e363667fe1b7cb7d4a085d7ad"
+    },
+    {
+      "id": "form-id-files-php",
+      "template": "form-id-files",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/form-id-files-php.md",
+      "sha256": "8b61ec7244f6754b84cec924609ca885d3150ede0a1dd419c2a780aab3ce796c"
+    },
+    {
+      "id": "form-id-files-python",
+      "template": "form-id-files",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/form-id-files-python.md",
+      "sha256": "5e2c5b1ae8f850f7bd2aaae4bbca5791d2352a53160261a56c7138958c191c9c"
+    },
+    {
+      "id": "form-id-files-ruby",
+      "template": "form-id-files",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/form-id-files-ruby.md",
+      "sha256": "9e74eebbacacb1cd7fc26e058f26be91b51f790b5f45580064f23e75cb51fa09"
+    },
+    {
+      "id": "form-id-files-scala",
+      "template": "form-id-files",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/form-id-files-scala.md",
+      "sha256": "588a8132edd223a9cfb48a705e7929f67f1e6a7020af831d24c7013d989e2840"
+    },
+    {
+      "id": "form-id-go",
+      "template": "form-id",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/form-id-go.md",
+      "sha256": "41209f6eb84b535f495ad3e33ca9774a65a775ec05fc499e4b8d97818c6a81b7"
+    },
+    {
+      "id": "form-id-java",
+      "template": "form-id",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/form-id-java.md",
+      "sha256": "41bc155763b448a847534e37379b591233413a59ff8b1236b11b3b36e3684cf6"
+    },
+    {
+      "id": "form-id-nodejs",
+      "template": "form-id",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/form-id-nodejs.md",
+      "sha256": "6d3c95ff9788b42d1a73a811455d10c92adf20597fc57f51039e93b13260500a"
+    },
+    {
+      "id": "form-id-php",
+      "template": "form-id",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/form-id-php.md",
+      "sha256": "eb25590031ce6053e18258e99d1825305aeb8bccc1c22fb13d09ab230fccfdfc"
+    },
+    {
+      "id": "form-id-properties-csharp",
+      "template": "form-id-properties",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/form-id-properties-csharp.md",
+      "sha256": "02cedd1f8a7f11f61654d26a5b31e48c338c55150aa465f2b85462fccc050af7"
+    },
+    {
+      "id": "form-id-properties-go",
+      "template": "form-id-properties",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/form-id-properties-go.md",
+      "sha256": "81341033749e3c2f4c717109f6a1eb80a79a86e58616460ae07f49d3689d01cb"
+    },
+    {
+      "id": "form-id-properties-java",
+      "template": "form-id-properties",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/form-id-properties-java.md",
+      "sha256": "071146c16c5fa84d20ccd096f1e85f5b6ea145969a8c6eeb9965071b3a8feed7"
+    },
+    {
+      "id": "form-id-properties-key-csharp",
+      "template": "form-id-properties-key",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/form-id-properties-key-csharp.md",
+      "sha256": "279386c4d2118e928f30b431db25ec2f092ae3e620de0c7232f4684fdab2120b"
+    },
+    {
+      "id": "form-id-properties-key-go",
+      "template": "form-id-properties-key",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/form-id-properties-key-go.md",
+      "sha256": "b596ab7eea583d34b2d4e9eba6e970ccac9dda765f679801f475ce384ad53627"
+    },
+    {
+      "id": "form-id-properties-key-java",
+      "template": "form-id-properties-key",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/form-id-properties-key-java.md",
+      "sha256": "0695f4997cb6ef02b221a9d244a0a4316214eabe4d0801d1c62d67ae81bc1657"
+    },
+    {
+      "id": "form-id-properties-key-php",
+      "template": "form-id-properties-key",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/form-id-properties-key-php.md",
+      "sha256": "a771d179a469a46a3673d45308a98f708423e79367a420f3b5c17b4dcc5f388f"
+    },
+    {
+      "id": "form-id-properties-key-python",
+      "template": "form-id-properties-key",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/form-id-properties-key-python.md",
+      "sha256": "22c18d5c1df6026a65bd3d101bb1fbdae0cb21b1494bcea65d71b9af5f23c1dc"
+    },
+    {
+      "id": "form-id-properties-key-ruby",
+      "template": "form-id-properties-key",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/form-id-properties-key-ruby.md",
+      "sha256": "911ddef62fd25f432da485f8b8a62b337cf0ba145a612140e31741c5c90302c8"
+    },
+    {
+      "id": "form-id-properties-key-scala",
+      "template": "form-id-properties-key",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/form-id-properties-key-scala.md",
+      "sha256": "b72b7679413011ceb390f82a6235d4e32d3c08ae620b1f6104f4abc101dc2437"
+    },
+    {
+      "id": "form-id-properties-php",
+      "template": "form-id-properties",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/form-id-properties-php.md",
+      "sha256": "e1c7119bb280ed4ab0a4f8892856ed69cf2d08d9a2172317ed8e72ee5f6538b1"
+    },
+    {
+      "id": "form-id-properties-python",
+      "template": "form-id-properties",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/form-id-properties-python.md",
+      "sha256": "824a40a1729cc3e1fc82ccf73a0180fc1ef38919526e506401423c6d701b2f77"
+    },
+    {
+      "id": "form-id-properties-ruby",
+      "template": "form-id-properties",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/form-id-properties-ruby.md",
+      "sha256": "86cd66cf39c7744fbc814fecb5d86735f1593d3a755ba84114b8cfbe743728e7"
+    },
+    {
+      "id": "form-id-properties-scala",
+      "template": "form-id-properties",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/form-id-properties-scala.md",
+      "sha256": "c6b2038c89742c8f2b96d46a1ec4246d5524ba072d14f6cb9cd93d78882c9907"
+    },
+    {
+      "id": "form-id-python",
+      "template": "form-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/form-id-python.md",
+      "sha256": "2b5caad821ca0959e47817f64dff5988303a2cb74c333fcecb93c2f839a426f6"
+    },
+    {
+      "id": "form-id-question-id-csharp",
+      "template": "form-id-question-id",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/form-id-question-id-csharp.md",
+      "sha256": "65ce54617f48b0c4aea349ed31d13a81e6e1ea663d4959aa051066a2a9f6c44b"
+    },
+    {
+      "id": "form-id-question-id-go",
+      "template": "form-id-question-id",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/form-id-question-id-go.md",
+      "sha256": "8256d1737c89a2b16b3a9f002e7e52d8146f625234c01173391ad664fa1a274e"
+    },
+    {
+      "id": "form-id-question-id-nodejs",
+      "template": "form-id-question-id",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/form-id-question-id-nodejs.md",
+      "sha256": "bbeb5b177e3accd5f64c9aa1d123f388ac33b28a6ebede587763a8da94dee4b1"
+    },
+    {
+      "id": "form-id-question-id-php",
+      "template": "form-id-question-id",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/form-id-question-id-php.md",
+      "sha256": "a3e2979a2fb000c7df3800e7f52ea5008c963c02e1ccfe82e727c45c34d12130"
+    },
+    {
+      "id": "form-id-question-id-python",
+      "template": "form-id-question-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/form-id-question-id-python.md",
+      "sha256": "9459e3b1d3125d4bd6bd01da4f025a48025592d2cdf2f7ea16f43f01d8c5c013"
+    },
+    {
+      "id": "form-id-question-id-ruby",
+      "template": "form-id-question-id",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/form-id-question-id-ruby.md",
+      "sha256": "67b4ac457f0e16edd1e616c6009ee7bb93aed139086ae8cc09869ceaafee29f1"
+    },
+    {
+      "id": "form-id-question-id-scala",
+      "template": "form-id-question-id",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/form-id-question-id-scala.md",
+      "sha256": "4921c7060a344ee1b21fb7818e0634002a1c70952c1991f994e9d4e165a75310"
+    },
+    {
+      "id": "form-id-question-java",
+      "template": "form-id-question",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/form-id-question-java.md",
+      "sha256": "052104a644acc738bef0d7324049c8f27feb84f5efaf641be99c4ad2dfbcccdf"
+    },
+    {
+      "id": "form-id-questions-csharp",
+      "template": "form-id-questions",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/form-id-questions-csharp.md",
+      "sha256": "12ca55548688e8d27e9becf74beb2d6c357176b782c025ccf464e3cdcfc7d374"
+    },
+    {
+      "id": "form-id-questions-go",
+      "template": "form-id-questions",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/form-id-questions-go.md",
+      "sha256": "b433a2b7a63650b0fe732dcadf99b8ab7d8b867ea0c40886d4b48a83cacbe7c5"
+    },
+    {
+      "id": "form-id-questions-id-go",
+      "template": "form-id-questions-id",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/form-id-questions-id-go.md",
+      "sha256": "63f56b50762d23491341b59fb90bb62a0a6f5e7bfac4bb0b86fa5ccaea4d6169"
+    },
+    {
+      "id": "form-id-questions-java",
+      "template": "form-id-questions",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/form-id-questions-java.md",
+      "sha256": "9aff53112d452f0261b5073d9c1b40fdbb35257eece80478ce0ca03289757437"
+    },
+    {
+      "id": "form-id-questions-nodejs",
+      "template": "form-id-questions",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/form-id-questions-nodejs.md",
+      "sha256": "8cb3b85b3d355c485ef249d414c7d163f42d117eaa57fac1a31d1c310e897fbc"
+    },
+    {
+      "id": "form-id-questions-php",
+      "template": "form-id-questions",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/form-id-questions-php.md",
+      "sha256": "7821cd3d0c29bc72fb880591679c6f4d515f1dee6633ea4082126e7f3b178aea"
+    },
+    {
+      "id": "form-id-questions-python",
+      "template": "form-id-questions",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/form-id-questions-python.md",
+      "sha256": "376535bcab498cf7c475db51cc82d0fd474f46fc3057ec350d7ca30450b49201"
+    },
+    {
+      "id": "form-id-questions-ruby",
+      "template": "form-id-questions",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/form-id-questions-ruby.md",
+      "sha256": "7d01ae0258e14876a4a543bcfee42f6afb167ee595dc44044e93666c9eda26fe"
+    },
+    {
+      "id": "form-id-questions-scala",
+      "template": "form-id-questions",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/form-id-questions-scala.md",
+      "sha256": "132cebcdd732ab5707e6dbb80335cf9f04a167bfebb0a075dd2f31282fa8d35b"
+    },
+    {
+      "id": "form-id-reports-csharp",
+      "template": "form-id-reports",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/form-id-reports-csharp.md",
+      "sha256": "08e37db7a59049542ea8ebb8ceee2eb7f22ae8a4764cc2e7c718e2606bd4ea94"
+    },
+    {
+      "id": "form-id-reports-go",
+      "template": "form-id-reports",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/form-id-reports-go.md",
+      "sha256": "9b5560e8095d28d1b0f0045873ff36e1377bf7568f663761f1d51f7b18b6c53b"
+    },
+    {
+      "id": "form-id-reports-java",
+      "template": "form-id-reports",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/form-id-reports-java.md",
+      "sha256": "5d1910b0c663e5bcdf0681e4db19d21b1509fd33d3fba3de8df14d54de14b85a"
+    },
+    {
+      "id": "form-id-reports-php",
+      "template": "form-id-reports",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/form-id-reports-php.md",
+      "sha256": "bca66cd633156ee357af922abb89f69269f0cdb96d4bd55ca3e63bc1082fdc9d"
+    },
+    {
+      "id": "form-id-reports-python",
+      "template": "form-id-reports",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/form-id-reports-python.md",
+      "sha256": "6fbabcb230077131ecbc2cb3a63bcc0e3e4bb7be214bb96d59e434c81ac0fbff"
+    },
+    {
+      "id": "form-id-reports-ruby",
+      "template": "form-id-reports",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: getFormReports",
+      "file": "docs-md/form-id-reports-ruby.md",
+      "sha256": "dc34553971054cc18dfe4e1887495df3c982df57e58664ec1a88d06e38217e3e"
+    },
+    {
+      "id": "form-id-reports-scala",
+      "template": "form-id-reports",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/form-id-reports-scala.md",
+      "sha256": "96332a7d101bdbb55bfddec4343b135dc1279c1c3579d4386f8a7579c4b99c1c"
+    },
+    {
+      "id": "form-id-ruby",
+      "template": "form-id",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/form-id-ruby.md",
+      "sha256": "ae8a9245598e05ae50e93417c063cfbaab38b359e20c487a42f56468834f20c9"
+    },
+    {
+      "id": "form-id-scala",
+      "template": "form-id",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/form-id-scala.md",
+      "sha256": "19ac55409bfda998d60121106bc2f7ca43a5ba789f4a1195a3165fab329550c9"
+    },
+    {
+      "id": "form-id-submissions-csharp",
+      "template": "form-id-submissions",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/form-id-submissions-csharp.md",
+      "sha256": "7a8502974e18e6a1201d8bd175a0a31eba6bc3c3c6c5dfece7c54ded4e639b8d"
+    },
+    {
+      "id": "form-id-submissions-go",
+      "template": "form-id-submissions",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/form-id-submissions-go.md",
+      "sha256": "158abc9c1488e4d8c2d4757291923607c6bda3b2f692102dc1149005421f8a88"
+    },
+    {
+      "id": "form-id-submissions-java",
+      "template": "form-id-submissions",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/form-id-submissions-java.md",
+      "sha256": "99629261f06730e3289d810023c1ac3f0ebb7475c18f3923b1e48b33ed003ba7"
+    },
+    {
+      "id": "form-id-submissions-nodejs",
+      "template": "form-id-submissions",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/form-id-submissions-nodejs.md",
+      "sha256": "447977e8b466ad91df2e7fe903ce992e76ae912ca2bc405c5b3648bf95f007da"
+    },
+    {
+      "id": "form-id-submissions-php",
+      "template": "form-id-submissions",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/form-id-submissions-php.md",
+      "sha256": "0af15107ecbad6c16d8c8444f25b9d031f5079848573e8ea88bf8bb31ba0a92e"
+    },
+    {
+      "id": "form-id-submissions-python",
+      "template": "form-id-submissions",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/form-id-submissions-python.md",
+      "sha256": "c6071d284e9152476e19585d953ff3c213d50d5c6bb569999a38261776165552"
+    },
+    {
+      "id": "form-id-submissions-ruby",
+      "template": "form-id-submissions",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: getFormSubmissons",
+      "file": "docs-md/form-id-submissions-ruby.md",
+      "sha256": "2eb1a72425b25fe3e8c11bd1bb93fdf2acd9830bbcdb7b6919ad8f7d9d231fdc"
+    },
+    {
+      "id": "form-id-submissions-scala",
+      "template": "form-id-submissions",
+      "language": "scala",
+      "broken": true,
+      "reason": "method(s) not in the scala SDK: getFormSubmissons",
+      "file": "docs-md/form-id-submissions-scala.md",
+      "sha256": "75a32a5478aa87e8fe70f66f7bdffbf8e131b5288f666d521cdfb48a3851f782"
+    },
+    {
+      "id": "form-id-webhooks-csharp",
+      "template": "form-id-webhooks",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/form-id-webhooks-csharp.md",
+      "sha256": "a17ab6f5e192465ca1c9745695c30010a5972ac0f0dc0516aadb533ea3da87a1"
+    },
+    {
+      "id": "form-id-webhooks-go",
+      "template": "form-id-webhooks",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/form-id-webhooks-go.md",
+      "sha256": "32c1b36cdc1c5a4d39e7cd2da1f72e0f5912d289782a249355cbd5559e01d5fa"
+    },
+    {
+      "id": "form-id-webhooks-java",
+      "template": "form-id-webhooks",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/form-id-webhooks-java.md",
+      "sha256": "fb16ea2a95bddb2020516bec7365593e8625664a66a68d0c2bc0ea5bbc3030cb"
+    },
+    {
+      "id": "form-id-webhooks-nodejs",
+      "template": "form-id-webhooks",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/form-id-webhooks-nodejs.md",
+      "sha256": "ca7b57498c5e8a2200fd918ef00665d4ad4d2a34b3075481622a9cb3a7faaa89"
+    },
+    {
+      "id": "form-id-webhooks-php",
+      "template": "form-id-webhooks",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/form-id-webhooks-php.md",
+      "sha256": "24773185d3f8450cca26f073ff71269288f34a911db1895a6323524c762663d5"
+    },
+    {
+      "id": "form-id-webhooks-python",
+      "template": "form-id-webhooks",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/form-id-webhooks-python.md",
+      "sha256": "4a78d82a7551aa7cfade3f1d56a8d33bb421944f77657937478beaf07d4af947"
+    },
+    {
+      "id": "form-id-webhooks-ruby",
+      "template": "form-id-webhooks",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/form-id-webhooks-ruby.md",
+      "sha256": "c9dccedd4d56364001304312b66b912670ca3b409bf15e332eb1ffd6063da5b9"
+    },
+    {
+      "id": "form-id-webhooks-scala",
+      "template": "form-id-webhooks",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/form-id-webhooks-scala.md",
+      "sha256": "33a428f30b028c9f1ab27fb5982104405bc8ae6678fdc3d892a2d3856f5f6b5e"
+    },
+    {
+      "id": "post-folder-csharp",
+      "template": "post-folder",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/post-folder-csharp.md",
+      "sha256": "c24111ed60f31968b80fc91ea646a55b202b86a16eb74c1b4dedce20d25dd45a"
+    },
+    {
+      "id": "post-folder-go",
+      "template": "post-folder",
+      "language": "go",
+      "broken": true,
+      "reason": "method(s) not in the go SDK v2 module: CreateFolder; in the root module: true",
+      "file": "docs-md/post-folder-go.md",
+      "sha256": "d52ea00c5b2a4d927f9f25222650e527a1ffb85e40d7f62b50bd89b819fbcb54"
+    },
+    {
+      "id": "post-folder-java",
+      "template": "post-folder",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/post-folder-java.md",
+      "sha256": "ef42deea8079e9d5a3f804cd696e8e0df92c69a45ba58784d1f0a035ea7837e8"
+    },
+    {
+      "id": "post-folder-nodejs",
+      "template": "post-folder",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/post-folder-nodejs.md",
+      "sha256": "92df2883ab2ff618a1301e3bd049b935f394d5c974a044eebdae1830b499181c"
+    },
+    {
+      "id": "post-folder-php",
+      "template": "post-folder",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/post-folder-php.md",
+      "sha256": "786de4c016cb52de467ee4cd3853288af96798b90fa42be3c9f2498739165b0b"
+    },
+    {
+      "id": "post-folder-python",
+      "template": "post-folder",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/post-folder-python.md",
+      "sha256": "31ef5e6f5b0ef683e4a8557eddb58db8fef5ca2ddadcf3b437b8e3cc7326abb6"
+    },
+    {
+      "id": "post-folder-ruby",
+      "template": "post-folder",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: createFolder",
+      "file": "docs-md/post-folder-ruby.md",
+      "sha256": "ab122ca404135b7f3cf864dae61f4c7d6d651f93cce1576929cd11bb97f9fda7"
+    },
+    {
+      "id": "post-folder-scala",
+      "template": "post-folder",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/post-folder-scala.md",
+      "sha256": "d9413261a5f9715e941310f9995c6abedf96b5fdf35c88d2b862a718ac2b1bdc"
+    },
+    {
+      "id": "post-form-id-clone-csharp",
+      "template": "post-form-id-clone",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/post-form-id-clone-csharp.md",
+      "sha256": "f220235ad4006c9880ac1359a9328325d464b06e39b06085aa561cf8c3d7b58a"
+    },
+    {
+      "id": "post-form-id-clone-go",
+      "template": "post-form-id-clone",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/post-form-id-clone-go.md",
+      "sha256": "06bf4e42b296184217d8a02dccf831068c98b5c178515d30b803e638bcec2c5a"
+    },
+    {
+      "id": "post-form-id-clone-java",
+      "template": "post-form-id-clone",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/post-form-id-clone-java.md",
+      "sha256": "1c3537f2e20ae5228745fb1223676f0aefdc59b94ebc13a18f0e180fdff11552"
+    },
+    {
+      "id": "post-form-id-clone-php",
+      "template": "post-form-id-clone",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/post-form-id-clone-php.md",
+      "sha256": "46e116c81a5df5f737b976ca882ebe59f47e1eb43a5b99854172353de12b94e1"
+    },
+    {
+      "id": "post-form-id-clone-scala",
+      "template": "post-form-id-clone",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/post-form-id-clone-scala.md",
+      "sha256": "c2cc7ac184f9585b842ba17fdaf2673778434200cb71613e6206ca94c55ccd4d"
+    },
+    {
+      "id": "post-form-id-properties-csharp",
+      "template": "post-form-id-properties",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/post-form-id-properties-csharp.md",
+      "sha256": "e14f93508e5dfb92fb385a95ff0b838101e5fe714f100009c19f34ab844936cb"
+    },
+    {
+      "id": "post-form-id-properties-go",
+      "template": "post-form-id-properties",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/post-form-id-properties-go.md",
+      "sha256": "c1f2354019e52be37ea5d458458c82d268d0291b04eef93464870fc50db11118"
+    },
+    {
+      "id": "post-form-id-properties-id-python",
+      "template": "post-form-id-properties-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/post-form-id-properties-id-python.md",
+      "sha256": "86d8b7c31622e20babcc1a911d4af6e275796df0c60079309b56315554e4cf22"
+    },
+    {
+      "id": "post-form-id-properties-java",
+      "template": "post-form-id-properties",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/post-form-id-properties-java.md",
+      "sha256": "68ddc22fed75dcd9f3db1e1c37f7df61fc613d0bd0de552227da5ce266257066"
+    },
+    {
+      "id": "post-form-id-properties-php",
+      "template": "post-form-id-properties",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/post-form-id-properties-php.md",
+      "sha256": "31f61955806925a35d2f11eebe4212117fd4e6585d4bcd83b123d62ad72b08f7"
+    },
+    {
+      "id": "post-form-id-properties-ruby",
+      "template": "post-form-id-properties",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: setFormProperties",
+      "file": "docs-md/post-form-id-properties-ruby.md",
+      "sha256": "b59aee3ac3ba59a592ff2546ed8fd3868e47b6871bc04f8a298a05e1c02b08a4"
+    },
+    {
+      "id": "post-form-id-properties-scala",
+      "template": "post-form-id-properties",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/post-form-id-properties-scala.md",
+      "sha256": "65ef31449e747d8a7eddcd614300ef1738956f747929e57d4b7429ee8693458e"
+    },
+    {
+      "id": "post-form-id-python",
+      "template": "post-form-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/post-form-id-python.md",
+      "sha256": "4125e789be3810a0232c416527f2bd95cb38ccff13f738f28d4b2e9c1c3c0c96"
+    },
+    {
+      "id": "post-form-id-question-id-csharp",
+      "template": "post-form-id-question-id",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/post-form-id-question-id-csharp.md",
+      "sha256": "6ecca603aa4b2bdf18c6f01a951db453c5edd3a1f53b30290b232f394940aa5f"
+    },
+    {
+      "id": "post-form-id-question-id-go",
+      "template": "post-form-id-question-id",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/post-form-id-question-id-go.md",
+      "sha256": "53b2b9d8a5e90017fee23556098cd944e6fbc0877a718ca323bcf12fa83e8286"
+    },
+    {
+      "id": "post-form-id-question-id-java",
+      "template": "post-form-id-question-id",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/post-form-id-question-id-java.md",
+      "sha256": "8a408ef1210e46ba123e8929c6ba6ecdbd5462d20ea72ca4b97e850ee1916746"
+    },
+    {
+      "id": "post-form-id-question-id-php",
+      "template": "post-form-id-question-id",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/post-form-id-question-id-php.md",
+      "sha256": "26410ddc6623b2f8493d7f93ed04018f7b28b53a708fbe71f4156c647eb0fa9f"
+    },
+    {
+      "id": "post-form-id-question-id-python",
+      "template": "post-form-id-question-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/post-form-id-question-id-python.md",
+      "sha256": "0f2d7d5471a245b2bdd129d6868c7481a23de1850376e13eddbb3a35aa5fec1e"
+    },
+    {
+      "id": "post-form-id-question-id-ruby",
+      "template": "post-form-id-question-id",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: editFormQuestion",
+      "file": "docs-md/post-form-id-question-id-ruby.md",
+      "sha256": "b015aeaba8f2650233b015090048a7f5fe893587648e589f9394abb088bca42f"
+    },
+    {
+      "id": "post-form-id-question-id-scala",
+      "template": "post-form-id-question-id",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/post-form-id-question-id-scala.md",
+      "sha256": "e1c57357dd82a00538cd8d4381e4ac5110f736c10c182b51540d28e505dd98a0"
+    },
+    {
+      "id": "post-form-id-questions-csharp",
+      "template": "post-form-id-questions",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/post-form-id-questions-csharp.md",
+      "sha256": "e61d5d901a0053b2fd68b7260bc5ffba42c6503139fb70a5dce03832d2f55ed3"
+    },
+    {
+      "id": "post-form-id-questions-go",
+      "template": "post-form-id-questions",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/post-form-id-questions-go.md",
+      "sha256": "b20b5a289c058c4ca66e56f2dd6771597a4d1d05e3e776ccb5f85df1ec836290"
+    },
+    {
+      "id": "post-form-id-questions-java",
+      "template": "post-form-id-questions",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/post-form-id-questions-java.md",
+      "sha256": "88b74640fdb9e819f5f5cce8c62286f2eddbbbf32b9e7cdacd0034eedfc07b65"
+    },
+    {
+      "id": "post-form-id-questions-php",
+      "template": "post-form-id-questions",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/post-form-id-questions-php.md",
+      "sha256": "3b1f37cbbfe9382dc99e93a76d3957293f2ac256aa70d66e40103ed53420a93f"
+    },
+    {
+      "id": "post-form-id-questions-python",
+      "template": "post-form-id-questions",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/post-form-id-questions-python.md",
+      "sha256": "dc3b0447b7ce5cee3684fcbc796b352bdfeae85c57936d9b0632e5edd4c5db2b"
+    },
+    {
+      "id": "post-form-id-questions-ruby",
+      "template": "post-form-id-questions",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: createFormQuestion",
+      "file": "docs-md/post-form-id-questions-ruby.md",
+      "sha256": "a08484c30f745bde815e94b403738167854e887780fce6d7f771093a3ec195f9"
+    },
+    {
+      "id": "post-form-id-questions-scala",
+      "template": "post-form-id-questions",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/post-form-id-questions-scala.md",
+      "sha256": "abca96834acde6957b0bbc6a078ccce20004f81d295f448bcf64d485e5cbc79f"
+    },
+    {
+      "id": "post-form-id-reports-csharp",
+      "template": "post-form-id-reports",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/post-form-id-reports-csharp.md",
+      "sha256": "59188c2d21d06fe8e7f5805a03c8df6aaff40025ebfe881368083a4a19154bb0"
+    },
+    {
+      "id": "post-form-id-reports-go",
+      "template": "post-form-id-reports",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/post-form-id-reports-go.md",
+      "sha256": "3b36ba175cb24f8109a8cc052b531f693ab3869f6c5f2d70ebd46da36d63d13a"
+    },
+    {
+      "id": "post-form-id-reports-java",
+      "template": "post-form-id-reports",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/post-form-id-reports-java.md",
+      "sha256": "ac1b62d0d22ebda06445d4299ddce9e989d740c17fa69ebf89dc14005c858738"
+    },
+    {
+      "id": "post-form-id-reports-php",
+      "template": "post-form-id-reports",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/post-form-id-reports-php.md",
+      "sha256": "d108ea1c5a96fce5f20c79c211340cd44fa0e388dcba6797a23ddbf435e9d0e9"
+    },
+    {
+      "id": "post-form-id-reports-python",
+      "template": "post-form-id-reports",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/post-form-id-reports-python.md",
+      "sha256": "776a50c3228b2d96605336660c342649a171f22e9a9e5f3c156539b58fa17d84"
+    },
+    {
+      "id": "post-form-id-reports-ruby",
+      "template": "post-form-id-reports",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: createReport",
+      "file": "docs-md/post-form-id-reports-ruby.md",
+      "sha256": "04b586803988d01b3b96a4b03f064a2f53c88d340f153ed70acfd21784647cc7"
+    },
+    {
+      "id": "post-form-id-reports-scala",
+      "template": "post-form-id-reports",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/post-form-id-reports-scala.md",
+      "sha256": "ac85da182fbb0881ca4548af6df6ca2702da58cc7edfb0710b389b470e4e317d"
+    },
+    {
+      "id": "post-form-id-ruby",
+      "template": "post-form-id",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: cloneForm",
+      "file": "docs-md/post-form-id-ruby.md",
+      "sha256": "5f6515e32bf8d05acf67c00407e161f12da67260c713a43cd71c6d14e3444efa"
+    },
+    {
+      "id": "post-form-id-submissions-csharp",
+      "template": "post-form-id-submissions",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/post-form-id-submissions-csharp.md",
+      "sha256": "0447b87e1b209f037112f17d9d3e731c07d1771ade2afbbacb3e7efef4c9a5ed"
+    },
+    {
+      "id": "post-form-id-submissions-go",
+      "template": "post-form-id-submissions",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/post-form-id-submissions-go.md",
+      "sha256": "b710fc9513c521162a703a8e60ef78857ec68d28089259128b3c08408cf0aae2"
+    },
+    {
+      "id": "post-form-id-submissions-java",
+      "template": "post-form-id-submissions",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/post-form-id-submissions-java.md",
+      "sha256": "b615cc9d434fc0a7cf78c0ee2606b20777b3eac6e71a3a5ba13a8bad5b24fce4"
+    },
+    {
+      "id": "post-form-id-submissions-nodejs",
+      "template": "post-form-id-submissions",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/post-form-id-submissions-nodejs.md",
+      "sha256": "2212fe324990e9f28a6290ecbe19be64060d8eda28e9d7042ec84ea139ba526f"
+    },
+    {
+      "id": "post-form-id-submissions-php",
+      "template": "post-form-id-submissions",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/post-form-id-submissions-php.md",
+      "sha256": "1dfd11e43c7907a220268633de7eeb02bc1be8610c3bf5f4486f2f8e22853d8b"
+    },
+    {
+      "id": "post-form-id-submissions-python",
+      "template": "post-form-id-submissions",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/post-form-id-submissions-python.md",
+      "sha256": "b805f27857866d89e29ddc1d23c7e821d559a108bd373c33d830bbbae78b2667"
+    },
+    {
+      "id": "post-form-id-submissions-ruby",
+      "template": "post-form-id-submissions",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/post-form-id-submissions-ruby.md",
+      "sha256": "9d6fee8b53ca3be20a8994102337e46913b91db74ea88bfa49a82f0428b4389e"
+    },
+    {
+      "id": "post-form-id-submissions-scala",
+      "template": "post-form-id-submissions",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/post-form-id-submissions-scala.md",
+      "sha256": "78c288f5c6e5b8da8e5e241a0a440eb150c9800157ebbfd7969af78bf8c262c6"
+    },
+    {
+      "id": "post-form-id-webhooks-csharp",
+      "template": "post-form-id-webhooks",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/post-form-id-webhooks-csharp.md",
+      "sha256": "8fe9947df865aaf2a6296eabd2ca32cd4c27556aae4331a46a0b14b1b283471a"
+    },
+    {
+      "id": "post-form-id-webhooks-go",
+      "template": "post-form-id-webhooks",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/post-form-id-webhooks-go.md",
+      "sha256": "1ee16e53c9ec7bf5dc858b1614972f777ad23754fc47b1a684438c2ddd0e4898"
+    },
+    {
+      "id": "post-form-id-webhooks-java",
+      "template": "post-form-id-webhooks",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/post-form-id-webhooks-java.md",
+      "sha256": "a29d9652e24a401727c2e53177a23eedec17a443ea2a9e90c1194459b863fa45"
+    },
+    {
+      "id": "post-form-id-webhooks-nodejs",
+      "template": "post-form-id-webhooks",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/post-form-id-webhooks-nodejs.md",
+      "sha256": "485ac71d65e0dbc93c1120321e4c5802cf41ac6b946222609e229c4a87b5d65d"
+    },
+    {
+      "id": "post-form-id-webhooks-php",
+      "template": "post-form-id-webhooks",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/post-form-id-webhooks-php.md",
+      "sha256": "8bbb6349a57cee4d168741dfd513ae969ddef8715b3b16306d9760248d2b0a51"
+    },
+    {
+      "id": "post-form-id-webhooks-python",
+      "template": "post-form-id-webhooks",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/post-form-id-webhooks-python.md",
+      "sha256": "72e30399c8fa150a939172921c06363688d185f2bb41515ae7d73d2159076a12"
+    },
+    {
+      "id": "post-form-id-webhooks-ruby",
+      "template": "post-form-id-webhooks",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/post-form-id-webhooks-ruby.md",
+      "sha256": "43ba6eab7050c6fa033b634c471c7b3d66e78f990ceaeeb9223e772cb3f2ae71"
+    },
+    {
+      "id": "post-form-id-webhooks-scala",
+      "template": "post-form-id-webhooks",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/post-form-id-webhooks-scala.md",
+      "sha256": "3b521e3b7c4c0dff1b85226fb0dc5ffd91d6b2069eb72f987ef36d29e10922b4"
+    },
+    {
+      "id": "post-forms-csharp",
+      "template": "post-forms",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/post-forms-csharp.md",
+      "sha256": "ffa8fa513f9aef3934b51583060f4a453562ef2734a06f93776b591792529703"
+    },
+    {
+      "id": "post-forms-go",
+      "template": "post-forms",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/post-forms-go.md",
+      "sha256": "7797e3db0c308b6a1c833b9974c9ba5af900ff60e88b803a44d87374c624746a"
+    },
+    {
+      "id": "post-forms-java",
+      "template": "post-forms",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/post-forms-java.md",
+      "sha256": "ff74c10391234cf4b0a372b85c5f2cfbf3beab3574db6f181026d4f97a3a5ae2"
+    },
+    {
+      "id": "post-forms-php",
+      "template": "post-forms",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/post-forms-php.md",
+      "sha256": "68ed5d67835ee8593247f1dbd210ad1e172f52f53617c7399e80ec402eb0c4e7"
+    },
+    {
+      "id": "post-forms-python",
+      "template": "post-forms",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/post-forms-python.md",
+      "sha256": "c2a79fa70e382696402ac590dab8dc62d10235f453a3a7c8e0577da5da42a7c6"
+    },
+    {
+      "id": "post-forms-ruby",
+      "template": "post-forms",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: createForm",
+      "file": "docs-md/post-forms-ruby.md",
+      "sha256": "15d6acdf90e459b730a89de90df30354a50e3731a82e80348ec8d448b3ca5835"
+    },
+    {
+      "id": "post-forms-scala",
+      "template": "post-forms",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/post-forms-scala.md",
+      "sha256": "e9cde0a63ac82b012c00523ff22675381b4bfd1131e991dba519308da04ba5b0"
+    },
+    {
+      "id": "post-submission-id-csharp",
+      "template": "post-submission-id",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/post-submission-id-csharp.md",
+      "sha256": "34e4c931f604b8f82d0b90f4b801855e1f17bb81ace2f567ddf091faf83eb3f9"
+    },
+    {
+      "id": "post-submission-id-go",
+      "template": "post-submission-id",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/post-submission-id-go.md",
+      "sha256": "fb375bcbc3063f3c91c899c9076a4dba5dbf9fcadb92e3153cd0db5b4674c3fb"
+    },
+    {
+      "id": "post-submission-id-java",
+      "template": "post-submission-id",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/post-submission-id-java.md",
+      "sha256": "8ca46358f41443e34a131d76fa767b2a1222c1d1685a274a450ab6d6ca1e1fe0"
+    },
+    {
+      "id": "post-submission-id-php",
+      "template": "post-submission-id",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/post-submission-id-php.md",
+      "sha256": "b7c269f00327994b85fe2df3218e085c8414949607c1cea4046eeb72779e52a0"
+    },
+    {
+      "id": "post-submission-id-python",
+      "template": "post-submission-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/post-submission-id-python.md",
+      "sha256": "85c9970f4182ab7d20fbbbaa1596951708887148fa12fad2c9e42c2c83482cb1"
+    },
+    {
+      "id": "post-submission-id-ruby",
+      "template": "post-submission-id",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: editSubmission",
+      "file": "docs-md/post-submission-id-ruby.md",
+      "sha256": "ea4ceb036f25fc1312fbc230c6f1aca577746da2d95b3abbaafd996a0688ae2d"
+    },
+    {
+      "id": "post-submission-id-scala",
+      "template": "post-submission-id",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/post-submission-id-scala.md",
+      "sha256": "5074b924f23514ff134307d7de98b243504dc599184ec369731b04a3ff571a91"
+    },
+    {
+      "id": "post-user-forms-csharp",
+      "template": "post-user-forms",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/post-user-forms-csharp.md",
+      "sha256": "b1d5897078eea3142bef4f98f724986906200836e274773c91ddb1006fa2d645"
+    },
+    {
+      "id": "post-user-forms-go",
+      "template": "post-user-forms",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/post-user-forms-go.md",
+      "sha256": "c87707c7dc4daa5162398d25d54db51de268b2b24bca2f62bc77f53cd0f5f1be"
+    },
+    {
+      "id": "post-user-forms-java",
+      "template": "post-user-forms",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/post-user-forms-java.md",
+      "sha256": "ec4636e5cbb3f081a4b70f2a82c93a56743f6aa0e987510f89e9e020c2df51a4"
+    },
+    {
+      "id": "post-user-forms-php",
+      "template": "post-user-forms",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/post-user-forms-php.md",
+      "sha256": "d0f200c95fd83fd383ed86a0f774681c267c64add418504e5e884f0894195a2a"
+    },
+    {
+      "id": "post-user-forms-python",
+      "template": "post-user-forms",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/post-user-forms-python.md",
+      "sha256": "bd0286fcf6857e51e9d1e7e4a228efe02213b3d940760dec2496651d4486d856"
+    },
+    {
+      "id": "post-user-forms-ruby",
+      "template": "post-user-forms",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: createForm",
+      "file": "docs-md/post-user-forms-ruby.md",
+      "sha256": "95c36577a1395ca2ebfb9d40f2ec5d20d19e8957608af456fc83976a8dd72176"
+    },
+    {
+      "id": "post-user-forms-scala",
+      "template": "post-user-forms",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/post-user-forms-scala.md",
+      "sha256": "56ea3a22c97511af5503a1b784a61c02dd6b19ae62b1d194e428593b0ded56dc"
+    },
+    {
+      "id": "post-user-settings-csharp",
+      "template": "post-user-settings",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/post-user-settings-csharp.md",
+      "sha256": "af69c92fce55567b419b23cc0473dbfdad262b41cf028732ab96da4e500803a7"
+    },
+    {
+      "id": "post-user-settings-go",
+      "template": "post-user-settings",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/post-user-settings-go.md",
+      "sha256": "2329d4853a6f31261ecbd72ca1613f20d3b4b5021053b4e00d778ecabaf34d9f"
+    },
+    {
+      "id": "post-user-settings-java",
+      "template": "post-user-settings",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/post-user-settings-java.md",
+      "sha256": "7c16cf7caec8c45c5d2787ce5f4b11ef1a49bd0fb33359b34401c60b1a311f81"
+    },
+    {
+      "id": "post-user-settings-php",
+      "template": "post-user-settings",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/post-user-settings-php.md",
+      "sha256": "3a0e067fc8b4814841f4793d1038040ce9353f4ea2d7d888bce0fc35e277e18c"
+    },
+    {
+      "id": "post-user-settings-python",
+      "template": "post-user-settings",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/post-user-settings-python.md",
+      "sha256": "c96447006a9abf5c9f2a2d9f990a028d0767a600047388b55338c9eec17d5991"
+    },
+    {
+      "id": "post-user-settings-ruby",
+      "template": "post-user-settings",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: updateSettings",
+      "file": "docs-md/post-user-settings-ruby.md",
+      "sha256": "daad50fa637fcdc5f4eb4be4f7b5830cd6963a3d9bdc72088453dfad110f7983"
+    },
+    {
+      "id": "post-user-settings-scala",
+      "template": "post-user-settings",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/post-user-settings-scala.md",
+      "sha256": "f3b752cde558a716301628d1fc572cfab8db19ef43e65fc754d1369ec8be65b1"
+    },
+    {
+      "id": "put-folder-id-csharp",
+      "template": "put-folder-id",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/put-folder-id-csharp.md",
+      "sha256": "b38bb3ff9837d0335bfab845d4780e579edd9fa972228eed5e8344342df019de"
+    },
+    {
+      "id": "put-folder-id-go",
+      "template": "put-folder-id",
+      "language": "go",
+      "broken": true,
+      "reason": "method(s) not in the go SDK v2 module: UpdateFolder; in the root module: true",
+      "file": "docs-md/put-folder-id-go.md",
+      "sha256": "412f7b33da839c27e7b021a206e4a00e05599e598a28bb6038d31b48ab859a89"
+    },
+    {
+      "id": "put-folder-id-java",
+      "template": "put-folder-id",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/put-folder-id-java.md",
+      "sha256": "105d3031e817f635db1e1e9faecd3cc92f73cf1bafaac5b92a78a9a1a4bddb9c"
+    },
+    {
+      "id": "put-folder-id-nodejs",
+      "template": "put-folder-id",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/put-folder-id-nodejs.md",
+      "sha256": "a7609f68baeef9340fa566facda47b317b27a481e924eb9991d10a010e166bb3"
+    },
+    {
+      "id": "put-folder-id-php",
+      "template": "put-folder-id",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/put-folder-id-php.md",
+      "sha256": "bcc648db4100cc2ce9929002524914130a78e406bc60bd6dc680e2462c4ef833"
+    },
+    {
+      "id": "put-folder-id-python",
+      "template": "put-folder-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/put-folder-id-python.md",
+      "sha256": "b74a7be763f22e9d10c147f832cdb665de15565f61fa711cd807ffbde30adc14"
+    },
+    {
+      "id": "put-folder-id-ruby",
+      "template": "put-folder-id",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: updateFolder",
+      "file": "docs-md/put-folder-id-ruby.md",
+      "sha256": "41bfcbd16f4ee62a83c366e171eef9807bbe7807428426ee3eb902bab97006d1"
+    },
+    {
+      "id": "put-folder-id-scala",
+      "template": "put-folder-id",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/put-folder-id-scala.md",
+      "sha256": "bb9615d0db136b7f9f9cc4d612feff23b45793815d41c326036551de8db5c31d"
+    },
+    {
+      "id": "put-form-id-properties-csharp",
+      "template": "put-form-id-properties",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/put-form-id-properties-csharp.md",
+      "sha256": "9c3c7983aa25b84967e774564ff1e8a9ec6acfd4610c6c4a557e2a2b4df2639a"
+    },
+    {
+      "id": "put-form-id-properties-go",
+      "template": "put-form-id-properties",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/put-form-id-properties-go.md",
+      "sha256": "984b4266b6c4fd3ccac31a804a214f9dfffba406b75ef44564819d1596e884d3"
+    },
+    {
+      "id": "put-form-id-properties-java",
+      "template": "put-form-id-properties",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/put-form-id-properties-java.md",
+      "sha256": "b6d7eac267246a4f8299f1e6b703b356f8c570f31ca080cebf6b961bbb593a16"
+    },
+    {
+      "id": "put-form-id-properties-php",
+      "template": "put-form-id-properties",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/put-form-id-properties-php.md",
+      "sha256": "912575c97446aa461dc791eeace7b121eb4b806d9058ff15e504fed5f909c30a"
+    },
+    {
+      "id": "put-form-id-properties-python",
+      "template": "put-form-id-properties",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/put-form-id-properties-python.md",
+      "sha256": "5e063ffe9e98cdac5b1426b64c86c593fa9c791d637a5ee61c78f13fb7580efe"
+    },
+    {
+      "id": "put-form-id-properties-ruby",
+      "template": "put-form-id-properties",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: setFormProperties",
+      "file": "docs-md/put-form-id-properties-ruby.md",
+      "sha256": "f702d09c72832bceadd8ae0e5d212d47a15746574f4f3e32566728c87e8bd564"
+    },
+    {
+      "id": "put-form-id-properties-scala",
+      "template": "put-form-id-properties",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/put-form-id-properties-scala.md",
+      "sha256": "5c799ac931ebf5cc5c459d0e22c31a2aa58cd1d73a2688f73470041e897bfc7b"
+    },
+    {
+      "id": "put-form-id-questions-csharp",
+      "template": "put-form-id-questions",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/put-form-id-questions-csharp.md",
+      "sha256": "b91728b7a9ad95ff6d9ff53df1a920e251c26d0f2f560d548255ad1ed697ae9e"
+    },
+    {
+      "id": "put-form-id-questions-go",
+      "template": "put-form-id-questions",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/put-form-id-questions-go.md",
+      "sha256": "58eee91ffba3bc93b6f368e4002c62ae60af1070f3936fd560df5dc269bfce15"
+    },
+    {
+      "id": "put-form-id-questions-java",
+      "template": "put-form-id-questions",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/put-form-id-questions-java.md",
+      "sha256": "3154b198d332dd8dc564e40302865e92e5d20f14749b518a3cdfa0e07dbba969"
+    },
+    {
+      "id": "put-form-id-questions-php",
+      "template": "put-form-id-questions",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/put-form-id-questions-php.md",
+      "sha256": "3c2c6e4c270fca778317e98fa16e84362748c448efce1b97f50dd7753958fed5"
+    },
+    {
+      "id": "put-form-id-questions-python",
+      "template": "put-form-id-questions",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/put-form-id-questions-python.md",
+      "sha256": "fc5547e56fe943e6d1a509728b4d49316e4636db32793c0811aed7a1b8ca78a7"
+    },
+    {
+      "id": "put-form-id-questions-ruby",
+      "template": "put-form-id-questions",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: createFormQuestions",
+      "file": "docs-md/put-form-id-questions-ruby.md",
+      "sha256": "9c5c34490dcbf67766ecc440e5d3fbbb7c603c5ac05d18ba2cc0c51f0d397202"
+    },
+    {
+      "id": "put-form-id-questions-scala",
+      "template": "put-form-id-questions",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/put-form-id-questions-scala.md",
+      "sha256": "feadb86e00c50afb9ffb2f9e6412f45113c28aae8c789c58b5ea1f0ae9534a92"
+    },
+    {
+      "id": "put-form-id-submissions-csharp",
+      "template": "put-form-id-submissions",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/put-form-id-submissions-csharp.md",
+      "sha256": "b087cd7fc79970c6265834780a6a3201adf3b3400acfe40d1bd70128597a02d1"
+    },
+    {
+      "id": "put-form-id-submissions-go",
+      "template": "put-form-id-submissions",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/put-form-id-submissions-go.md",
+      "sha256": "84b2c795ac437d18fdc8634d0651511427fe5362514609df97a65681710c26bf"
+    },
+    {
+      "id": "put-form-id-submissions-java",
+      "template": "put-form-id-submissions",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/put-form-id-submissions-java.md",
+      "sha256": "c72745e1a0e919ce32832c7773264cb56881eaaa203adefb26874034379f9b57"
+    },
+    {
+      "id": "put-form-id-submissions-php",
+      "template": "put-form-id-submissions",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/put-form-id-submissions-php.md",
+      "sha256": "25eb8b4f6cb0254468bd9a5cb27362ba5d8f8feaa991d7f5c1f9a6915d4ec71b"
+    },
+    {
+      "id": "put-form-id-submissions-python",
+      "template": "put-form-id-submissions",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/put-form-id-submissions-python.md",
+      "sha256": "c19d73aeaa4cb68d7907848504bff16371bc24dedd6f0195fbe62a04b9041ca5"
+    },
+    {
+      "id": "put-form-id-submissions-ruby",
+      "template": "put-form-id-submissions",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/put-form-id-submissions-ruby.md",
+      "sha256": "9d029f9be9e3fc01b5ba6bfa80e7bce6e3abbbc3ea029a8f2a7ee9d4a414d5a1"
+    },
+    {
+      "id": "put-form-id-submissions-scala",
+      "template": "put-form-id-submissions",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/put-form-id-submissions-scala.md",
+      "sha256": "f0f10d20fec18cc9e1bbe666b49abb7b81f366909534083f7028f7bf4a56d635"
+    },
+    {
+      "id": "put-forms-csharp",
+      "template": "put-forms",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/put-forms-csharp.md",
+      "sha256": "673b67a06636667a3f91ed6018e3c9e99675efca8dda149ab3b197f8784ef168"
+    },
+    {
+      "id": "put-forms-go",
+      "template": "put-forms",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/put-forms-go.md",
+      "sha256": "328b5d817aa354bc7d8b73ca591a01648d32642bc47522d99e2ff7d24a96ce07"
+    },
+    {
+      "id": "put-forms-java",
+      "template": "put-forms",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/put-forms-java.md",
+      "sha256": "4f6243cea05c2270cf8ffa917675d9b57e8de6cb5b0f199c0fd19c31774a670f"
+    },
+    {
+      "id": "put-forms-php",
+      "template": "put-forms",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/put-forms-php.md",
+      "sha256": "64aa95facd0dcd73b7183f022602fab788797eb947f5668b35d9088cebf5a74a"
+    },
+    {
+      "id": "put-forms-python",
+      "template": "put-forms",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/put-forms-python.md",
+      "sha256": "5f48da946617582a246b4c81dc87792ccf9248117f59d5152a90eb16ad483281"
+    },
+    {
+      "id": "put-forms-ruby",
+      "template": "put-forms",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: createForms",
+      "file": "docs-md/put-forms-ruby.md",
+      "sha256": "5543c8a5c68a9cac43934181a7c1ec693a9cb2c83534bf82e7b0ccd47357f267"
+    },
+    {
+      "id": "put-forms-scala",
+      "template": "put-forms",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/put-forms-scala.md",
+      "sha256": "7469c96ef8a16a64ef13ac2011703499115c5bb8a5555a3c62dec07b2247d5e6"
+    },
+    {
+      "id": "put-user-forms-csharp",
+      "template": "put-user-forms",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/put-user-forms-csharp.md",
+      "sha256": "c3c6920f178549726caad66147bc25198de4327c6ab6bc658f218d5d2a103303"
+    },
+    {
+      "id": "put-user-forms-go",
+      "template": "put-user-forms",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/put-user-forms-go.md",
+      "sha256": "af36fe8f76709bd9e421b94c59a634d65454fec923920094e18057228d11c557"
+    },
+    {
+      "id": "put-user-forms-java",
+      "template": "put-user-forms",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/put-user-forms-java.md",
+      "sha256": "b68891071a57db57dca9327af48b3f6d3a3007f6c6afe52e9fd085876a386613"
+    },
+    {
+      "id": "put-user-forms-php",
+      "template": "put-user-forms",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/put-user-forms-php.md",
+      "sha256": "b29c39771873af2501e2af38bae8d41e7f1e18ce32b49d1d8e281fa294395a08"
+    },
+    {
+      "id": "put-user-forms-python",
+      "template": "put-user-forms",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/put-user-forms-python.md",
+      "sha256": "694162e7e8bcb4a81837c267ceb20447997e152748f88b675225e3ba87bfdc62"
+    },
+    {
+      "id": "put-user-forms-ruby",
+      "template": "put-user-forms",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: createForms",
+      "file": "docs-md/put-user-forms-ruby.md",
+      "sha256": "aeea83b5ccf76916b6a5561bcb3ecbbc9e0f7d298ddc45e94a0adeb2b6d9007c"
+    },
+    {
+      "id": "put-user-forms-scala",
+      "template": "put-user-forms",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/put-user-forms-scala.md",
+      "sha256": "8ea26f802648f057fb5ab97eb30209391f1cc15037ffcadda63f34b8545b55d2"
+    },
+    {
+      "id": "report-id-csharp",
+      "template": "report-id",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/report-id-csharp.md",
+      "sha256": "a7581cbe4a519c160f9e3a7f3178a39f5acb35dcd02f6bc92eae1b8c527dd032"
+    },
+    {
+      "id": "report-id-go",
+      "template": "report-id",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/report-id-go.md",
+      "sha256": "50e6ac80a4f7d4818bc675a693b5ae687701a7eef55785114cab1970c9d49692"
+    },
+    {
+      "id": "report-id-java",
+      "template": "report-id",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/report-id-java.md",
+      "sha256": "5d497b13fa8a84281a8ea0e36177121ca3987c645cdd1c01887483a228e35ab1"
+    },
+    {
+      "id": "report-id-nodejs",
+      "template": "report-id",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/report-id-nodejs.md",
+      "sha256": "02d137bb1217a0db94689a294653d52a30070d043c8ba9721ef8509fbc0f73fe"
+    },
+    {
+      "id": "report-id-php",
+      "template": "report-id",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/report-id-php.md",
+      "sha256": "5ca98aea9163fc647d827f81589dcdf90b2ae534b8e9cad54ae7a835d598f745"
+    },
+    {
+      "id": "report-id-python",
+      "template": "report-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/report-id-python.md",
+      "sha256": "6933b996e2b8ad74221ad888bc564e48a1a4f9c48716e5e342174ed19f04f94d"
+    },
+    {
+      "id": "report-id-ruby",
+      "template": "report-id",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/report-id-ruby.md",
+      "sha256": "0167e462157c642fba787f7bb4cc4c20121677517ae00ec9f074588de260cf7d"
+    },
+    {
+      "id": "report-id-scala",
+      "template": "report-id",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/report-id-scala.md",
+      "sha256": "a6d34a998fbbe898967aa99c48b742ddcbb2ab99722c37826e04c5fa243bb788"
+    },
+    {
+      "id": "submission-id-csharp",
+      "template": "submission-id",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/submission-id-csharp.md",
+      "sha256": "20db713356a1ac65938c08b7078d93f86c3082d4bb023669a7cf822ca6aeab83"
+    },
+    {
+      "id": "submission-id-go",
+      "template": "submission-id",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/submission-id-go.md",
+      "sha256": "ef837c35b68bdb2557fac6debb46f707a93c46489f4fe4e1381d66c2ec5058d3"
+    },
+    {
+      "id": "submission-id-java",
+      "template": "submission-id",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/submission-id-java.md",
+      "sha256": "0081c04a18f0bbedae75c23b5531c5b6bbeeaebb8bf932c4cbda9743a3b9a2b9"
+    },
+    {
+      "id": "submission-id-nodejs",
+      "template": "submission-id",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/submission-id-nodejs.md",
+      "sha256": "0640299a55d7a0ba081a35cfcf4d0d621058b59a4538d3b4f5647daa525e84cc"
+    },
+    {
+      "id": "submission-id-php",
+      "template": "submission-id",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/submission-id-php.md",
+      "sha256": "4355c97fe6b0d90faeb05ec3ceb523b478bcba5ca194185d27e363c2c86a7a5f"
+    },
+    {
+      "id": "submission-id-python",
+      "template": "submission-id",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/submission-id-python.md",
+      "sha256": "f1753e141195d4ba3e205004134911c45990ca7b026df73bf17aa7acd5a9c525"
+    },
+    {
+      "id": "submission-id-ruby",
+      "template": "submission-id",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/submission-id-ruby.md",
+      "sha256": "e8f7885c884dc2287e6154f18fcf77e9d9946f53ce79aea338ad47226ba5b3ce"
+    },
+    {
+      "id": "submission-id-scala",
+      "template": "submission-id",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/submission-id-scala.md",
+      "sha256": "1032c2890052a0a5abdd72801fc181b3f833b2d7799e013294d399a2bedc89b8"
+    },
+    {
+      "id": "system-plan-planName-csharp",
+      "template": "system-plan-planName",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/system-plan-planName-csharp.md",
+      "sha256": "f2d2dc943126e7b2b74d5266f3b60a25d1347399b7ad286c0203a7535ff8e789"
+    },
+    {
+      "id": "system-plan-planName-go",
+      "template": "system-plan-planName",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/system-plan-planName-go.md",
+      "sha256": "a687ea294677c2507169144230754949e12402bbd8b89f1f73472a8e1541724e"
+    },
+    {
+      "id": "system-plan-planName-java",
+      "template": "system-plan-planName",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/system-plan-planName-java.md",
+      "sha256": "8d1de603c1067566eb5f49076f9e007477d058114278535741cdec76744b5816"
+    },
+    {
+      "id": "system-plan-planName-php",
+      "template": "system-plan-planName",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/system-plan-planName-php.md",
+      "sha256": "3fc6499ab5564d39eb6e5c4cc09b7fcb0e57fc57d00be182251b7b95809c38b1"
+    },
+    {
+      "id": "system-plan-planName-python",
+      "template": "system-plan-planName",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/system-plan-planName-python.md",
+      "sha256": "71cf3fcc563a50507c96da5a1085d5a14aa83dd751febdf8299346d8f0556125"
+    },
+    {
+      "id": "system-plan-planName-ruby",
+      "template": "system-plan-planName",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: getPlan",
+      "file": "docs-md/system-plan-planName-ruby.md",
+      "sha256": "45b0234c323adc9a15b972d4c9fad9d71b3a1531edb790042cb16f80b54f3b76"
+    },
+    {
+      "id": "system-plan-planName-scala",
+      "template": "system-plan-planName",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/system-plan-planName-scala.md",
+      "sha256": "7ad4d035eabbedf948bc08694e8768a80246316d46b8b92d84ba8d0f7e8bdc80"
+    },
+    {
+      "id": "user-csharp",
+      "template": "user",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/user-csharp.md",
+      "sha256": "6a0768a4db40e43f8718d227cc88ca602c776fbf18c97bd0eff54316195b93e2"
+    },
+    {
+      "id": "user-folders-csharp",
+      "template": "user-folders",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/user-folders-csharp.md",
+      "sha256": "a592952999a64d6988a899971e0ba1928831ecb0829770bb79afc001ddc8b0e4"
+    },
+    {
+      "id": "user-folders-go",
+      "template": "user-folders",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/user-folders-go.md",
+      "sha256": "34fc0d335c1a12ab388badad80097ec2aaea2bd13f02eef0abd7531a8e8649b9"
+    },
+    {
+      "id": "user-folders-java",
+      "template": "user-folders",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/user-folders-java.md",
+      "sha256": "510cd30fe533faddf80935e0959a7863929f66a205c6f2942a358204510aaf2a"
+    },
+    {
+      "id": "user-folders-nodejs",
+      "template": "user-folders",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/user-folders-nodejs.md",
+      "sha256": "ed1394b045834f63d6d4ce6559dbdc6ef61cc0f344ed670714d2dd99a94b74b8"
+    },
+    {
+      "id": "user-folders-php",
+      "template": "user-folders",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/user-folders-php.md",
+      "sha256": "05e591ddfd6bb1fcc922c647661aa785f0716aba6966b5bdd85a886a16f27c00"
+    },
+    {
+      "id": "user-folders-python",
+      "template": "user-folders",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/user-folders-python.md",
+      "sha256": "0d9117f5d02973817f1e59422c1508c20b3235665f5fc3667865e9079387eaa9"
+    },
+    {
+      "id": "user-folders-ruby",
+      "template": "user-folders",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/user-folders-ruby.md",
+      "sha256": "e498159b1a5202dc210b2c58c44c51a2f2961aa3fbee41c836fdeedb8e2d25c0"
+    },
+    {
+      "id": "user-folders-scala",
+      "template": "user-folders",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/user-folders-scala.md",
+      "sha256": "aee5862d2aaf3cbb947a204fb90e0378a7fa29771d2bf6496ccc3c069049858a"
+    },
+    {
+      "id": "user-forms-csharp",
+      "template": "user-forms",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/user-forms-csharp.md",
+      "sha256": "a08fbfd6e76aa54a85ea20ac38aabf0823926d32d91a4e98a57d1b4f13a472b4"
+    },
+    {
+      "id": "user-forms-go",
+      "template": "user-forms",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/user-forms-go.md",
+      "sha256": "b13a98f06a4ec8f5cedacbd3839e38f3687dd5b1419b3735951d7ee246fe5937"
+    },
+    {
+      "id": "user-forms-java",
+      "template": "user-forms",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/user-forms-java.md",
+      "sha256": "323063d11600f253af83d38b0140e8209fcddbd0b86a171938bf7f5d37aaa585"
+    },
+    {
+      "id": "user-forms-nodejs",
+      "template": "user-forms",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/user-forms-nodejs.md",
+      "sha256": "97c2a53726b210750deb08ef6c2c83f4a29444f6d4d85581f5343e63f177fe68"
+    },
+    {
+      "id": "user-forms-php",
+      "template": "user-forms",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/user-forms-php.md",
+      "sha256": "85433e137e9bfcc94affac3b53275afbf17b5bf661ca2967af77c3aec096b24d"
+    },
+    {
+      "id": "user-forms-python",
+      "template": "user-forms",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/user-forms-python.md",
+      "sha256": "d0ffbd98b458ec2e4fd2dbbb7ce68606124afed8904b0133f24b739bbb05d528"
+    },
+    {
+      "id": "user-forms-ruby",
+      "template": "user-forms",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/user-forms-ruby.md",
+      "sha256": "902292c96ea985cb702184f6f447ea743d0fe3115638b667c29e58b78d1e6403"
+    },
+    {
+      "id": "user-forms-scala",
+      "template": "user-forms",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/user-forms-scala.md",
+      "sha256": "919ffe3e347f63503e07feebe260635fc3fad9c8da9152f5be54bd906d4929f8"
+    },
+    {
+      "id": "user-go",
+      "template": "user",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/user-go.md",
+      "sha256": "912fbcf0761b46a422fe07d90be0c73789145831ab0d28bf8dcabb513b9591ce"
+    },
+    {
+      "id": "user-history-csharp",
+      "template": "user-history",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/user-history-csharp.md",
+      "sha256": "7ca3824f7423e395a15f5096f75f8653efa208edb421713b9cff73faaa7d18b4"
+    },
+    {
+      "id": "user-history-go",
+      "template": "user-history",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/user-history-go.md",
+      "sha256": "b2ab315d2aedcdcde2155a34f2e90bbbc7edbb25e1ee32d7d02409f53e65449b"
+    },
+    {
+      "id": "user-history-java",
+      "template": "user-history",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/user-history-java.md",
+      "sha256": "2b025dfa4e4910d84b7871024deb08890853916d91365b55ccb4dfea545f8ece"
+    },
+    {
+      "id": "user-history-nodejs",
+      "template": "user-history",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/user-history-nodejs.md",
+      "sha256": "48eccda22ee81c0627e5c61b5b3b4dc3422bdd7f34679cf413f3b299c7290f24"
+    },
+    {
+      "id": "user-history-php",
+      "template": "user-history",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/user-history-php.md",
+      "sha256": "2c4966476f476d8be4908725375bdd6e6a2b7ff19f28011cbbcc1699a1624dc5"
+    },
+    {
+      "id": "user-history-python",
+      "template": "user-history",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/user-history-python.md",
+      "sha256": "2859bafa1ffdc456ff425a404c411621f89a0ec39d360f77f507d930590a2e3d"
+    },
+    {
+      "id": "user-history-ruby",
+      "template": "user-history",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/user-history-ruby.md",
+      "sha256": "dd602a93429baea9e44240b176157e22e8281c5698cd1fe31d3ba5252546deaa"
+    },
+    {
+      "id": "user-history-scala",
+      "template": "user-history",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/user-history-scala.md",
+      "sha256": "e086d42ce275a681a76e0ae95487f29f9db8ffaad80f494575978ebf1ef8cdc4"
+    },
+    {
+      "id": "user-invoices-nodejs",
+      "template": "user-invoices",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/user-invoices-nodejs.md",
+      "sha256": "9f6ee98ad7a622b5495649d76d6d0a5d52073d3a5ea26c70957c0fce61532224"
+    },
+    {
+      "id": "user-java",
+      "template": "user",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/user-java.md",
+      "sha256": "05e418ca3ffe2b5e17a9c11eaf9b9a23867ca6690cb21105a26016dc7b7421f0"
+    },
+    {
+      "id": "user-login-csharp",
+      "template": "user-login",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/user-login-csharp.md",
+      "sha256": "301fa38a07a5731a66550632b5335700feec93f9758afb4f4a592e8d0b98c59c"
+    },
+    {
+      "id": "user-login-go",
+      "template": "user-login",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/user-login-go.md",
+      "sha256": "16e6612f8806f1250cedcfd08f9f1cde7eab651786135a1c487916e0ce6a7a78"
+    },
+    {
+      "id": "user-login-java",
+      "template": "user-login",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/user-login-java.md",
+      "sha256": "8dfb84b136953a3e1861b213341f966610d3f6d402fb310991a833ec4342b57d"
+    },
+    {
+      "id": "user-login-php",
+      "template": "user-login",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/user-login-php.md",
+      "sha256": "fd2a865966992699cb668874a30c022e06dff04738ca4c2fa911eb93b043a01c"
+    },
+    {
+      "id": "user-login-python",
+      "template": "user-login",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/user-login-python.md",
+      "sha256": "7059a6380be661c5cf0e327e306cfe71fd97b91ec40d2d998aecf3b4a90b3ab5"
+    },
+    {
+      "id": "user-login-ruby",
+      "template": "user-login",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: loginUser",
+      "file": "docs-md/user-login-ruby.md",
+      "sha256": "0c1c48a82eefb1628046178fd4f4cc24565afe0e631fd5be39a27c4b06de0dd2"
+    },
+    {
+      "id": "user-login-scala",
+      "template": "user-login",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/user-login-scala.md",
+      "sha256": "f1a056a70dfd96ec93f3013586005a848c5c61c22a6afc0a0efa505cd4c98653"
+    },
+    {
+      "id": "user-logout-csharp",
+      "template": "user-logout",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/user-logout-csharp.md",
+      "sha256": "bd065adbca79a168fb220461224b466312b8fdb94720d0f6b9f0e7d37890fe10"
+    },
+    {
+      "id": "user-logout-go",
+      "template": "user-logout",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/user-logout-go.md",
+      "sha256": "74429d5e89e004469f8e8cf08a430763885ee7b9d66637a82a3bdd7b4a3de97a"
+    },
+    {
+      "id": "user-logout-java",
+      "template": "user-logout",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/user-logout-java.md",
+      "sha256": "a17e6efeac25426906d497f85324df6771fb61e4f535406de70e334938cb83ec"
+    },
+    {
+      "id": "user-logout-php",
+      "template": "user-logout",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/user-logout-php.md",
+      "sha256": "df9909c908ba9cbcd8d82c1636844c39d9466ba7b6f1000868707ed5dc2dde34"
+    },
+    {
+      "id": "user-logout-python",
+      "template": "user-logout",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/user-logout-python.md",
+      "sha256": "0bc8f5acb0f4bd326f8e2ed3bf4b65cd41c3a3be8ff453fc24b5476386031b23"
+    },
+    {
+      "id": "user-logout-ruby",
+      "template": "user-logout",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: logoutUser",
+      "file": "docs-md/user-logout-ruby.md",
+      "sha256": "d8e11aeefa529ea4f7713bca8e9494fe1ceb74368364d89314f38bed0fbe26e8"
+    },
+    {
+      "id": "user-logout-scala",
+      "template": "user-logout",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/user-logout-scala.md",
+      "sha256": "d979cae423b38bdf2d15ffda864e5bfafa4ac2ef9188df04d2ea53811672c130"
+    },
+    {
+      "id": "user-nodejs",
+      "template": "user",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/user-nodejs.md",
+      "sha256": "983227910876aa13b2fd44d62c7f6c89cc67e91fce0d124f4525810b08fb7faf"
+    },
+    {
+      "id": "user-php",
+      "template": "user",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/user-php.md",
+      "sha256": "bec7aa0978ded5e8528dbdbe000dd39703b547706f4715a6feae7c1a934852ae"
+    },
+    {
+      "id": "user-python",
+      "template": "user",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/user-python.md",
+      "sha256": "11361122a607a434bdd06559ba296850587198dd914bfd14b87f579e0303ccc5"
+    },
+    {
+      "id": "user-register-csharp",
+      "template": "user-register",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/user-register-csharp.md",
+      "sha256": "86878e9798c8296118a9cd2e5ff58456c91d6bd64b99c33c6b76fbefd38e1c80"
+    },
+    {
+      "id": "user-register-go",
+      "template": "user-register",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/user-register-go.md",
+      "sha256": "5e321385e05127ce2a879d27d3fd725b62b11ffd9b1aadf3046488554bc7339a"
+    },
+    {
+      "id": "user-register-java",
+      "template": "user-register",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/user-register-java.md",
+      "sha256": "8d1132ca39c4518ba3dc4d3c5c8e4d4494b1cd686f989c6fc0f51640ce1e331e"
+    },
+    {
+      "id": "user-register-php",
+      "template": "user-register",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/user-register-php.md",
+      "sha256": "9aea12de1170a41ca9be0f3856c3227625bcfbc928f11e1f9c539beceb9169c2"
+    },
+    {
+      "id": "user-register-python",
+      "template": "user-register",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/user-register-python.md",
+      "sha256": "5f2dca33a96403a5b1f4e295c6eb46fe52279a735d76519735adfeb8efb52471"
+    },
+    {
+      "id": "user-register-ruby",
+      "template": "user-register",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: registerUser",
+      "file": "docs-md/user-register-ruby.md",
+      "sha256": "421526169b9256ba7ed8e4b9ea6774837c6ad8c8a5230365cf3d9bd2c30775fe"
+    },
+    {
+      "id": "user-register-scala",
+      "template": "user-register",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/user-register-scala.md",
+      "sha256": "673e822dbd4164d46f1e810e5a14f774ac2c1476577a64b5951c298c9c68df8e"
+    },
+    {
+      "id": "user-reports-csharp",
+      "template": "user-reports",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/user-reports-csharp.md",
+      "sha256": "4f54c3b45a0d60d62687b6f1f16a909c9e0ffe537e8c64b3d6c3585752ef085b"
+    },
+    {
+      "id": "user-reports-go",
+      "template": "user-reports",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/user-reports-go.md",
+      "sha256": "3629359546dea29a734ff8155463881b380cf1c4a3a8afec80139e49623eb528"
+    },
+    {
+      "id": "user-reports-java",
+      "template": "user-reports",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/user-reports-java.md",
+      "sha256": "7e3db4997618d3a3f6b61c46c38b348ddb161cadb77e41d434120452629813c6"
+    },
+    {
+      "id": "user-reports-nodejs",
+      "template": "user-reports",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/user-reports-nodejs.md",
+      "sha256": "8f42cdd369b77b6dba8cb2ae0affa088f232bd4fd09abe9d7f1283bb7f170472"
+    },
+    {
+      "id": "user-reports-php",
+      "template": "user-reports",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/user-reports-php.md",
+      "sha256": "72867db071b34ff2185674e4fb256da3b244e8b7d65aabc1dc8b20a122251637"
+    },
+    {
+      "id": "user-reports-python",
+      "template": "user-reports",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/user-reports-python.md",
+      "sha256": "7ef54d54d5702fd8ad8f4be8cbf40b1704af5b2783bf2ea76248d95d4a25833d"
+    },
+    {
+      "id": "user-reports-ruby",
+      "template": "user-reports",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/user-reports-ruby.md",
+      "sha256": "2d78e22011e71fce49855f3d24c6086cb9bee64af64ae84893bf5626dca7f91b"
+    },
+    {
+      "id": "user-reports-scala",
+      "template": "user-reports",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/user-reports-scala.md",
+      "sha256": "f70d3ef805b1ae02b94d0c68bd0e0b0991e890d92bd9f9dd06ebf67a30b57cb3"
+    },
+    {
+      "id": "user-ruby",
+      "template": "user",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/user-ruby.md",
+      "sha256": "241e30d651c69717645eed7618a3aff497080b06b15147aff4b0018ff4068e29"
+    },
+    {
+      "id": "user-scala",
+      "template": "user",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/user-scala.md",
+      "sha256": "716517db5828ccfc2505e069c9b0ae882336d70e6bb90d89cff6f1525fcaa2b8"
+    },
+    {
+      "id": "user-settings-csharp",
+      "template": "user-settings",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/user-settings-csharp.md",
+      "sha256": "ebb4e6617b4abd3946860fa0e5a952a5e552dd9706af45f156aa37846806144a"
+    },
+    {
+      "id": "user-settings-go",
+      "template": "user-settings",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/user-settings-go.md",
+      "sha256": "819c4bfc70d9326337e2b1b0cf043e0082928764e2bf1bf7a6b63ff5c83bd007"
+    },
+    {
+      "id": "user-settings-java",
+      "template": "user-settings",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/user-settings-java.md",
+      "sha256": "aea17ef9a9f2ee6e6210937e6d765bb4dabe07958cfc55234d10b1d6892356e6"
+    },
+    {
+      "id": "user-settings-key-nodejs",
+      "template": "user-settings-key",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/user-settings-key-nodejs.md",
+      "sha256": "4caa7aecac9d9cb26bfb16110da4525eeca6daec86d5c0df02360fcb90b342f4"
+    },
+    {
+      "id": "user-settings-nodejs",
+      "template": "user-settings",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/user-settings-nodejs.md",
+      "sha256": "e0027a1b3857286541e3affd078a5f5e86bcf071448bbad189e2689f5edf5fe3"
+    },
+    {
+      "id": "user-settings-php",
+      "template": "user-settings",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/user-settings-php.md",
+      "sha256": "75892fd42c9a4ef46f5e1af59ff86c7afd0d644a305d1b35572128484484c8a2"
+    },
+    {
+      "id": "user-settings-python",
+      "template": "user-settings",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/user-settings-python.md",
+      "sha256": "d81e9bc0c3184884f80ad1af33d7e4a9dab2921acfd81da3a7c6be2a5b761f6f"
+    },
+    {
+      "id": "user-settings-ruby",
+      "template": "user-settings",
+      "language": "ruby",
+      "broken": true,
+      "reason": "method(s) not in the ruby SDK: updateSettings",
+      "file": "docs-md/user-settings-ruby.md",
+      "sha256": "e85c3f086d985ef56dbd2e68228e6f0d37466d69514f9af9065408e27cd971da"
+    },
+    {
+      "id": "user-settings-scala",
+      "template": "user-settings",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/user-settings-scala.md",
+      "sha256": "dbeebfb21a6e61af003ea792ab63e6edd85581c80c645068a2022425d927a926"
+    },
+    {
+      "id": "user-submissions-csharp",
+      "template": "user-submissions",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/user-submissions-csharp.md",
+      "sha256": "cd3cb8076e59375d1057f099af59b55b490da1f05e7963b0ffc52918474592cd"
+    },
+    {
+      "id": "user-submissions-go",
+      "template": "user-submissions",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/user-submissions-go.md",
+      "sha256": "72318f77c4afaa9b52c5d2fae3da2d813d23dbdc378411786b419ee06b1f2dfa"
+    },
+    {
+      "id": "user-submissions-java",
+      "template": "user-submissions",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/user-submissions-java.md",
+      "sha256": "7e73e00189067229ed3047077f16496301a63338ca7eefd0b23b3494eef16f2d"
+    },
+    {
+      "id": "user-submissions-nodejs",
+      "template": "user-submissions",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/user-submissions-nodejs.md",
+      "sha256": "59650f8ef3fa80130abb55d130f5684ed476219dd62afa7b2654228ec6edfb24"
+    },
+    {
+      "id": "user-submissions-php",
+      "template": "user-submissions",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/user-submissions-php.md",
+      "sha256": "b7906a7da7846bae299b61bd119f1f1b05eb248d79dcaac50f260b42ad653dfc"
+    },
+    {
+      "id": "user-submissions-python",
+      "template": "user-submissions",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/user-submissions-python.md",
+      "sha256": "51755ac2a808225072ea044741e33c7742f86a8b138fae63f67e54efc3cd3b06"
+    },
+    {
+      "id": "user-submissions-ruby",
+      "template": "user-submissions",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/user-submissions-ruby.md",
+      "sha256": "aa2e30412c1b2dccb676e0341320ae324cb3dd03c8736683fcbaca232a6fb798"
+    },
+    {
+      "id": "user-submissions-scala",
+      "template": "user-submissions",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/user-submissions-scala.md",
+      "sha256": "cfe487baca569da6309ca8a54a143513e07dd8340bb79c8120b8a913d645913b"
+    },
+    {
+      "id": "user-subusers-csharp",
+      "template": "user-subusers",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/user-subusers-csharp.md",
+      "sha256": "a49814ed67a17012f8dc49c3b828df725011c6e913da41c7342fd2dc844c450a"
+    },
+    {
+      "id": "user-subusers-go",
+      "template": "user-subusers",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/user-subusers-go.md",
+      "sha256": "63a25f0f21ec14b31738d372f46c7381dafdd0fbb1c54043760094f3da37d6b3"
+    },
+    {
+      "id": "user-subusers-java",
+      "template": "user-subusers",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/user-subusers-java.md",
+      "sha256": "b71706b0c5a696a9200bb8edbe20c06015acff1b5feff0f9b6d8ab8b7a34e34d"
+    },
+    {
+      "id": "user-subusers-nodejs",
+      "template": "user-subusers",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/user-subusers-nodejs.md",
+      "sha256": "0c73643f9c556ea6dfb6f414f4a1c25219fe5686ef9e95e6e6ae99166894b6c5"
+    },
+    {
+      "id": "user-subusers-php",
+      "template": "user-subusers",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/user-subusers-php.md",
+      "sha256": "5a8c4bdf6003347581ec8ed180282bd7cf9dd93104d7864cee6c8209f2cab350"
+    },
+    {
+      "id": "user-subusers-python",
+      "template": "user-subusers",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/user-subusers-python.md",
+      "sha256": "ee25fa901d81c928ab8f0bad3005460e4136934fc210157e05071df1d7976c0d"
+    },
+    {
+      "id": "user-subusers-ruby",
+      "template": "user-subusers",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/user-subusers-ruby.md",
+      "sha256": "3836b7729d793c348b98b557650f5d0d2470f9482ea8eb6b776c3bb75caed2ba"
+    },
+    {
+      "id": "user-subusers-scala",
+      "template": "user-subusers",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/user-subusers-scala.md",
+      "sha256": "fecd928058cbeb08b51a61464a8068ec6171a2639a080956acdf329c917b1d79"
+    },
+    {
+      "id": "user-usage-csharp",
+      "template": "user-usage",
+      "language": "csharp",
+      "broken": false,
+      "file": "docs-md/user-usage-csharp.md",
+      "sha256": "37da1f5c5c24f6fb90cb91cd2c83f349b8b6b12f56e3bec8b7805c11f6c8b87d"
+    },
+    {
+      "id": "user-usage-go",
+      "template": "user-usage",
+      "language": "go",
+      "broken": false,
+      "file": "docs-md/user-usage-go.md",
+      "sha256": "41d17baf979808aa3035e3c05d6e771eb976e92389e9350da7d4f68841cacd76"
+    },
+    {
+      "id": "user-usage-java",
+      "template": "user-usage",
+      "language": "java",
+      "broken": true,
+      "reason": "constructor JotformAPIClient does not exist; the class is JotForm (JotForm.java:42)",
+      "file": "docs-md/user-usage-java.md",
+      "sha256": "43205834294e0616cb6ea2d1d8568b88d393d6040c3a6a2b84b5aa69eb2ee781"
+    },
+    {
+      "id": "user-usage-nodejs",
+      "template": "user-usage",
+      "language": "nodejs",
+      "broken": true,
+      "reason": "0.x API: require(\"JotForm\"), jf.options and .fail; npm 1.0.1 exports one default class",
+      "file": "docs-md/user-usage-nodejs.md",
+      "sha256": "2fb154a494c900eb856af4d5a91aac91a49b3e4f5d15b8cd9980c5b7d7e74fde"
+    },
+    {
+      "id": "user-usage-php",
+      "template": "user-usage",
+      "language": "php",
+      "broken": false,
+      "file": "docs-md/user-usage-php.md",
+      "sha256": "99a1e7cd3413e628ca0641b532a7944a1eb942e05af6aa91ce27b7f48385eb8d"
+    },
+    {
+      "id": "user-usage-python",
+      "template": "user-usage",
+      "language": "python",
+      "broken": false,
+      "file": "docs-md/user-usage-python.md",
+      "sha256": "64e329ac93bff332e27a6b38dd5d9171dec8c836293417a554798ff5418cd51b"
+    },
+    {
+      "id": "user-usage-ruby",
+      "template": "user-usage",
+      "language": "ruby",
+      "broken": false,
+      "file": "docs-md/user-usage-ruby.md",
+      "sha256": "45ed91905f90f562976e77e9e088d9eb01eafb94ef17526163565db014007185"
+    },
+    {
+      "id": "user-usage-scala",
+      "template": "user-usage",
+      "language": "scala",
+      "broken": false,
+      "file": "docs-md/user-usage-scala.md",
+      "sha256": "1d2a7064151a4534a91b81a94321814316beb24ac24d5a1ed8f867832a45db49"
+    }
+  ]
+}
