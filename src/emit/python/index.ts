@@ -70,7 +70,7 @@ export function emitPython(ctx: EmitContext): PythonEmit {
   const bases = resourceBases(layout);
   const isModel = (id: string): boolean => ctx.graph.types.get(id as never)?.shape.kind === "object";
   const resources = emitResources(ctx, { layout, typing, optionsType: optionsTypeOf(layout), bodyOptionsType: bodyOptionsTypeOf(layout), bases, isModel, pythonLie: ctx.inputs.options.pythonLie });
-  const client = emitClient(ctx, layout, resources, models.exports);
+  const client = emitClient(ctx, layout, resources, models.exports, typing);
   const tests = ctx.inputs.client.sdk?.tests === false ? [] : emitTests(ctx, layout, resources);
   const vendored = vendorRuntime(ctx.runtime, { runtime: `${PY_SRC}/${layout.pkg}/_runtime` }, client.constantsText, { tests: true, otel: false });
   const generated: KitFile[] = [...models.files.map(kitFile), kitFile(bases.file), ...resources.files.map(kitFile), ...client.files, ...vendored.files, ...client.userOwned];

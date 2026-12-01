@@ -21,6 +21,8 @@ import type { EmitContext } from "../pack.js";
 import {
   CLIENT_MODULE, CORE, CORE_ROOT, ERRORS_MODULE, HOOKS_FILE, INDEX_MODULE, SDK_REEXPORT_FILE, TS_KIT_WRITER, coreValue, isIdentifier, tsPath,
 } from "./layout.js";
+import { kitErrorBody } from "../error-body.js";
+import { typeSym } from "./models.js";
 import { classParts, CLIENT_SELF } from "./resources.js";
 import { kitPlan } from "./plan.js";
 
@@ -52,10 +54,29 @@ export function constantsText(ctx: EmitContext): string {
   return file.render();
 }
 
+/** The model's declared error body (src/emit/error-body.ts) as a TypeScript type, when the API declares one. */
+function errorBodyOf(ctx: EmitContext): ReturnType<typeof typeSym> {
+  const ref = kitErrorBody(ctx.model, ctx.graph);
+  return ref ? typeSym(ctx, ref.id, "output") : undefined;
+}
+
 function errorCodesFile(ctx: EmitContext, exports: Scope): SourceFile | undefined {
   const codes = ctx.model.transport.errorCodes.filter((plan) => plan.names.ts);
-  if (!codes.length) return undefined;
+  const body = errorBodyOf(ctx);
+  if (!codes.length && !body) return undefined;
   const file = new SourceFile({ path: tsPath(ERRORS_MODULE), module: ERRORS_MODULE, writer });
+  if (body) {
+    // ApiError typed with the declared body: the runtime's class (instanceof and isInstance unchanged), seen as ApiError<Body>.
+    const name = exports.declare(ctx.inputs.options.errorNames?.ApiError ?? "ApiError", ERRORS_MODULE, "both", "the API error class").name;
+    const doc = writer.doc({ summary: `Every failed call. \`body\` is the API's \`${body.name}\`, the error response decoded like a success body.` });
+    file.declare(sym(ERRORS_MODULE, name, "both"), lines([
+      doc,
+      code`export const ${name}: ${sym(`${CORE_ROOT}/index`, "ApiErrorClassOf", "type")}<${body}> = ${coreValue("typedApiError")}<${body}>();`,
+      code`export type ${name} = InstanceType<typeof ${name}>;`,
+      "",
+      "",
+    ]));
+  }
   for (const plan of codes) {
     const name = exports.declare(plan.names.ts!.name, ERRORS_MODULE, "value", `error code ${plan.code}`).name;
     const status = plan.statuses.find((status): status is number => typeof status === "number");
@@ -94,7 +115,7 @@ export function emitClient(ctx: EmitContext, resourceModules: readonly string[])
   for (const child of children) scope.declare(plan.accessorOf(child), module, "value", `resource ${child.path.join(".")}`);
   const parts = classParts(ctx, plan, root, CLIENT_SELF, scope);
   const errors = errorCodesFile(ctx, plan.exports);
-  const errorSyms = errors ? errors.declared : [];
+  const errorSyms = errors ? errors.declared.filter((declared) => declared.kind === "value") : [];
   const extras: Part = errorSyms.length
     ? code`, { errorCodes: { ${join(ctx.model.transport.errorCodes.filter((codePlan) => codePlan.names.ts).map((codePlan, index) => code`${writer.string(codePlan.code)}: ${errorSyms[index]!}`), ", ")} } }`
     : "";
@@ -143,7 +164,9 @@ function indexFile(ctx: EmitContext, resourceModules: readonly string[], errors:
   // under the user's name (the class itself keeps its contract name, so sdk/core and the runtime agree).
   const renamed = ctx.inputs.options.errorNames ?? {};
   // LogicalError (DECISIONS.md S5) is an ApiError of kind "api" with a class of its own, outside the contract's kinds.
+  const typedError = errors && errorBodyOf(ctx) !== undefined;
   const errorNames = [...new Set([...Object.values(ctx.contract.errors.names).map((names) => names.ts), "LogicalError"])].sort()
+    .filter((name) => !(typedError && name === "ApiError"))
     .map((name) => {
       const to = renamed[name];
       return to && to !== name && isIdentifier(to) ? `${name} as ${to}` : name;
