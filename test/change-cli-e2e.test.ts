@@ -1,7 +1,10 @@
 // diff, regenerate, bump and pr-check (without GitHub) on the ChangeSet, run in process with a real runtime
 // (design-pr8 2.13, 3.2; stage W1-flip). The wire engine is the stub that replays the pinned oasdiff's
 // recordings through runtime.spawn, the native differ, or a refused download from a loopback release host.
+import { execFile } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -181,5 +184,68 @@ describe("lockstep bump", () => {
     const run = capture();
     expect(await runBump([join(SPECS, "T05.yaml")], run.io, runtimeOf(), { cwd: tempDir(), env: {} })).toBe(2);
     expect(run.err()).toContain("--base");
+  });
+});
+
+
+// --fetch-refs reaches the ChangeSet loader of every change command (it did not: a remote $ref stayed unresolved).
+describe("change commands with --fetch-refs", () => {
+  describe("--fetch-refs through the built CLI", () => {
+    let server: Server;
+    let dir: string;
+    const pet = "type: object\nrequired: [id, name]\nproperties:\n  id: {type: string}\n  name: {type: string}\n";
+    const specOf = (schema: string) => [
+      "openapi: 3.0.3",
+      "info: {title: Pets, version: \"1.0.0\"}",
+      "paths:",
+      "  /pets/{id}:",
+      "    get:",
+      "      operationId: getPet",
+      "      parameters: [{name: id, in: path, required: true, schema: {type: string}}]",
+      "      responses:",
+      "        \"200\":",
+      "          description: ok",
+      "          content:",
+      "            application/json:",
+      "              schema:",
+      schema,
+      "",
+    ].join("\n");
+    const cli = (args: string[]) =>
+      new Promise<{ code: number | null; stdout: string; stderr: string }>((done) => {
+        execFile(process.execPath, [resolve("dist/src/cli.js"), ...args], { cwd: dir, env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "" } }, (error, stdout, stderr) => {
+          done({ code: error ? (typeof error.code === "number" ? error.code : 1) : 0, stdout, stderr });
+        });
+      });
+
+    beforeAll(async () => {
+      server = createServer((_request, response) => {
+        response.writeHead(200, { "content-type": "application/yaml" });
+        response.end(pet);
+      });
+      await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+      const port = (server.address() as AddressInfo).port;
+      dir = tempDir();
+      // The same schema, inline on the base side and behind a remote $ref on the head side: no change once the ref is read.
+      writeFileSync(join(dir, "base.yaml"), specOf(pet.trimEnd().split("\n").map((line) => `                ${line}`).join("\n")));
+      writeFileSync(join(dir, "head.yaml"), specOf(`                $ref: "http://127.0.0.1:${port}/pet.yaml"`));
+    });
+    afterAll(() => new Promise<void>((closed) => server.close(() => closed())));
+
+    it("diff inlines the remote schema, so the same schema behind a $ref is no change", async () => {
+      const result = await cli(["diff", "base.yaml", "head.yaml", "--engine", "native", "--fetch-refs", "--json"]);
+      expect(result.stderr).not.toContain("remote $ref");
+      expect(result.code).toBe(0);
+      expect(parseChangeSet(result.stdout).api.breaking).toEqual([]);
+    }, 60_000);
+
+    it("pr-check and bump read the same remote schema", async () => {
+      const check = await cli(["pr-check", "head.yaml", "--base-spec", "base.yaml", "--engine", "native", "--fetch-refs", "--json"]);
+      expect(check.code).toBe(0);
+      expect(parseChangeSet(check.stdout).verdict.conclusion).not.toBe("failure");
+      const bumped = await cli(["bump", "head.yaml", "--base-spec", "base.yaml", "--engine", "native", "--fetch-refs", "--json"]);
+      expect(bumped.code).toBe(0);
+      expect(parseChangeSet(bumped.stdout).api.breaking).toEqual([]);
+    }, 120_000);
   });
 });

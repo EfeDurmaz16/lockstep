@@ -6,7 +6,7 @@
 // Exit codes: 0 nothing failing; 1 a breaking change with --fail-on-predicted, or a probe that failed with
 // --observe; 2 the run could not judge (a bad argument, the engine refused or crashed); 3 the run would have
 // passed but rests on the native fallback with reduced wire coverage (pass --engine native to choose it).
-import { buildChangeSet, changeSetJson, loadedSpec, type ChangeInput } from "../change/changeset.js";
+import { buildChangeSet, changeSetJson, loadedSpec, type ChangeInput, type RemoteDocs } from "../change/changeset.js";
 import type { ChangeSet, ReleasePolicy, SurfaceTarget } from "../change/model.js";
 import type { ObserveResult } from "../change/observe.js";
 
@@ -165,14 +165,18 @@ export interface SpecOptions {
   project: ProjectConfig | undefined;
   /** Reads a spec argument: the path resolved from where the user typed it, and its text (a URL dispatch already fetched). */
   read(ref: string): { input: string; text: string };
+  /** The remote $ref documents --fetch-refs read before the command ran. */
+  remote?: RemoteDocs;
 }
 
 /** The options as the CLI resolved them: the project file (--config), and specs by path or prefetched URL. */
 export async function cliOptions(argv: readonly string[]): Promise<SpecOptions> {
-  const { projectOf, sources, specRef } = await import("./spec-load.js");
+  const { projectOf, remoteRefOptions, sources, specRef } = await import("./spec-load.js");
+  const remote = remoteRefOptions();
   return {
     cwd: invocationCwd(),
     project: projectOf([...argv]),
+    ...(remote ? { remote } : {}),
     read(ref) {
       const input = specRef(ref);
       try {
@@ -215,6 +219,7 @@ export function specPair(args: ParsedArgs, options: SpecOptions, files: boolean,
     ...(targets ? { targets } : {}),
     labels: { base: beforeRef, head: afterRef },
     ...(files ? { files: true } : {}),
+    ...(options.remote ? { remote: options.remote } : {}),
   };
 }
 

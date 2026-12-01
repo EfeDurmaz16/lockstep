@@ -11,7 +11,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { approve, BREAKING_OK_LABEL } from "../change/approvals.js";
-import { buildChangeSet, changeSetJson, loadedSpec, type ChangeInput } from "../change/changeset.js";
+import { buildChangeSet, changeSetJson, loadedSpec, type ChangeInput, type RemoteDocs } from "../change/changeset.js";
 import type { ChangeSet, ReleasePolicy } from "../change/model.js";
 import type { ObserveResult } from "../change/observe.js";
 
@@ -66,6 +66,8 @@ export interface GithubDeps {
   env: Readonly<Record<string, string | undefined>>;
   /** Set in GitHub Actions: stdout runs inside a stop-commands block. */
   fence?: CommandFence;
+  /** The remote $ref documents --fetch-refs read before the command ran. */
+  remote?: RemoteDocs;
 }
 
 export interface LocatedSpecs {
@@ -178,6 +180,7 @@ export function changeInputOf(located: LocatedSpecs & { base: NonNullable<Locate
     labels: { base: oneLine(located.base.label), head: located.specPath },
     ...(located.base.commit || located.context.sha ? { commits: { ...(located.base.commit ? { base: located.base.commit } : {}), ...(located.context.sha ? { head: located.context.sha } : {}) } } : {}),
     files: options.files,
+    ...(deps.remote ? { remote: deps.remote } : {}),
   };
 }
 
@@ -264,8 +267,8 @@ export function dryRunFooter(client: GitHubClient): string[] {
 }
 
 /** The deps of a CLI run: the Actions variables from the runtime's environment view, never the process's own. */
-export function cliDeps(runtime: RuntimeContext, cwd: string, project: ProjectConfig | undefined): GithubDeps {
-  return { cwd, env: actionsEnvOf(runtime.env), ...(project ? { project } : {}) };
+export function cliDeps(runtime: RuntimeContext, cwd: string, project: ProjectConfig | undefined, remote?: RemoteDocs): GithubDeps {
+  return { cwd, env: actionsEnvOf(runtime.env), ...(project ? { project } : {}), ...(remote ? { remote } : {}) };
 }
 
 /** The ChangeSet with every spec-controlled string the outputs print on one line (a fork can put `::` lines in a name). */
@@ -457,5 +460,5 @@ export async function run(ctx: CommandContext): Promise<number> {
   const { cliOptions } = await import("./diff.js");
   const options = await cliOptions(ctx.argv);
   const io = ioOf(ctx);
-  return fenced(cliDeps(ctx.runtime, options.cwd, options.project), io, (deps, fencedIo) => runPrCheck(ctx.argv, fencedIo, ctx.runtime, deps));
+  return fenced(cliDeps(ctx.runtime, options.cwd, options.project, options.remote), io, (deps, fencedIo) => runPrCheck(ctx.argv, fencedIo, ctx.runtime, deps));
 }

@@ -113,6 +113,14 @@ export interface ChangeInput {
   files?: boolean;
   /** false: wire rows keep their pointer but get no file or line (a caller that prints no line). Default true. */
   lines?: boolean;
+  /** The remote $ref documents --fetch-refs read before the run. Both sides inline from them; without them a remote $ref stays unresolved. */
+  remote?: RemoteDocs;
+}
+
+/** What fetchRemoteRefs read, in the shape loadApi takes. */
+export interface RemoteDocs {
+  remoteDocs: Record<string, unknown>;
+  remoteRedirects: Record<string, string>;
 }
 
 /** One side, loaded once: the document, its graph and index, and the client model. */
@@ -127,13 +135,13 @@ interface Side {
 const sides = new WeakMap<GenerationInputs, Side>();
 
 /** One side, loaded once per inputs object: buildChangeSet and observe read the same graph. */
-function loadSide(inputs: GenerationInputs, withLines = false): Side {
+function loadSide(inputs: GenerationInputs, withLines = false, remote?: RemoteDocs): Side {
   const known = sides.get(inputs);
   if (known) return known;
   const graphqlName = isGraphqlSource(inputs.spec.input) ? inputs.project?.name : undefined;
   // When rows will be located, one YAML parse gives both the tree the loader reads and the line table.
   const lines = withLines && !graphqlName && !isGraphqlSource(inputs.spec.input) ? parseWithLines(inputs.spec.text) : undefined;
-  const { doc, graph, index } = openApi(inputs.spec.input, { text: inputs.spec.text, ...(lines ? { parsed: lines.root } : {}), ...projectLoadOptions(inputs.project), ...(graphqlName ? { graphqlName } : {}) });
+  const { doc, graph, index } = openApi(inputs.spec.input, { text: inputs.spec.text, ...(lines ? { parsed: lines.root } : {}), ...projectLoadOptions(inputs.project), ...(graphqlName ? { graphqlName } : {}), ...(remote ?? {}) });
   if (lines) primeLines(doc, lines);
   const side = { inputs, doc, graph, index, model: planClient(graph, inputs.client, inputs.lock) };
   sides.set(inputs, side);
@@ -353,8 +361,8 @@ export async function buildChangeSet(input: ChangeInput, runtime: RuntimeContext
   const early = looksOpenApi3(input.base) && looksOpenApi3(input.head) ? startWire(input.base, input.head, runtime, options) : undefined;
   early?.catch(() => undefined);
   if (early) await new Promise((resolve) => setImmediate(resolve));
-  const base = loadSide(input.base, input.lines !== false);
-  const head = loadSide(input.head, input.lines !== false);
+  const base = loadSide(input.base, input.lines !== false, input.remote);
+  const head = loadSide(input.head, input.lines !== false, input.remote);
   const policy = input.policy;
   const today = runtime.now().toISOString().slice(0, 10);
   const from = input.from ?? input.base.release.version;

@@ -48,5 +48,5 @@ export async function runBump(argv: readonly string[], io: CommandIo, runtime: R
 
 export async function run(ctx: CommandContext): Promise<number> {
   const options = await cliOptions(ctx.argv);
-  return fenced(cliDeps(ctx.runtime, options.cwd, options.project), ioOf(ctx), (deps, io) => runBump(ctx.argv, io, ctx.runtime, deps));
+  return fenced(cliDeps(ctx.runtime, options.cwd, options.project, options.remote), ioOf(ctx), (deps, io) => runBump(ctx.argv, io, ctx.runtime, deps));
 }
