@@ -8,7 +8,7 @@
 import type { EndpointRef, PageRef, Rendition, SiteManifest } from "../types.js";
 import type { FetchedPage, PageExtraction, PlatformAdapter, RawGroup } from "./types.js";
 import { openApi } from "../../graph/lower.js";
-import { elements, parseHtml, scripts } from "./html.js";
+import { elements, jsonObjectAfter, parseHtml, scripts } from "./html.js";
 import { htmlExtraction } from "./generic.js";
 
 const METHODS = new Set(["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"]);
@@ -19,36 +19,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 /** The spec object inside `const __redoc_state = {...};`, or undefined. */
 export function embeddedRedocSpec(script: string): Record<string, unknown> | undefined {
-  const at = script.indexOf("__redoc_state");
-  if (at < 0) return undefined;
-  const open = script.indexOf("{", at);
-  if (open < 0) return undefined;
-  // The state is one JSON object; find its end by bracket depth outside strings.
-  let depth = 0;
-  let inString = false;
-  for (let i = open; i < script.length; i += 1) {
-    const ch = script[i];
-    if (inString) {
-      if (ch === "\\") i += 1;
-      else if (ch === '"') inString = false;
-      continue;
-    }
-    if (ch === '"') inString = true;
-    else if (ch === "{") depth += 1;
-    else if (ch === "}") {
-      depth -= 1;
-      if (depth === 0) {
-        try {
-          const state: unknown = JSON.parse(script.slice(open, i + 1));
-          const spec = isObject(state) && isObject(state.spec) ? state.spec.data : undefined;
-          return isObject(spec) ? spec : undefined;
-        } catch {
-          return undefined;
-        }
-      }
-    }
-  }
-  return undefined;
+  const state = jsonObjectAfter(script, "__redoc_state");
+  const spec = state && isObject(state.spec) ? state.spec.data : undefined;
+  return isObject(spec) ? spec : undefined;
 }
 
 /** Number of sample entries on the path operations of a raw spec. */

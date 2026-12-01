@@ -203,3 +203,38 @@ export function preCode(pre: HtmlElement): string {
 export function foldedText(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
+
+/**
+ * The JSON object that starts at the first `{` after `marker` in a script, found by bracket depth outside
+ * strings and parsed with JSON.parse. Undefined when the marker is absent or the object does not parse.
+ */
+export function jsonObjectAfter(script: string, marker: string): Record<string, unknown> | undefined {
+  const at = script.indexOf(marker);
+  if (at < 0) return undefined;
+  const open = script.indexOf("{", at + marker.length);
+  if (open < 0) return undefined;
+  let depth = 0;
+  let inString = false;
+  for (let i = open; i < script.length; i += 1) {
+    const ch = script[i];
+    if (inString) {
+      if (ch === "\\") i += 1;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          const value: unknown = JSON.parse(script.slice(open, i + 1));
+          return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+        } catch {
+          return undefined;
+        }
+      }
+    }
+  }
+  return undefined;
+}
