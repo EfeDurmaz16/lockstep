@@ -32,8 +32,13 @@ function chainWords(path: readonly string[]): string[] {
   return path.flatMap((segment) => words(segment));
 }
 
+/**
+ * A class name that would start with a digit (DigitalOcean's `1-clicks`) takes an `X` first, in every pack the way
+ * goExported spells Go's service: `X1ClicksResource`, `AsyncX1ClicksResource`, `X1ClicksService`.
+ */
 function classesOf(path: readonly string[]): ResourceClasses {
-  const base = pascal(chainWords(path));
+  const spelled = pascal(chainWords(path));
+  const base = /^[0-9]/.test(spelled) ? `X${spelled}` : spelled;
   return Object.freeze({ ts: `${base}Resource`, python: `${base}Resource`, pythonAsync: `Async${base}Resource`, go: `${goExported(chainWords(path))}Service` });
 }
 

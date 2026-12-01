@@ -4,6 +4,7 @@
  *
  *   Version     polar, jira, lex-models: a schema named Version took the Go name the client's SDK version owns
  *   forbidden   box: an error code `forbidden` was spelled ForbiddenError, the runtime's own error class
+ *   1-clicks    digitalocean: a resource segment that starts with a digit gave the class `1ClicksResource`
  *
  * The planner owns every name (decision 0.3): the name fixes are in src/client, and each pack declares the names
  * as given.
@@ -13,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { planClient } from "../src/client/plan.js";
+import { resourceNodes } from "../src/client/resources.js";
 import { GENERATED_ERROR_TYPES, GENERATED_TS_RUNTIME_TYPES } from "../src/client/targets/registry.js";
 import { emitContextOf, packOf } from "../src/emit/registry.js";
 import { indexGraph } from "../src/graph/index.js";
@@ -20,6 +22,7 @@ import { graphOfView, legacyApi } from "../src/graph/legacy.js";
 import { inputsOf } from "../src/kit/inputs.js";
 
 const ROOT = join(import.meta.dirname, "..");
+const OK = '{ "200": { description: OK, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }';
 
 const VERSION = `openapi: 3.1.0
 info: { title: Versioned, version: "1" }
@@ -46,6 +49,17 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } }
         "403": { description: no, content: { application/json: { schema: { $ref: "#/components/schemas/ClientError" } } } }
+`;
+
+const DIGIT = `openapi: 3.1.0
+info: { title: Ocean, version: "1" }
+paths:
+  /v2/1-clicks:
+    get: { operationId: oneClicks_list, responses: ${OK} }
+  /v2/1-clicks/kubernetes:
+    post: { operationId: oneClicks_install_kubernetes, responses: ${OK} }
+  /v2/droplets:
+    get: { operationId: droplets_list, responses: ${OK} }
 `;
 
 function load(name: string, text: string) {
@@ -77,6 +91,19 @@ describe("corpus shapes every pack can declare", () => {
     expect(new Set(names).size).toBe(3);
     const typeNames = new Set([...model.types.values()].map((symbol) => symbol.names.ts?.name));
     for (const name of names) expect(typeNames.has(name)).toBe(false);
+    for (const target of ["ts", "python", "go"] as const) expect(() => emit(target), target).not.toThrow();
+  });
+
+  test("a resource segment that starts with a digit is one identifier spelled the same way in every pack (digitalocean `1-clicks`)", () => {
+    const { model, emit } = load("ocean.yaml", DIGIT);
+    const node = resourceNodes(model.resources).find((row) => row.path.length === 1 && /clicks/i.test(row.path[0]!))!;
+    expect(node.classes.ts).toMatch(/^[A-Za-z_]/);
+    expect(node.classes.python).toMatch(/^[A-Za-z_]/);
+    // One spelling of the leading digit in every pack: the class stems agree.
+    const stem = node.classes.ts.replace(/Resource$/, "");
+    expect(node.classes.python).toBe(`${stem}Resource`);
+    expect(node.classes.pythonAsync).toBe(`Async${stem}Resource`);
+    expect(node.classes.go).toBe(`${stem}Service`);
     for (const target of ["ts", "python", "go"] as const) expect(() => emit(target), target).not.toThrow();
   });
 });
