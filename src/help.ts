@@ -212,9 +212,9 @@ accepted. Same spec plus same lockfile is still identical bytes.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
   check: `lockstep check [spec]
-  subjects   [--kit <dir> | --gen] [--subject <id>]...
+  subjects   [--kit <dir> | --gen] [--subject <id>]... | [--published <npm:name[@v] | pypi:name[@v] | dir>]...
   target     [--base-url <url>] [--allow-writes <host>]... [--replay <run dir | file.har>] [--emulate <service>]
-  input      [--scenarios <file>] [--cases <file>] [--write-cases] [--seed <n>] [--limit <cases>] [--evolve | --evolve=gate]
+  input      [--spec <file>] [--scenarios <file>] [--cases <file>] [--write-cases] [--seed <n>] [--limit <cases>] [--evolve | --evolve=gate]
   safety     [--plan] [--max-requests <n>] [--rps <n>] [--teardown <run dir>] [--keep-values] [--trust-subjects] [--no-tag]
   verdict    [--baseline <file>] [--update-baseline --reason <text> [--ticket <t>] [--expires <date>]] [--self-test]
   output     [--record <dir>] [--report <file.html>] [--json] [--max-omitted <n|n%>]
@@ -234,6 +234,19 @@ in between, always runs first. --subject names the subjects to run
 runs the examples of the kit's README, each as one call; it runs only
 when named, and no operation has to be proven on it.
 
+--published <ref> (repeatable) makes a published SDK a subject instead
+of a kit: npm:<name>[@version], pypi:<name>[@version], or a folder that
+holds package.json or pyproject.toml (TypeScript and Python). The package
+is fetched with no install script (a folder is copied to scratch), its
+runtime dependencies are installed offline first, it is read against the
+spec, and each operation is called through the public method that sends
+it, with a placeholder credential. Each package is judged against the
+spec, and the report and --json add a cross-SDK table: per case, the
+request fields and returned values where the packages differ after
+representation is normalized, the retries each made, and which side
+matches the spec. An operation the reader could not bind to a method is
+listed as not provable, with the reason.
+
 Target: by default a local stand-in that answers from the spec.
 --base-url <url> (alias --against) checks a live API instead. A live
 target is read-only: only GET and HEAD are sent, at most 500 requests,
@@ -248,6 +261,9 @@ placeholder and the proxy swaps it on requests it admits
 (--trust-subjects hands it to kit subjects, for signing schemes).
 --replay answers from a recorded run. --emulate starts a loopback
 fixture of the supported emulate peer and checks it read-only.
+
+--spec <file> names the spec like the first argument; both given must
+name one spec.
 
 Input: cases derived from the spec, and flows (list then get, create
 then read back). --scenarios <file> runs the flows of that file and

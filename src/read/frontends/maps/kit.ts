@@ -122,7 +122,8 @@ export function mergeField(cls: ClassIR, name: string, field: { type?: string; v
     return;
   }
   if (field.type !== undefined && found.type === undefined) found.type = field.type;
-  if (field.value !== undefined && (found.value === undefined || (found.value.k !== "new" && field.value.k === "new"))) found.value = field.value;
+  // A field set to None (null) and built later (a lazy property: `if self._x is None: self._x = X(...)`) holds what is built.
+  if (field.value !== undefined && (found.value === undefined || (found.value.k !== "new" && field.value.k === "new") || (found.value.k === "null" && field.value.k !== "null"))) found.value = field.value;
 }
 
 /** Turns a recorded call into a constructor call in place (Python `Client(...)` once Client is known to be a class). */

@@ -423,6 +423,9 @@ def call(message):
             return host_failure("the adapter has no " + name + "()"), None
         try:
             produced = fn(target, key, args, mode, limit, options)
+        except HostArgError as error:
+            # The adapter could not hand an input over (the method has no keyword for it): the host's failure, not the SDK's.
+            return host_failure(str(error), "HostArgError"), None
         except Exception as error:
             return {"kind": "error", "error": typed_error(error, True)}, None
     else:

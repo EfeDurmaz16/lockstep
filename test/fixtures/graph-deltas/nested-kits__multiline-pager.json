@@ -1,7 +1,8 @@
 {
   "spec": "test/fixtures/nested-kits/multiline-pager.yaml",
   "counts": {
-    "diagnostic-reworded": 1
+    "diagnostic-reworded": 1,
+    "pagination-relay-page-info": 1
   },
   "normalized": {
     "inlinedV1": 0,
