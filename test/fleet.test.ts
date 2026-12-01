@@ -93,8 +93,9 @@ describe("fleet: injected drift across six SDKs and docs", async () => {
   it("orders findings high first and says the verdict", () => {
     const order = report.findings.map((finding) => finding.severity);
     expect(order).toEqual([...order].sort((a, b) => ["high", "medium", "low", "info"].indexOf(a) - ["high", "medium", "low", "info"].indexOf(b)));
-    // OLD 17 operations; NEW 18 with ruby's GET /form/{formID}/webhooks.
-    expect(report.summary).toMatchObject({ verdict: "drift", operations: 18, inEverySurface: 5 });
+    // OLD 17 operations; then 18 with ruby's GET /form/{formID}/webhooks; NEW 17 with 6 in every surface: node's
+    // GET /v1/user/logout and everyone else's /user/logout are one operation (the prefix-drift pair is one row).
+    expect(report.summary).toMatchObject({ verdict: "drift", operations: 17, inEverySurface: 6 });
     expect(report.reference).toBe("docs");
   });
 
@@ -403,6 +404,24 @@ describe("fleet: labels and finding text are checked facts", () => {
     const finding = report.findings.find((entry) => entry.kind === "prefix-drift")!;
     expect(finding.detail).toContain("docs carries it on 2 route(s)");
     expect(finding.detail).not.toContain("No other route");
+  });
+
+  // Jotform: the docs write /v1/user/logout on that one operation only, the SDK sends /v1/... everywhere and its
+  // /v1 base is stripped. The two rows were one operation that no surface covered on both sides.
+  it("counts a docs /v1/x row and an SDK /x row with a stripped base as one covered operation", () => {
+    const report = buildFleet(
+      [
+        sdk("python", [route("GET", "/v1/user/logout"), route("GET", "/v1/a"), route("GET", "/v1/b"), route("GET", "/v1/c")]),
+        { id: "docs", kind: "docs", label: "docs", source: "docs", routes: [route("GET", "/v1/user/logout"), route("GET", "/a"), route("GET", "/b"), route("GET", "/c"), route("GET", "/d")] },
+      ],
+      { now: NOW },
+    );
+    expect(report.findings.filter((entry) => entry.kind === "prefix-drift")).toHaveLength(1);
+    const logout = report.matrix.filter((row) => row.shape.endsWith("/user/logout"));
+    expect(logout).toHaveLength(1);
+    expect(logout[0]!.presentIn.sort()).toEqual(["docs", "sdk:python"]);
+    expect(logout[0]!.cells.docs!.path).toBe("/v1/user/logout");
+    expect(report.matrix.filter((row) => row.presentIn.includes("docs") && row.presentIn.includes("sdk:python"))).toHaveLength(4);
   });
 });
 
