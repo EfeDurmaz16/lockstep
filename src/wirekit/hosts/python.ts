@@ -391,7 +391,14 @@ def build_kwargs(binding, args, pager=None):
         body = with_files(args["body"])
         if body_plan is None:
             raise HostArgError("the call has a body and the binding names no body keyword")
-        if body_plan.get("mode") == "fields":
+        if body_plan.get("mode") == "fields" and (body is None or body == {}):
+            # A body passed field by field cannot say {} or null through its fields: the runtime's whole-body
+            # option does (body=JSON_NULL sends null), so an omitted body stays omitted.
+            json_null = safe_attr(_STATE.get("module"), "JSON_NULL")
+            if body is None and json_null is None:
+                raise HostArgError("a JSON null body needs the SDK's JSON_NULL, and the module exports none")
+            out["body"] = json_null if body is None else {}
+        elif body_plan.get("mode") == "fields":
             if not isinstance(body, dict):
                 raise HostArgError("a fields body binding needs a JSON object body")
             bind_group(out, body_plan.get("fields") or [], body, "body")

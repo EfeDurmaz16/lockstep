@@ -133,6 +133,21 @@ function slotValues(slots: ArgSlot[], args: CallArgs): unknown[] {
   });
 }
 
+/** The runtime's JSON null body: runtime/ts JSON_NULL is Symbol.for of this key, so any copy of the runtime agrees. */
+const JSON_NULL = Symbol.for("lockstep.json-null");
+
+/**
+ * A body passed field by field cannot say `{}` or `null` through its fields. A call whose body is exactly one of
+ * them sends it through the runtime's whole-body request option, so an omitted body stays omitted and the two
+ * explicit bodies still reach the wire.
+ */
+function wholeBodyOption(slots: ArgSlot[], args: CallArgs): { body: Record<string, never> | typeof JSON_NULL } | undefined {
+  if (!slots.some((slot) => slot.slot === "params" && slot.body?.mode === "fields")) return undefined;
+  if (args.body === null) return { body: JSON_NULL };
+  const empty = typeof args.body === "object" && args.body !== null && !Array.isArray(args.body) && Object.keys(args.body).length === 0;
+  return empty ? { body: {} } : undefined;
+}
+
 function requestOptions(options: WireCallOptions | undefined, signal: AbortSignal | undefined): Record<string, unknown> | undefined {
   const out: Record<string, unknown> = {};
   if (options?.idempotencyKey !== undefined) out.idempotencyKey = options.idempotencyKey;
@@ -246,10 +261,12 @@ async function one(request: CallRequest, binding: OpBinding, target: unknown): P
       if (!path) return { outcome: hostFailure("call via alias, but the runner named no alias path") };
       const fn = resolvePath(target, path);
       if (!fn) return { outcome: hostFailure(`binding ${path.join(".")} does not resolve`) };
-      const extra = requestOptions(request.options, signal);
+      const whole = wholeBodyOption(binding.args, request.args);
+      const options = requestOptions(request.options, signal);
+      const extra = whole ? { ...(options ?? {}), ...whole } : options;
       let values: unknown[];
       try {
-        values = slotValues(binding.args, request.args);
+        values = slotValues(binding.args, whole ? { ...request.args, body: undefined } : request.args);
       } catch (error) {
         if (isArgShapeError(error)) return { outcome: hostFailure(error.message, "ArgShapeError") };
         throw error;
