@@ -597,11 +597,16 @@ function judgeCall(context: CallContext, contracts: readonly DocsContract[], cal
 
   const declaredQuery = op.params.filter((param) => param.decl.in === "query").map((param) => param.decl.wire);
   const sentQuery = call.query.map(([name]) => name.replace(/\[.*$/, ""));
+  const multipart = isMultipart(call);
   for (const finding of judgeWireRequest(contract, request, { operation: route.key })) {
     const keyword = finding.anchors?.find((anchor) => anchor.startsWith("keyword:"))?.slice("keyword:".length);
     if (finding.code === "LS-REQ-BODY-SCHEMA" && keyword && WALKED_KEYWORDS.has(keyword)) continue;
     // A body the docs do not show (curl -d @file) is not judged: only the route and the parameters are.
     if (call.bodyUnread && (finding.code.startsWith("LS-REQ-BODY") || finding.code === "LS-REQ-CONTENT-TYPE")) continue;
+    // A multipart body (curl -F, or a hand-built multipart string in a reader tab) is judged by its part names
+    // below, not by the request assembled from it: that assembly is Lockstep's, and its errors are not the docs'
+    // (fix-review: Cohere's audio transcription page gave body-malformed and content-type on every tab).
+    if (multipart && (finding.code.startsWith("LS-REQ-BODY") || finding.code === "LS-REQ-CONTENT-TYPE" || finding.code === "LS-REQ-PARAM-MISSING" && /body/i.test(finding.claim))) continue;
     // A credential the example builds from a variable (`Bearer ${process.env.KEY}`, a hole) cannot be placed from the
     // text: the filled value is a stand-in, so its scheme says nothing about the docs. Only a literal is judged.
     if (finding.code === "LS-REQ-AUTH-PLACEMENT" && !literalCredential(call)) continue;
@@ -874,4 +879,11 @@ export function methodEdit(block: DocBlock, call: WireCall, allowed: string): Do
   if (!found) return undefined;
   const start = call.span.start + found.index + found[0].length - found[1]!.length;
   return { block: block.id, start, end: start + found[1]!.length, text: allowed };
+}
+
+/** A multipart body: curl -F, a multipart content type, or a text body that is a hand-built multipart message. */
+export function isMultipart(call: WireCall): boolean {
+  if (call.body?.encoding === "multipart") return true;
+  if (call.headers.some(([name, value]) => name.toLowerCase() === "content-type" && value.t === "lit" && /multipart\//i.test(String(value.v)))) return true;
+  return call.body?.encoding === "text" && call.body.value.t === "lit" && /Content-Disposition:\s*form-data/i.test(String(call.body.value.v));
 }

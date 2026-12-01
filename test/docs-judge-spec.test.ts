@@ -175,3 +175,16 @@ describe("a comma-joined query array (style form, explode false), fix-review reg
     expect(of(metrics, "bad-value", ["kind", "expected"])).toEqual([["invalid-enum", "period, domain, tag"]]);
   });
 });
+
+describe("multipart bodies (fix-review: Cohere's audio page gave body-malformed and content-type on every tab)", async () => {
+  const audio = await judge("spec-audio.json", "audio.yaml");
+
+  it("a curl -F form and a hand-built multipart string give no assembly findings", () => {
+    expect(of(audio, "curl-form")).toEqual([]);
+    expect(of(audio, "go-raw")).toEqual([]);
+  });
+
+  it("a misspelt part name is still unknown-field, by the part names", () => {
+    expect(of(audio, "curl-typo", ["kind", "found"])).toEqual(expect.arrayContaining([["unknown-field", "modle"]]));
+  });
+});

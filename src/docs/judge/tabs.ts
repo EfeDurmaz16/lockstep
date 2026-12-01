@@ -50,6 +50,8 @@ function pathHoleNames(path: string): string[] {
 function literalOf(value: DocValue | true | undefined): string | undefined {
   if (value === undefined || value === true) return undefined;
   if (value.t !== "lit" || isValuePlaceholder(value.v)) return undefined;
+  // curl -F file=@<path>: a file the reader picks, never a value to compare.
+  if (typeof value.v === "string" && value.v.startsWith("@")) return undefined;
   return JSON.stringify(value.v);
 }
 
