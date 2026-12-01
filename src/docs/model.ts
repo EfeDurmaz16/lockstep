@@ -416,7 +416,7 @@ export async function buildDocsModel(inputs: ModelInputs): Promise<DocsModel> {
   async function* extracted(): AsyncIterable<ExtractedPage> {
     for await (const page of pages) {
       // parse5 loads with the first page that has an HTML rendition (docs/adapters/html.ts).
-      if (page.renditions.some((rendition) => /html/i.test(rendition.contentType) || /^\s*</.test(rendition.text))) await htmlParserReady();
+      if (page.renditions.some((rendition) => rendition.rendition === "html" || /html/i.test(rendition.contentType) || /^\s*</.test(rendition.text))) await htmlParserReady();
       yield { page: page.ref, extraction: extractPage(page, inputs.site) };
     }
   }

@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { htmlParserReady } from "../src/docs/adapters/html.js";
 import { extractPage } from "../src/docs/adapters/index.js";
 import { blockCount } from "../src/docs/adapters/generic.js";
 import { embeddedRedocSpec } from "../src/docs/adapters/redoc.js";
 import { recordedPage, siteOf } from "./fixtures/docs/pages/load.js";
+
+// parse5 loads asynchronously (an ES module only); the production entry points await this too.
+beforeAll(htmlParserReady);
 
 const site = siteOf("redoc");
 

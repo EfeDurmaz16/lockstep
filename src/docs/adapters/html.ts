@@ -4,7 +4,6 @@
 // attribute values; each node keeps the offsets of its raw source, which is the offset map back to the page),
 // and answers the questions adapters ask: elements by class or tag, text with `<br>` as a newline, the heading
 // path above an element, the language of a `pre`. It never fetches and never runs a script.
-import { createRequire } from "node:module";
 import type { DefaultTreeAdapterTypes } from "parse5";
 
 type Parse5 = typeof import("parse5");
@@ -12,14 +11,17 @@ let parse5: Parse5 | undefined;
 
 /**
  * Loads parse5. It loads only when a page is HTML: a run over Markdown pages never needs it (about 10 ms of every
- * docs-check start). Async callers await this before they parse; parseHtml without it loads parse5 with require.
+ * docs-check start). Every entry point awaits this before it parses (docs/model.ts buildDocsModel, routes-view
+ * extractDocs). parse5 is an ES module only, and loading it from synchronous code would need require(esm), which
+ * Node 22.0 to 22.11 lack (package.json allows node >= 22), so parseHtml never loads it itself.
  */
 export async function htmlParserReady(): Promise<void> {
   parse5 ??= await import("parse5");
 }
 
 function parser(): Parse5 {
-  return (parse5 ??= createRequire(import.meta.url)("parse5") as Parse5);
+  if (!parse5) throw new Error("the HTML reader is not loaded: await htmlParserReady() before parsing HTML");
+  return parse5;
 }
 
 export interface HtmlElement {

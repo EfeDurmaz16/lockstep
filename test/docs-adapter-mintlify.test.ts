@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { htmlParserReady } from "../src/docs/adapters/html.js";
 import { extractPage } from "../src/docs/adapters/index.js";
 import { distinctPreCount, MINTLIFY_HTML_SAMPLE, mintlifyAdapter } from "../src/docs/adapters/mintlify.js";
 import { recorded, recordedPage, siteOf } from "./fixtures/docs/pages/load.js";
+
+// parse5 loads asynchronously (an ES module only); the production entry points await this too.
+beforeAll(htmlParserReady);
 
 const site = siteOf("mintlify");
 // Platform counts measured on the recorded HTML: distinct `pre` texts (the page renders a group up to three times).

@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { htmlParserReady } from "../src/docs/adapters/html.js";
 import { extractGeneric, extractRendition, htmlExtraction, blockCount } from "../src/docs/adapters/generic.js";
 import { parseHtml, scripts } from "../src/docs/adapters/html.js";
 import { recordedPage } from "./fixtures/docs/pages/load.js";
 import { contentDigest } from "../src/source/document.js";
+
+// parse5 loads asynchronously (an ES module only); the production entry points await this too.
+beforeAll(htmlParserReady);
 
 const html = (text: string) => htmlExtraction(parseHtml(text), { file: "u.html", rendition: "html" });
 

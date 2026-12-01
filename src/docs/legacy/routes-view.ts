@@ -262,7 +262,7 @@ function addVerbPath(add: Add, match: RegExpMatchArray, file: string, line: numb
   });
 }
 
-/** Extract documented endpoints from one document's text. HTML goes through parse5; anything else is read as text. */
+/** Extract documented endpoints from one document's text. HTML goes through parse5 (await htmlParserReady() first, as extractDocs does); anything else is read as text. */
 export function extractDocsText(text: string, file: string): DocumentedEndpoint[] {
   const isHtml = /\.html?$/i.test(file) || /^\s*<(!doctype|html)/i.test(text) || /<\/(code|pre|script|div)>/i.test(text);
   const out: DocumentedEndpoint[] = [];

@@ -1,10 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { htmlParserReady } from "../src/docs/adapters/html.js";
 import { adapterFor, extractPage } from "../src/docs/adapters/index.js";
 import { codeLinesText, jsonObjectAfter, markdocAdapter } from "../src/docs/adapters/markdoc.js";
 import { blockCount, extractGeneric } from "../src/docs/adapters/generic.js";
 import { contentDigest } from "../src/source/document.js";
 import type { FetchedPage } from "../src/docs/adapters/types.js";
 import { recordedPage, siteOf } from "./fixtures/docs/pages/load.js";
+
+// parse5 loads asynchronously (an ES module only); the production entry points await this too.
+beforeAll(htmlParserReady);
 
 const site = siteOf("markdoc");
 const FIXTURE = "markdoc/stripe-customers-create.html";
