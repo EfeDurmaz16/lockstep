@@ -121,10 +121,10 @@ export function fix(projects: Projects): void {
 export function plantStrict(kitDir: string): void {
   const path = join(kitDir, "dist/sdk/resources/customers.mjs");
   const text = readFileSync(path, "utf8");
-  const find = 'check: "getCustomer", opts });';
+  const find = "this.#client.call(_OP_CUSTOMERS_GET, { path: [id] }, options);";
   if (!text.includes(find)) throw new Error("the strict edit is not in dist/sdk/resources/customers.mjs (a stale fixture)");
   const strict = '\nconst KNOWN = ["id", "email", "name", "phone", "created_at"];\nfunction strict(value) {\n    for (const key of Object.keys(value)) if (!KNOWN.includes(key)) throw new TypeError(`unknown field ${key}`);\n    return value;\n}\n';
-  writeFileSync(path, `${text.split(find).join('check: "getCustomer", opts }).then(strict);')}${strict}`);
+  writeFileSync(path, `${text.split(find).join("this.#client.call(_OP_CUSTOMERS_GET, { path: [id] }, options).then(strict);")}${strict}`);
 }
 
 export function tool(name: string): boolean {
