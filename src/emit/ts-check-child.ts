@@ -69,6 +69,10 @@ async function main(): Promise<void> {
   if (converted.errors.length) throw new Error(converted.errors.map((error) => ts.flattenDiagnosticMessageText(error.messageText, " ")).join("; "));
   const options = converted.options;
   const host = ts.createCompilerHost(options, true);
+  // Parse JSDoc as tsc does (its command line sets this mode): in a .ts or .d.ts file only the comments that can
+  // give a type error. The standard library and node's types are mostly doc comments, so this cuts their parse
+  // time, and no diagnostic changes: `tsc -p tsconfig.sdk.json` parses the same way.
+  host.jsDocParsingMode = ts.JSDocParsingMode.ParseForTypeErrors;
   const libraryDir = forward(join(ts.getDefaultLibFilePath(options), ".."));
   // Library files (the standard library, everything under node_modules) are parsed and bound once, by the warm-up.
   const isLibrary = (fileName: string) => fileName.endsWith(".d.ts") && (fileName.includes("/node_modules/") || fileName.startsWith(libraryDir));

@@ -1973,6 +1973,25 @@ toolchain and the Python interpreter run beside generation. Not taken: a persist
 snapshot for the checkers (it would speed every run after the first, but hides start-up cost instead of cutting
 work).
 
+### D17 (2026-12-01). The checker processes parse JSDoc as tsc does and run without TurboFan
+
+Founder rule: the default `generate`, every default gate running, is no slower than the anchor's default generate
+(wall ratio at most 1.00). The checker processes (`src/emit/ts-check-child.ts`) now parse JSDoc in the mode tsc's
+own command line sets (`ParseForTypeErrors`: in a .ts or .d.ts file only the comments that can give a type error),
+which parses the 5 MB of standard library and node types in about 60% of the time and changes no diagnostic
+(`test/ts-check.test.ts` checks both programs against the spawned tsc commands), and run with `--max-opt=2`
+(Maglev, no TurboFan), which cuts each checker's CPU time by about a quarter. Paired, interleaved, 7 rounds, load
+7 to 8, an empty cwd per sample: petstore 0.74 s against the anchor's 0.74 s (1.00x; 1.12x before), 5.2 s user
+against 6.2 s; Harbor 0.79 s against 0.78 s (1.01x; 1.09x before); GitHub 8.75 s against 8.89 s (0.98x; 1.03x before), 32.5 s user against 35.6 s. Where the time goes on
+petstore at load 7.5: generation ends about 0.70 s in (module load and spec 0.15 s, the TypeScript SDK and its dist
+compile 0.17 s, the CLI and MCP compile 0.18 s, the write 0.14 s); each checker is ready about 0.45 s in and its
+check takes 0.23 s (tsc-strict) to 0.35 s (cli.ts, the largest file), so the gates end 0.05 s to 0.15 s after
+generation. Not taken: one checker process that parses each file once for both programs (keyed by the language
+service's DocumentRegistry settings key), and two processes (tsc-strict with the MCP modules; cli.ts). They cut
+user CPU further but run checks one after the other, which then end after generation. Paired on petstore: one
+process 1.06 s and 4.3 s user where three took 0.98 s and 6.8 s; two processes, the flags on, 0.94 s and 4.8 s where
+three took 0.87 s and 5.5 s. A checker given Lockstep's runtime as declarations instead of source checked no faster.
+
 ### D14 (draft, 2026-11-26). Design-pr6 parts not built in PR 6, each with an owner
 
 - I.4: docs examples come from the pack binding (`tsBindingOf`, the Python and Go call builders), not from
