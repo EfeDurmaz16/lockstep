@@ -304,7 +304,10 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
   const ownership = ownershipOf(tree, manifest.files.map((file) => file.path), manifest, inputs.project);
   const current: InputDigests = inputDigests(inputs, (path) => tree.read(path));
   const inputsChanged = read.from === 2 ? INPUT_NAMES.filter((name) => current[name] !== manifest.inputs[name]) : [];
-  const same = sameOutput(manifest.generator, running);
+  // A record that names this very build (its tree) with another contract was edited: a real record carries the
+  // contract of the build that wrote it. It is checked as this build's own output, so an edit it hides is found.
+  const forged = Boolean(manifest.generator.tree && running.tree && manifest.generator.tree === running.tree && manifest.generator.contract !== running.contract);
+  const same = forged || sameOutput(manifest.generator, running);
   const fresh = same ? freshKit(inputs, options.specOverride) : undefined;
   const generatorDiffers = !sameGenerator(manifest.generator, running);
   const staleWhy = inputsChanged.length
@@ -464,6 +467,7 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
     : [];
 
   const notes: string[] = [];
+  if (forged) notes.push(`${ARTIFACT_MANIFEST_FILE} names this build's tree (${running.tree}) with generator contract ${manifest.generator.contract}, but this build is contract ${running.contract}: the record was edited, so the kit was checked as this build's output`);
   if (sealProblem) notes.push(`${sealProblem}: no hand edit is sealed until ${generate} rewrites it`);
   if (read.from === 1) {
     notes.push(`${ARTIFACT_MANIFEST_FILE} is format 1 (written by ${describeGenerator(manifest.generator)}): it records no input digests, so only the files are checked; ${generate} rewrites it as format 2`);

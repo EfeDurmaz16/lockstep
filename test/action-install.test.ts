@@ -39,13 +39,14 @@ interface Pack {
 }
 
 /** A package named `name` at `version`: package.json, one dist/src file, and a bin that prints the version. */
-function pack(version: string, options: { name?: string; body?: string } = {}): Pack {
+function pack(version: string, options: { name?: string; body?: string; contract?: number } = {}): Pack {
   const dir = scratch("lockstep-action-pkg-");
   const pkg = join(dir, "pkg");
   mkdirSync(join(pkg, "dist", "src"), { recursive: true });
   mkdirSync(join(pkg, "bin"));
   writeFileSync(join(pkg, "package.json"), `${JSON.stringify({ name: options.name ?? "lockstep", version, bin: { lockstep: "./bin/lockstep.mjs" }, files: ["bin", "dist/src"] }, null, 2)}\n`);
   writeFileSync(join(pkg, "dist", "src", "cli.js"), options.body ?? "export const cli = 1;\n");
+  writeFileSync(join(pkg, "dist", "src", "generator-identity.js"), `export const GENERATOR_CONTRACT = ${options.contract ?? 2};\n`);
   writeFileSync(join(pkg, "bin", "lockstep.mjs"), `#!/usr/bin/env node\nif (process.argv[2] === "--version") console.log(${JSON.stringify(version)});\nelse { console.log("lockstep " + process.argv.slice(2).join(" ")); }\n`);
   const tree = packageTreeDigest(pkg);
   const packed = spawnSync("npm", ["pack", "--ignore-scripts", "--pack-destination", dir], { cwd: pkg, encoding: "utf8" });
@@ -118,7 +119,7 @@ describe("action/resolve.mjs from the registry", () => {
     const a = pack("1.0.0");
     const b = pack("1.1.0", { body: "export const cli = 2;\n" });
     serve([{ version: "1.0.0", bytes: a.bytes }, { version: "1.1.0", bytes: b.bytes }]);
-    const dir = kit({ name: "lockstep", version: "1.0.0", contract: 1, tree: a.tree, commit: "a".repeat(40) });
+    const dir = kit({ name: "lockstep", version: "1.0.0", contract: 2, tree: a.tree, commit: "a".repeat(40) });
     const result = await install(dir);
     expect(result.code, result.output).toBe(0);
     expect(result.output).toContain(`Installed Lockstep 1.0.0 from ${server.url} (integrity sha512 checked): generator tree ${a.tree} matches the kit's record`);
@@ -132,12 +133,29 @@ describe("action/resolve.mjs from the registry", () => {
     const recorded = pack("1.0.0");
     const other = pack("1.0.0", { body: "export const cli = 'changed after the build';\n" });
     serve([{ version: "1.0.0", bytes: other.bytes }]);
-    const result = await install(kit({ name: "lockstep", version: "1.0.0", contract: 1, tree: recorded.tree }));
+    const result = await install(kit({ name: "lockstep", version: "1.0.0", contract: 2, tree: recorded.tree }));
     expect(result.code).toBe(1);
     const lines = result.output.split("\n").filter((line) => line.includes("::error"));
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain(`has generator tree ${other.tree}, but the kit records ${recorded.tree}`);
     expect(result.path).toBe("");
+  }, 60_000);
+
+  it("refuses a recorded version below the action's minimum contract, read from the package itself", async () => {
+    const old = pack("0.9.0", { contract: 1 });
+    serve([{ version: "0.9.0", bytes: old.bytes }]);
+    const result = await install(kit({ name: "lockstep", version: "0.9.0", contract: 1, tree: old.tree }));
+    expect(result.code).toBe(1);
+    expect(result.output).toContain("lockstep@0.9.0 declares generator contract 1, below this action's minimum 2");
+    expect(result.path).toBe("");
+  }, 60_000);
+
+  it("refuses a record whose contract is not the one the build it names declares", async () => {
+    const a = pack("1.0.0", { contract: 2 });
+    serve([{ version: "1.0.0", bytes: a.bytes }]);
+    const result = await install(kit({ name: "lockstep", version: "1.0.0", contract: 7, tree: a.tree }));
+    expect(result.code).toBe(1);
+    expect(result.output).toContain("the kit's record says generator contract 7, but lockstep@1.0.0, whose tree the record names, declares 2; the record was edited");
   }, 60_000);
 
   it("refuses a download that does not match the registry's integrity digest", async () => {
@@ -150,14 +168,14 @@ describe("action/resolve.mjs from the registry", () => {
         { match: { method: "GET", pathPattern: "^/lockstep/?$" }, respond: [{ status: 200, headers: { "content-type": "application/json" }, body: { json: { versions: { "1.0.0": { dist: { tarball: `${server.url}/lockstep/-/x.tgz`, integrity: `sha512-${createHash("sha512").update("other").digest("base64")}` } } } } } }] },
       ],
     });
-    const result = await install(kit({ name: "lockstep", version: "1.0.0", contract: 1, tree: a.tree }));
+    const result = await install(kit({ name: "lockstep", version: "1.0.0", contract: 2, tree: a.tree }));
     expect(result.code).toBe(1);
     expect(result.output).toContain("tarball does not match the registry's integrity digest");
   }, 60_000);
 
   it("refuses a kit version the registry does not hold, and a format 1 record with no tree", async () => {
     serve([]);
-    const missing = await install(kit({ name: "lockstep", version: "9.9.9", contract: 1, tree: `sha256:${"0".repeat(64)}` }));
+    const missing = await install(kit({ name: "lockstep", version: "9.9.9", contract: 2, tree: `sha256:${"0".repeat(64)}` }));
     expect(missing.code).toBe(1);
     expect(missing.output).toContain("lockstep@9.9.9, the generator the kit records, is not on");
     const old = await install(kit({ name: "lockstep", version: "0.2.0" }, 1));
@@ -171,7 +189,7 @@ describe("action/resolve.mjs from the registry", () => {
     const repo = scratch("lockstep-action-repo-");
     writeFileSync(join(repo, "lockstep.yaml"), "api:\n  spec: ./openapi.yaml\ngenerate:\n  out: ./sdk # the kit\n");
     mkdirSync(join(repo, "sdk"));
-    writeFileSync(join(repo, "sdk", "artifact-manifest.json"), JSON.stringify({ format: 2, generator: { name: "lockstep", version: "1.0.0", contract: 1, tree: a.tree }, files: [] }));
+    writeFileSync(join(repo, "sdk", "artifact-manifest.json"), JSON.stringify({ format: 2, generator: { name: "lockstep", version: "1.0.0", contract: 2, tree: a.tree }, files: [] }));
     const result = await install(repo);
     expect(result.code, result.output).toBe(0);
   }, 60_000);
@@ -199,7 +217,7 @@ describe("action/resolve.mjs where no kit is committed", () => {
 });
 
 describe("action/resolve.mjs tarball input", () => {
-  const recorded = { name: "lockstep", version: "1.0.0", contract: 1, tree: `sha256:${"0".repeat(64)}` };
+  const recorded = { name: "lockstep", version: "1.0.0", contract: 2, tree: `sha256:${"0".repeat(64)}` };
 
   it("refuses a URL that is not https", async () => {
     const result = await install(kit(recorded), { LOCKSTEP_INPUT_TARBALL: "http://example.invalid/lockstep.tgz", LOCKSTEP_INPUT_TARBALL_SHA256: "a".repeat(64) });

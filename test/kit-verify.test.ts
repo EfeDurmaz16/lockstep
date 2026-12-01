@@ -170,6 +170,26 @@ describe("verify v2", () => {
     expect(report.rows[0]!.detail).toContain("the record and a fresh generation disagree");
   });
 
+  it("finds an edit hidden by a record that names this build's tree with another contract", () => {
+    const kit = copyOfClean("forged-contract");
+    const manifestPath = join(kit, "artifact-manifest.json");
+    const readme = `${readFileSync(join(kit, "README.md"), "utf8")}\nA hand edit with its row rewritten.\n`;
+    writeFileSync(join(kit, "README.md"), readme);
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { generator: GeneratorRef; files: Array<{ path: string; bytes: number; sha256: string; gitBlob: string }> };
+    const entry = manifest.files.find((file) => file.path === "README.md")!;
+    entry.bytes = Buffer.byteLength(readme);
+    entry.sha256 = createHash("sha256").update(readme).digest("hex");
+    entry.gitBlob = createHash("sha1").update(`blob ${entry.bytes}\0`).update(readme).digest("hex");
+    const running = manifest.generator;
+    manifest.generator = { ...running, contract: running.contract - 1 };
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    const report = check(kit, { running });
+    expect(report.state).toBe("drift");
+    expect(verifyExitCode(report, false)).toBe(1);
+    expect(report.rows).toEqual([expect.objectContaining({ path: "README.md", state: "stale" })]);
+    expect(formatVerify(report)).toContain("the record was edited");
+  });
+
   it("names the upgrade command for a format 1 record and still checks its files", () => {
     const kit = copyOfClean("v1-record");
     const v2 = JSON.parse(readFileSync(join(kit, "artifact-manifest.json"), "utf8")) as { graph: string; files: Array<{ path: string; bytes: number; sha256: string }> };
