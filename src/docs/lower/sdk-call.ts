@@ -11,7 +11,7 @@ import { operationKey } from "../../match/key.js";
 import { dottedText, fromMatches } from "../../read/eval/program.js";
 import type { Expr, FnIR, ImportIR, ProgramFacts } from "../../read/facts.js";
 import { programFactsOf } from "../../read/index.js";
-import type { SdkModel } from "../../read/model.js";
+import { hasNameGuess, type SdkModel } from "../../read/model.js";
 import { findHoles, holeTable, type HoleTable } from "../holes.js";
 import type { DocValue, NotLowered, SdkCall, Span, WireCall } from "../types.js";
 import { parseBodyText, splitUrl, wireBodyOf, wireHostOf } from "./curl.js";
@@ -52,8 +52,23 @@ function prepare(item: Item, index: number): { text: string; prepared: Prepared 
   if (!extension) return undefined;
   const rel = `b${String(index).padStart(5, "0")}${extension}`;
   if (item.language !== "go" || /^\s*package\s+\w+/m.test(item.code)) return { text: item.code, prepared: { rel, shift: 0 } };
-  if (/^(import|func|type|var|const)\b/m.test(item.code)) return { text: `package main\n${item.code}`, prepared: { rel, shift: 1 } };
-  return { text: `package main\nfunc main() {\n${item.code}\n}\n`, prepared: { rel, shift: 2 } };
+  // A docs fragment leaves its imports out. Standard-library packages it names get an import line, as goimports
+  // would add, so `http.NewRequest` resolves to net/http (G9-09: every Go net/http block read as no call).
+  const imports = /^import\b/m.test(item.code) ? [] : goStdImports(item.code);
+  const head = imports.length ? `package main\nimport (\n${imports.map((path) => `"${path}"`).join("\n")}\n)\n` : "package main\n";
+  const headLines = imports.length ? imports.length + 3 : 1;
+  if (/^(import|func|type|var|const)\b/m.test(item.code)) return { text: `${head}${item.code}`, prepared: { rel, shift: headLines } };
+  return { text: `${head}func main() {\n${item.code}\n}\n`, prepared: { rel, shift: headLines + 1 } };
+}
+
+/** Standard-library packages a Go fragment names by their usual local name, in a stable order. */
+const GO_STD: ReadonlyArray<readonly [string, string]> = [
+  ["http", "net/http"], ["url", "net/url"], ["strings", "strings"], ["bytes", "bytes"], ["json", "encoding/json"],
+  ["os", "os"], ["io", "io"], ["fmt", "fmt"], ["log", "log"], ["context", "context"], ["time", "time"],
+];
+
+function goStdImports(code: string): string[] {
+  return GO_STD.filter(([local]) => new RegExp(`(^|[^\\w.])${local}\\.[A-Z]`, "m").test(code)).map(([, path]) => path);
 }
 
 function lineSpan(code: string, line: number): Span {
@@ -283,10 +298,19 @@ function resolveChain(chain: readonly string[], model: SdkModel | undefined): Sd
   }
   if (!method) return undefined;
   const target = method.aliasOf ? model.methods.find((item) => item.callPath === method!.aliasOf) ?? method : method;
-  const facts = target.requests.map((id) => model.requests.find((fact) => fact.id === id)).filter((fact) => fact !== undefined);
+  const all = target.requests.map((id) => model.requests.find((fact) => fact.id === id)).filter((fact) => fact !== undefined);
+  // A Python read in dual mode can hold a second fact for one request with a verb guessed from the method name.
+  const read = all.filter((fact) => !hasNameGuess(fact));
+  const facts = read.length ? read : all;
   const shapes = new Set(facts.map((fact) => fact.shape));
   const fact = shapes.size === 1 ? facts[0] : undefined;
-  return { callPath: method.callPath, ...(fact ? { operation: operationKey(fact.verb, fact.pathTemplate), requestFact: fact.id } : {}) };
+  if (fact) return { callPath: method.callPath, operation: operationKey(fact.verb, fact.pathTemplate), requestFact: fact.id };
+  // A method whose request ids are not in model.requests (a Python read keeps its own fact ids on the route) is
+  // resolved from its routes, when they agree on one shape.
+  const routeShapes = new Set((facts.length ? [] : target.routes ?? []).map((route) => route.shape));
+  const route = routeShapes.size === 1 ? target.routes![0] : undefined;
+  const verb = route?.shape.split(" ")[0];
+  return { callPath: method.callPath, ...(route && verb ? { operation: operationKey(verb, route.path) } : {}) };
 }
 
 /** A wire call built from a URL expression, a method, and the options a client takes. */
