@@ -188,6 +188,22 @@ describe("lockstep bump", () => {
 });
 
 
+describe("lockstep pr-check with no base", () => {
+  it("writes an empty SARIF run for --sarif and --out, as a code scanning upload reads it", async () => {
+    const dir = tempDir();
+    const sarif = join(dir, "out.sarif");
+    const run = capture();
+    const code = await runPrCheck([join(SPECS, "T05.yaml"), "--sarif", sarif, "--out", join(dir, "out")], run.io, runtimeOf(), { cwd: tempDir(), env: {} });
+    expect(code).toBe(0);
+    expect(run.out()).toContain("PR CHECK NEUTRAL");
+    for (const path of [sarif, join(dir, "out", "lockstep.sarif")]) {
+      const log = JSON.parse(readFileSync(path, "utf8")) as { version: string; runs: Array<{ results: unknown[] }> };
+      expect(log.version).toBe("2.1.0");
+      expect(log.runs[0]!.results).toEqual([]);
+    }
+  });
+});
+
 // --fetch-refs reaches the ChangeSet loader of every change command (it did not: a remote $ref stayed unresolved).
 describe("change commands with --fetch-refs", () => {
   describe("--fetch-refs through the built CLI", () => {

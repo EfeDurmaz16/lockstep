@@ -26,7 +26,7 @@ import { EXIT } from "../exit-policy.js";
 import { GitHubApiError, GitHubClient, parseRepo, repoName, type RepoRef } from "../github/client.js";
 import { actionsEnvOf, pullLabels, readActionsContext, type ActionsContext } from "../github/context.js";
 import { fileAtCommit, isMissing, repoRelative, specAtBase } from "../github/git.js";
-import { annotationCommands, appendJobSummary, type Annotation } from "../github/output.js";
+import { annotationCommands, appendJobSummary, toSarif, type Annotation } from "../github/output.js";
 import { CommandFence, oneLine } from "../github/sanitize.js";
 import { upsertCheckRun, upsertComment, type CheckConclusion, type UpsertResult } from "../github/upsert.js";
 import type { GenerationInputs, KitSources } from "../kit/inputs.js";
@@ -381,6 +381,8 @@ export async function runPrCheck(argv: readonly string[], io: CommandIo, runtime
       conclusion = "neutral";
       title = "No base spec to compare";
       terminal = `PR CHECK NEUTRAL: No base spec to compare\n${specPath}: ${why}\n`;
+      // A code scanning upload step reads the file whatever the verdict: an empty run, not a missing file.
+      sarif = `${JSON.stringify(toSarif([]), null, 2)}\n`;
     }
 
     if (outDir) {
