@@ -22,7 +22,7 @@ import { readRepoKit, repoKitInputs } from "../src/github/kit.js";
 import { graphOfView } from "../src/graph/legacy.js";
 import { generateKit, writeKit } from "../src/kit/generate.js";
 import { loadProjectFile } from "../src/project.js";
-import { verifyInputs } from "../src/verify.js";
+import { verifyInputs } from "../src/kit/verify.js";
 
 const HARBOR_DIR = resolve("examples/harbor");
 const WIDGET = resolve("examples/widget/openapi.yaml");
@@ -249,7 +249,7 @@ describe("the six call paths of today resolve one kit to one inputsFingerprint (
     const polish = commandGeneration([], project, kit, project.spec!, text).inputs;
     const upgrade = commandGeneration([], project, kit, project.spec!, text).inputs;
     // verify: the inputs verifyKit regenerates from.
-    const verify = verifyInputs({ spec: project.spec!, out: kit, project, cwd: kit });
+    const verify = verifyInputs(kit, { cwd: kit, project, specOverride: project.spec!, sanitizeIds: true });
     // pr-check: the kit's files as the repository holds them, read the way github/sync.ts reads them.
     const release = parseReleaseManifest(JSON.parse(readFileSync(join(kit, "release-manifest.json"), "utf8")));
     const repo = await readRepoKit(async (name) => (existsSync(join(kit, name)) ? readFileSync(join(kit, name), "utf8") : undefined), "openapi.yaml");

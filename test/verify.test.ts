@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { loadProjectFile } from "../src/project.js";
 import { writeGenerated } from "../src/write.js";
-import { formatVerify, formatVerifyMarkdown, verifyKit, type VerifyReport } from "../src/verify.js";
+import { formatVerify, formatVerifyMarkdown, verifyExitCode, verifyKit, type VerifyReportV2 } from "../src/kit/verify.js";
+import { describeGenerator, GENERATOR_CONTRACT, generatorRef } from "../src/generator-identity.js";
 import { parseLockstepActionPin, readLockstepActionPin } from "../src/ci-workflow.js";
 
 const HARBOR = resolve("examples/harbor/openapi.yaml");
@@ -56,9 +57,18 @@ function rewrittenBy(text: string): string[] {
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((path) => before[path] !== after[path] && path !== "openapi.yaml").sort();
 }
 
-function verifyDir(dir: string): VerifyReport {
+function verifyDir(dir: string): VerifyReportV2 {
   const project = loadProjectFile(join(dir, "lockstep.yaml"));
-  return verifyKit({ spec: project.spec ?? join(dir, "openapi.yaml"), out: project.generateOut, project, cwd: dir });
+  return verifyKit({ kitDir: project.generateOut, cwd: dir, project, specOverride: project.spec ?? join(dir, "openapi.yaml") });
+}
+
+/** Rewrite one row of the kit's record, the way a kit written by other bytes would carry it. */
+function recordFile(dir: string, path: string, text: string): void {
+  const manifestPath = join(dir, "artifact-manifest.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { files: Array<{ path: string; bytes: number; sha256: string; gitBlob: string }> };
+  const row = { path, bytes: Buffer.byteLength(text), sha256: sha256(text), gitBlob: createHash("sha1").update(`blob ${Buffer.byteLength(text)}\0`).update(text).digest("hex") };
+  manifest.files = [...manifest.files.filter((file) => file.path !== path), row].sort((a, b) => (a.path < b.path ? -1 : 1));
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
 function sha256(text: string): string {
@@ -69,10 +79,8 @@ describe("lockstep verify", () => {
   it("passes a freshly generated kit", () => {
     const report = verifyDir(harborKit());
     expect(report.ok, formatVerify(report)).toBe(true);
-    expect(report.drift).toEqual([]);
-    expect(report.lockfile.status).toBe("consistent");
-    expect(report.inputs.spec).toBe("unchanged");
-    expect(report.files.inSync).toBe(report.files.expected);
+    expect(report).toMatchObject({ state: "clean", record: "v2", rows: [], inputsChanged: [], fix: [] });
+    expect(report.files.clean).toBe(report.files.generated);
     expect(formatVerify(report)).toMatch(/^verify: kit \. matches openapi\.yaml/);
   });
 
@@ -81,19 +89,16 @@ describe("lockstep verify", () => {
     writeFileSync(join(dir, "openapi.yaml"), e3(HARBOR_TEXT));
     const report = verifyDir(dir);
     expect(report.ok).toBe(false);
-    expect(report.inputs.spec).toBe("changed");
-    const stale = report.drift.map((row) => row.path);
-    // The same files `lockstep generate && git status` rewrites in E3. The integrated kit
-    // (module trees, package modules, go/, docs pages) has more of them than main's 19.
-    const rewritten = rewrittenBy(e3(HARBOR_TEXT));
-    expect(stale).toEqual(rewritten);
-    expect(stale).toEqual(expect.arrayContaining(["artifact-manifest.json", "lockstep.lock", "reference/customers.md", "sdk.py", "sdk.ts", "surface-manifest.json"]));
-    expect(report.drift.every((row) => row.state === "stale" && row.cause === "spec")).toBe(true);
-    expect(report.lockfile.status).toBe("stale");
+    expect(report.inputsChanged).toEqual(["spec"]);
+    // The files `lockstep generate && git status` rewrites in E3, and the spec itself. The record is not a row of itself.
+    const rewritten = [...rewrittenBy(e3(HARBOR_TEXT)).filter((path) => path !== "artifact-manifest.json"), "openapi.yaml"].sort();
+    expect(report.rows.map((row) => row.path)).toEqual(rewritten);
+    expect(rewritten).toEqual(expect.arrayContaining(["lockstep.lock", "reference/customers.md", "sdk.py", "sdk.ts", "surface-manifest.json"]));
+    expect(report.rows.every((row) => row.state === "stale" && row.detail === "spec changed since generation")).toBe(true);
     expect(report.fix).toEqual(["lockstep generate"]);
     const text = formatVerify(report);
-    expect(text).toContain(`${rewritten.length} of ${report.files.expected} files drifted`);
-    expect(text).toMatch(/spec\s+openapi\.yaml changed since generation \([0-9a-f]{12} -> [0-9a-f]{12}\)/);
+    expect(text).toContain(`${rewritten.length} of ${report.files.generated} files drifted`);
+    expect(text).toMatch(/spec\s+the spec changed since generation/);
   });
 
   it("names a hand edit in the SDK source (audit E4)", () => {
@@ -101,7 +106,8 @@ describe("lockstep verify", () => {
     writeFileSync(join(dir, "sdk.ts"), `${readFileSync(join(dir, "sdk.ts"), "utf8")}// patched by hand\n`);
     const report = verifyDir(dir);
     expect(report.ok).toBe(false);
-    expect(report.drift).toEqual([expect.objectContaining({ path: "sdk.ts", state: "edited", cause: "hand-edit" })]);
+    expect(report.rows).toEqual([expect.objectContaining({ path: "sdk.ts", state: "edited" })]);
+    expect(report.rows[0]!.detail).toContain("git checkout -- sdk.ts drops it");
     expect(formatVerify(report)).toContain("1 file was edited by hand");
   });
 
@@ -109,7 +115,7 @@ describe("lockstep verify", () => {
     const dir = harborKit();
     writeFileSync(join(dir, "dist/sdk.mjs"), readFileSync(join(dir, "dist/sdk.mjs"), "utf8").replace("export", "export /* x */"));
     const report = verifyDir(dir);
-    expect(report.drift).toEqual([expect.objectContaining({ path: "dist/sdk.mjs", state: "edited" })]);
+    expect(report.rows).toEqual([expect.objectContaining({ path: "dist/sdk.mjs", state: "edited" })]);
   });
 
   it("reports a hand edit, not spec drift, when both happened", () => {
@@ -117,56 +123,47 @@ describe("lockstep verify", () => {
     writeFileSync(join(dir, "openapi.yaml"), e3(HARBOR_TEXT));
     writeFileSync(join(dir, "sdk.py"), `${readFileSync(join(dir, "sdk.py"), "utf8")}# local fix\n`);
     const report = verifyDir(dir);
-    expect(report.drift.find((row) => row.path === "sdk.py")).toMatchObject({ state: "edited", cause: "hand-edit" });
-    expect(report.drift.find((row) => row.path === "sdk.ts")).toMatchObject({ state: "stale", cause: "spec" });
+    expect(report.rows.find((row) => row.path === "sdk.py")).toMatchObject({ state: "edited" });
+    expect(report.rows.find((row) => row.path === "sdk.ts")).toMatchObject({ state: "stale", detail: "spec changed since generation" });
   });
 
-  it("blames the generator when no recorded input moved", () => {
+  it("names both generators when the record names another one and no input moved", () => {
     const dir = harborKit();
-    // Simulate a kit written by another Lockstep: README bytes and their record differ
-    // from what this Lockstep renders, while the spec and lockfile match the record.
+    // A kit written by another Lockstep: README bytes and their record differ from what this Lockstep renders,
+    // while every input digest matches the record.
     const readme = `${readFileSync(join(dir, "README.md"), "utf8")}\nOlder generator footer.\n`;
     writeFileSync(join(dir, "README.md"), readme);
+    recordFile(dir, "README.md", readme);
     const manifestPath = join(dir, "artifact-manifest.json");
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
-      generator: { version: string };
-      files: Array<{ path: string; bytes: number; sha256: string }>;
-    };
-    // The record names the Lockstep that wrote it.
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { generator: { version: string; commit?: string } };
     manifest.generator.version = "0.1.9";
-    const entry = manifest.files.find((file) => file.path === "README.md")!;
-    entry.bytes = Buffer.byteLength(readme);
-    entry.sha256 = sha256(readme);
+    manifest.generator.commit = "e".repeat(40);
     writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     const report = verifyDir(dir);
-    expect(report.inputs).toMatchObject({ spec: "unchanged", project: "unchanged", lockfile: "unchanged" });
-    expect(report.drift).toEqual([
-      expect.objectContaining({ path: "README.md", state: "stale", cause: "generator" }),
-      expect.objectContaining({ path: "artifact-manifest.json", state: "stale", cause: "generator" }),
-    ]);
-    expect(formatVerify(report)).toContain("Pin CI to the Lockstep that generated the kit");
-    expect(formatVerify(report)).toMatch(/generated by Lockstep 0\.1\.9 \(action EfeDurmaz16\/lockstep@[0-9a-f]{12}\), verified by Lockstep \d+\.\d+\.\d+/);
+    expect(report).toMatchObject({ state: "generator-upgrade", inputsChanged: [], rows: [], fix: ["lockstep generate"] });
+    expect(report.generator.sameOutput).toBe(false);
+    expect(verifyExitCode(report, true)).toBe(1);
+    expect(formatVerify(report)).toContain(`generated by Lockstep 0.1.9 (contract ${GENERATOR_CONTRACT}, build eeeeeee), checked by ${describeGenerator(generatorRef())}`);
   });
 
   it("fails on a deleted generated file", () => {
     const dir = harborKit();
     unlinkSync(join(dir, "quickstart.py"));
     const report = verifyDir(dir);
-    expect(report.drift).toEqual([expect.objectContaining({ path: "quickstart.py", state: "missing" })]);
+    expect(report.rows).toEqual([expect.objectContaining({ path: "quickstart.py", state: "missing" })]);
   });
 
-  it("fails on an orphan an earlier generation wrote and prints git rm", () => {
+  it("fails on an orphan an earlier generation wrote and says git rm", () => {
     const dir = harborKit();
     const orphan = "export const legacy = 1;\n";
     writeFileSync(join(dir, "webhooks.ts"), orphan);
-    const manifestPath = join(dir, "artifact-manifest.json");
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { files: Array<{ path: string; bytes: number; sha256: string }> };
-    manifest.files.push({ path: "webhooks.ts", bytes: Buffer.byteLength(orphan), sha256: sha256(orphan) });
-    manifest.files.sort((a, b) => (a.path < b.path ? -1 : 1));
-    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    recordFile(dir, "webhooks.ts", orphan);
     const report = verifyDir(dir);
-    expect(report.drift).toContainEqual(expect.objectContaining({ path: "webhooks.ts", state: "orphaned" }));
-    expect(report.fix).toContain("git rm webhooks.ts");
+    expect(report.rows).toEqual([expect.objectContaining({ path: "webhooks.ts", state: "orphaned" })]);
+    expect(verifyExitCode(report, false)).toBe(1);
+    // generate does not remove it, so the fix names no lockstep command; the note says what does.
+    expect(report.fix).toEqual([]);
+    expect(report.notes).toContain("git rm webhooks.ts removes the files generation does not write");
   });
 
   it("lists a file added by hand to a directory generation owns, which would ship in the package", () => {
@@ -176,9 +173,9 @@ describe("lockstep verify", () => {
     writeFileSync(join(dir, "src/harbor/__pycache__/sdk.cpython-39.pyc"), "cache");
     const report = verifyDir(dir);
     expect(report.ok).toBe(false);
-    expect(report.drift).toEqual([expect.objectContaining({ path: "src/harbor/evil.py", state: "untracked", cause: "hand-added" })]);
-    expect(formatVerify(report)).toMatch(/src\/harbor\/evil\.py\s+untracked\s+added by hand where generation owns every file/);
-    expect(report.fix).toEqual(["git rm src/harbor/evil.py"]);
+    expect(report.rows).toEqual([expect.objectContaining({ path: "src/harbor/evil.py", state: "untracked" })]);
+    expect(formatVerify(report)).toMatch(/src\/harbor\/evil\.py\s+untracked\s+generation never wrote it, and it would ship in the package/);
+    expect(report.notes).toContain("git rm src/harbor/evil.py removes the files generation does not write");
   });
 
   it("fails on a lockfile that does not parse", () => {
@@ -186,17 +183,20 @@ describe("lockstep verify", () => {
     writeFileSync(join(dir, "lockstep.lock"), "{ not json\n");
     const report = verifyDir(dir);
     expect(report.ok).toBe(false);
-    expect(report.lockfile.status).toBe("invalid");
-    expect(report.fix[0]).toContain("git checkout -- lockstep.lock");
+    expect(report.inputsChanged).toContain("lock");
+    const row = report.rows.find((entry) => entry.path === "lockstep.lock");
+    expect(row).toMatchObject({ state: "edited" });
+    expect(row!.detail).toContain("git checkout -- lockstep.lock");
   });
 
-  it("fails a kit without its generation record", () => {
+  it("fails a kit without its generation record with exit 2", () => {
     const dir = harborKit();
     unlinkSync(join(dir, "artifact-manifest.json"));
     const report = verifyDir(dir);
     expect(report.ok).toBe(false);
     expect(report.record).toBe("missing");
-    expect(report.drift).toContainEqual(expect.objectContaining({ path: "artifact-manifest.json", state: "missing", cause: "unknown" }));
+    expect(verifyExitCode(report, false)).toBe(2);
+    expect(report.fix).toEqual(["lockstep generate"]);
   });
 
   it("treats a symlinked kit file as unreadable instead of following it", async () => {
@@ -207,7 +207,7 @@ describe("lockstep verify", () => {
     unlinkSync(join(dir, "sdk.ts"));
     symlinkSync(outside, join(dir, "sdk.ts"));
     const report = verifyDir(dir);
-    expect(report.drift).toEqual([expect.objectContaining({ path: "sdk.ts", state: "unreadable" })]);
+    expect(report.rows).toEqual([expect.objectContaining({ path: "sdk.ts", state: "unreadable" })]);
   });
 
   it("keeps the committed Lockstep action pin instead of reporting it as drift", () => {
@@ -229,7 +229,7 @@ describe("lockstep verify", () => {
     expect(verifyDir(dir).ok).toBe(true);
   });
 
-  it("names a changed action pin instead of blaming the generator", () => {
+  it("names a changed action pin as an input that moved, not a generator difference", () => {
     const dir = harborKit();
     const workflowPath = join(dir, "ci/lockstep.yml");
     const before = parseLockstepActionPin(readFileSync(workflowPath, "utf8"))!;
@@ -238,15 +238,13 @@ describe("lockstep verify", () => {
     writeFileSync(workflowPath, readFileSync(workflowPath, "utf8").replaceAll(before, after));
     const report = verifyDir(dir);
     expect(report.ok).toBe(false);
-    expect(report.inputs.actionPin).toBe("changed");
-    expect(report.drift).toContainEqual(expect.objectContaining({
-      path: "ci/lockstep.yml",
-      state: "edited",
-      cause: "action-pin",
-      detail: `action pin changed from ${before} to ${after} since generation`,
-    }));
-    expect(report.drift.filter((row) => row.cause === "generator")).toEqual([]);
-    expect(formatVerify(report)).toContain(`pin changed since generation (${before} -> ${after})`);
+    expect(report.inputsChanged).toEqual(["pins"]);
+    // release-manifest.json binds every generated byte, the workflow's included.
+    expect(report.rows).toEqual([
+      { path: "ci/lockstep.yml", state: "stale", detail: "pins changed since generation" },
+      { path: "release-manifest.json", state: "stale", detail: "pins changed since generation" },
+    ]);
+    expect(formatVerify(report)).toContain("the Lockstep action pin in ci/lockstep.yml changed since generation");
   });
 
   it("lists a pin to another repository and does not keep it on regeneration", () => {
@@ -259,40 +257,24 @@ describe("lockstep verify", () => {
     expect(readLockstepActionPin(dir)).toBeUndefined();
     const report = verifyDir(dir);
     expect(report.ok).toBe(false);
-    expect(report.actionPin).toMatchObject({ committed: evil, trusted: false });
-    expect(report.drift).toContainEqual(expect.objectContaining({ path: "ci/lockstep.yml", state: "edited", cause: "untrusted-action" }));
-    expect(report.drift.find((row) => row.path === "ci/lockstep.yml")?.detail).toContain(`regeneration writes ${official}`);
+    const row = report.rows.find((entry) => entry.path === "ci/lockstep.yml");
+    expect(row).toMatchObject({ state: "edited" });
+    expect(row!.detail).toContain(`regeneration writes ${official}`);
     const text = formatVerify(report);
-    expect(text).toContain(`${evil} is not the Lockstep action (EfeDurmaz16/lockstep)`);
+    expect(text).toContain(`${evil}, which is not the Lockstep action (EfeDurmaz16/lockstep)`);
     expect(formatVerifyMarkdown(report)).toContain("which is not the Lockstep action");
     // The printed fix restores the official pin rather than recording the new one.
     const files = generateSurfaces(parseOpenApi(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true, lockstepAction: readLockstepActionPin(dir) }).files;
     expect(parseLockstepActionPin(files["ci/lockstep.yml"]!)).toBe(official);
   });
 
-  it("records which Lockstep generated the kit and prints generated by / verified by", () => {
+  it("records which Lockstep generated the kit: version, contract, build and tree, never the action pin", () => {
     const dir = harborKit();
-    const version = (JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { version: string }).version;
-    const manifestPath = join(dir, "artifact-manifest.json");
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
-      generator?: { name: string; version: string; action?: string };
-      files: Array<{ path: string; bytes: number; sha256: string }>;
-    };
-    const pin = parseLockstepActionPin(readFileSync(join(dir, "ci/lockstep.yml"), "utf8"));
-    expect(manifest.generator).toEqual({ name: "lockstep", version, action: pin });
-    // Review repro: a hand edit to sdk.ts plus a re-hashed record. The record now
-    // names this Lockstep version, so verify says the cause may be an edit.
-    const sdk = `${readFileSync(join(dir, "sdk.ts"), "utf8")}// hi\n`;
-    writeFileSync(join(dir, "sdk.ts"), sdk);
-    const entry = manifest.files.find((file) => file.path === "sdk.ts")!;
-    entry.bytes = Buffer.byteLength(sdk);
-    entry.sha256 = sha256(sdk);
-    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    const manifest = JSON.parse(readFileSync(join(dir, "artifact-manifest.json"), "utf8")) as { generator?: Record<string, unknown> };
+    const running = generatorRef();
+    expect(manifest.generator).toEqual({ name: "lockstep", version: running.version, contract: running.contract, ...(running.commit ? { commit: running.commit } : {}), tree: running.tree });
     const report = verifyDir(dir);
-    expect(report.generator).toEqual({ recorded: { name: "lockstep", version, action: pin }, running: version });
-    const text = formatVerify(report);
-    expect(text).toContain(`generated by Lockstep ${version} (action ${pin!.slice(0, pin!.indexOf("@") + 13)}), verified by Lockstep ${version}`);
-    expect(text).toContain("or the files and artifact-manifest.json were edited together");
+    expect(report.generator).toEqual({ recorded: manifest.generator, running, sameOutput: true });
   });
 
   it("does not accept a tag or branch as the Lockstep action pin", () => {
@@ -306,7 +288,7 @@ describe("lockstep verify", () => {
     writeFileSync(join(dir, "openapi.yaml"), e3(HARBOR_TEXT));
     const report = verifyDir(dir);
     const markdown = formatVerifyMarkdown(report);
-    expect(markdown).toContain(`### Lockstep verify: ${rewrittenBy(e3(HARBOR_TEXT)).length} of ${report.files.expected} files drifted`);
+    expect(markdown).toContain(`### Lockstep verify: ${report.files.drifted} of ${report.files.generated} files drifted`);
     expect(markdown).toContain("| `sdk.ts` | stale | spec changed since generation |");
     expect(markdown).toContain("```sh\nlockstep generate\n```");
     expect(markdown).not.toContain(dir);
@@ -337,7 +319,8 @@ describe("lockstep verify command", () => {
     // The kit's own copy of the spec is output here, so it is stale too.
     expect(stale.stdout).toMatch(/openapi\.yaml\s+stale\s+spec changed since generation/);
     expect(stale.stdout).toMatch(/sdk\.ts\s+stale\s+spec changed since generation/);
-    const report = JSON.parse(readFileSync(join(repo, "lockstep-report/verify.json"), "utf8")) as VerifyReport;
+    expect(stale.stdout).toMatch(/generator generated by Lockstep \S+ \(contract \d+/);
+    const report = JSON.parse(readFileSync(join(repo, "lockstep-report/verify.json"), "utf8")) as VerifyReportV2;
     expect(report.ok).toBe(false);
     expect(report.kit).toBe("generated");
     expect(JSON.stringify(report)).not.toContain(repo);
@@ -373,7 +356,7 @@ describe("lockstep verify command", () => {
     writeFileSync(join(repo, "api/spec.yaml"), e3(HARBOR_TEXT));
     const stale = run(repo, ["api/spec.yaml", "--out", "kit", "--json"]);
     expect(stale.status).toBe(1);
-    const report = JSON.parse(stale.stdout) as VerifyReport;
+    const report = JSON.parse(stale.stdout) as VerifyReportV2;
     expect(report.fix).toEqual(["lockstep generate api/spec.yaml --out kit"]);
   }, 60_000);
 });

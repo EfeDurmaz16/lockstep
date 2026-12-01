@@ -164,23 +164,31 @@ writes nothing when a target omits something the spec declares.
 grouped entry on top of the existing history, and MIGRATION.md shows before
 and after code for each breaking change.
 `,
-  verify: `lockstep verify [spec] [--out dir] [--config file] [--json] [--report dir]
+  verify: `lockstep verify [spec] [--out dir] [--kit dir] [--config file] [--strict] [--json] [--report dir]
 
-The drift gate. Regenerate the kit in memory from the spec, lockstep.yaml,
-and the committed lockstep.lock, then compare every file byte for byte with
-the kit under generate.out. Nothing is written to the kit.
+The drift gate. Nothing is written to the kit. Two checks:
+  record       every file against artifact-manifest.json, the record of
+               what generation wrote and which Lockstep build wrote it
+  fixed point  regenerate in memory from the spec, lockstep.yaml and
+               lockstep.lock, and compare byte for byte (when the running
+               Lockstep writes the same output as the recorded one)
 
-Each drifted file gets a state and a cause:
-  stale     generation would write different bytes; the cause names the
-            input that moved: the spec, lockstep.yaml, lockstep.lock, or,
-            when none moved, the Lockstep version (generator)
-  edited    the bytes differ from artifact-manifest.json, the record of what
-            generation wrote, so someone edited the file by hand
-  missing   generation writes it and it is not committed
-  orphaned  an earlier generation wrote it and generation no longer does
+Each file that is not clean gets a state:
+  stale        generation would write different bytes
+  edited       the bytes differ from the record: someone edited it by hand
+  missing      the record lists it and it is not on disk
+  orphaned     an earlier generation wrote it and generation no longer does
+  untracked    a file in a generated directory that no generation wrote
+  conflict     an unresolved merge of a hand edit
+  unreadable   the file cannot be read
 
-Exits 1 on any drift, an unreadable or missing lockstep.lock, or a kit with
-no artifact-manifest.json, and prints the command that fixes it.
+The kit is clean, drift, or generator-upgrade (another Lockstep
+build wrote the record; both builds are named).
+
+Exits 0 when the kit is clean or a generator upgrade; 1 on drift,
+or on a generator upgrade with --strict; 2 when there is no usable
+artifact-manifest.json. Prints the lockstep commands that fix it.
+--kit dir is the kit directory (the same as --out).
 --report dir writes verify.json and verify.md (a job summary table).
 --json prints the report. Paths in the report are relative.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
