@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { formatVerify, formatVerifyMarkdown, verifyExitCode, verifyKit } from "../kit/verify.js";
 import { comparePublished, formatPublishedCompare, PublishedUnavailable } from "../publish.js";
-import { invocationCwd } from "../project.js";
+import { findProject, invocationCwd } from "../project.js";
 import { arg, positionals } from "./flags.js";
 import type { CommandContext } from "./registry.js";
 import { generateOutOf, mcpModeOf, projectOf, specFrom, userOut } from "./shared.js";
@@ -52,6 +52,9 @@ async function runPublished(context: CommandContext, kitDir: string, registry: s
   }
 }
 
+/** The spec copy a kit stores (kit/generate.ts writes one of these). */
+const STORED_SPECS = ["openapi.yaml", "schema.graphql"] as const;
+
 export async function run(context: CommandContext): Promise<number | void> {
   // --kit names the kit folder, as --out does. It is not in the global value-flag table, so it is taken out
   // before the spec is read from the positionals.
@@ -66,9 +69,14 @@ export async function run(context: CommandContext): Promise<number | void> {
     return runPublished(context, kitFlag ? userOut(kitFlag) : generateOutOf(argv, project), values.get("--published") ?? "", values.get("--registry"), argv.includes("--json"));
   }
   if (values.has("--registry")) throw new Error("--registry is read only with --published npm|pypi");
-  const project = projectOf(argv);
+  // --kit checks that kit against its own lockstep.yaml and stored spec, never against the project of the folder
+  // verify runs in (that would call the whole kit drifted against another API). --config still wins.
+  const kitDir = kitFlag ? userOut(kitFlag) : undefined;
+  const ownConfig = kitDir && !arg("--config", argv) ? findProject(kitDir) : undefined;
+  const ownSpec = kitDir && !arg("--config", argv) && !ownConfig?.spec ? STORED_SPECS.map((name) => join(kitDir, name)).find((path) => existsSync(path)) : undefined;
+  const project = kitDir && !arg("--config", argv) ? ownConfig : projectOf(argv);
   const named = positionals(argv)[0];
-  const file = specFrom(argv, project);
+  const file = named || !ownSpec ? specFrom(argv, project) : ownSpec;
   if (!existsSync(file)) {
     throw new Error(`${file} not found. Set api.spec in lockstep.yaml or pass the OpenAPI or GraphQL path.`);
   }
@@ -81,15 +89,19 @@ export async function run(context: CommandContext): Promise<number | void> {
     if (VERIFY_ONLY_VALUE.has(value)) { i += 1; continue; }
     repeat.push(quote(value));
   }
-  // generate names the kit folder with --out.
-  if (kitFlag) repeat.push("--out", quote(kitFlag));
+  // generate names the kit folder with --out, and the kit's own project or stored spec, as verify read them.
+  if (kitFlag) {
+    if (ownConfig?.path) repeat.push("--config", quote(join(kitFlag, basename(ownConfig.path))));
+    else if (ownSpec && !named) repeat.push(quote(join(kitFlag, basename(ownSpec))));
+    repeat.push("--out", quote(kitFlag));
+  }
   const report = verifyKit({
-    kitDir: kitFlag ? userOut(kitFlag) : generateOutOf(argv, project),
-    cwd: invocationCwd(),
+    kitDir: kitDir ?? generateOutOf(argv, project),
+    cwd: kitDir && !arg("--config", argv) ? kitDir : invocationCwd(),
     strict,
     project: project ?? null,
     // A spec named on the command line names itself; without one the project's spec is the input (as generate reads it).
-    ...(named ? { specOverride: file } : {}),
+    ...(named || ownSpec ? { specOverride: file } : {}),
     mcpMode: mcpModeOf(argv, project),
     sanitizeIds: !argv.includes("--no-sanitize"),
     generateCommand: ["lockstep generate", ...repeat].join(" "),
