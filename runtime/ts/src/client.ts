@@ -9,7 +9,7 @@ import { endSpan, startSpan } from "./otel.ts";
 import { PagePromise, applyEdit, decodePageToken, fetchPage, firstRequest, type PageFetch, type PageRequest } from "./pagination.ts";
 import { envValue, isBrowser, platformHeaders } from "./platform.ts";
 import { redactHeaders, redactUrl } from "./redact.ts";
-import { acceptOf, encodeBody, fillPath, queryPairs, splitInput, type SplitInput } from "./request.ts";
+import { acceptOf, encodeBody, encodeQuery, fillPath, queryPairs, splitInput, type SplitInput } from "./request.ts";
 import { IDEMPOTENCY_HEADER, RetryBudget, isSafeMethod, mintIdempotencyKey, retryDelay, sleep } from "./retry.ts";
 import { Stream } from "./streaming.ts";
 import type { EncodedBody } from "./multipart.ts";
@@ -196,7 +196,7 @@ export abstract class BaseClient {
     const headers: Record<string, string> = {};
     for (const [name, value] of Object.entries(input.headers ?? {})) headers[name.toLowerCase()] = value;
     // JSON_NULL is the JSON null body here too, as in the body option.
-    const prepared: Prepared = { pathValues: {}, query, headers, cookies: [], body: input.body === JSON_NULL ? null : input.body, rawPath: path };
+    const prepared: Prepared = { pathValues: {}, query, joined: {}, headers, cookies: [], body: input.body === JSON_NULL ? null : input.body, rawPath: path };
     return new APIPromise<T>(() => this.handle<T>(op, prepared, options, false));
   }
 
@@ -313,10 +313,13 @@ export abstract class BaseClient {
   private buildUrl(op: OperationDescriptor, prepared: Prepared, options: RequestOptions): URL {
     if (prepared.url !== undefined) return new URL(prepared.url);
     const url = joinUrl(this.baseUrl, prepared.rawPath ?? fillPath(op.path, prepared.pathValues));
-    const params = url.searchParams;
+    let params: Array<[string, string]> = [...url.searchParams];
     const set = (pairs: Array<[string, string]>, replace: boolean): void => {
-      if (replace) for (const name of new Set(pairs.map(([key]) => key))) params.delete(name);
-      for (const [name, value] of pairs) params.append(name, value);
+      if (replace) {
+        const names = new Set(pairs.map(([key]) => key));
+        params = params.filter(([name]) => !names.has(name));
+      }
+      params.push(...pairs);
     };
     set(Object.entries(this.options.defaultQuery ?? {}), false);
     set(prepared.query, true);
@@ -325,6 +328,8 @@ export abstract class BaseClient {
     const extra: Array<[string, string]> = [];
     for (const [name, value] of Object.entries(options.query ?? {})) extra.push(...queryPairs(name, value));
     set(extra, true);
+    // Written by hand, not through searchParams: the commas between a form array's items stay literal.
+    url.search = encodeQuery(params, prepared.joined);
     return url;
   }
 

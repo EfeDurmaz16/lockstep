@@ -208,6 +208,35 @@ func serializeParam(out []pair, p queryParam) ([]pair, error) {
 	}
 }
 
+// commaItems returns the items of a query parameter sent as one comma-joined value (form with explode false: a
+// list, or an object as key,value pairs), nil for any other. The commas between them are the delimiter and go on
+// the wire literal; a comma inside an item is data and is percent-encoded (RFC 6570, as the contract reads it).
+func commaItems(p queryParam) []string {
+	if (p.style != "" && p.style != "form") || p.explode == nil || *p.explode {
+		return nil
+	}
+	var items []string
+	switch v := plain(p.value).(type) {
+	case []any:
+		for _, item := range v {
+			if item == nil {
+				continue
+			}
+			if _, nested := item.(map[string]any); nested {
+				return nil
+			}
+			items = append(items, scalarText(item))
+		}
+	case map[string]any:
+		for _, key := range sortedKeys(v) {
+			if v[key] != nil {
+				items = append(items, key, scalarText(v[key]))
+			}
+		}
+	}
+	return items
+}
+
 func deepObject(out []pair, prefix string, object map[string]any) []pair {
 	for _, key := range sortedKeys(object) {
 		name := prefix + "[" + key + "]"

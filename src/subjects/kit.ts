@@ -177,11 +177,11 @@ function loadSpecOf(manifest: SurfaceManifestV2, surface: SurfaceName, kitDir: s
   const base = loadSpecFor(manifest, target, kitDir);
   // The MCP server cuts a result above its token budget on purpose and marks it `truncated`; the
   // host hands over the result without that mark. The check is of what the server maps, not of
-  // the budget, so the server under test gets a budget no answer of a run reaches. It also has its
-  // destructive tools enabled: the proxy's admission policy is what keeps a delete off a live API,
+  // the budget, so the server under test gets a budget no answer of a run reaches. Its destructive
+  // tools are enabled by loadSpecFor: the proxy's admission policy is what keeps a delete off a live API,
   // and a tool the server refuses to run would read as a call the subject cannot make.
   const options = base.client?.options ?? {};
-  const client = surface === "mcp" ? { ...base.client, options: { ...options, args: [...(Array.isArray(options.args) ? options.args : []), "--max-result-tokens", String(MCP_RESULT_TOKENS_UNDER_TEST), "--allow-destructive", "*"] } } : base.client;
+  const client = surface === "mcp" ? { ...base.client, options: { ...options, args: [...(Array.isArray(options.args) ? options.args : []), "--max-result-tokens", String(MCP_RESULT_TOKENS_UNDER_TEST)] } } : base.client;
   return {
     ...base,
     ...(client ? { client } : {}),

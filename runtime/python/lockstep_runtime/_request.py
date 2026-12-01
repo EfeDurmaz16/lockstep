@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import platform
 import sys
-from typing import Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import quote, unquote, urlencode, urlsplit
 
 from ._descriptor import DescriptorField, KitConstants, NotGiven
@@ -122,6 +122,42 @@ def field_pairs(fields: Iterable[DescriptorField], location: str, values: Mappin
             continue
         out.extend(serialize_param(spec["wire"], values[spec["wire"]], spec.get("style", "form"), spec.get("explode", True), spec.get("nullable", False)))
     return out
+
+
+def comma_items(value: object, style: str = "form", explode: bool = True) -> Optional[List[str]]:
+    """The items of a query field sent as one comma-joined value (form with explode false: a list, or a mapping as
+    key,value pairs); None for any other. The commas between them are the delimiter and go on the wire literal; a
+    comma inside an item is data and is percent-encoded (RFC 6570, as the contract reads it)."""
+    if style != "form" or explode or _absent(value) or value is None:
+        return None
+    if is_sequence(value):
+        return [stringify(item) for item in value if item is not None and not _absent(item)]
+    if is_mapping(value):
+        return [part for key, item in value.items() if not _absent(item) and item is not None for part in (str(key), stringify(item))]
+    return None
+
+
+def field_joined(fields: Iterable[DescriptorField], values: Mapping[str, object]) -> Dict[str, List[str]]:
+    """The items of every query field sent comma-joined, by wire name."""
+    out: Dict[str, List[str]] = {}
+    for spec in fields:
+        if spec["in"] != "query" or spec["wire"] not in values:
+            continue
+        items = comma_items(values[spec["wire"]], spec.get("style", "form"), spec.get("explode", True))
+        if items:
+            out[spec["wire"]] = items
+    return out
+
+
+def encode_query(pairs: Pairs, joined: Mapping[str, Sequence[str]]) -> str:
+    """urlencode(pairs, quote_via=quote), except that a value listed in `joined` under its name (the items of
+    comma_items) keeps the commas between its items literal."""
+    out: List[str] = []
+    for name, value in pairs:
+        items = joined.get(name)
+        text = ",".join(quote(item, safe="") for item in items) if items is not None and ",".join(items) == value else quote(value, safe="")
+        out.append(f"{quote(name, safe='')}={text}")
+    return "&".join(out)
 
 
 def merge_pairs(base: Pairs, layer: Pairs) -> Pairs:

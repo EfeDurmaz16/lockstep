@@ -14,7 +14,7 @@ import inspect
 import os
 import time
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, ClassVar, Dict, FrozenSet, List, Mapping, Optional, Set, Tuple, Type, TypeVar, Union, cast
 from urllib.parse import parse_qsl, quote, urlencode, urljoin, urlsplit, urlunsplit
 
@@ -32,7 +32,7 @@ from .._otel import TracerLike, mark, span
 from .._paging import Edit
 from .._raw import RAW_MARKER, ApiResponse, WithRawResponse, WithStreamingResponse, raw_mode
 from .._redact import Redactor, scrub
-from .._request import Pairs, accept_for, header_value, encode_body, encode_path, field_pairs, join_url, mapping_pairs, merge_pairs, origin, platform_headers, serialize_param
+from .._request import Pairs, accept_for, header_value, encode_body, encode_path, encode_query, field_joined, field_pairs, join_url, mapping_pairs, merge_pairs, origin, platform_headers, serialize_param
 from .._response import check_logical, decode_success, error_for_status, graphql_data, request_id_of
 from .._retry import DEFAULT_IDEMPOTENCY_HEADER, RetryBudget, mint_key, replayable, retry_delay_ms, status_retryable
 from ._oauth import AsyncTokenSource
@@ -65,6 +65,8 @@ class Prepared:
     # The headers the caller set (default headers, declared header parameters, extra headers): a credential does not
     # replace them. It does replace the runtime's own, such as the user agent.
     held: FrozenSet[str] = frozenset()
+    # The items of each query field sent comma-joined, by wire name: the commas between them go on the wire literal.
+    joined: Dict[str, List[str]] = field(default_factory=lambda: dict[str, List[str]]())
 
 
 class _Shared:
@@ -351,7 +353,7 @@ class AsyncAPIClient:
         self._layer(headers, options.extra_headers or {}, held)
         headers.pop(RAW_MARKER, None)
         held.discard(RAW_MARKER)
-        return Prepared(op["method"].upper(), url, query, headers, content, keyed, frozenset(held))
+        return Prepared(op["method"].upper(), url, query, headers, content, keyed, frozenset(held), field_joined(op["fields"], input.query))
 
     @staticmethod
     def _layer(headers: Dict[str, str], layer: Mapping[str, Optional[str]], held: Optional[Set[str]] = None) -> None:
@@ -442,7 +444,7 @@ class AsyncAPIClient:
             query = merge_pairs(query, add_query)
         if attempt > 0:
             headers[self._constants.contract.retry.attempt_header.lower()] = str(attempt)
-        url = prepared.url + ("?" + urlencode(query, quote_via=quote) if query else "")
+        url = prepared.url + ("?" + encode_query(query, prepared.joined) if query else "")
         return httpx.Request(prepared.method, url, headers=headers, content=prepared.content, extensions={"timeout": httpx.Timeout(timeout).as_dict()}), oauth
 
     def _strip_credentials(self, request: httpx.Request, target: str) -> Tuple[Dict[str, str], str]:

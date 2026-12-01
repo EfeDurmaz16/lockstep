@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"reflect"
 	goruntime "runtime"
+	"sort"
 	"strings"
 	"time"
 )
@@ -180,13 +181,14 @@ func (c *Client) prepare(op *Operation, in Input, cfg *config, clientEdits, call
 		return nil, c.transportFailure(op, KindValidation, withoutURL(err))
 	}
 	query := url.Values{}
+	joined := map[string][]string{}
 	if edit.URL != "" {
 		query = u.Query()
 	} else {
 		for key, values := range cfg.query {
 			query[key] = append(query[key], values...)
 		}
-		if err := c.fieldQuery(op, in.Query, query); err != nil {
+		if err := c.fieldQuery(op, in.Query, query, joined); err != nil {
 			return nil, c.transportFailure(op, KindValidation, err)
 		}
 		// After the caller's fields: no input can turn this call into another operation.
@@ -197,7 +199,7 @@ func (c *Client) prepare(op *Operation, in Input, cfg *config, clientEdits, call
 			query.Set(key, value)
 		}
 	}
-	u.RawQuery = query.Encode()
+	u.RawQuery = encodeQuery(query, joined)
 	p.url = u
 
 	header := http.Header{}
@@ -256,7 +258,41 @@ func (c *Client) prepare(op *Operation, in Input, cfg *config, clientEdits, call
 	return p, nil
 }
 
-func (c *Client) fieldQuery(op *Operation, values any, query url.Values) error {
+// encodeQuery is url.Values.Encode (keys sorted, names and values query-escaped), except that a value listed in
+// joined under its name (the items of commaItems) keeps the commas between its items literal.
+func encodeQuery(query url.Values, joined map[string][]string) string {
+	keys := make([]string, 0, len(query))
+	for key := range query {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	var buf strings.Builder
+	for _, key := range keys {
+		values := query[key]
+		items, isJoined := joined[key]
+		for _, value := range values {
+			if buf.Len() > 0 {
+				buf.WriteByte('&')
+			}
+			buf.WriteString(url.QueryEscape(key))
+			buf.WriteByte('=')
+			if isJoined && len(values) == 1 && strings.Join(items, ",") == value {
+				for i, item := range items {
+					if i > 0 {
+						buf.WriteByte(',')
+					}
+					buf.WriteString(url.QueryEscape(item))
+				}
+				continue
+			}
+			buf.WriteString(url.QueryEscape(value))
+		}
+	}
+	return buf.String()
+}
+
+// fieldQuery adds the query pairs of the call's fields; joined gets the items of each field sent comma-joined.
+func (c *Client) fieldQuery(op *Operation, values any, query url.Values, joined map[string][]string) error {
 	ms, err := members(values)
 	if err != nil {
 		return err
@@ -273,9 +309,13 @@ func (c *Client) fieldQuery(op *Operation, values any, query url.Values) error {
 		if !ok {
 			field = Param{Wire: m.name, In: "query"}
 		}
-		pairs, err = serializeParam(pairs, queryParam{name: m.name, value: m.value, style: field.Style, explode: field.Explode})
+		param := queryParam{name: m.name, value: m.value, style: field.Style, explode: field.Explode}
+		pairs, err = serializeParam(pairs, param)
 		if err != nil {
 			return fmt.Errorf("query parameter %s: %w", m.name, err)
+		}
+		if items := commaItems(param); len(items) > 0 {
+			joined[m.name] = items
 		}
 	}
 	for _, p := range pairs {
