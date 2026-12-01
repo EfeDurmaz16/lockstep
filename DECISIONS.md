@@ -1926,3 +1926,9 @@ A kit is generated code that users edit. `lockstep generate` now writes through 
 Three rules the design did not state. The input files (`lockstep.lock`, the stored spec, `ci/lockstep.yml`) are never sealed: generation reads them, and a sealed workflow could carry an untrusted action pin. A path-taken conflict writes the new bytes to `<file>.lockstep-new`, so a second run stays a conflict instead of sealing the user's file. With no previous record, an existing file whose bytes differ is path-taken, not overwritten.
 
 What would flip it: a user who wants generate to refuse rather than merge; then `--pristine` becomes the default and merging an opt-in.
+
+## The action installs exactly the build the kit records (2026-12-01)
+
+`action/install.sh` and `action/run.sh` are replaced by `action/resolve.mjs` and `action/run.mjs` (Node built-ins only). The action reads the generator version and tree digest from the kit's `artifact-manifest.json`, fetches that version's tarball from the registry (sha512 integrity checked), recomputes the tree digest and refuses with one line naming both digests when they differ, then installs it with install scripts off. A kit written by Lockstep A keeps installing A after B ships, so an old kit's CI stays green without edits. `lockstep doctor` and `publish` share one tool check (`src/doctor/toolchain.ts`) that prints one install command per missing tool. Generated kits gain `SECURITY.md`, a CycloneDX SBOM, a dev lockfile and hashed build requirements; every rendered job has `timeout-minutes` and the build checkout keeps no credentials.
+
+What would flip it: a registry that cannot serve old versions; then the action needs a tarball input pinned by sha256, which it already accepts.

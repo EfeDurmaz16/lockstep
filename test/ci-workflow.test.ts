@@ -130,4 +130,14 @@ describe("one workflow renderer", () => {
     }
   });
 
+  it("runs the thin action: Node built-ins only, no install script, inputs passed through env", () => {
+    const action = parse(ACTION_YML) as { inputs: Record<string, unknown>; runs: { steps: Step[] } };
+    for (const input of ["working-directory", "config", "verify", "check", "node-version", "tarball", "tarball-sha256", "source", "registry", "package", "version"]) expect(action.inputs, input).toHaveProperty(input);
+    const runs = action.runs.steps.filter((step) => step.run).map((step) => step.run ?? "");
+    expect(runs).toEqual(['node "$GITHUB_ACTION_PATH/action/resolve.mjs"', 'node "$GITHUB_ACTION_PATH/action/run.mjs" verify', 'node "$GITHUB_ACTION_PATH/action/run.mjs" check']);
+    for (const file of ["action/resolve.mjs", "action/run.mjs"]) {
+      const imports = [...readFileSync(resolve(file), "utf8").matchAll(/^import .* from "([^"]+)";$/gm)].map((match) => match[1]);
+      expect(imports.every((name) => name?.startsWith("node:")), file).toBe(true);
+    }
+  });
 });
