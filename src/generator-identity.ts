@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Digest } from "./source/document.js";
@@ -107,6 +107,11 @@ function byPath(left: string, right: string): number {
  * folder (test/generator-identity.test.ts).
  */
 export function packageTreeDigest(root: string): Digest {
+  return digestOfFiles(root, treeFiles(root));
+}
+
+/** The files packageTreeDigest reads, sorted by path. */
+function treeFiles(root: string): string[] {
   const files: string[] = [];
   const pkg = join(root, "package.json");
   if (existsSync(pkg) && lstatSync(pkg).isFile()) files.push("package.json");
@@ -124,9 +129,52 @@ export function packageTreeDigest(root: string): Digest {
     }
   };
   walk("dist/src");
+  return files.sort(byPath);
+}
+
+function digestOfFiles(root: string, files: readonly string[]): Digest {
   const hash = createHash("sha256");
-  for (const path of files.sort(byPath)) hash.update(`${sha256Hex(readFileSync(join(root, path)))}  ${path}\n`);
+  for (const path of files) hash.update(`${sha256Hex(readFileSync(join(root, path)))}  ${path}\n`);
   return `sha256:${hash.digest("hex")}`;
+}
+
+/** Where cachedTreeDigest keeps its record: beside dist/src, outside the files the digest covers. */
+export function treeDigestCachePath(root: string): string {
+  return join(root, "dist", ".tree-digest.json");
+}
+
+/**
+ * packageTreeDigest, remembered across processes. Reading and hashing the 11 MB of dist/src costs about 20 ms a
+ * start; a stat of each file costs about 8. The record is keyed on every file's path, device, inode, size, mtime
+ * and ctime (nanoseconds): a write to any file moves its ctime, and an added or removed file changes the list,
+ * so a changed tree is always hashed again. The key is the stat taken before the read, so a file rewritten while
+ * it is hashed leaves a key that no longer matches. A record that cannot be written (a read-only install) only
+ * means the next start hashes again.
+ */
+export function cachedTreeDigest(root: string): Digest {
+  const files = treeFiles(root);
+  const stamp = createHash("sha256");
+  for (const path of files) {
+    const stat = lstatSync(join(root, path), { bigint: true });
+    stamp.update(`${path}\u0000${stat.dev}\u0000${stat.ino}\u0000${stat.size}\u0000${stat.mtimeNs}\u0000${stat.ctimeNs}\n`);
+  }
+  const key = stamp.digest("hex");
+  const cache = treeDigestCachePath(root);
+  try {
+    const record = JSON.parse(readFileSync(cache, "utf8")) as { key?: unknown; tree?: unknown };
+    if (record.key === key && typeof record.tree === "string" && DIGEST.test(record.tree)) return record.tree as Digest;
+  } catch {
+    // No record, or not one we wrote: hash.
+  }
+  const tree = digestOfFiles(root, files);
+  const tmp = `${cache}.${process.pid}.tmp`;
+  try {
+    writeFileSync(tmp, `${JSON.stringify({ key, tree })}\n`);
+    renameSync(tmp, cache);
+  } catch {
+    rmSync(tmp, { force: true });
+  }
+  return tree;
 }
 
 function readText(path: string): string | undefined {
@@ -187,7 +235,7 @@ function buildInfo(root: string): { version?: string; commit?: string } | undefi
 
 let cachedRef: GeneratorRef | undefined;
 
-/** The running generator. Reads build-info.json and hashes the running package once per process. */
+/** The running generator. Reads build-info.json and the tree digest (cachedTreeDigest) once per process. */
 export function generatorRef(): GeneratorRef {
   if (cachedRef) return cachedRef;
   const root = packageRoot();
@@ -198,7 +246,7 @@ export function generatorRef(): GeneratorRef {
     version: info?.version ?? DEV_VERSION,
     contract: GENERATOR_CONTRACT,
     ...(commit ? { commit } : {}),
-    tree: root ? packageTreeDigest(root) : `sha256:${sha256Hex("")}`,
+    tree: root ? cachedTreeDigest(root) : `sha256:${sha256Hex("")}`,
   };
   return cachedRef;
 }
