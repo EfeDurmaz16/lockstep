@@ -21,7 +21,8 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 - A TypeScript default import of a class (`import Request from "./request"` with `export default class CIORequest`) binds that class, and a field whose constructor sites pass classes of one hierarchy binds to their common class.
 - A source written only in a language whose grammar is missing abstains `unsupported-language`. A client built on `openapi-client-axios` (methods made from a spec at run time) abstains `dynamic-dispatch` instead of reporting nothing that sends.
 - `adapt` no longer marks a correct mapping for review because of a namespace that only groups others (openai's `admin` and `beta`), and Stainless multipart uploads bind their body to the method's own argument.
-- Not read yet: query and body names declared only in TypeScript interface types, and C#.
+- Java, PHP, Ruby and C# are read by tree-sitter frontends and the same evaluator (grammars `tree-sitter-java` 0.23.5, `tree-sitter-php` 0.24.2, `tree-sitter-ruby` 0.23.1 and `tree-sitter-c-sharp` 0.24.0, vendored like the Python and Go ones). C# is read for the first time (`--lang cs`, `routes --language cs`); a C# source was not judged (`unsupported-language`) before. Retrofit, Feign, JudoNetworking and Refit interfaces are read from their annotations. The old tokenizer still reads Go, Java, PHP and Ruby next to their frontends, and the old `python3` reader still reads Python, because on some pinned SDKs the frontends alone still read fewer requests; their facts are merged.
+- Not read yet: query and body names declared only in TypeScript interface types.
 
 ### lockstep check, audit and trust on the evidence engine (breaking)
 

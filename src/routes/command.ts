@@ -32,7 +32,7 @@ export interface CommandResult {
 
 const LANGUAGE_ALIASES: Record<string, LanguageId> = {
   ts: "ts", typescript: "ts", js: "js", javascript: "js", py: "python", python: "python", go: "go", golang: "go",
-  php: "php", rb: "ruby", ruby: "ruby", java: "java",
+  php: "php", rb: "ruby", ruby: "ruby", java: "java", csharp: "csharp", cs: "csharp", "c#": "csharp",
 };
 
 export function parseLanguages(flag: string | undefined): LanguageId[] | undefined {
@@ -40,7 +40,7 @@ export function parseLanguages(flag: string | undefined): LanguageId[] | undefin
   const out: LanguageId[] = [];
   for (const part of flag.split(",").map((value) => value.trim().toLowerCase()).filter(Boolean)) {
     const language = LANGUAGE_ALIASES[part];
-    if (!language) throw new SourceError(`--language ${part}: expected one of ts, js, py, go, php, rb, java`);
+    if (!language) throw new SourceError(`--language ${part}: expected one of ts, js, py, go, php, rb, java, cs`);
     out.push(language);
     // TypeScript packages ship JavaScript and the reverse; asking for one reads both.
     if (language === "ts") out.push("js");
@@ -61,6 +61,8 @@ export interface ReadSourceOptions {
   reference?: ReferenceModel;
   /** Sibling SDK models a CLI or MCP source delegates to (lockstep read --sibling). */
   siblings?: readonly SdkModel[];
+  /** TEMPORARY landing B lever (ReadOptions.legacy), passed to the reader as given. */
+  legacy?: "off" | "dual";
   /** false: the rows of an answer key are not read (`routes` proves no absence; the model keeps the key's counts). */
   answerKeys?: boolean;
 }
@@ -86,10 +88,12 @@ export async function readSource<T = undefined>(source: string, options: ReadSou
       ...(options.deadlineMs !== undefined ? { deadlineMs: options.deadlineMs } : {}),
       ...(options.reference ? { reference: options.reference } : {}),
       ...(options.siblings?.length ? { siblings: options.siblings } : {}),
+      ...(options.legacy ? { legacy: options.legacy } : {}),
     });
     // git runs here, in the caller, never inside the reader, and while the worker reads.
-    const commit = lastCommitDate(resolve(resolved.root));
+    const committed = lastCommitDate(resolve(resolved.root), options.runtime?.spawn);
     const read = await reading;
+    const commit = await committed;
     const model = read.model;
     model.source = source;
     const extraction = toRouteExtraction(model);

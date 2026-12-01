@@ -21,12 +21,13 @@ Read this first.
   the source does not show is listed as *unparsed* with its file and line. It is
   never guessed, and it is not in the matrix. A column with unparsed sites can
   show a route as missing that the SDK does call; the report says so.
-- **PHP, Ruby and Java are tokenized, not parsed.** Calls shaped like
-  `transport(verb, path)` and `verbNamedHelper(path)` are read. Builder chains
-  (`new Request.Builder().url(...).post(...)`) and request objects assembled far
-  from the send call are not; they are reported as unparsed. TypeScript,
-  JavaScript, Python and Go are parsed (table below). C# and other languages
-  are not read: such a source is not judged (`unsupported-language`).
+- **Every supported language is parsed; the old tokenizer still runs next to
+  five of them.** TypeScript and JavaScript are read by the TypeScript compiler,
+  Python, Go, Java, PHP, Ruby and C# by tree-sitter (table below). The old
+  tokenizer (Go, PHP, Ruby, Java) and the old `python3` reader still read next to
+  their frontends, and their facts are merged, because the frontends alone still
+  miss requests the old readers read on some SDKs. Other languages are not read:
+  such a source is not judged (`unsupported-language`).
 - **The reader knows some vendors' call styles and not others.** An SDK whose
   style it does not know is not judged, with the reason, and left out of the
   comparison (see the measured table below). It is never judged on the few
@@ -47,7 +48,7 @@ Read this first.
 ## lockstep routes
 
 ```
-lockstep routes <path|npm:pkg|pypi:pkg|github:org/repo> [--language ts,py,go,php,rb,java] [--json] [--out routes.json]
+lockstep routes <path|npm:pkg|pypi:pkg|github:org/repo> [--language ts,py,go,php,rb,java,cs] [--json] [--out routes.json]
 ```
 
 | Source | What is read |
@@ -75,13 +76,14 @@ How each language is read (`src/read`, the same reader `lockstep read` and
 | TypeScript, JavaScript | TypeScript compiler frontend, then the value evaluator | the path and verb through locals, constants, enums, default parameters, options objects, callbacks, helpers in other modules and fields set in a constructor, up to a reviewed sink row: `fetch`, axios, got, ky, superagent, undici, `node:http(s)`, the request package, and the Stainless, Speakeasy and stripe-node runtimes. The client graph from the package's exports names the public method of each request |
 | Python | tree-sitter frontend and the evaluator; the old `ast` reader under `python3 -I` still runs next to it | requests, httpx and httpx2, aiohttp, urllib3, urllib.request and the SDK runtime rows (Stainless, Speakeasy, Fern, openapi-generator, AutoRest, stripe); f-strings, `+`, `%` and `.format`. Without `python3`, or when the old reader stops at its 45 s timeout, the frontend reads Python alone and the note says so (`adapt` still needs `python3` to map a Python SDK) |
 | Go | tree-sitter frontend and the evaluator; the old tokenizer still runs next to it | net/http, go-retryablehttp, resty and the generator runtimes; `fmt.Sprintf`, `url.Parse` and `JoinPath`, an interface with one implementer |
-| PHP | tokenizer | `executeGetRequest("form/{$id}")`, `$var` interpolation, `.` concatenation, `sprintf`, `request('PUT', ...)` with an options array |
-| Ruby | tokenizer | `"form/#{id}"`, `+` with `to_s`, calls without parentheses, `@conn.delete(...)`, symbol verbs, `Net::HTTP::Delete.new`, `Request.new(path, body, "post")` |
-| Java | tokenizer | `+` concatenation, `String.format`, `String.valueOf`, `new HttpGet(...)`, verb-named helpers |
+| Java | tree-sitter frontend and the evaluator; the old tokenizer still runs next to it | openapi-generator and swagger-codegen `buildCall`, Spring RestTemplate, Apache HttpClient 4 and 5, OkHttp and `java.net.http` builders, Unirest; Retrofit, Feign and Refit-style annotations (the `annotation-route` table rule); `+`, `String.format`, `MessageFormat`, `StringBuilder`, switch and if chains on the verb |
+| PHP | tree-sitter frontend and the evaluator; the old tokenizer still runs next to it | Guzzle, PSR-18, Symfony HttpClient, cURL handles and options arrays, and the Fern, openapi-generator, swagger-codegen and Speakeasy runtimes; `"{$var}"`, `.`, `sprintf`, `str_replace` and `strtr` |
+| Ruby | tree-sitter frontend and the evaluator; the old tokenizer still runs next to it | Net::HTTP, Faraday, HTTParty, RestClient, Excon, HTTP.rb, OAuth2 and the openapi-generator, swagger-codegen and Speakeasy runtimes; `"#{x}"`, `+`, `format`, heredocs, `case`/`when` on the verb |
+| C# | tree-sitter frontend and the evaluator (no old reader) | HttpClient `SendAsync` and the verb helpers, `System.Net.Http.Json`, RestSharp, `WebRequest`, and the openapi-generator and swagger-codegen runtimes; `$"..."`, `string.Format`, `UriBuilder`, switch on the verb |
 
-Python and Go keep the old readers next to the frontend until the frontend
-reads every request they read (DECISIONS.md, 2026-11-22); the facts of both are
-merged and counted once. Two more producers read any language:
+Python, Go, Java, PHP and Ruby keep the old readers next to the frontend until
+the frontend reads every request they read on the pinned SDKs (DECISIONS.md,
+2026-11-22 and 2026-11-25); the facts of both are merged and counted once. Two more producers read any language:
 
 - **Dialect packs** for generated SDKs. When the source's generator is
   detected (Speakeasy, Fern, Stainless, Castiron, openapi-generator,
@@ -96,15 +98,15 @@ merged and counted once. Two more producers read any language:
 
 ### What counts as a call site
 
-The frontends (TypeScript, JavaScript, Python, Go) count a request only at a
+The frontends (every supported language) count a request only at a
 sink row: a reviewed statement about one function that sends HTTP (`axios.get`
 sends GET, `http.NewRequest(method, url, body)` takes its verb and URL from
 those arguments). The evaluator follows the verb and the path from the public
 method down to that call, through every helper in between. A call it cannot
 bind, or a value it cannot read, is an unread site with the reason.
 
-The old tokenizer and the `python3` reader (PHP, Ruby and Java, and Python and
-Go next to their frontends) follow one rule set (`src/routes/finalize.ts`):
+The old tokenizer and the `python3` reader (next to the Python, Go, Java, PHP
+and Ruby frontends) follow one rule set (`src/routes/finalize.ts`):
 
 - The call has a verb: a literal at the call (`"GET"`, `method: "POST"`,
   `http.MethodGet`, `:patch`) or a callee that is exactly a verb (`get`,

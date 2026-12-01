@@ -111,6 +111,9 @@ function mergeFacts(outputs: readonly ProducerOutput[], basePaths: readonly stri
  * repeats a name in every file (Speakeasy's `$do`), so the name alone never resolves one of those. A fact's
  * function lives where its outermost via step is.
  */
+/** Lines after a read call's first line that still hold its arguments (a multi-line record literal). */
+const READ_CALL_SPAN = 12;
+
 function keptUnread(outputs: readonly ProducerOutput[], basePaths: readonly string[]): UnreadSite[] {
   const out: UnreadSite[] = [];
   const count = (map: Map<string, number>, key: string): void => {
@@ -120,6 +123,8 @@ function keptUnread(outputs: readonly ProducerOutput[], basePaths: readonly stri
     const resolvedLines = new Set<string>();
     const resolvedImpls = new Set<string>();
     const resolvedFileImpls = new Set<string>();
+    // Lines of calls another producer read through (its via steps), by file.
+    const readCalls = new Map<string, number[]>();
     for (const other of outputs) {
       if (other === output) continue;
       for (const fact of other.requests) {
@@ -127,8 +132,17 @@ function keptUnread(outputs: readonly ProducerOutput[], basePaths: readonly stri
         resolvedLines.add(`${fact.site.file}:${fact.site.line}`);
         resolvedImpls.add(fact.impl);
         resolvedFileImpls.add(`${fact.via[0]?.at.file ?? fact.site.file}|${fact.impl}`);
+        for (const step of fact.via) {
+          const lines = readCalls.get(step.at.file) ?? [];
+          lines.push(step.at.line);
+          readCalls.set(step.at.file, lines);
+        }
       }
     }
+    // A table rule's dynamic-path record a few lines into a call another producer read through is that call's
+    // own argument, the same request (Fern Go `c.caller.Call(ctx, &core.CallParams{URL: endpointURL, ...})`).
+    const insideReadCall = (site: UnreadSite): boolean =>
+      output.producer === "table" && site.reason === "dynamic-path" && (readCalls.get(site.site.file) ?? []).some((line) => site.site.line >= line && site.site.line - line <= READ_CALL_SPAN);
     const perImpl = new Map<string, number>();
     const perFileImpl = new Map<string, number>();
     for (const site of output.unread) {
@@ -137,6 +151,7 @@ function keptUnread(outputs: readonly ProducerOutput[], basePaths: readonly stri
     }
     for (const site of output.unread) {
       if (resolvedLines.has(`${site.site.file}:${site.site.line}`)) continue;
+      if (insideReadCall(site)) continue;
       if (resolvedImpls.has(site.impl) && perImpl.get(site.impl) === 1) continue;
       const own = `${site.site.file}|${site.impl}`;
       if (resolvedFileImpls.has(own) && perFileImpl.get(own) === 1) continue;
