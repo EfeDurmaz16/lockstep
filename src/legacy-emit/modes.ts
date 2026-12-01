@@ -21,7 +21,7 @@ export const LEGACY_MODES = {
   cli: "resolved",
   "mcp-code": "resolved",
   docs: "resolved",
-  webhooks: "resolved",
+  "webhook-events": "resolved",
 } as const satisfies Record<string, LegacyMode>;
 
 export type LegacyEmitter = keyof typeof LEGACY_MODES;
