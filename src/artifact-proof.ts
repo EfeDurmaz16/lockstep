@@ -727,7 +727,17 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
     const pythonDist = join(temp, "python-dist");
     const buildPython = (): ReleaseManifest => {
       const expected = requireManifest();
-      runOrThrow(runner, "python3", ["-m", "build", "--wheel", "--sdist", "--outdir", pythonDist], dir, env);
+      // Hatchling always adds the nearest .gitignore up to the repository root to the sdist, so a kit
+      // inside a git work tree built in place ships the repository's .gitignore. The package is built
+      // from a staging copy of exactly the files the sdist lists, outside any work tree.
+      const stage = join(temp, "python-source");
+      for (const entry of expected.python.sdistFiles) {
+        const rel = entry.slice(entry.indexOf("/") + 1);
+        if (rel === "PKG-INFO") continue;
+        mkdirSync(dirname(join(stage, rel)), { recursive: true });
+        writeFileSync(join(stage, rel), readFileSync(join(dir, rel)));
+      }
+      runOrThrow(runner, "python3", ["-m", "build", "--wheel", "--sdist", "--outdir", pythonDist, stage], dir, env);
       const entries = existsSync(pythonDist) ? readdirSync(pythonDist) : [];
       wheel = entries.find((entry) => entry.endsWith(".whl")) ?? "";
       sdist = entries.find((entry) => entry.endsWith(".tar.gz")) ?? "";

@@ -27,12 +27,12 @@ export const ACTION_PINS = {
 const ACTION = ACTION_PINS;
 
 /** The Lockstep composite action (`action.yml` at the root of this repository).
- * The pinned commit is the Lockstep that runs in CI: the action installs the
- * CLI from its own checkout. */
+ * The pinned commit holds only the thin action (action/resolve.mjs, action/run.mjs):
+ * it installs the generator build the kit's artifact-manifest.json records. */
 export const LOCKSTEP_ACTION_REPOSITORY = "EfeDurmaz16/lockstep";
-/** Default pin for a kit generated without a committed workflow. Bump it to a
- * commit whose generator output equals the current one (see docs/ci.md). */
-export const LOCKSTEP_ACTION_SHA = "66af559ab7dd981af7141da0b59c00ed5fe72378";
+/** Default pin for a kit generated without a committed workflow: a commit whose
+ * action files equal this tree's (scripts/action-pin-parity.mjs checks it; see docs/ci.md). */
+export const LOCKSTEP_ACTION_SHA = "c1d230ca85130e8221fc8d9ad918317a782bf23b";
 /** Marker comment that identifies the Lockstep action line in a workflow. */
 export const LOCKSTEP_ACTION_MARKER = "lockstep-action";
 
@@ -703,8 +703,10 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     "        run: |",
     "          mkdir -p release/pypi .artifact-proof/repro/pypi",
     "          export SOURCE_DATE_EPOCH=315532800",
-    "          python -m build --wheel --sdist --no-isolation --outdir release/pypi",
-    "          python -m build --wheel --sdist --no-isolation --outdir .artifact-proof/repro/pypi",
+    "          # Hatchling adds the nearest .gitignore to the sdist; build from a copy of the listed files outside the work tree.",
+    "          python -c 'import json,os,shutil; m=json.load(open(\"release-manifest.json\")); d=os.path.join(os.environ[\"RUNNER_TEMP\"],\"lockstep-python\"); [(os.makedirs(os.path.dirname(os.path.join(d,r)),exist_ok=True),shutil.copyfile(r,os.path.join(d,r))) for r in (p.split(\"/\",1)[1] for p in m[\"python\"][\"sdistFiles\"]) if r!=\"PKG-INFO\"]'",
+    "          python -m build --wheel --sdist --no-isolation --outdir release/pypi \"$RUNNER_TEMP/lockstep-python\"",
+    "          python -m build --wheel --sdist --no-isolation --outdir .artifact-proof/repro/pypi \"$RUNNER_TEMP/lockstep-python\"",
     "          python -c 'import glob,json,tarfile,zipfile; m=json.load(open(\"release-manifest.json\")); w=glob.glob(\"release/pypi/*.whl\"); s=glob.glob(\"release/pypi/*.tar.gz\"); assert len(w)==len(s)==1; assert sorted(zipfile.ZipFile(w[0]).namelist())==sorted(m[\"python\"][\"wheelFiles\"]); assert sorted(tarfile.open(s[0]).getnames())==sorted(m[\"python\"][\"sdistFiles\"])'",
     "          cmp release/pypi/*.whl .artifact-proof/repro/pypi/*.whl",
     "          cmp release/pypi/*.tar.gz .artifact-proof/repro/pypi/*.tar.gz",
