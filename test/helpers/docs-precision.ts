@@ -147,7 +147,7 @@ function siteOrigins(manifest: PrecisionManifest): string[] {
   return [...origins].sort((a, b) => b.length - a.length);
 }
 
-/** Serves the recorded pages of a site folder on loopback; the site's own origin is rewritten to the server. */
+/** Serves the recorded pages of a site folder on loopback; in pages (not specs) the site's own origin is rewritten to the server. */
 export async function serveRecordedSite(dir: string, manifest: PrecisionManifest = readManifest(dir)): Promise<RecordingServer> {
   const origins = siteOrigins(manifest);
   const table = new Map<string, { body: string; headers: Record<string, string> }>();
@@ -157,7 +157,9 @@ export async function serveRecordedSite(dir: string, manifest: PrecisionManifest
     responder: (request): Respond => {
       const entry = table.get(request.path);
       if (!entry) return { status: 404, headers: { "content-type": "text/html" }, body: { text: "<html><body>not found</body></html>" } };
-      return { status: 200, headers: entry.headers, body: { text: rewrite(entry.body) } };
+      // Pages and indexes link to the site's own origin; a spec is served byte for byte, so its digest is the vendor's.
+      const spec = /json|yaml/i.test(entry.headers["content-type"] ?? "");
+      return { status: 200, headers: entry.headers, body: { text: spec ? entry.body : rewrite(entry.body) } };
     },
   });
   base = server.url;
