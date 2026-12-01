@@ -174,3 +174,9 @@ export function templateOf(text: string, holes: readonly Hole[]): string {
   }
   return out;
 }
+
+/** The value of a hole from --set, by its name or its raw text. The one --set lookup of the judges. */
+export function holeValue(hole: Hole, set: Readonly<Record<string, string>>): string | undefined {
+  if (hole.name !== undefined && Object.hasOwn(set, hole.name)) return set[hole.name];
+  return Object.hasOwn(set, hole.raw) ? set[hole.raw] : undefined;
+}

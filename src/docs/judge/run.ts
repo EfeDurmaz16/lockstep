@@ -19,6 +19,7 @@ import type { Evidence, Finding } from "../../findings/types.js";
 import type { LanguageId } from "../../lang.js";
 import type { SpawnResult } from "../../runtime/spawn.js";
 import type { Exchange } from "../../wirekit/exchange.js";
+import { holeValue } from "../holes.js";
 import type { DocBlock, Hole, SdkCall, WireCall } from "../types.js";
 import { docsKindOf } from "./pr5-kinds.js";
 import { notSentReason, type DocsTarget } from "./target.js";
@@ -415,9 +416,7 @@ function fillOf(block: DocBlock, set: Readonly<Record<string, string>>): (hole: 
   return (index) => {
     const hole = block.holes[index];
     if (!hole) return undefined;
-    if (hole.name !== undefined && Object.hasOwn(set, hole.name)) return set[hole.name];
-    if (Object.hasOwn(set, hole.raw)) return set[hole.raw];
-    return hole.kind === "credential" ? PLACEHOLDER_KEY : undefined;
+    return holeValue(hole, set) ?? (hole.kind === "credential" ? PLACEHOLDER_KEY : undefined);
   };
 }
 
