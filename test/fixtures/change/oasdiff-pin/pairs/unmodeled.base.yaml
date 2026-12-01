@@ -1,0 +1,12 @@
+openapi: 3.1.0
+info: { title: Unmodeled, version: "1" }
+paths:
+  /jobs:
+    get:
+      operationId: listJobs
+      responses:
+        "2XX": { description: jobs }
+    post:
+      operationId: createJob
+      responses:
+        "2XX": { description: job }

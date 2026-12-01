@@ -16,6 +16,10 @@ Unlike `../oasdiff/recorded/`, the rows keep every field oasdiff writes (`finger
   `b0f818d5...926f0`), gzipped, with the changelog between them (1,106 rows; 1,109 without
   `--flatten-allof`).
 
+- `pairs/<id>.base.yaml`, `pairs/<id>.head.yaml`, `pairs/<id>.oasdiff.json`: small pairs a test
+  names, recorded from inside `pairs/`. `unmodeled`: operations whose only success response is a
+  `2XX` range (the legacy model left them out); GET /jobs is removed, POST /jobs changes.
+
 `test/helpers/oasdiff-stub.mjs` replays these files for the exact base and head bytes it is
 given. When the pin moves, record them again with the new binary (same command, run from
 `../oasdiff/specs` so `baseSource.file` names the spec file) and regenerate the table with

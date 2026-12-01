@@ -33,6 +33,12 @@ function pairs() {
     out.push([join(specs, "acme-v1.yaml"), join(specs, `${id}.yaml`), join(pin, "singles", name)]);
   }
   out.push([join(pin, "intercom", "2.14.yaml.gz"), join(pin, "intercom", "2.16.yaml.gz"), join(pin, "intercom", "changelog.json.gz")]);
+  const own = join(pin, "pairs");
+  for (const name of existsSync(own) ? readdirSync(own) : []) {
+    if (!name.endsWith(".oasdiff.json")) continue;
+    const id = name.replace(/\.oasdiff\.json$/, "");
+    out.push([join(own, `${id}.base.yaml`), join(own, `${id}.head.yaml`), join(own, name)]);
+  }
   return out;
 }
 
