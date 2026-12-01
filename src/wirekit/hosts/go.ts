@@ -1108,11 +1108,12 @@ func call(m *message) (map[string]any, string, string) {
 	case "iterate":
 		if b.Pager != "" {
 			method = svc.MethodByName(b.Pager)
-			withBody = false
 			if !method.IsValid() {
 				return hostFailure(b.Service+" has no pager method "+b.Pager, "HostError"), "", ""
 			}
-			if err := checkSignature(method, b, false); err != nil {
+			// A list paged through its request body (a body cursor) takes the body like its method; any other pager takes none.
+			withBody = b.Body != nil && checkSignature(method, b, true) == nil
+			if err := checkSignature(method, b, withBody); err != nil {
 				return hostFailure("pager "+b.Pager+" "+err.Error(), "HostError"), "", ""
 			}
 		} else if method.Type().NumOut() == 0 || !isSeq(method.Type().Out(0)) {

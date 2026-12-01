@@ -226,13 +226,17 @@ function listField(success: Use, itemsPath: ValuePath, index: GraphIndex): Use |
 }
 
 /**
- * The isPageable rule: a top-level list with a declared page strategy, no path
- * parameter, no stream, a row field at the items path, and no request body
- * besides a JSON one that carries the page slot. GraphQL has no pager yet.
+ * The isPageable rule: a list with a page strategy, no stream, a row field at
+ * the items path, and no request body besides a JSON one that carries the page
+ * slot. Path parameters travel with every page (design-pr6 4.12: the stepper
+ * edits only its own slot). An operation whose strategy the owner declared (an
+ * extension or the project config) pages whatever its kind: a POST search that
+ * declares `x-fern-pagination` is a list the owner named. GraphQL has no pager yet.
  */
-function pageableOf(node: OperationNode, pagination: PaginationFact | undefined, index: GraphIndex): boolean {
-  if (!pagination || node.kind.value !== "list" || node.stream || node.graphql) return false;
-  if (node.params.some((param) => param.in === "path")) return false;
+function pageableOf(node: OperationNode, page: { fact: PaginationFact; source: PageStrategy["source"] } | undefined, index: GraphIndex): boolean {
+  if (!page || node.stream || node.graphql) return false;
+  const pagination = page.fact;
+  if (node.kind.value !== "list" && page.source !== "owner-hint" && page.source !== "config") return false;
   const slot = "in" in pagination.scheme ? pagination.scheme.in : undefined;
   if (slot?.in === "body") {
     if (node.body?.encoding !== undefined && node.body.encoding !== "json") return false;
@@ -648,7 +652,7 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       input: inputs[position]!,
       canonical: canonical.names.get(node.key)!,
       ...(page ? { page } : {}),
-      pageable: pageableOf(node, page?.fact, index),
+      pageable: pageableOf(node, page, index),
       fields,
       ...(mode ? { mode } : {}),
       ...(body ? { body } : {}),

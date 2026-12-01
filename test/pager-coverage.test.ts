@@ -262,8 +262,10 @@ describe("check exercises pagers", () => {
   }, 120_000);
 
   it("does not demand walk evidence from an operation the generator gives no pager", async () => {
-    // A path parameter is enough for isPageable to withhold the pager. Asking the walk
-    // question anyway made the harness record its own gap as a client mismatch.
+    // A list that answers an event stream has page facts and no pager: isPageable withholds it (a list under a
+    // path parameter pages since design-pr6 4.12). Asking the walk question anyway made the harness record its
+    // own gap as a client mismatch. The plain read beside it gives check a call it can prove (a stream is not
+    // proven on the stand-in), so the run is judged.
     const spec = JSON.stringify({
       openapi: "3.1.0",
       info: { title: "Scoped", version: "1.0.0" },
@@ -279,8 +281,17 @@ describe("check exercises pagers", () => {
             responses: {
               "200": {
                 description: "ok",
-                content: { "application/json": { schema: { type: "object", required: ["data"], properties: { data: idRows } } } },
+                content: { "text/event-stream": { schema: { type: "object", required: ["data"], properties: { data: idRows } } } },
               },
+            },
+          },
+        },
+        "/orgs/{org}": {
+          get: {
+            operationId: "getOrg",
+            parameters: [{ name: "org", in: "path", required: true, schema: { type: "string" } }],
+            responses: {
+              "200": { description: "ok", content: { "application/json": { schema: { type: "object", required: ["id"], properties: { id: { type: "string" } } } } } },
             },
           },
         },

@@ -220,6 +220,17 @@ paths:
     return { graph, model, ts: descriptorsOf(model, graph, "ts") };
   };
 
+  test("a list under a path parameter pages, the path parameter kept on every page", () => {
+    const page = planned().ts.get("GET /v1/projects/{project_id}/members")?.page;
+    expect(page?.step).toMatchObject({ kind: "cursor", param: { in: "query", name: "cursor" } });
+    expect(page?.items).toEqual(["data"]);
+  });
+
+  test("a POST whose owner declared its pages (x-fern-pagination) pages through its body", () => {
+    const page = planned().ts.get("POST /v1/search")?.page;
+    expect(page?.step).toMatchObject({ kind: "cursor", param: { in: "body", name: "cursor" } });
+  });
+
   test("the API default keeps the spec's alternative order", () => {
     expect(planned().model.transport.defaultAuth).toEqual([["bearerAuth"], ["basicAuth"]]);
   });

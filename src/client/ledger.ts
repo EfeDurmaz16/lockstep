@@ -203,7 +203,7 @@ function operationLedgerRows(graph: ApiGraph, contract: OperationContract, profi
         status === "kept" ? undefined : `the target cannot follow ${contract.page.scheme.kind} pages: a plain call returns one page`));
     } else if (node.pagination) {
       out.push(entry("pagination", key, target, "degraded", node.pagination.pointer,
-        "no pager: the SDKs walk only a top-level list with no path parameter, no other body, no stream and a row field; a call returns one page"));
+        "no pager: the SDKs walk only a list (or an operation whose owner declared its pages) with no other body, no stream and a row field; a call returns one page"));
     }
     for (const param of node.params) paramRow(param, key, target, caps, out);
     const ranged = node.responses.some((use) => use.status === "2XX") && !node.responses.some((use) => typeof use.status === "number" && use.status >= 200 && use.status < 300);
