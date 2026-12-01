@@ -223,7 +223,8 @@
         "side": "base",
         "pointer": "",
         "file": "openapi.yaml",
-        "line": 225
+        "line": 225,
+        "headLine": 11
       },
       "fingerprint": "0b2c7cc36528",
       "source": "oasdiff"
@@ -557,7 +558,8 @@
         "side": "base",
         "pointer": "",
         "file": "openapi.yaml",
-        "line": 217
+        "line": 217,
+        "headLine": 11
       },
       "fingerprint": "db36bc928285",
       "source": "oasdiff"
@@ -595,7 +597,8 @@
         "side": "base",
         "pointer": "",
         "file": "openapi.yaml",
-        "line": 217
+        "line": 217,
+        "headLine": 11
       },
       "fingerprint": "bddbf06b0610",
       "source": "oasdiff"
@@ -633,7 +636,8 @@
         "side": "base",
         "pointer": "",
         "file": "openapi.yaml",
-        "line": 217
+        "line": 217,
+        "headLine": 63
       },
       "fingerprint": "d72122d009c2",
       "source": "oasdiff"
@@ -671,7 +675,8 @@
         "side": "base",
         "pointer": "",
         "file": "openapi.yaml",
-        "line": 217
+        "line": 217,
+        "headLine": 63
       },
       "fingerprint": "d1e26d94b1f6",
       "source": "oasdiff"
@@ -1005,7 +1010,8 @@
         "side": "base",
         "pointer": "",
         "file": "openapi.yaml",
-        "line": 206
+        "line": 206,
+        "headLine": 11
       },
       "fingerprint": "2885b19103bc",
       "source": "oasdiff"

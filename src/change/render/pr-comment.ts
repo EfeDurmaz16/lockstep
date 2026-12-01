@@ -8,7 +8,7 @@ import { cell } from "../../github/output.js";
 import { BODY_LIMIT, marker } from "../../github/upsert.js";
 import type { SemverDecision, SurfaceChange, WireCause } from "../model.js";
 import { BREAKING_OK_LABEL } from "../approvals.js";
-import { causeAt, causeSentence, isBreakingCause, orderedCauses, packageLabel, packagesOf, releasePhrase, surfaceSentence, targetLabel, type RenderContext } from "./sentences.js";
+import { causeAt, causeSentence, headFileLine, isBreakingCause, orderedCauses, packageLabel, packagesOf, releasePhrase, surfaceSentence, targetLabel, type RenderContext } from "./sentences.js";
 
 export function commentMarker(specPath: string): string {
   return marker("pr-check", specPath);
@@ -19,9 +19,10 @@ function plural(count: number, word: string): string {
 }
 
 function where(context: RenderContext, cause: WireCause): string {
-  const at = causeAt(cause, context.set.wire);
-  const file = at?.file ?? context.specPath ?? "spec";
-  return at?.line ? `\`${file}:${at.line}\`` : `\`${file}\``;
+  // The comment names lines of the head spec, as the annotations do.
+  const line = headFileLine(causeAt(cause, context.set.wire));
+  const file = context.specPath ?? context.set.head.label;
+  return line ? `\`${file}:${line}\`` : `\`${file}\``;
 }
 
 function causeTable(context: RenderContext, causes: readonly WireCause[], breaking: boolean): string[] {
@@ -112,7 +113,7 @@ function render(context: RenderContext, detail: boolean): string {
       const files = set.files[decision.package.key] ?? [];
       if (!changes.length && !files.length) continue;
       lines.push(`<details><summary>${cell(packageLabel(decision.package))}: ${plural(changes.length, "surface change")}, ${plural(files.length, "file")}</summary>`, "");
-      for (const change of changes) lines.push(`- ${surfaceSentence(change)} (${change.requires}${change.causes.length ? `, ${change.causes.join(", ")}` : ", no API change explains it"})`);
+      for (const change of changes) lines.push(`- ${surfaceSentence(change)} (${change.requires}${change.causes.length ? `, ${change.causes.join(", ")}` : ", no wire change explains it"})`);
       if (changes.length && files.length) lines.push("");
       for (const file of files) lines.push(`- \`${file.path}\` ${file.status} (+${file.added} -${file.removed})`);
       lines.push("", "</details>");

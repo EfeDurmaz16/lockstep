@@ -130,7 +130,7 @@ export function releasePhrase(decision: SemverDecision): string {
   const gate = decision.gate === "fail"
     ? decision.goModulePath
       ? `; fails: the module path must be ${decision.goModulePath.required}`
-      : "; fails: a public symbol changed with no API change"
+      : "; fails: a public symbol changed with no wire change behind it"
     : decision.gate === "needs-approval"
       ? "; needs approval"
       : "";
@@ -167,6 +167,15 @@ export function isBreakingCause(cause: WireCause): boolean {
 }
 
 /** The first located row of a cause: where an annotation points. */
+/**
+ * The line of the head spec file to point at for a row location. A base-side row (a removal) carries a
+ * base-file line, which would land on an unrelated head line, so it points at `headLine`: the nearest node
+ * the head file still holds.
+ */
+export function headFileLine(at: WireChange["at"] | undefined): number | undefined {
+  return at?.side === "base" ? at.headLine : at?.line;
+}
+
 export function causeAt(cause: WireCause, rows: readonly WireChange[]): WireChange["at"] | undefined {
   for (const index of cause.rows) {
     const at = rows[index]?.at;

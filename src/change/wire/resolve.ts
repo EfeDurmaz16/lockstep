@@ -21,6 +21,11 @@ export interface ResolveContext {
   head: GraphIndex;
   baseDoc: SourceDocument;
   headDoc: SourceDocument;
+  /**
+   * false: leave `at` with its side and pointer, no file or line. Finding the line parses the spec text a
+   * second time (about 200 ms on Intercom), so a caller that prints no line (diff on a terminal) skips it.
+   */
+  lines?: boolean;
 }
 
 const ROW_LEVEL: Record<1 | 2 | 3, WireLevel> = { 1: "info", 2: "warning", 3: "error" };
@@ -216,17 +221,31 @@ function walkSide(index: GraphIndex, op: OperationNode, location: WireLocation):
 }
 
 const linesOf = new WeakMap<SourceDocument, SpecLines>();
-function lineOf(doc: SourceDocument, pointer: JsonPointer): { file?: string; line?: number } {
-  const origin = doc.origin(pointer);
-  const entry = doc.files[0]?.uri;
-  const uri = origin?.uri ?? entry;
-  if (!uri) return {};
-  if (uri !== entry || doc.dialect === "graphql") return { file: uri };
+function linesFor(doc: SourceDocument): SpecLines {
   let lines = linesOf.get(doc);
   if (!lines) {
     lines = specLines(doc.text);
     linesOf.set(doc, lines);
   }
+  return lines;
+}
+
+/**
+ * Parse a document's line table now. The parse is the costly part of locating rows on a large spec, so the
+ * ChangeSet builder calls this while the oasdiff child runs, and resolveRows then reads the cached table.
+ */
+export function warmLines(doc: SourceDocument): void {
+  if (doc.dialect !== "graphql") linesFor(doc);
+}
+
+/** The file and, for a pointer in the entry file, the 1-based line it was written on. */
+export function lineOf(doc: SourceDocument, pointer: JsonPointer): { file?: string; line?: number } {
+  const origin = doc.origin(pointer);
+  const entry = doc.files[0]?.uri;
+  const uri = origin?.uri ?? entry;
+  if (!uri) return {};
+  if (uri !== entry || doc.dialect === "graphql") return { file: uri };
+  const lines = linesFor(doc);
   const found = lines.locate(pointerParts(origin?.pointer ?? pointer));
   return found ? { file: uri, line: found.line } : { file: uri };
 }
@@ -235,6 +254,7 @@ export function resolveRows(rows: readonly OasdiffRow[], context: ResolveContext
   const headShapes = operationsByShape(context.head);
   const baseShapes = operationsByShape(context.base);
   const changes: WireChange[] = [];
+  const withLines = context.lines !== false;
   let unparsed = 0;
   let unjoined = 0;
   for (const row of rows) {
@@ -272,7 +292,7 @@ export function resolveRows(rows: readonly OasdiffRow[], context: ResolveContext
       const walked = walkSide(index, op, location);
       if (!walked) continue;
       owner = walked.owner;
-      at = { side, pointer: walked.pointer, ...lineOf(doc, walked.pointer) };
+      at = { side, pointer: walked.pointer, ...(withLines ? lineOf(doc, walked.pointer) : {}) };
       if (owner || (location.in !== "body" && location.in !== "response")) break;
     }
     if (!at && !row.operation && row.section === "components") {
@@ -280,7 +300,7 @@ export function resolveRows(rows: readonly OasdiffRow[], context: ResolveContext
       if (schema) {
         const pointer = pointerChild("#/components/schemas", schema);
         const doc = context.baseDoc.get(pointer) !== undefined ? context.baseDoc : context.headDoc;
-        at = { side: doc === context.baseDoc ? "base" : "head", pointer, ...lineOf(doc, pointer) };
+        at = { side: doc === context.baseDoc ? "base" : "head", pointer, ...(withLines ? lineOf(doc, pointer) : {}) };
       }
     }
 

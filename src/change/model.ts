@@ -78,7 +78,12 @@ export interface WireChange {
   /** The declaration the change sits in, when the walk through the graph found it. */
   owner?: { type: TypeId; path: readonly string[] };
   /** Where to point an annotation. Resolved through the SourceDocument, not taken from the engine. */
-  at?: { side: "base" | "head"; pointer: JsonPointer; file?: string; line?: number };
+  /**
+   * Where the row was written. `file` and `line` are on the row's own side. A base-side row (a removal) also
+   * carries `headLine`: the line, in the head entry file, of the nearest enclosing node the head still holds,
+   * so an annotation on the head file points next to what was removed rather than at a base-only line.
+   */
+  at?: { side: "base" | "head"; pointer: JsonPointer; file?: string; line?: number; headLine?: number };
   /** oasdiff's own 12 hex fingerprint, carried unchanged. Native rows use the same formula. */
   fingerprint: string;
   source: "oasdiff" | "native";

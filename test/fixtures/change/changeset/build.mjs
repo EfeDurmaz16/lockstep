@@ -52,6 +52,9 @@ function buildWire(specs, headFile, baseFile) {
       const removedSide = /removed|deleted|decreased/.test(row.id);
       const file = removedSide ? baseFile : headFile;
       const line = spec.needle ? lineOf(file, spec.needle) : undefined;
+      // A removal's headLine: the head line of an enclosing node the head still holds. The fixture takes the
+      // operation's path key (the real builder walks the pointer up, src/change/changeset.ts nearestHeadLine).
+      const headLine = removedSide && line ? lineOf(headFile, `${row.path}:`) : undefined;
       indexes.push(wire.length);
       wire.push({
         rule: row.id,
@@ -65,7 +68,7 @@ function buildWire(specs, headFile, baseFile) {
         argsRecovered: true,
         text: row.text,
         ...(spec.owner ? { owner: spec.owner } : {}),
-        ...(line ? { at: { side: removedSide ? "base" : "head", pointer: spec.pointer ?? "", file: "openapi.yaml", line } } : {}),
+        ...(line ? { at: { side: removedSide ? "base" : "head", pointer: spec.pointer ?? "", file: "openapi.yaml", line, ...(headLine ? { headLine } : {}) } } : {}),
         fingerprint: createHash("sha256").update(`${row.id} ${row.operation} ${row.path} ${row.text}`).digest("hex").slice(0, 12),
         source: spec.source ?? "oasdiff",
       });
