@@ -6,11 +6,11 @@ import { createHash } from "node:crypto";
 import { LANGUAGES, type LanguageId } from "../lang.js";
 import { parseOperationKey, type OperationKey } from "../match/key.js";
 import { fromMatches } from "../read/eval/program.js";
-import type { SdkModel } from "../read/model.js";
+import type { RequestFact, SdkModel } from "../read/model.js";
 import type { SpecView } from "../read/spec-view.js";
 import { extractPage } from "./adapters/index.js";
 import type { FetchedPage, PageExtraction, RawBlock } from "./adapters/types.js";
-import { bindGroups, operationFor } from "./bind.js";
+import { bindGroups, idSlotsOf, operationFor } from "./bind.js";
 import { parseFenceContract } from "./fence.js";
 import { findHoles, holeTable, type HoleTable } from "./holes.js";
 import { classifyHost, hostName, inferApiHosts, strongestHost, type HostContext } from "./hosts.js";
@@ -21,7 +21,9 @@ import { responseReadsOf } from "./lower/reads.js";
 import { lowerResponse } from "./lower/response.js";
 import { lowerSdkBatch } from "./lower/sdk-call.js";
 import { readHttpSnippet, readOutOfScopeSnippet } from "./readers/http/index.js";
-import type { BlockKind, DocBlock, DocsModel, EndpointRef, HostClass, Lowered, PageRef, Platform, SiteManifest, TabGroup } from "./types.js";
+import type { BlockKind, CliCall, DocBlock, DocsModel, EndpointRef, HostClass, Lowered, PageRef, Platform, SiteManifest, TabGroup, WireCall } from "./types.js";
+import type { SurfaceEntry, SurfaceInventory } from "../surface-audit/types.js";
+import { cliEntryOf, commandTree } from "./judge/cli.js";
 
 export interface ModelInputs {
   site: SiteManifest;
@@ -30,6 +32,8 @@ export interface ModelInputs {
   hosts?: readonly string[];
   sdks: ReadonlyArray<{ name: string; language: LanguageId; model?: SdkModel }>;
   cliBins: readonly string[];
+  /** The CLI's inventory (--cli-source): a documented CLI call resolves to the operation its command reaches. */
+  cliInventory?: SurfaceInventory;
   scratch: string;
 }
 
@@ -260,6 +264,29 @@ export async function modelFromExtractions(pages: AsyncIterable<ExtractedPage> |
     const key = parsed ? operationFor(parsed.method, parsed.path, undefined, { table: core.spec.table, basePaths: core.spec.basePaths }) : undefined;
     return key && key !== call.resolved.operation ? { ...call, resolved: { ...call.resolved, operation: key } } : call;
   };
+  // A CLI call resolves through the CLI's inventory: the command's entry, the one request it reaches, the spec
+  // operation that request matches. An entry that reaches no request, or several, resolves to none.
+  const cliTree = core.cliInventory && core.cliBins[0] ? commandTree(core.cliInventory, core.cliBins[0]) : undefined;
+  const delegated = (entry: SurfaceEntry): RequestFact[] | undefined => {
+    // An entry that delegates to an SDK the run was given reaches what that SDK method reaches: resend-cli's
+    // "api-keys create" calls resend.apiKeys.create, and the CLI's own request list also holds its login exchange.
+    if (!entry.delegates) return undefined;
+    const sdk = core.sdks.find((item) => item.model?.label === entry.delegates!.sibling)?.model;
+    const path = entry.delegates.callPath;
+    const method = sdk?.methods.find((item) => item.callPath === path || item.callPath === path.split(".").slice(1).join("."));
+    if (!sdk || !method) return undefined;
+    return method.requests.map((id) => sdk.requests.find((fact) => fact.id === id)).filter((fact) => fact !== undefined);
+  };
+  const cliKey = (call: CliCall): CliCall => {
+    const entry = cliTree ? cliEntryOf(cliTree, call) : undefined;
+    if (!entry || !core.cliInventory) return call;
+    const facts = delegated(entry) ?? entry.requests.map((id) => core.cliInventory!.model.requests.find((fact) => fact.id === id)).filter((fact) => fact !== undefined);
+    const shapes = new Set(facts.map((fact) => fact.shape));
+    const fact = shapes.size === 1 ? facts[0] : undefined;
+    const operation = fact && core.spec ? operationFor(fact.verb, fact.pathTemplate, undefined, { table: core.spec.table, basePaths: core.spec.basePaths }) : undefined;
+    return { ...call, resolved: { entry: entry.name, ...(operation ? { operation } : {}) } };
+  };
+  for (const item of pending) item.block.lowered = item.block.lowered.map((call) => (call.kind === "cli" ? cliKey(call) : call));
   const withReads = (calls: Lowered[], block: { code: string; language?: LanguageId }): Lowered[] =>
     calls.map(specKey).map((call) => {
       if ((call.kind !== "wire" && call.kind !== "sdk") || !block.language) return call;
@@ -343,11 +370,17 @@ export async function modelFromExtractions(pages: AsyncIterable<ExtractedPage> |
       ...(group.operation ? { operation: group.operation } : {}),
     };
   });
+  // Where the site's own request examples put ids: a plain word there names a route the spec lacks (bind.ts).
+  const idSlots = idSlotsOf(
+    blocks.filter((block) => block.hostClass !== "third-party" && block.hostClass !== "localhost").flatMap((block) => block.lowered.filter((call): call is WireCall => call.kind === "wire")),
+    core.spec?.table,
+  );
   const groups = bindGroups(
     tabGroups.filter((group) => group.blocks.length > 0),
     {
       ...(core.spec ? { table: core.spec.table } : {}),
       basePaths: core.spec?.basePaths ?? [],
+      idSlots,
       pageEndpoints,
       pageOperations,
       prose: (block) => proseById.get(block.id),
@@ -364,6 +397,7 @@ export async function modelFromExtractions(pages: AsyncIterable<ExtractedPage> |
     endpoints,
     extraction,
     apiHosts,
+    ...(idSlots.size ? { idSlots: [...idSlots].sort() } : {}),
     stats: {
       pages: pageRefs.length,
       blocks: blocks.length,

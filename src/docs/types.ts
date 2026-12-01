@@ -259,7 +259,7 @@ export interface TabGroup {
 }
 
 export interface BindingEvidence {
-  by: "frontmatter" | "x-codeSamples" | "sdk-resolved" | "url" | "tab-group" | "heading" | "prose-verb" | "adjacency";
+  by: "frontmatter" | "x-codeSamples" | "sdk-resolved" | "cli-resolved" | "url" | "tab-group" | "heading" | "prose-verb" | "adjacency";
   confidence: Confidence;
   detail?: string;
 }
@@ -309,5 +309,7 @@ export interface DocsModel {
   /** Per page: blocks extracted, the platform's own count when it has one, and whether the count check passed. */
   extraction: Array<{ page: string; adapter: Platform; blocks: number; platformCount?: number; ok: boolean; note?: string }>;
   apiHosts: string[];
+  /** "<spec template> {<param>}" slots the site's request examples fill with an id (bind.ts idSlotsOf). */
+  idSlots?: string[];
   stats: { pages: number; blocks: number; apiRelevant: number; lowered: number; outOfScopeLanguage: number; ms: number };
 }

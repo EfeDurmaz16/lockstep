@@ -108,15 +108,15 @@
   ],
   "sdks": [
     {
-      "arg": "ts:resend__resend-node@ebbf51acba963b06a7028f0f636d427d790fea82",
+      "arg": "ts:resend__resend-node@2f0034e112598676a099f34e7ce28533b41ca526",
       "repo": "resend/resend-node",
-      "sha": "ebbf51acba963b06a7028f0f636d427d790fea82",
+      "sha": "2f0034e112598676a099f34e7ce28533b41ca526",
       "optional": true
     },
     {
-      "arg": "py:resend__resend-python@11cb1ee50a26301182b752f10a88ce029a4e42e8",
+      "arg": "py:resend__resend-python@e3ac05833f6abe875eeacc3c1f4312c449a27252",
       "repo": "resend/resend-python",
-      "sha": "11cb1ee50a26301182b752f10a88ce029a4e42e8",
+      "sha": "e3ac05833f6abe875eeacc3c1f4312c449a27252",
       "optional": true
     }
   ]

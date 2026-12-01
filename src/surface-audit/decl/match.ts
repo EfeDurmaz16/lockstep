@@ -17,6 +17,9 @@ import type { SurfaceEntry } from "../types.js";
 import { DECL_RULES } from "./index.js";
 import type { DeclPart, DeclRule } from "./types.js";
 
+/** The modules a commander program imports its Command class from. */
+const COMMANDER_MODULE = /^(commander|@commander-js\/extra-typings)$/;
+
 export type SurfaceInput = SurfaceEntry["inputs"][number];
 export type SurfaceHints = NonNullable<SurfaceEntry["hints"]>;
 
@@ -876,6 +879,9 @@ class Matcher {
       command: new RegExp(spec.command),
       description: new RegExp(spec.description),
       option: new RegExp(spec.option),
+      addOption: new RegExp(spec.addOption),
+      optionCtor: new RegExp(spec.optionCtor),
+      mandatory: new RegExp(spec.mandatory),
       requiredOption: new RegExp(spec.requiredOption),
       argument: new RegExp(spec.argument),
       action: new RegExp(spec.action),
@@ -884,7 +890,8 @@ class Matcher {
     };
     const tree = new Tree();
     const memo = new Map<string, Node | undefined>();
-    const commanderFiles = new Set(this.program.files.filter((file) => this.index.importsModule(file, /^commander$/)));
+    // @commander-js/extra-typings is commander with typed options: the same Command class, re-exported (resend-cli).
+    const commanderFiles = new Set(this.program.files.filter((file) => this.index.importsModule(file, COMMANDER_MODULE)));
     if (!commanderFiles.size) return [];
     const evaluate = (expr: Expr | undefined, ctx: Ctx, depth = 0): Node | undefined => {
       if (!expr || depth > DEPTH * 4) return undefined;
@@ -895,7 +902,7 @@ class Matcher {
       }
       if (expr.k === "var") {
         const imported = this.index.imports.get(ctx.file)?.get(expr.name);
-        if (imported && /^commander$/.test(imported.from) && imported.imported === "program") {
+        if (imported && COMMANDER_MODULE.test(imported.from) && imported.imported === "program") {
           return tree.node("commander:program", () => ({ rule, words: [], root: true, at: { file: ctx.file, line: 1 }, inputs: [], handlerNamed: false }));
         }
         const found = this.index.resolveName(expr.name, ctx);
@@ -956,7 +963,21 @@ class Matcher {
     }
     if (test.name.test(method) && text && !current.words.length) current.words = [text];
     else if (test.description.test(method) && text) current.description ??= text;
-    else if (test.option.test(method) && text) {
+    else if (test.addOption.test(method)) {
+      // new Option(flags, description) under configuring calls (.choices, .default, .makeOptionMandatory).
+      let expr: Expr | undefined = call.args[0]?.value;
+      let required = false;
+      while (expr?.k === "call" && expr.callee.k === "field") {
+        if (test.mandatory.test(expr.callee.name)) required = true;
+        expr = expr.callee.obj;
+      }
+      const flags = expr?.k === "new" && test.optionCtor.test(callName(expr) ?? "") ? this.read.text(expr.args[0]?.value, ctx) : undefined;
+      if (flags) {
+        const option = parseOptionFlags(flags);
+        const long = option.flags.find((flag) => flag.startsWith("--")) ?? option.flags[0];
+        if (long) current.inputs.push({ name: long.replace(/^-+/, ""), flag: option.flags.join(", "), required });
+      }
+    } else if (test.option.test(method) && text) {
       const option = parseOptionFlags(text);
       // requiredOption(flags, description, default): a default satisfies it (cli-source.ts).
       const required = test.requiredOption.test(method) && call.args.length < 3;

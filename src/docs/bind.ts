@@ -4,7 +4,7 @@
 // "When retrieving Automations" response to POST /automations on Resend (exemplar-docs-gold 4.1).
 import { createHash } from "node:crypto";
 import { operationKey, parseOperationKey, type OperationKey } from "../match/key.js";
-import { matchRoute, type RouteTable } from "../match/route.js";
+import { matchRoute, type RouteMatch, type RouteTable } from "../match/route.js";
 import { matchTemplate } from "../match/template.js";
 import type { SpecOperation } from "../read/spec-view.js";
 import type { Confidence } from "../findings/types.js";
@@ -20,6 +20,8 @@ export interface BindContext {
   pageOperations?: ReadonlyMap<string, readonly EndpointRef[]>;
   /** The sentence before a block, when the adapter kept it. Optional: without it prose-verb never holds. */
   prose?: (block: DocBlock) => string | undefined;
+  /** idSlotsOf over the site's request examples: a plain word in one of these slots binds nothing. */
+  idSlots?: ReadonlySet<string>;
 }
 
 const RANK: Record<Confidence, number> = { certain: 3, high: 2, medium: 1, low: 0 };
@@ -30,11 +32,53 @@ function hex16(parts: unknown): string {
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 16);
 }
 
+/** A path segment that is a plain lowercase word: the name of a route, never an id. */
+const PLAIN_WORD = /^[a-z][a-z_-]{2,}$/;
+
+function fold(text: string): string {
+  return text.replace(/[-_\s]/g, "").toLowerCase();
+}
+
+function idSlot(template: string, name: string): string {
+  return `${template} {${name}}`;
+}
+
+/**
+ * The path parameters the site's own examples fill with an id: (template, parameter) pairs where some request
+ * example put a value that is not a plain word (a UUID, a number, a placeholder). Read with the kernel matcher.
+ */
+export function idSlotsOf<T>(calls: Iterable<{ method: string; path: string }>, table: RouteTable<T> | undefined): Set<string> {
+  const out = new Set<string>();
+  if (!table) return out;
+  for (const call of calls) {
+    const hit = matchRoute(table, call.method.toUpperCase(), call.path);
+    if (hit.kind !== "match") continue;
+    for (const [name, value] of Object.entries(hit.params)) if (!PLAIN_WORD.test(value)) out.add(idSlot(hit.template, name));
+  }
+  return out;
+}
+
+/**
+ * The parameter a plain word fills where the site's other examples put ids: GET /segments/metrics against
+ * GET /segments/{id} when another page calls /segments/78261eea-.... The docs then name a route the spec lacks;
+ * the word is not an id of the parameterized one. Undefined when the match holds.
+ */
+export function wordInIdSlot<T>(hit: RouteMatch<T>, idSlots: ReadonlySet<string> | undefined): { name: string; value: string } | undefined {
+  if (hit.kind !== "match" || !idSlots?.size) return undefined;
+  for (const [name, value] of Object.entries(hit.params)) {
+    // The parameter's own name written in its place (Brevo's /smtp/emails/uuid for {uuid}) is a placeholder.
+    if (fold(value) === fold(name)) continue;
+    if (PLAIN_WORD.test(value) && idSlots.has(idSlot(hit.template, name))) return { name, value };
+  }
+  return undefined;
+}
+
 /**
  * The reference operation a method and a path name: matchRoute on a concrete path, matchTemplate when the path holds
- * holes. Undefined unless exactly one operation answers. Without a table the key is the method and path as written.
+ * holes. Undefined unless exactly one operation answers, and when a plain word sits where the site's examples put
+ * ids (wordInIdSlot). Without a table the key is the method and path as written.
  */
-export function operationFor(method: string, path: string, block: Pick<DocBlock, "holes"> | undefined, context: Pick<BindContext, "table" | "basePaths">): OperationKey | undefined {
+export function operationFor(method: string, path: string, block: Pick<DocBlock, "holes"> | undefined, context: Pick<BindContext, "table" | "basePaths" | "idSlots">): OperationKey | undefined {
   const verb = method.toUpperCase();
   const template = block ? templateOf(path, block.holes) : path;
   if (!context.table) {
@@ -57,7 +101,7 @@ export function operationFor(method: string, path: string, block: Pick<DocBlock,
     return keys.size === 1 ? [...keys][0] : undefined;
   }
   const hit = matchRoute(context.table, verb, template);
-  return hit.kind === "match" ? hit.value.key : undefined;
+  return hit.kind === "match" && !wordInIdSlot(hit, context.idSlots) ? hit.value.key : undefined;
 }
 
 function isRequest(block: DocBlock): boolean {
@@ -73,6 +117,9 @@ function evidenceOf(block: DocBlock, context: BindContext): Held[] {
       const parsed = parseOperationKey(call.resolved.operation);
       const operation = parsed ? operationFor(parsed.method, parsed.path, undefined, context) ?? (context.table ? undefined : call.resolved.operation) : undefined;
       if (operation) out.push({ by: "sdk-resolved", confidence: "high", detail: `${block.id} ${call.resolved.callPath}`, operation });
+    }
+    if (call.kind === "cli" && call.resolved?.operation && context.table) {
+      out.push({ by: "cli-resolved", confidence: "high", detail: `${block.id} ${call.resolved.entry}`, operation: call.resolved.operation });
     }
     if (call.kind === "wire") {
       const operation = operationFor(call.method, call.path, block, context);
@@ -146,7 +193,7 @@ export function bindGroups(groups: readonly TabGroup[], context: BindContext): E
     if (group.source === "spec-samples" && sampled) held.push({ by: "x-codeSamples", confidence: "certain", operation: sampled });
     if ((endpoint?.source === "frontmatter" || endpoint?.source === "page-data") && declared && shows) held.push({ by: "frontmatter", confidence: "certain", operation: declared });
     const own = group.blocks.flatMap((block) => evidenceOf(block, context));
-    held.push(...own.filter((item) => item.by === "sdk-resolved"), ...own.filter((item) => item.by === "url"));
+    held.push(...own.filter((item) => item.by === "sdk-resolved" || item.by === "cli-resolved"), ...own.filter((item) => item.by === "url"));
     const strong = held.find((item) => item.operation !== undefined);
     if (strong && group.blocks.length > 1) held.push({ by: "tab-group", confidence: "high", detail: `bound through ${strong.by}`, operation: choose(held) ?? strong.operation! });
     const heading = group.headingPath.at(-1);

@@ -71,7 +71,7 @@ export interface DeclRule {
   /** Added by A1. Inputs as literals in a list under this key (urfave/cli Flags: []cli.Flag{&cli.StringFlag{Name, Required}}). */
   flagList?: { key: string; nameKey: string; requiredKey: string };
   /** Added by A1. parent "chain" (commander): the method names of a chain, RegExp sources. */
-  chain?: { ctor: string; command: string; description: string; option: string; requiredOption: string; argument: string; action: string; add: string; name: string };
+  chain?: { ctor: string; command: string; description: string; option: string; requiredOption: string; addOption: string; optionCtor: string; mandatory: string; argument: string; action: string; add: string; name: string };
   /** Added by A1. parent "decorator-group" (click, typer). */
   group?: {
     /** The decorator's receiver for a command with no group (click.command). RegExp source. */
