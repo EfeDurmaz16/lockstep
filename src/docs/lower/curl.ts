@@ -177,7 +177,8 @@ export function parseShell(code: string): ShellCommand[] {
 
 export type HttpBody =
   | { kind: "json"; value: unknown; text: string }
-  | { kind: "form"; fields: [string, string][] }
+  /** multipart: the fields are parts of a multipart/form-data body (curl -F, or a body written with its boundary). */
+  | { kind: "form"; fields: [string, string][]; multipart?: true }
   | { kind: "unparsed"; text: string; reason: string };
 
 export interface Span {
@@ -261,10 +262,30 @@ export function splitUrl(raw: string): Pick<HttpCall, "host" | "hostKind" | "pat
   return { host, hostKind, path: pathPart || "/", query };
 }
 
+/**
+ * The parts of a multipart/form-data body written out with its boundary (httpsnippet writes them for Ruby, Go,
+ * C# and Swift): each part's name, and its content (a file part gives "@" and its file name, as curl -F writes it).
+ * Undefined when the text is not such a body.
+ */
+export function multipartFields(text: string): [string, string][] | undefined {
+  const boundary = /^\s*(--?[^\r\n]*?)\r?\n/.exec(text)?.[1];
+  if (!boundary || !/^-{2,}\S+$/.test(boundary)) return undefined;
+  const fields: [string, string][] = [];
+  for (const part of text.split(boundary).slice(1)) {
+    const head = /^\r?\nContent-Disposition:\s*form-data;\s*name="([^"]*)"(?:;\s*filename="([^"]*)")?[^\r\n]*\r?\n((?:[^\r\n]+\r?\n)*)\r?\n([\s\S]*?)\r?\n?$/i.exec(part);
+    if (!head) continue;
+    fields.push([head[1]!, head[2] !== undefined ? `@${head[2]}` : head[4]!]);
+  }
+  return fields.length ? fields : undefined;
+}
+
 export function parseBodyText(text: string, contentType?: string): HttpBody {
   const trimmed = text.trim();
   if (trimmed.startsWith("@")) return { kind: "unparsed", text, reason: "body read from a file" };
-  if (/json/i.test(contentType ?? "") || /^[[{]/.test(trimmed)) {
+  const parts = /multipart/i.test(contentType ?? "") || /^-{2,}\S+\r?\nContent-Disposition:/i.test(trimmed) ? multipartFields(text) : undefined;
+  if (parts) return { kind: "form", fields: parts, multipart: true };
+  // A JSON scalar body ("null", "true", a quoted string) is JSON, not a form field named "null".
+  if (/json/i.test(contentType ?? "") || /^[[{]/.test(trimmed) || /^(null|true|false|"(?:[^"\\]|\\.)*")$/.test(trimmed)) {
     try {
       return { kind: "json", value: JSON.parse(trimmed), text };
     } catch (error) {
@@ -439,7 +460,8 @@ export function parseCurlCalls(code: string): HttpCall[] {
     } else if (data.length && get) {
       for (const word of data) for (const [key, value] of parseBodyText(word.value).kind === "form" ? (parseBodyText(word.value) as { fields: [string, string][] }).fields : []) parts.query.push([key, value]);
     } else if (form.length) {
-      body = { kind: "form", fields: form };
+      // curl -F always sends multipart/form-data, whatever header the example writes.
+      body = { kind: "form", fields: form, multipart: true };
     }
     const inferred = head ? "HEAD" : get ? "GET" : data.length || form.length || json ? "POST" : upload ? "PUT" : "GET";
     calls.push({
@@ -472,7 +494,7 @@ export function wireBodyOf(body: HttpBody | undefined, table: HoleTable, content
     return { encoding: "json", value: docValueOf(body.value, table), fields };
   }
   if (body.kind === "form") {
-    const multipart = /multipart/i.test(contentType ?? "");
+    const multipart = body.multipart === true || /multipart/i.test(contentType ?? "");
     return { encoding: multipart ? "multipart" : "form", value: { t: "obj", fields: body.fields.map(([key, value]) => [key, table.value(value)]) }, fields: body.fields.map(([key]) => key) };
   }
   return { encoding: "text", value: { t: "lit", v: body.text }, fields: [] };

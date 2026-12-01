@@ -76,7 +76,7 @@ const TEMPLATES: Readonly<Record<string, Template>> = {
   "sample-fails": (issue, at, other) => `${at} ran against ${other} and exited with an error${issue.found ? `: ${quote(issue.found)}` : ""}.`,
   "expected-failure-passed": (_issue, at) => `${at} is marked as an example that is meant to be refused, and it was accepted.`,
   "llms-dead-link": (issue, at) => `${at === "The docs" ? "The llms.txt index" : at} links to ${quote(issue.found)}, which answers ${issue.expected ?? "an error status"}.`,
-  "twin-lossy": (issue) => `The markdown twin of ${quote(issue.found)} holds fewer code examples than the page${issue.expected ? ` (${issue.expected})` : ""}.`,
+  "twin-lossy": (issue) => `The markdown twin holds fewer code examples than the page: ${quote(issue.found)}${issue.expected ? ` (the page shows ${issue.expected})` : ""}.`,
   "spec-advertised-differs": (issue) => `The spec the docs advertise and the spec given differ${issue.found ? `: ${issue.found}` : ""}.`,
 };
 

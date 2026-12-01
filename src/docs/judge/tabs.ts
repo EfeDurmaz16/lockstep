@@ -35,6 +35,31 @@ function normalizePath(path: string): string {
     .join("/");
 }
 
+/**
+ * Two paths agree when they have the same segments, where a hole on either side stands for any value: the curl tab
+ * writes /batches/<batch_job_id>:cancel and a generated tab writes the spec example /batches/id:cancel, and both
+ * send the same request. A hole that starts a segment ("{}:cancel") matches a segment with the same rest.
+ */
+export function pathsAgree(a: string, b: string): boolean {
+  const left = normalizePath(a).split("/");
+  const right = normalizePath(b).split("/");
+  if (left.length !== right.length) return false;
+  return left.every((segment, i) => {
+    const other = right[i]!;
+    if (segment === other) return true;
+    const holeRest = (text: string): string | undefined => (text.startsWith("{}") ? text.slice(2) : undefined);
+    const mine = holeRest(segment);
+    const theirs = holeRest(other);
+    if (mine !== undefined && theirs !== undefined) return mine === theirs;
+    // The value a hole stands for holds no ":" (that starts a custom method, /jobs/{id}:cancel), so a whole-segment
+    // hole is not /jobs/id:cancel.
+    const fills = (rest: string, literal: string): boolean => literal.endsWith(rest) && /^[^:/]+$/.test(literal.slice(0, literal.length - rest.length));
+    if (mine !== undefined) return fills(mine, other);
+    if (theirs !== undefined) return fills(theirs, segment);
+    return false;
+  });
+}
+
 /** The names a path's holes give ("{email_id}" -> email_id, ":id" -> id, "<ORDER_ID>" -> ORDER_ID). */
 function pathHoleNames(path: string): string[] {
   return cleanDocPath(path)
@@ -218,7 +243,7 @@ function judgeGroup(group: ExampleGroup, observation: Observation): void {
     if (wire) {
       observation.judged.push(block.id);
       if (wire.method.toUpperCase() !== canonical.call.method.toUpperCase()) issue(member, `method ${wire.method.toUpperCase()}`, `method ${canonical.call.method.toUpperCase()}`, evidence("static-resolved"));
-      if (normalizePath(wire.path) !== normalizePath(canonical.call.path)) issue(member, `path ${cleanDocPath(wire.path)}`, `path ${cleanDocPath(canonical.call.path)}`, evidence("static-resolved"));
+      if (!pathsAgree(wire.path, canonical.call.path)) issue(member, `path ${cleanDocPath(wire.path)}`, `path ${cleanDocPath(canonical.call.path)}`, evidence("static-resolved"));
       const query = sameSet(baseQuery, wire.query.map(([name]) => name));
       for (const name of query.extra) issue(member, `query ${name}`, `no query ${name}`, evidence("static-resolved"), !nearMiss(foldKey(name), baseQuery.map(foldKey)));
       for (const name of query.missing) issue(member, `no query ${name}`, `query ${name}`, evidence("static-resolved"), true);
@@ -239,6 +264,8 @@ function judgeGroup(group: ExampleGroup, observation: Observation): void {
         const key = foldKey(name);
         if (!allowed.has(key)) {
           if (CONTAINER_NAMES.test(name) && value.t !== "lit") continue;
+          // An SDK argument the client sends as a header (accepts= becomes "Accepts: text/event-stream").
+          if (headerNames.has(key)) continue;
           // The SDK passes the id the curl tab writes into its path.
           const mine = literalOf(value);
           if (mine !== undefined && pathSegments.has(String(JSON.parse(mine)))) continue;

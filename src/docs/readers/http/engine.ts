@@ -2,6 +2,7 @@
 // text, then one unescape step per string kind. No tokenizer for any programming language: the literal
 // readers below only know strings, numbers, brackets and the words true, false, null, True, False, None.
 import type { JsonValue } from "../../../source/json.js";
+import { multipartFields } from "../../lower/curl.js";
 import { docValueFromJson, type DocValue, type WireCall } from "../../types.js";
 import type { HttpPairPattern, HttpReaderTemplate, HttpUnescape } from "./types.js";
 
@@ -136,6 +137,90 @@ export function literalToJson(text: string, dialect: "python" | "js"): string | 
   return out;
 }
 
+/**
+ * A Swift array or dictionary literal as JSON text: a bracket whose items are written key: value is a dictionary,
+ * any other bracket an array; strings, numbers, true, false and nil. Undefined when the text holds anything else
+ * (a variable, a call, string interpolation).
+ */
+export function swiftLiteralToJson(text: string): string | undefined {
+  let i = 0;
+  const space = (): void => {
+    while (i < text.length) {
+      if (/\s/.test(text[i]!)) i += 1;
+      else if (text.startsWith("//", i)) i = text.indexOf("\n", i) < 0 ? text.length : text.indexOf("\n", i);
+      else break;
+    }
+  };
+  const value = (): unknown => {
+    space();
+    const ch = text[i];
+    if (ch === '"') {
+      let raw = "";
+      let j = i + 1;
+      for (; j < text.length && text[j] !== '"'; j += 1) {
+        if (text[j] === "\\" && j + 1 < text.length) {
+          if (text[j + 1] === "(") throw new Error("interpolation");
+          raw += text[j]! + text[j + 1]!;
+          j += 1;
+        } else raw += text[j];
+      }
+      if (j >= text.length) throw new Error("unterminated string");
+      i = j + 1;
+      return unbackslash(raw, '\\"\'', true);
+    }
+    if (ch === "[") {
+      i += 1;
+      space();
+      if (text[i] === ":") {
+        i += 1;
+        space();
+        if (text[i] !== "]") throw new Error("bad empty dictionary");
+        i += 1;
+        return {};
+      }
+      const items: unknown[] = [];
+      const entries: Array<[string, unknown]> = [];
+      let dictionary: boolean | undefined;
+      for (;;) {
+        space();
+        if (text[i] === "]") {
+          i += 1;
+          break;
+        }
+        const first = value();
+        space();
+        if (text[i] === ":") {
+          if (dictionary === false || typeof first !== "string") throw new Error("mixed literal");
+          dictionary = true;
+          i += 1;
+          entries.push([first, value()]);
+        } else {
+          if (dictionary === true) throw new Error("mixed literal");
+          dictionary = false;
+          items.push(first);
+        }
+        space();
+        if (text[i] === ",") i += 1;
+        else if (text[i] !== "]") throw new Error("expected , or ]");
+      }
+      return dictionary ? Object.fromEntries(entries) : items;
+    }
+    const word = /^(?:-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|nil)/.exec(text.slice(i))?.[0];
+    if (!word) throw new Error("not a literal");
+    i += word.length;
+    return word === "nil" ? null : word === "true" ? true : word === "false" ? false : Number(word);
+  };
+  try {
+    let out = value();
+    space();
+    // httpsnippet writes an empty body dictionary as `[] as [String : Any]`: at the top, [] is that empty dictionary.
+    if (Array.isArray(out) && out.length === 0) out = {};
+    return i >= text.length ? JSON.stringify(out) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Text the client sends, from captured text. Literal modes return JSON text. Undefined when a literal is not plain data. */
 export function unescapeText(text: string, mode: HttpUnescape): string | undefined {
   switch (mode) {
@@ -157,6 +242,8 @@ export function unescapeText(text: string, mode: HttpUnescape): string | undefin
       return literalToJson(text, "python");
     case "js-literal":
       return literalToJson(text, "js");
+    case "swift-literal":
+      return swiftLiteralToJson(text);
     case "none":
       return text;
   }
@@ -225,7 +312,7 @@ function bodyOf(
   if (raw === undefined) return undefined;
   const matched = template.group ?? match.findIndex((value, index) => index > 0 && value !== undefined);
   const mode = template.groupUnescape?.[matched] ?? template.unescape;
-  const literal = mode === "python-literal" || mode === "js-literal";
+  const literal = mode === "python-literal" || mode === "js-literal" || mode === "swift-literal";
   const text = unescapeText(raw, mode);
   if (text === undefined) return null;
   let parsed: JsonValue | undefined;
@@ -237,6 +324,17 @@ function bodyOf(
     }
   }
   const type = contentType?.toLowerCase() ?? "";
+  // A multipart/form-data body given as a list of parts ([{name, value}] or [{name, fileName}], httpsnippet's Swift).
+  if (/multipart\/form-data/.test(type) && Array.isArray(parsed) && parsed.every((part) => part !== null && typeof part === "object" && !Array.isArray(part) && typeof (part as Record<string, unknown>).name === "string")) {
+    const parts = (parsed as Array<Record<string, JsonValue>>).map((part): [string, string] => [String(part.name), typeof part.fileName === "string" ? `@${part.fileName}` : typeof part.value === "string" ? part.value : JSON.stringify(part.value ?? "")]);
+    return { encoding: "multipart", value: { t: "obj", fields: parts.map(([key, value]) => [key, { t: "lit", v: value }]) }, fields: parts.map(([key]) => key) };
+  }
+  // A multipart/form-data body written out with its boundary: its parts are the fields.
+  if (typeof parsed !== "object" || parsed === null) {
+    const plain = typeof parsed === "string" ? parsed : text;
+    const parts = /multipart\/form-data/.test(type) || /^-{2,}\S+\r?\nContent-Disposition:/i.test(plain.trim()) ? multipartFields(plain) : undefined;
+    if (parts) return { encoding: "multipart", value: { t: "obj", fields: parts.map(([key, value]) => [key, { t: "lit", v: value }]) }, fields: parts.map(([key]) => key) };
+  }
   const encoding: "json" | "form" | "text" = /json/.test(type)
     ? "json"
     : /x-www-form-urlencoded/.test(type)
@@ -313,6 +411,10 @@ export function runHttpReader(template: HttpReaderTemplate, code: string): WireC
     const body = bodyOf(template.body, code, contentType);
     if (body === null) return undefined;
     if (body) call.body = body;
+  }
+  if (!call.body && template.multipart) {
+    const parts = pairs(template.multipart, code);
+    if (parts.length) call.body = { encoding: "multipart", value: { t: "obj", fields: parts.map(([name, value]) => [name, { t: "lit", v: value }]) }, fields: parts.map(([name]) => name) };
   }
   return call;
 }

@@ -1,0 +1,48 @@
+<!-- lockstep fixture
+site: developers.brevo.com (Fern)
+url: https://developers.brevo.com/reference/llms.txt
+recorded: 2026-12-01
+license: excerpt of Brevo's public API reference, copyright Brevo. Trimmed for Lockstep's docs-check precision test; not for redistribution.
+trim: links cut to the crawled pages
+-->
+> For clean Markdown of any page, append .md to the page URL.
+> For a complete documentation index, see https://developers.brevo.com/reference/llms.txt.
+> For AI client integration (Claude Code, Cursor, etc.), connect to the MCP server at https://developers.brevo.com/_mcp/server.
+
+# API Reference
+
+## Docs
+
+- [Getting started](https://developers.brevo.com/reference/quickstart-reference.md): Make your first API call in 3 steps
+
+## API Docs
+
+- [Send a transactional email](https://developers.brevo.com/reference/send-transac-email.md): Email API > Transactional email
+- [Get the list of transactional emails on the basis of allowed filters](https://developers.brevo.com/reference/get-transac-emails-list.md): Email API > Transactional email
+- [Get the personalized content of a sent transactional email](https://developers.brevo.com/reference/get-transac-email-content.md): Email API > Transactional email
+- [Delete scheduled emails by batchId or messageId](https://developers.brevo.com/reference/delete-scheduled-email-by-id.md): Email API > Transactional email
+- [Fetch scheduled emails by batchId or messageId](https://developers.brevo.com/reference/get-scheduled-email-by-id.md): Email API > Transactional email
+- [Delete hardbounces](https://developers.brevo.com/reference/delete-hardbounces.md): Email API > Transactional email
+- [Get your transactional email activity aggregated per day](https://developers.brevo.com/reference/get-smtp-report.md): Email API > Email statistics
+- [Get all your transactional email activity (unaggregated events)](https://developers.brevo.com/reference/get-email-event-report.md): Email API > Email statistics
+- [Get your transactional email activity aggregated over a period of time](https://developers.brevo.com/reference/get-aggregated-smtp-report.md): Email API > Email statistics
+- [Delete an SMTP transactional log](https://developers.brevo.com/reference/delete-an-smtp-transactional-log.md): Email API > Email logs
+- [Get the list of email templates](https://developers.brevo.com/reference/get-smtp-templates.md): Email API > Email templates
+- [Delete an inactive email template](https://developers.brevo.com/reference/delete-smtp-template.md): Email API > Email templates
+- [Send a template to your test list](https://developers.brevo.com/reference/send-test-template.md): Email API > Email templates
+- [Generate the rendered preview of transactional template](https://developers.brevo.com/reference/post-preview-smtp-email-templates.md): Email API > Email templates
+- [Update an email template](https://developers.brevo.com/reference/update-smtp-template.md): Email API > Email templates
+- [Returns the template information](https://developers.brevo.com/reference/get-smtp-template.md): Email API > Email templates
+- [Create an email template](https://developers.brevo.com/reference/create-smtp-template.md): Email API > Email templates
+- [Get the list of blocked or unsubscribed transactional contacts](https://developers.brevo.com/reference/get-transac-blocked-contacts.md): Email API > Blocked email recipients
+- [Unblock or resubscribe a transactional contact](https://developers.brevo.com/reference/unblock-or-resubscribe-a-transactional-contact.md): Email API > Blocked email recipients
+- [Add a new domain to the list of blocked domains](https://developers.brevo.com/reference/block-new-domain.md): Email API > Blocked email domains
+- [Unblock an existing domain from the list of blocked domains](https://developers.brevo.com/reference/delete-blocked-domain.md): Email API > Blocked email domains
+- [Get the list of blocked domains](https://developers.brevo.com/reference/get-blocked-domains.md): Email API > Blocked email domains
+- [Get the list of all the events for the received emails.](https://developers.brevo.com/reference/get-inbound-email-events.md): Email API > Inbound parsing
+- [Fetch all events history for one particular received email.](https://developers.brevo.com/reference/get-inbound-email-events-by-uuid.md): Email API > Inbound parsing
+
+## OpenAPI Specification
+
+- [OpenAPI JSON](https://developers.brevo.com/openapi.json): raw OpenAPI 3.1 specification for this API, JSON format
+- [OpenAPI YAML](https://developers.brevo.com/openapi.yaml): raw OpenAPI 3.1 specification for this API, YAML format

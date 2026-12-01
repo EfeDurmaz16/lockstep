@@ -8,7 +8,8 @@ const site = siteOf("fern");
 // Platform counts: the samples in the recorded island props (counted by the fixture trim, see each header).
 const PAGES = [
   { name: "elevenlabs-tts-convert", count: 18, endpoint: "POST /v1/text-to-speech/{voice_id}" },
-  { name: "brevo-get-account", count: 18, endpoint: "GET /account" },
+  // The two examples of this page (one per documented response) carry the same request samples: read once.
+  { name: "brevo-get-account", count: 9, endpoint: "GET /account" },
   { name: "cohere-chat", count: 34, endpoint: "POST /v2/chat" },
 ] as const;
 

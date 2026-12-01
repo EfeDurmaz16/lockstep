@@ -1,0 +1,18 @@
+<!-- lockstep fixture
+site: developers.brevo.com (Fern)
+url: https://developers.brevo.com/robots.txt
+recorded: 2026-12-01
+license: excerpt of Brevo's public API reference, copyright Brevo. Trimmed for Lockstep's docs-check precision test; not for redistribution.
+trim: as served (one em dash in a comment written as a hyphen)
+-->
+User-agent: *
+Content-Signal: ai-train=no, search=yes, ai-input=yes
+Allow: /
+
+Sitemap: https://developers.brevo.com/sitemap.xml
+
+# Fern-managed routes - automatically disallowed
+User-Agent: *
+Allow: /api/fern-docs/favicon.ico
+Allow: /api/fern-docs/og
+Disallow: /api/fern-docs/

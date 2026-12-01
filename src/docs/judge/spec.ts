@@ -65,6 +65,17 @@ function variantsOf(node: RawNode, deref: Deref): RawNode[] {
   return out;
 }
 
+/** False when the value holds a string at a property the view pins to one other value (an enum of one, or a const). */
+function tagsMatch(view: ObjectView, value: Readonly<Record<string, unknown>>, deref: Deref): boolean {
+  for (const [name, child] of view.properties) {
+    const given = value[name];
+    if (typeof given !== "string") continue;
+    const allowed = enumValues(child, deref);
+    if (allowed?.length === 1 && allowed[0] !== given) return false;
+  }
+  return true;
+}
+
 function objectView(node: RawNode | undefined, deref: Deref, value?: Readonly<Record<string, unknown>>, depth = 0): ObjectView | undefined {
   if (!node || depth > 8) return undefined;
   const properties = new Map<string, RawNode>();
@@ -95,10 +106,19 @@ function objectView(node: RawNode | undefined, deref: Deref, value?: Readonly<Re
     const mapping = isObject(discriminator?.mapping) ? discriminator.mapping : undefined;
     const tag = tagName && value ? value[tagName] : undefined;
     const target = typeof tag === "string" && mapping && typeof mapping[tag] === "string" ? deref({ $ref: mapping[tag] }) : undefined;
-    const views = (target ? [target] : variants).map((variant) => objectView(variant, deref, value, depth + 1)).filter((view): view is ObjectView => Boolean(view));
+    let views = (target ? [target] : variants).map((variant) => objectView(variant, deref, value, depth + 1)).filter((view): view is ObjectView => Boolean(view));
+    // With no discriminator mapping, the variants whose single-valued tags ("type": enum [image_url]) the value
+    // carries are the ones it means; when none match, every variant stays.
+    if (!target && value && views.length > 1) {
+      const matching = views.filter((view) => tagsMatch(view, value, deref));
+      if (matching.length) views = matching;
+    }
     if (views.length) {
       sawObject = true;
-      for (const view of views) for (const [name, child] of view.properties) if (!properties.has(name)) properties.set(name, child);
+      // A property several variants declare differently accepts what any of them accepts.
+      const merged = new Map<string, RawNode[]>();
+      for (const view of views) for (const [name, child] of view.properties) merged.set(name, [...(merged.get(name) ?? []).filter((node) => node !== child), child]);
+      for (const [name, nodes] of merged) if (!properties.has(name)) properties.set(name, nodes.length === 1 ? nodes[0]! : { oneOf: nodes });
       const common = views[0]!.required.filter((name) => views.every((view) => view.required.includes(name)));
       for (const name of common) required.add(name);
       if (!views.every((view) => view.closed)) declaredOpen = true;

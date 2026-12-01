@@ -1,0 +1,380 @@
+{
+ "site": "brevo",
+ "recordedAt": "2026-12-01",
+ "sourceUrls": [
+  "https://developers.brevo.com/reference"
+ ],
+ "spec": [
+  "email-api.json"
+ ],
+ "args": [
+  "--max-pages",
+  "25"
+ ],
+ "license": "Pages and spec are excerpts of Brevo's public API reference and OpenAPI document, copyright Brevo, trimmed for Lockstep's docs-check precision test (page headers say how); the spec keeps the operations the crawled pages name and the components they reach. Not for redistribution.",
+ "pages": [
+  {
+   "url": "https://developers.brevo.com/reference",
+   "file": "pages/reference.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/quickstart-reference",
+   "file": "pages/reference__quickstart-reference.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/quickstart-reference.md",
+   "file": "pages/reference__quickstart-reference.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/send-transac-email",
+   "file": "pages/reference__send-transac-email.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/send-transac-email.md",
+   "file": "pages/reference__send-transac-email.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-transac-emails-list",
+   "file": "pages/reference__get-transac-emails-list.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-transac-emails-list.md",
+   "file": "pages/reference__get-transac-emails-list.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-transac-email-content",
+   "file": "pages/reference__get-transac-email-content.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-transac-email-content.md",
+   "file": "pages/reference__get-transac-email-content.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/delete-scheduled-email-by-id",
+   "file": "pages/reference__delete-scheduled-email-by-id.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/delete-scheduled-email-by-id.md",
+   "file": "pages/reference__delete-scheduled-email-by-id.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-scheduled-email-by-id",
+   "file": "pages/reference__get-scheduled-email-by-id.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-scheduled-email-by-id.md",
+   "file": "pages/reference__get-scheduled-email-by-id.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/delete-hardbounces",
+   "file": "pages/reference__delete-hardbounces.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/delete-hardbounces.md",
+   "file": "pages/reference__delete-hardbounces.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-smtp-report",
+   "file": "pages/reference__get-smtp-report.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-smtp-report.md",
+   "file": "pages/reference__get-smtp-report.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-email-event-report",
+   "file": "pages/reference__get-email-event-report.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-email-event-report.md",
+   "file": "pages/reference__get-email-event-report.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-aggregated-smtp-report",
+   "file": "pages/reference__get-aggregated-smtp-report.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-aggregated-smtp-report.md",
+   "file": "pages/reference__get-aggregated-smtp-report.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/delete-an-smtp-transactional-log",
+   "file": "pages/reference__delete-an-smtp-transactional-log.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/delete-an-smtp-transactional-log.md",
+   "file": "pages/reference__delete-an-smtp-transactional-log.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-smtp-templates",
+   "file": "pages/reference__get-smtp-templates.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-smtp-templates.md",
+   "file": "pages/reference__get-smtp-templates.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/delete-smtp-template",
+   "file": "pages/reference__delete-smtp-template.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/delete-smtp-template.md",
+   "file": "pages/reference__delete-smtp-template.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/send-test-template",
+   "file": "pages/reference__send-test-template.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/send-test-template.md",
+   "file": "pages/reference__send-test-template.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/post-preview-smtp-email-templates",
+   "file": "pages/reference__post-preview-smtp-email-templates.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/post-preview-smtp-email-templates.md",
+   "file": "pages/reference__post-preview-smtp-email-templates.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/update-smtp-template",
+   "file": "pages/reference__update-smtp-template.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/update-smtp-template.md",
+   "file": "pages/reference__update-smtp-template.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-smtp-template",
+   "file": "pages/reference__get-smtp-template.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-smtp-template.md",
+   "file": "pages/reference__get-smtp-template.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/create-smtp-template",
+   "file": "pages/reference__create-smtp-template.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/create-smtp-template.md",
+   "file": "pages/reference__create-smtp-template.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-transac-blocked-contacts",
+   "file": "pages/reference__get-transac-blocked-contacts.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-transac-blocked-contacts.md",
+   "file": "pages/reference__get-transac-blocked-contacts.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/unblock-or-resubscribe-a-transactional-contact",
+   "file": "pages/reference__unblock-or-resubscribe-a-transactional-contact.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/unblock-or-resubscribe-a-transactional-contact.md",
+   "file": "pages/reference__unblock-or-resubscribe-a-transactional-contact.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/block-new-domain",
+   "file": "pages/reference__block-new-domain.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/block-new-domain.md",
+   "file": "pages/reference__block-new-domain.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/delete-blocked-domain",
+   "file": "pages/reference__delete-blocked-domain.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/delete-blocked-domain.md",
+   "file": "pages/reference__delete-blocked-domain.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-blocked-domains",
+   "file": "pages/reference__get-blocked-domains.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-blocked-domains.md",
+   "file": "pages/reference__get-blocked-domains.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-inbound-email-events",
+   "file": "pages/reference__get-inbound-email-events.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-inbound-email-events.md",
+   "file": "pages/reference__get-inbound-email-events.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-inbound-email-events-by-uuid",
+   "file": "pages/reference__get-inbound-email-events-by-uuid.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://developers.brevo.com/reference/get-inbound-email-events-by-uuid.md",
+   "file": "pages/reference__get-inbound-email-events-by-uuid.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/openapi.json",
+   "file": "pages/openapi.json.html",
+   "contentType": "text/html; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/openapi.yaml",
+   "file": "pages/openapi.yaml.html",
+   "contentType": "text/html; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/llms-full.txt",
+   "file": "pages/reference__llms-full.txt",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/reference/llms.txt",
+   "file": "pages/reference__llms.txt",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/robots.txt",
+   "file": "pages/robots.txt",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "url": "https://developers.brevo.com/openapi/email-api.json",
+   "file": "email-api.json",
+   "contentType": "application/json; charset=utf-8"
+  }
+ ]
+}

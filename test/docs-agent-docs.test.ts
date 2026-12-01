@@ -74,7 +74,7 @@ describe("auditAgentDocs", () => {
     expect(facts.twins).toEqual({
       pages: 3,
       withTwin: 2,
-      lossy: [{ page: `${origin}/docs/send`, htmlBlocks: 3, twinBlocks: 1, sdkCallsOnlyInHtml: true }],
+      lossy: [{ page: `${origin}/docs/send`, htmlBlocks: 3, twinBlocks: 1, sdkCallsOnlyInHtml: true, missing: ["typescript", "python"] }],
     });
     expect(facts.spec.same).toBe("differs");
     expect(facts.spec.sdkBuiltFrom).toBe("https://stainless.example/acme.yml");
@@ -104,6 +104,28 @@ describe("auditAgentDocs", () => {
     const noSpec = await auditAgentDocs({ ...quiet, site: { ...quiet.site, specs: [] } }, fetcher, lineage);
     expect(noSpec.facts.spec).toMatchObject({ same: "not-comparable", detail: "the site advertises no spec" });
     expect(fetcher.sent).toEqual([]);
+  });
+
+  it("compares the advertised spec with each given spec, not with their merged operation count (precision harness: Brevo)", async () => {
+    const fetcher = pageFetcher(createRuntimeContext().http);
+    const advertised = { url: `${model.site.origin}/openapi/email-api.json`, foundBy: "html-index" as const, sniffed: "openapi" as const, sha256: "sha256:email" as const, operations: 25 };
+    const quiet: DocsModel = { ...model, site: { ...model.site, llms: { nested: [] }, pages: [], specs: [advertised] } };
+    const given = [{ digest: "sha256:email", operations: 25 }, { digest: "sha256:sms", operations: 4 }];
+    const one = await auditAgentDocs(quiet, fetcher, { built: {} }, { specOperations: 29, givenSpecs: given });
+    expect([one.facts.spec.same, one.issues]).toEqual(["same", []]);
+    const other = await auditAgentDocs(quiet, fetcher, { built: {} }, { specOperations: 4, givenSpecs: [given[1]!] });
+    expect(other.facts.spec).toMatchObject({ same: "differs", detail: "advertised sha256:email, given sha256:sms; advertised 25 operations, given 4" });
+  });
+
+  it("a twin that writes each of the page's languages once is not lossy, however often the page repeats them (precision harness: Cohere)", async () => {
+    const fetcher = pageFetcher(createRuntimeContext().http);
+    const send = model.blocks.filter((block) => block.anchor.page.endsWith("/docs/send"));
+    const repeated = [...send, ...send.map((block) => ({ ...block, id: `${block.id}-again` }))];
+    const twin = send.map((block) => ({ ...block, id: `${block.id}-twin`, anchor: { ...block.anchor, rendition: "md-twin" as const } }));
+    const page = model.site.pages.find((ref) => ref.url.endsWith("/docs/send"))!;
+    const parity: DocsModel = { ...model, blocks: [...repeated, ...twin], site: { ...model.site, llms: { nested: [] }, specs: [], pages: [page] } };
+    const { facts } = await auditAgentDocs(parity, fetcher, { built: {} });
+    expect(facts.twins.lossy).toEqual([]);
   });
 
   it("stops at the request budget and counts what it did not check", async () => {
