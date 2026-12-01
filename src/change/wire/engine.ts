@@ -1,12 +1,12 @@
 /**
  * Which wire engine runs (design-pr8 3.2, cut X7). Order: the LOCKSTEP_OASDIFF override (it must
- * report the pinned version), the cached binary (its sha256 rechecked on every start against the
- * record written at download time), a pinned download (archive sha256 checked against the pin,
+ * report the pinned version), the cached binary (its sha256 checked against the pin, and rehashed
+ * whenever the file's stat moved since the last check), a pinned download (archive sha256 checked against the pin,
  * unpacked by the runtime's tar reader), else the native graph differ with a reason the renderers
  * turn into the reduced-coverage banner. There is no lookup on PATH: a binary of unknown version
  * breaks the argument parse.
  */
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, type BigIntStats } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import type { RuntimeContext } from "../../runtime/context.js";
 import { ArchiveRefused, untarGz } from "../../runtime/archive.js";
@@ -99,17 +99,67 @@ async function fromEnv(runtime: RuntimeContext, path: string, pin: OasdiffPin): 
   return oasdiff(path, fileSha256(path), "env", pin);
 }
 
+/** The stamp beside a cached binary: the stat it had when its sha256 last matched the pin. */
+export function verifiedStampPath(bin: string): string {
+  return `${bin}.verified`;
+}
+
+/**
+ * What a rewrite of the file moves: device, inode, size, and mtime and ctime in nanoseconds. utimes can put mtime
+ * back, but every write and every utimes call sets ctime to the current time, and a process cannot set ctime.
+ */
+function statKey(bin: string, stat: BigIntStats): string {
+  return JSON.stringify([bin, String(stat.dev), String(stat.ino), String(stat.size), String(stat.mtimeNs), String(stat.ctimeNs)]);
+}
+
+function stampMatches(bin: string, key: string, sha256: string): boolean {
+  try {
+    const stamp = JSON.parse(readFileSync(verifiedStampPath(bin), "utf8")) as { key?: unknown; sha256?: unknown };
+    return stamp.key === key && stamp.sha256 === sha256;
+  } catch {
+    return false;
+  }
+}
+
+function writeStamp(bin: string, key: string, sha256: string): void {
+  // Best effort: a cache that cannot be written only means the next start hashes again.
+  const tmp = `${verifiedStampPath(bin)}.${process.pid}.tmp`;
+  try {
+    writeFileSync(tmp, `${JSON.stringify({ key, sha256 })}\n`);
+    renameSync(tmp, verifiedStampPath(bin));
+  } catch {
+    rmSync(tmp, { force: true });
+  }
+}
+
 /**
  * The cached binary when it is there and its sha256 equals the pinned binary sha256 (pin.ts, generated from the
  * release archives). The pin, not the `.sha256` record beside the binary, is the trust root: whoever can replace
  * the binary in the cache can rewrite the record too. A mismatch removes both (a later step downloads again).
+ *
+ * Hashing the 38 MB binary costs about 16 ms a start, so a match is stamped with the file's stat (statKey) and a
+ * later start whose stat is the same skips the hash. Any write to the file moves its ctime, so a rewritten binary
+ * is hashed again and refused, even one that keeps its size and has its mtime put back. What the stamp does not
+ * cover is someone who can write the cache folder writing a stamp for their own binary; that person can already
+ * write the `.sha256` record and anything else in the cache, and the stamp names the pinned sha256 only.
  */
 function fromCache(bin: string, pin: OasdiffPin, platform: Platform): ResolvedEngine | undefined {
-  if (!existsSync(bin) || !lstatSync(bin).isFile()) return undefined;
+  if (!existsSync(bin)) return undefined;
+  const stat = lstatSync(bin, { bigint: true });
+  if (!stat.isFile()) return undefined;
+  const want = pin.binarySha256[platform];
+  const key = statKey(bin, stat);
+  if (stampMatches(bin, key, want)) return oasdiff(bin, want, "cache", pin);
   const got = fileSha256(bin);
-  if (got === pin.binarySha256[platform]) return oasdiff(bin, got, "cache", pin);
+  if (got === want) {
+    // The key is the stat taken before the read: a file swapped after the good bytes were read has another ctime, so
+    // the stamp never vouches for bytes that were not hashed.
+    writeStamp(bin, key, got);
+    return oasdiff(bin, got, "cache", pin);
+  }
   rmSync(bin, { force: true });
   rmSync(`${bin}.sha256`, { force: true });
+  rmSync(verifiedStampPath(bin), { force: true });
   return undefined;
 }
 
