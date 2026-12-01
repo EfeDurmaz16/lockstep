@@ -68,6 +68,47 @@ function withoutDispatch(operation: ContractOperation | undefined, input: Subjec
   return { ...input, query: drop(input.query, Object.keys(dispatch.query ?? {})), headers: drop(input.headers, Object.keys(dispatch.headers ?? {})) as Record<string, string> };
 }
 
+/**
+ * The call's input with each multipart file field as a file. A case writes a `format: binary` field as the text of
+ * its bytes, which the contract sends as a file part named after the field (encodeBody); a native SDK types the
+ * field as a file and refuses text, so the host is handed the same bytes as a file (the wirekit `$file` input)
+ * under the same name and part type. The wire carries the same part either way.
+ */
+function withFileParts(operation: ContractOperation | undefined, input: SubjectCall["input"]): SubjectCall["input"] {
+  const media = operation?.body?.media.find((entry) => entry.kind === "multipart");
+  const body = input.body;
+  if (!media?.schema || body === null || typeof body !== "object" || Array.isArray(body)) return input;
+  const schema = media.schema;
+  const properties: Record<string, Record<string, unknown>> = {};
+  const collect = (node: Record<string, unknown>, depth: number): void => {
+    if (node.properties !== null && typeof node.properties === "object") {
+      for (const [name, value] of Object.entries(node.properties as Record<string, unknown>)) properties[name] ??= schema.deref(value) as Record<string, unknown>;
+    }
+    if (depth < 6 && Array.isArray(node.allOf)) for (const branch of node.allOf) collect(schema.deref(branch) as Record<string, unknown>, depth + 1);
+  };
+  collect(schema.node() as Record<string, unknown>, 0);
+  const file = (name: string, text: string): unknown => ({
+    $file: { base64: Buffer.from(text, "latin1").toString("base64"), filename: name, contentType: media.encoding?.[name]?.contentType ?? "application/octet-stream", as: "file" },
+  });
+  let changed = false;
+  const out: Record<string, unknown> = { ...(body as Record<string, unknown>) };
+  for (const [name, value] of Object.entries(out)) {
+    const property = properties[name];
+    if (!property) continue;
+    if (property.format === "binary" && typeof value === "string") {
+      out[name] = file(name, value);
+      changed = true;
+    } else if (Array.isArray(value) && (schema.deref(property.items) as Record<string, unknown> | undefined)?.format === "binary") {
+      out[name] = value.map((item) => (typeof item === "string" ? file(name, item) : item));
+      changed = true;
+    }
+  }
+  return changed ? { ...input, body: out } : input;
+}
+
+/** The hosts that read the wirekit `$file` input: the SDKs. The CLI and the MCP server take a file field as its text. */
+const FILE_HOSTS: ReadonlySet<SurfaceName> = new Set(["ts", "python", "go"]);
+
 /** The result budget of a kit's MCP server while it is a subject: large enough that nothing is cut. */
 export const MCP_RESULT_TOKENS_UNDER_TEST = 50_000_000;
 
@@ -293,7 +334,8 @@ function kitSubject(id: KitSubjectId, host: Host, facts: KitFacts, deps: Subject
         let refused: SubjectResult | undefined;
         let ms = 0;
         try {
-          const result = await worker.call(call.operationKey, withoutDispatch(deps.contract.operation(call.operationKey as OperationKey), call.input), call.mode, {
+          const operation = deps.contract.operation(call.operationKey as OperationKey);
+          const result = await worker.call(call.operationKey, (FILE_HOSTS.has(surface) ? withFileParts(operation, withoutDispatch(operation, call.input)) : withoutDispatch(operation, call.input)), call.mode, {
             ...(call.limit !== undefined ? { limit: call.limit } : {}),
             ...(call.options !== undefined ? { options: call.options } : {}),
             ...(surface === "python" ? { variant: id === "python-async" ? ("async" as const) : ("sync" as const) } : {}),
