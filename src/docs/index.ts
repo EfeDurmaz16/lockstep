@@ -238,15 +238,17 @@ async function readSdks(refs: readonly string[], spec: LoadedSpec | undefined): 
   // The reader (src/read and its language frontends) loads only when an SDK is given.
   const { readSdkSized } = await import("../read/sized.js");
   // The reads run at the same time (small ones in process, others in the reader's worker pool); the result keeps the --sdk order.
-  const reads: Promise<SdkInput[]> = Promise.all(
-    planned.map(async ({ root, language, label }) => {
-      // A TypeScript package often ships JavaScript (and a JavaScript one .d.ts files): both are read for either prefix.
-      const languages: LanguageId[] = language === "ts" || language === "js" ? ["ts", "js"] : [language];
-      const read = await readSdkSized(root, { label, languages, ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
-      const names = [...new Set([read.model.package?.name, basename(root), label].filter((name): name is string => Boolean(name)))];
-      return { artifact: `sdk:${label}`, language, root, read, names };
-    }),
-  );
+  const readOne = async ({ root, language, label }: (typeof planned)[number]): Promise<SdkInput> => {
+    // A TypeScript package often ships JavaScript (and a JavaScript one .d.ts files): both are read for either prefix.
+    const languages: LanguageId[] = language === "ts" || language === "js" ? ["ts", "js"] : [language];
+    const read = await readSdkSized(root, { label, languages, ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
+    const names = [...new Set([read.model.package?.name, basename(root), label].filter((name): name is string => Boolean(name)))];
+    return { artifact: `sdk:${label}`, language, root, read, names };
+  };
+  // A Python read spawns python3 and waits on it, so Python reads start first and the others run in that wait.
+  const order = [...planned.filter(({ language }) => language === "python"), ...planned.filter(({ language }) => language !== "python")];
+  const started = new Map(order.map((plan) => [plan, readOne(plan)]));
+  const reads = Promise.all(planned.map((plan) => started.get(plan)!));
   // The reads have started (a Python read has spawned python3): the compiler loads while they wait.
   if (planned.some(({ language }) => compilesTs(language))) prefetchSdkTs().catch(() => undefined);
   return reads;
