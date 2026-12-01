@@ -5,6 +5,8 @@ import { RedirectRefusedError, ResponseDecodeError, ValidationError } from "./er
 const HAS_MORE_WITHOUT_ID = "the page says has_more, but its last item carries no id to continue from; the rest of the list cannot be requested";
 /** A server that ignores the continuation answers the page just read again; the walk fails closed instead of looping. */
 export const NO_PROGRESS = "pagination made no progress: repeated page";
+/** A next request this walk already sent (a cursor cycle such as B, A, B): the walk fails closed instead of looping. */
+export const REPEATED_REQUEST = "pagination made no progress: repeated request";
 
 // Lists (design 5.4): one Page type and one stepper per page kind. A stepper answers one question: given the
 // request that produced this page and its response, what edit makes the next request, or is this the last
@@ -287,6 +289,22 @@ export interface PageFetch {
 
 export interface Page<Item, Body> extends AsyncIterable<Item> {}
 
+/**
+ * The requests a walk sent, newest first. `sent` is shared by the walk and may hold requests of a branch that is no
+ * longer this page's (getNextPage called twice on one page), so a hit there is confirmed on the parent chain.
+ */
+export interface PageTrail {
+  readonly key: string;
+  readonly parent: PageTrail | undefined;
+  readonly sent: Set<string>;
+}
+
+function onTrail(trail: PageTrail, key: string): boolean {
+  if (!trail.sent.has(key)) return false;
+  for (let at: PageTrail | undefined = trail; at; at = at.parent) if (at.key === key) return true;
+  return false;
+}
+
 export class Page<Item, Body = unknown> {
   readonly items: Item[];
   readonly body: Body;
@@ -295,8 +313,9 @@ export class Page<Item, Body = unknown> {
   private readonly next: NextStep;
   private readonly context: PageFetch;
   private readonly request: PageRequest;
+  private readonly trail: PageTrail;
 
-  constructor(context: PageFetch, request: PageRequest, url: URL, body: Body, response: Response, requestId: string | null) {
+  constructor(context: PageFetch, request: PageRequest, url: URL, body: Body, response: Response, requestId: string | null, trail?: PageTrail) {
     this.context = context;
     this.request = request;
     this.body = body;
@@ -306,8 +325,16 @@ export class Page<Item, Body = unknown> {
     const items = itemsOf(body, page.items);
     this.items = (items ?? []) as Item[];
     let next = nextStep({ step: page.step, request, url, body, headers: response.headers, items, warn: (message) => context.warn(message) });
-    // A next request equal to the one just sent ends the list (repeat guard).
-    if (!next.done && "edit" in next && requestKey(applyEdit(request, next.edit)) === requestKey(request)) next = { done: true };
+    const key = requestKey(request);
+    this.trail = { key, parent: trail, sent: trail?.sent ?? new Set<string>() };
+    this.trail.sent.add(key);
+    if (!next.done && "edit" in next) {
+      const nextKey = requestKey(applyEdit(request, next.edit));
+      // A next request equal to the one just sent ends the list (repeat guard).
+      if (nextKey === key) next = { done: true };
+      // One this walk sent earlier is a cycle (B, A, B): fail closed after this page's items, as the legacy pagers did.
+      else if (onTrail(this.trail, nextKey)) next = { done: false, error: new ResponseDecodeError({ message: REPEATED_REQUEST }) };
+    }
     this.next = next;
     Object.defineProperty(this, Symbol.asyncIterator, { value: () => this.iterItems() });
   }
@@ -326,7 +353,7 @@ export class Page<Item, Body = unknown> {
     if ("error" in next) throw next.error;
     // Narrowed by "in", not by done: a consumer compiling the kit without strictNullChecks narrows only that way.
     if (!("edit" in next)) throw new ValidationError({ message: "this is the last page" });
-    const page = await fetchPage<Item, Body>(this.context, applyEdit(this.request, next.edit));
+    const page = await fetchPage<Item, Body>(this.context, applyEdit(this.request, next.edit), this.trail);
     // No progress: a full page equal to the one just read means the server ignored the continuation.
     if (page.items.length && canonical(page.items) === canonical(this.items)) throw new ResponseDecodeError({ message: NO_PROGRESS });
     return page;
@@ -346,10 +373,10 @@ export class Page<Item, Body = unknown> {
   }
 }
 
-export async function fetchPage<Item, Body>(context: PageFetch, request: PageRequest): Promise<Page<Item, Body>> {
+export async function fetchPage<Item, Body>(context: PageFetch, request: PageRequest, trail?: PageTrail): Promise<Page<Item, Body>> {
   const { handle, url } = await context.fetch(request);
   const body = await handle.parse();
-  return new Page<Item, Body>(context, request, url, body as Body, handle.response(), handle.requestId);
+  return new Page<Item, Body>(context, request, url, body as Body, handle.response(), handle.requestId, trail);
 }
 
 export interface PagePromise<Item, Body> extends AsyncIterable<Item> {}

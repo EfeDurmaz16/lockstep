@@ -12,7 +12,7 @@ import httpx
 from .._descriptor import CallInput, NotGiven, OperationDescriptor, RequestOptions, page_of
 from .._errors import ApiError, ResponseDecodeError
 from .._guards import is_dict
-from .._paging import NO_PROGRESS, Edit, decode_token, encode_token, first_edit, next_edit, page_items, same_items
+from .._paging import NO_PROGRESS, REPEATED_REQUEST, Edit, PageTrail, decode_token, edit_key, encode_token, first_edit, next_edit, page_items, same_items
 
 if TYPE_CHECKING:
     from ._client import AsyncAPIClient
@@ -28,7 +28,7 @@ def _check_limit(limit: int) -> None:
 class AsyncPage(Generic[_T]):
     """One page of a list: its items, the decoded body, and the way to the next page."""
 
-    def __init__(self, client: AsyncAPIClient, op: OperationDescriptor, input: CallInput, item: Type[_T], options: RequestOptions, edit: Optional[Edit], body: object, response: httpx.Response, request_id: Optional[str]) -> None:
+    def __init__(self, client: AsyncAPIClient, op: OperationDescriptor, input: CallInput, item: Type[_T], options: RequestOptions, edit: Optional[Edit], body: object, response: httpx.Response, request_id: Optional[str], trail: Optional[PageTrail] = None) -> None:
         self._client = client
         self._op = op
         self._input = input
@@ -50,6 +50,11 @@ class AsyncPage(Generic[_T]):
             self._error = error
         # A next request equal to the one just sent ends the list (repeat guard).
         self._next: Optional[Edit] = None if following is None or following == edit else following
+        self._trail = PageTrail(edit_key(edit), trail)
+        if self._next is not None and self._trail.holds(edit_key(self._next)):
+            # One this walk sent earlier is a cycle (B, A, B): fail closed after this page's items, as the legacy pagers did.
+            self._next = None
+            self._error = ResponseDecodeError(REPEATED_REQUEST)
 
     def _cast(self, value: object) -> _T:
         return cast(_T, self._client._cast(value, self._item, self.request_id))  # pyright: ignore[reportPrivateUsage]
@@ -73,7 +78,7 @@ class AsyncPage(Generic[_T]):
             raise self._error
         if self._next is None:
             raise RuntimeError("this is the last page: check has_next_page() first")
-        page = await _fetch(self._client, self._op, self._input, self._item, self._options, self._next)
+        page = await _fetch(self._client, self._op, self._input, self._item, self._options, self._next, self._trail)
         # No progress: a full page equal to the one just read means the server ignored the continuation.
         if page._raw and same_items(page._raw, self._raw):
             raise ResponseDecodeError(NO_PROGRESS)
@@ -115,9 +120,9 @@ def _input_sent(input: CallInput, slot: str, name: str) -> object:
     return None if isinstance(value, NotGiven) else value
 
 
-async def _fetch(client: AsyncAPIClient, op: OperationDescriptor, input: CallInput, item: Type[_T], options: RequestOptions, edit: Optional[Edit]) -> AsyncPage[_T]:
+async def _fetch(client: AsyncAPIClient, op: OperationDescriptor, input: CallInput, item: Type[_T], options: RequestOptions, edit: Optional[Edit], trail: Optional[PageTrail] = None) -> AsyncPage[_T]:
     body, response, request_id = await client._fetch_page(op, input, options, edit)  # pyright: ignore[reportPrivateUsage]
-    return AsyncPage(client, op, input, item, options, edit, body, response, request_id)
+    return AsyncPage(client, op, input, item, options, edit, body, response, request_id, trail)
 
 
 class AsyncPaginator(Generic[_T]):

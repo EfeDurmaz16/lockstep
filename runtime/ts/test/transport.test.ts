@@ -337,6 +337,26 @@ test("lists: a next request equal to the one just sent ends the list (repeat gua
   assert.equal(since(mark).length, 2);
 });
 
+test("lists: a cursor cycle (B, A, B) fails closed as a decode error on the first repeated request, after the items read", async () => {
+  routes = (request) => {
+    if (!request.url.startsWith("/v1/cycle")) return undefined;
+    const cursor = new URL(request.url, "http://x").searchParams.get("cursor");
+    return cursor === "B" ? json({ data: [{ id: "b" }], next: "A" }) : cursor === "A" ? json({ data: [{ id: "c" }], next: "B" }) : json({ data: [{ id: "a" }], next: "B" });
+  };
+  const list = op({ path: "/v1/cycle", fields: [{ wire: "cursor", in: "query" }], page: { items: ["data"], step: { kind: "cursor", param: { in: "query", name: "cursor" }, next: ["next"] } } });
+  const mark = server.requests.length;
+  const seen: string[] = [];
+  const walk = async (): Promise<void> => {
+    for await (const item of new Client({ apiKey: "k" }).list<{ id: string }>(list)) {
+      seen.push(item.id);
+      if (seen.length >= 20) return;
+    }
+  };
+  await assert.rejects(walk(), (error: unknown) => error instanceof ResponseDecodeError && error.kind === "decode" && error.message === "pagination made no progress: repeated request");
+  assert.deepEqual(seen, ["a", "b", "c"]);
+  assert.deepEqual(since(mark).map((request) => request.url), ["/v1/cycle", "/v1/cycle?cursor=B", "/v1/cycle?cursor=A"]);
+});
+
 test("lists: a page that repeats the previous page's items fails closed as a decode error, for cursor, page and offset lists", async () => {
   let n = 0;
   routes = (request) => {

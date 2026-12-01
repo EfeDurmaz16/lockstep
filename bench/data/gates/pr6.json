@@ -4,10 +4,10 @@
   "source": "design-pr6.md 9.5 (PLAN section 8, gate); scorers in bench/gates/pr6/, run by node dist/bench/gates/pr6/cli.js gate (PR 2's gate --pr 6 reports every row as cannot-run until bench/gates/check.ts reads the PR 6 scorer table)",
   "rule": "A row is met only when its measure was computed and compares true. A part that was not measured (a missing command, a missing kit tree, a crashed or out-of-memory generate) is NaN and never met. A scorer whose command or data does not exist yet reports cannot-run, never met. A row split into a.b ids is one gate of the design with one number per id.",
   "vectors": {
-    "sha256": "731515ddea34426888df60d5917cc377b04f22ab0c0ffe133c2fc7b51eeee4c9",
+    "sha256": "3f7632381de3db91cd598d944b7feb91aa310d4347f005643c0d51a69e57c2e1",
     "of": "runtime/vectors/** in sorted (path, sha256) order, as stage v-close computes it",
     "method": "Take git ls-files runtime/vectors, sort the paths by byte order, write one line per file as '<sha256 hex of the file bytes>  <repo-relative path>' with a trailing newline (the shasum -a 256 line form), and hash the concatenated lines with sha256.",
-    "files": 207,
+    "files": 208,
     "frozenAt": "dd27ada5",
     "filledBy": "stage v-close",
     "rule": "From here a vector, fixture spec, pure case, descriptors lock or red-at-start change lands only in a stick-only commit that states the reason and updates this sha256."
