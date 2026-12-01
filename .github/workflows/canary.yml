@@ -1,0 +1,76 @@
+name: canary
+
+# The release loop end to end: generate, verify, pr-check, bump, sync with a rolling pull request that passes
+# its own verify. See canary/README.md.
+#
+# Dispatch only. There is no schedule on purpose: the founder switches the nightly run on (design PR 8, cut X17
+# and F5). mode "fake" runs against a GitHub API fake on loopback and needs no secret. mode "live" writes to the
+# two repositories named in the inputs, with the LOCKSTEP_CANARY_TOKEN secret, and to nothing else.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "fake (loopback GitHub fake) or live (real GitHub, needs LOCKSTEP_CANARY_TOKEN)"
+        type: choice
+        options: [fake, live]
+        default: fake
+      api-repo:
+        description: "live: owner/name of the API repository the pull request is on"
+        type: string
+        default: ""
+      sdk-repo:
+        description: "live: owner/name of the SDK repository the train writes to"
+        type: string
+        default: ""
+      pr:
+        description: "live: the open pull request number on api-repo"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26.7.0"
+          package-manager-cache: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: Build Lockstep and the bench fake
+        run: |
+          npm install --global --ignore-scripts --no-audit --no-fund corepack@0.34.6
+          corepack enable
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm build
+          pnpm build:bench
+      - name: Canary (fake)
+        if: inputs.mode == 'fake'
+        run: node canary/run.mjs --fake --report "$RUNNER_TEMP/canary.json"
+      - name: Canary (live)
+        if: inputs.mode == 'live'
+        env:
+          GITHUB_TOKEN: ${{ secrets.LOCKSTEP_CANARY_TOKEN }}
+          CANARY_API_REPO: ${{ inputs.api-repo }}
+          CANARY_SDK_REPO: ${{ inputs.sdk-repo }}
+          CANARY_PR: ${{ inputs.pr }}
+        run: node canary/run.mjs --live --api-repo "$CANARY_API_REPO" --sdk-repo "$CANARY_SDK_REPO" --pr "$CANARY_PR" --report "$RUNNER_TEMP/canary.json"
+      - name: Step report
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/canary.json" ]; then { echo '```json'; cat "$RUNNER_TEMP/canary.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; fi

@@ -1,0 +1,6 @@
+{
+  "file": "README.md",
+  "find": "\n",
+  "replace": "\nCanary: a hand edit the release train must keep.\n",
+  "marker": "Canary: a hand edit the release train must keep."
+}
