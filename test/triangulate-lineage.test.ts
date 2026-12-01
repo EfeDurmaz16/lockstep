@@ -33,8 +33,14 @@ describe("lineageOf: the rules of section 4.6, in order", () => {
     expect(lineageOf("sdk:c", facts)).toBe("gen:stainless:r2");
   });
 
-  it("a generator with no route-set hash is not enough to merge: the artifact is its own voice", () => {
-    expect(lineageOf("sdk:a", { built: { "sdk:a": { generator: "speakeasy" } } })).toBe("sdk:a");
+  // Changed at fix-review: B1 kept a generator without a route-set hash as its own voice, which let two Fern SDKs of
+  // Square outvote the spec on three control cases (G9-05). Same generator and API version is now one voice.
+  it("a generator with no route-set hash merges by generator and API version; hand-written is its own voice", () => {
+    expect(lineageOf("sdk:a", { built: { "sdk:a": { generator: "speakeasy" } } })).toBe("gen:speakeasy");
+    const facts: LineageFacts = { built: { "sdk:a": { generator: "fern" }, "sdk:b": { generator: "fern" }, "sdk:c": { generator: "fern", apiVersion: "v2" }, "sdk:d": { generator: "none (hand-written)" } } };
+    expect(lineageOf("sdk:a", facts)).toBe(lineageOf("sdk:b", facts));
+    expect(lineageOf("sdk:c", facts)).not.toBe(lineageOf("sdk:a", facts));
+    expect(lineageOf("sdk:d", facts)).toBe("sdk:d");
   });
 
   it("docs: a generated reference page takes the advertised spec's lineage; any other page is docs", () => {

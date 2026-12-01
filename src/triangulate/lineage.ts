@@ -26,7 +26,9 @@ function fromPointer(pointer: string | undefined, facts: LineageFacts): string |
  * - A CLI or MCP entry that delegates to a sibling SDK (built[artifact].delegatesTo) has the sibling's lineage.
  * - A surface whose manifest names the spec's digest or URL is "spec"; one naming another spec X is "gen:" + X.
  * - A surface with a generator, no spec pointer and a route-set hash is "gen:<generator>:<hash>", so surfaces of
- *   one org with the same generator and equal route sets are one voice.
+ *   one org with the same generator and equal route sets are one voice. With no route-set hash it is
+ *   "gen:<generator>[:<apiVersion>]": same generator and API version, one voice. A generator named "none" or
+ *   "hand-written" is no generator.
  * - Anything else is its own artifact id.
  */
 export function lineageOf(artifact: ArtifactId, facts: LineageFacts, context?: { docsPageGenerated?: boolean }): string {
@@ -47,5 +49,18 @@ function lineageWithin(artifact: ArtifactId, facts: LineageFacts, context: { doc
   const pointed = fromPointer(built?.fromSpec, facts);
   if (pointed) return pointed;
   if (built?.generator && built.routeSet) return `gen:${built.generator}:${built.routeSet}`;
+  // Same generator and same API version (or none stated), no spec pointer and no route-set hash: one voice. Two Fern SDKs of
+  // one org repeat the same input; counting both would let them outvote the spec on what is their own shared gap
+  // (Square reporting/v1/meta). This blames less, never more: a generator voice that is really two can only turn
+  // a blame into "no blame" (fix-review default, founder decision open).
+  const generator = generatorOf(built?.generator);
+  if (generator) return `gen:${generator}${built?.apiVersion ? `:${built.apiVersion}` : ""}`;
   return artifact;
+}
+
+/** A generator name, or undefined for none ("none (hand-written)", "hand-written", ""). */
+function generatorOf(name: string | undefined): string | undefined {
+  const trimmed = name?.trim();
+  if (!trimmed || /^(none|hand[- ]?written|handwritten|manual)\b/i.test(trimmed)) return undefined;
+  return trimmed;
 }
