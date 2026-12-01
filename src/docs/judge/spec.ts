@@ -752,8 +752,13 @@ function judgeResponse(context: CallContext, contracts: readonly DocsContract[],
   const schema = successSchema(contract, key, contract.graph.operations.get(key));
   if (!schema) return undefined;
   const evidence = blockEvidence(context.block, "static-resolved", sample.span);
+  const seen = new Set<string>();
   for (const missing of walkResponse(sample.value, schema.node(), (value) => schema.deref(value))) {
-    const where = missing.path.join(".");
+    // An array is looked through, as triangulation names fields: data.0.scheduled_at and data.1.scheduled_at are
+    // one field, data.scheduled_at, reported once.
+    const where = missing.path.filter((segment) => !/^\d+$/.test(String(segment))).join(".");
+    if (seen.has(where)) continue;
+    seen.add(where);
     context.issues.push({ kind: "unknown-response-field", blocks: [context.block.id], operation: key, found: where, ...(missing.suggestion ? { expected: missing.suggestion } : {}), evidence: [evidence], severity: severityOf("error") });
     context.claims.push(docsClaim(key, "response-field", where, true, evidence));
   }
