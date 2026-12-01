@@ -4,6 +4,21 @@
 import type { LanguageId } from "../../lang.js";
 import type { GeneratorId } from "../inputs.js";
 
+/**
+ * Library methods named after the verb they send (axios.get, Faraday conn.get, OkHttp builder .post(body)):
+ * the method name to the verb. Rows that also read `options` add it.
+ */
+export const VERB_NAMES = { get: "GET", head: "HEAD", post: "POST", put: "PUT", patch: "PATCH", delete: "DELETE" } as const;
+
+/** VERB_NAMES plus options: the verb methods of Faraday, Guzzle, Unirest and the PHP and Ruby clients. */
+export const OPTIONS_VERB_NAMES = { ...VERB_NAMES, options: "OPTIONS" } as const;
+
+/**
+ * Every verb an HTTP method enum or a method-named builder may name (Spring HttpMethod.TRACE, .NET
+ * HttpMethod.Connect and Query, Apache Request.Trace): OPTIONS_VERB_NAMES plus trace, connect and query.
+ */
+export const ENUM_VERB_NAMES = { ...OPTIONS_VERB_NAMES, trace: "TRACE", connect: "CONNECT", query: "QUERY" } as const;
+
 export type ValueSource =
   /**
    * A positional index or keyword name. Where an argument may arrive either way (Python), `keyword` names the
@@ -24,7 +39,17 @@ export type ValueSource =
    * the function the code assigned to `override` returns (`req.get_method = lambda: "DELETE"`); else
    * `withData` when the `data` argument is given and not None, `withoutData` when it is not.
    */
-  | { ctorVerb: { arg: number; keyword: string; override?: string; data?: { arg: number; keyword: string }; withData: string; withoutData: string } };
+  | { ctorVerb: { arg: number; keyword: string; override?: string; data?: { arg: number; keyword: string }; withData: string; withoutData: string } }
+  /**
+   * A request object a library builds step by step (OkHttp `new Request.Builder().url(u).method("GET", b)`,
+   * java.net.http `HttpRequest.newBuilder().uri(u).GET()`) or whose class names the verb (Apache `new
+   * HttpGet(url)`), read from argument `arg` (absent: the call's receiver). The evaluator records each
+   * builder call on a library object as an entry named after the method (its first argument; `name$1` the
+   * second), the constructor's arguments as $0, $1 and the class as $type. `keys`: the entries that hold the
+   * value, the one set last wins. `calls`: builder methods that set the verb by their own name ({ get: "GET" }),
+   * when called after the last `keys` entry. `types`: the verb by the class's last name ({ HttpGet: "GET" }).
+   */
+  | { built: { arg?: number; keys?: readonly string[]; calls?: Readonly<Record<string, string>>; types?: Readonly<Record<string, string>> } };
 
 export interface SinkRow {
   /** "ts/axios.request", "go/net-http.NewRequest", "ts/stainless.client" */
@@ -60,6 +85,14 @@ export interface SinkRow {
    * followed, and it adds no send and no unread site of its own. Optional; absent means the row reads a request.
    */
   forwardsRead?: boolean;
+  /**
+   * The argument at this position, when it is true, sends the call to the identity provider's host instead of
+   * the API's (Swagger Codegen 2 PHP `callApi($resourcePath, 'POST', ..., $oAuth = true)` builds
+   * `https://<oauth base path>/oauth/token`). Such a call is bound like any other and adds no send: a token or
+   * userinfo endpoint is the identity provider's, never an operation of the API. Optional; absent means the
+   * row always reads the API's host.
+   */
+  authHostArg?: number;
   /**
    * The row applies only to a call no resolution rule binds to a function of the package: `this.fetch(url,
    * init)` reads as fetch when the class defines no fetch method of its own. Optional; absent means first.

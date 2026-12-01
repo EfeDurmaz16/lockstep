@@ -530,8 +530,9 @@ def _loose_rows(page: object, strict: bool = False) -> list[Any]:
     arrays = [value for key, value in page.items() if key not in skip and _is_list(value)]
     if len(arrays) == 1:
         return arrays[0]
-    # A paginated page whose rows cannot be located must not read as an empty API.
-    if strict:
+    # A paginated page whose rows cannot be located must not read as an empty API. A page with no field at all
+    # (an answer with no body, as a spec with no response schema gives) holds no rows.
+    if strict and len(page) > 0:
         raise RuntimeError("cannot locate rows in page; keys were [" + ", ".join(str(key) for key in page.keys()) + "]")
     return []
 

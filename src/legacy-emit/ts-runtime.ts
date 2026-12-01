@@ -685,8 +685,9 @@ function hasMoreNext(page: unknown, rows: readonly unknown[], byLastId: boolean)
   const arrays = Object.entries(rec).filter(([key, value]) => !skip.includes(key) && Array.isArray(value));
   const only = arrays.length === 1 ? arrays[0] : undefined;
   if (only) return only[1] as unknown[];
-  // A paginated page whose rows cannot be located must not read as an empty API.
-  if (strict) throw new Error("cannot locate rows in page; keys were [" + Object.keys(rec).join(", ") + "]");
+  // A paginated page whose rows cannot be located must not read as an empty API. A page with no field at all
+  // (an answer with no body, as a spec with no response schema gives) holds no rows.
+  if (strict && Object.keys(rec).length > 0) throw new Error("cannot locate rows in page; keys were [" + Object.keys(rec).join(", ") + "]");
   return [];
 }
 

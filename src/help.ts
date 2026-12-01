@@ -212,9 +212,9 @@ accepted. Same spec plus same lockfile is still identical bytes.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
   check: `lockstep check [spec]
-  subjects   [--kit <dir> | --gen] [--subject <id>]...
+  subjects   [--kit <dir> | --gen] [--subject <id>]... | [--published <npm:name[@v] | pypi:name[@v] | dir>]...
   target     [--base-url <url>] [--allow-writes <host>]... [--replay <run dir | file.har>] [--emulate <service>]
-  input      [--scenarios <file>] [--cases <file>] [--write-cases] [--seed <n>] [--limit <cases>] [--evolve | --evolve=gate]
+  input      [--spec <file>] [--scenarios <file>] [--cases <file>] [--write-cases] [--seed <n>] [--limit <cases>] [--evolve | --evolve=gate]
   safety     [--plan] [--max-requests <n>] [--rps <n>] [--teardown <run dir>] [--keep-values] [--trust-subjects] [--no-tag]
   verdict    [--baseline <file>] [--update-baseline --reason <text> [--ticket <t>] [--expires <date>]] [--self-test]
   output     [--record <dir>] [--report <file.html>] [--json] [--max-omitted <n|n%>]
@@ -234,6 +234,19 @@ in between, always runs first. --subject names the subjects to run
 runs the examples of the kit's README, each as one call; it runs only
 when named, and no operation has to be proven on it.
 
+--published <ref> (repeatable) makes a published SDK a subject instead
+of a kit: npm:<name>[@version], pypi:<name>[@version], or a folder that
+holds package.json or pyproject.toml (TypeScript and Python). The package
+is fetched with no install script (a folder is copied to scratch), its
+runtime dependencies are installed offline first, it is read against the
+spec, and each operation is called through the public method that sends
+it, with a placeholder credential. Each package is judged against the
+spec, and the report and --json add a cross-SDK table: per case, the
+request fields and returned values where the packages differ after
+representation is normalized, the retries each made, and which side
+matches the spec. An operation the reader could not bind to a method is
+listed as not provable, with the reason.
+
 Target: by default a local stand-in that answers from the spec.
 --base-url <url> (alias --against) checks a live API instead. A live
 target is read-only: only GET and HEAD are sent, at most 500 requests,
@@ -248,6 +261,9 @@ placeholder and the proxy swaps it on requests it admits
 (--trust-subjects hands it to kit subjects, for signing schemes).
 --replay answers from a recorded run. --emulate starts a loopback
 fixture of the supported emulate peer and checks it read-only.
+
+--spec <file> names the spec like the first argument; both given must
+name one spec.
 
 Input: cases derived from the spec, and flows (list then get, create
 then read back). --scenarios <file> runs the flows of that file and
@@ -469,14 +485,14 @@ Exit 0 read (and with --claims no high or medium finding), 1 a high or medium
 finding, 2 not judged or the source cannot be resolved (cannot judge).
 See docs/cli.md.
 `,
-  routes: `lockstep routes <path|npm:pkg|pypi:pkg|github:org/repo> [--language ts,py,go,php,rb,java] [--json] [--out routes.json]
+  routes: `lockstep routes <path|npm:pkg|pypi:pkg|github:org/repo> [--language ts,py,go,php,rb,java,cs] [--json] [--out routes.json]
 
 Read every HTTP call site out of SDK source: verb, path template, query and
 body parameter names, file and line, and the SDK method that makes the call.
-TypeScript and JavaScript are read with the TypeScript compiler, Python and Go
-with tree-sitter (the old python3 -I and tokenizer readers still run next to
-them), PHP, Ruby and Java with a tokenizer, each followed through locals,
-constants and helpers by one evaluator. Nothing is installed, imported or
+TypeScript and JavaScript are read with the TypeScript compiler, Python, Go,
+Java, PHP, Ruby and C# with tree-sitter (the old python3 -I and tokenizer
+readers still run next to Python, Go, Java, PHP and Ruby), each followed
+through locals, constants and helpers by one evaluator. Nothing is installed, imported or
 executed. Call sites that look like HTTP calls but could not be read are listed
 as unparsed, never guessed; a verb guessed from a name is never a call site.
 The source is judged when 80% of its call sites were read (or its own answer

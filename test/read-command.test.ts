@@ -1,7 +1,7 @@
 // `lockstep read`, in process through the command module: the lockstep.read/v1 JSON shape bench
 // parses, and exit 0 (read, no high or medium finding), 1 (such a finding) and 2 (not judged, or the
 // source cannot be resolved, or a usage error).
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -120,6 +120,71 @@ describe("lockstep read --sibling", () => {
     const missing = await runRead(args(join(DELEGATE, "mercury-cli"), { kind: "cli", siblings: [join(DELEGATE, "no-such-sdk")] }));
     expect(missing.exitCode).toBe(2);
     expect(missing.stderr).toMatch(/^lockstep read: /);
+  });
+});
+
+describe("lockstep read, the four landing B languages and the TEMPORARY --legacy lever", () => {
+  // --legacy exists while a language with a syntax frontend still runs the old extractors next to it; it goes
+  // when the last of them is deleted (stage s5-legacy-out). --syntax-frontend went when src/lang.ts gave Java,
+  // PHP, Ruby and C# the tree-sitter frontend.
+  const sdk = (files: Record<string, string>): string => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-read-lever-"));
+    scratch.push(dir);
+    for (const [rel, text] of Object.entries(files)) writeFileSync(join(dir, rel), text);
+    return dir;
+  };
+  const JAVA = sdk({
+    "Emails.java": 'public class Emails {\n  private final Client client;\n  public Response get(String id) {\n    return client.send("GET", "/emails/" + id);\n  }\n}\n',
+  });
+  const GO = sdk({
+    "go.mod": "module example.test/emails\n\ngo 1.22\n",
+    "emails.go": 'package emails\n\nimport "net/http"\n\nfunc Get(id string) (*http.Request, error) {\n\treturn http.NewRequest(http.MethodGet, "https://api.example.test/emails/"+id, nil)\n}\n',
+  });
+  const producers = async (source: string, extra: Partial<ReadArgs>): Promise<string[]> => {
+    const result = await runRead(args(source, extra));
+    return (JSON.parse(result.stdout) as { model: { producers: string[] } }).model.producers;
+  };
+
+  it("reads Java with its tree-sitter frontend; --legacy off leaves the evaluator alone", async () => {
+    expect(await producers(JAVA, { legacy: "off" })).toEqual(["evaluator"]);
+    const result = await runRead(args(JAVA, { legacy: "off" }));
+    const doc = JSON.parse(result.stdout) as { model: { unread: Array<{ callee: string; reason: string }> } };
+    // The bare field `client` reads as self.client: the tree-sitter frontend, not the old extractor, saw the call.
+    expect(doc.model.unread.map((site) => `${site.callee} ${site.reason}`)).toEqual(["self.client.send unresolved-callee"]);
+  });
+
+  it("--lang cs reads and judges a C# source with no lever", async () => {
+    const CS = sdk({ "Client.cs": "using System.Net.Http;\nnamespace Acme {\n  public class Client {\n    private readonly HttpClient _http;\n    public Task<HttpResponseMessage> A(string id) => _http.GetAsync(\"/v1/a/\" + id);\n  }\n}\n" });
+    const result = await runRead(args(CS, { languages: ["cs"] }));
+    const doc = JSON.parse(result.stdout) as { model: { languages: string[]; producers: string[]; requests: Array<{ shape: string }>; abstain?: unknown } };
+    expect(doc.model.languages).toEqual(["csharp"]);
+    expect(doc.model.producers).toEqual(["evaluator"]);
+    expect(doc.model.requests.map((request) => request.shape)).toEqual(["GET /v1/a/{}"]);
+    expect(doc.model.abstain).toBeUndefined();
+  });
+
+  it("--legacy off turns the old extractors off for a language that has a syntax frontend; dual keeps both", async () => {
+    expect(await producers(GO, {})).toEqual(expect.arrayContaining(["evaluator", "legacy-extractor"]));
+    expect(await producers(GO, { legacy: "dual" })).toEqual(expect.arrayContaining(["evaluator", "legacy-extractor"]));
+    expect(await producers(GO, { legacy: "off" })).toEqual(["evaluator"]);
+  });
+
+  it("parses --legacy from argv and refuses a value it does not know", async () => {
+    expect(parseReadArgs(["sdk", "--legacy", "off"])).toEqual({ source: "sdk", specs: [], claims: false, json: false, legacy: "off" });
+    expect(parseReadArgs(["sdk", "--legacy"])).toEqual({ error: "--legacy requires a value" });
+    const legacy = await runRead(args(JAVA, { legacy: "maybe" }));
+    expect(legacy.exitCode).toBe(2);
+    expect(legacy.stderr).toMatch(/^lockstep read: --legacy maybe: expected off or dual\n/);
+  });
+
+  it("marks --legacy TEMPORARY in the command table, keeps it out of user help, and --syntax-frontend is gone", async () => {
+    // The lever is for parity runs and the bench, not for users: read --help and the usage line do not name it.
+    const flags = findCommand("read")!.flags as ReadonlyArray<{ name: string; summary?: string }>;
+    expect(flags.find((flag) => flag.name === "--legacy")?.summary).toMatch(/^TEMPORARY build lever: /);
+    expect(flags.find((flag) => flag.name === "--syntax-frontend")).toBeUndefined();
+    const { formatHelp } = await import("../src/help.js");
+    expect(formatHelp("read")).not.toMatch(/--legacy/);
+    expect(formatHelp("read")).not.toMatch(/--syntax-frontend/);
   });
 });
 

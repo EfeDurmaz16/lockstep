@@ -1,0 +1,1101 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/getbrevo__brevo-csharp",
+  "level": "wire",
+  "tool": "read",
+  "source": "getbrevo/brevo-csharp@75d54c2f829c1f225db37b9c430ce2e971d5b6ca README.md: rows of the generated endpoint table; 275 rows, 272 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-25",
+  "sdk": "getbrevo__brevo-csharp",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/account"
+    },
+    {
+      "verb": "GET",
+      "path": "/categories"
+    },
+    {
+      "verb": "POST",
+      "path": "/categories"
+    },
+    {
+      "verb": "GET",
+      "path": "/categories/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/categories/batch"
+    },
+    {
+      "verb": "GET",
+      "path": "/companies"
+    },
+    {
+      "verb": "POST",
+      "path": "/companies"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/companies/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/companies/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/companies/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/companies/import"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/companies/link-unlink/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/contacts"
+    },
+    {
+      "verb": "POST",
+      "path": "/contacts"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/contacts/{identifier}"
+    },
+    {
+      "verb": "GET",
+      "path": "/contacts/{identifier}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/contacts/{identifier}"
+    },
+    {
+      "verb": "GET",
+      "path": "/contacts/{identifier}/campaignStats"
+    },
+    {
+      "verb": "GET",
+      "path": "/contacts/attributes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/contacts/attributes/{attributeCategory}/{attributeName}"
+    },
+    {
+      "verb": "POST",
+      "path": "/contacts/attributes/{attributeCategory}/{attributeName}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/contacts/attributes/{attributeCategory}/{attributeName}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/contacts/attributes/{attributeType}/{multipleChoiceAttribute}/{multipleChoiceAttributeOption}"
+    },
+    {
+      "verb": "POST",
+      "path": "/contacts/batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/contacts/doubleOptinConfirmation"
+    },
+    {
+      "verb": "POST",
+      "path": "/contacts/export"
+    },
+    {
+      "verb": "GET",
+      "path": "/contacts/folders"
+    },
+    {
+      "verb": "POST",
+      "path": "/contacts/folders"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/contacts/folders/{folderId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/contacts/folders/{folderId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/contacts/folders/{folderId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/contacts/folders/{folderId}/lists"
+    },
+    {
+      "verb": "POST",
+      "path": "/contacts/import"
+    },
+    {
+      "verb": "GET",
+      "path": "/contacts/lists"
+    },
+    {
+      "verb": "POST",
+      "path": "/contacts/lists"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/contacts/lists/{listId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/contacts/lists/{listId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/contacts/lists/{listId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/contacts/lists/{listId}/contacts"
+    },
+    {
+      "verb": "POST",
+      "path": "/contacts/lists/{listId}/contacts/add"
+    },
+    {
+      "verb": "POST",
+      "path": "/contacts/lists/{listId}/contacts/remove"
+    },
+    {
+      "verb": "GET",
+      "path": "/contacts/segments"
+    },
+    {
+      "verb": "POST",
+      "path": "/conversations/agentOnlinePing"
+    },
+    {
+      "verb": "POST",
+      "path": "/conversations/messages"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/conversations/messages/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/conversations/messages/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/conversations/messages/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/conversations/pushedMessages"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/conversations/pushedMessages/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/conversations/pushedMessages/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/conversations/pushedMessages/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/corporate/group"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/corporate/group/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/corporate/group/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/corporate/group/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/corporate/group/unlink/{groupId}/subAccounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/corporate/groups"
+    },
+    {
+      "verb": "GET",
+      "path": "/corporate/invited/users"
+    },
+    {
+      "verb": "GET",
+      "path": "/corporate/ip"
+    },
+    {
+      "verb": "GET",
+      "path": "/corporate/masterAccount"
+    },
+    {
+      "verb": "POST",
+      "path": "/corporate/ssoToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/corporate/subAccount"
+    },
+    {
+      "verb": "POST",
+      "path": "/corporate/subAccount"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/corporate/subAccount/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/corporate/subAccount/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/corporate/subAccount/{id}/applications/toggle"
+    },
+    {
+      "verb": "PUT",
+      "path": "/corporate/subAccount/{id}/plan"
+    },
+    {
+      "verb": "POST",
+      "path": "/corporate/subAccount/ip/associate"
+    },
+    {
+      "verb": "PUT",
+      "path": "/corporate/subAccount/ip/dissociate"
+    },
+    {
+      "verb": "POST",
+      "path": "/corporate/subAccount/key"
+    },
+    {
+      "verb": "POST",
+      "path": "/corporate/subAccount/ssoToken"
+    },
+    {
+      "verb": "PUT",
+      "path": "/corporate/subAccounts/plan"
+    },
+    {
+      "verb": "GET",
+      "path": "/corporate/user/{email}/permissions"
+    },
+    {
+      "verb": "PUT",
+      "path": "/corporate/user/{email}/permissions"
+    },
+    {
+      "verb": "PUT",
+      "path": "/corporate/user/invitation/{action}/{email}"
+    },
+    {
+      "verb": "POST",
+      "path": "/corporate/user/invitation/send"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/corporate/user/revoke/{email}"
+    },
+    {
+      "verb": "GET",
+      "path": "/couponCollections"
+    },
+    {
+      "verb": "POST",
+      "path": "/couponCollections"
+    },
+    {
+      "verb": "GET",
+      "path": "/couponCollections/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/couponCollections/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/coupons"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/attributes"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/attributes/companies"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/attributes/deals"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/deals"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/deals"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/crm/deals/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/deals/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/crm/deals/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/deals/import"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/crm/deals/link-unlink/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/files"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/files"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/crm/files/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/files/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/files/{id}/data"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/notes"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/notes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/crm/notes/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/notes/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/crm/notes/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/pipeline/details"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/pipeline/details/{pipelineID}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/pipeline/details/all"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/tasks"
+    },
+    {
+      "verb": "POST",
+      "path": "/crm/tasks"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/crm/tasks/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/tasks/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/crm/tasks/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/crm/tasktypes"
+    },
+    {
+      "verb": "POST",
+      "path": "/ecommerce/activate"
+    },
+    {
+      "verb": "GET",
+      "path": "/ecommerce/attribution/metrics"
+    },
+    {
+      "verb": "GET",
+      "path": "/ecommerce/attribution/metrics/{conversionSource}/{conversionSourceId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ecommerce/attribution/products/{conversionSource}/{conversionSourceId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ecommerce/config/displayCurrency"
+    },
+    {
+      "verb": "POST",
+      "path": "/ecommerce/config/displayCurrency"
+    },
+    {
+      "verb": "GET",
+      "path": "/emailCampaigns"
+    },
+    {
+      "verb": "POST",
+      "path": "/emailCampaigns"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/emailCampaigns/{campaignId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/emailCampaigns/{campaignId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/emailCampaigns/{campaignId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/emailCampaigns/{campaignId}/abTestCampaignResult"
+    },
+    {
+      "verb": "POST",
+      "path": "/emailCampaigns/{campaignId}/exportRecipients"
+    },
+    {
+      "verb": "POST",
+      "path": "/emailCampaigns/{campaignId}/sendNow"
+    },
+    {
+      "verb": "POST",
+      "path": "/emailCampaigns/{campaignId}/sendReport"
+    },
+    {
+      "verb": "POST",
+      "path": "/emailCampaigns/{campaignId}/sendTest"
+    },
+    {
+      "verb": "GET",
+      "path": "/emailCampaigns/{campaignId}/sharedUrl"
+    },
+    {
+      "verb": "PUT",
+      "path": "/emailCampaigns/{campaignId}/status"
+    },
+    {
+      "verb": "POST",
+      "path": "/emailCampaigns/images"
+    },
+    {
+      "verb": "POST",
+      "path": "/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/feeds"
+    },
+    {
+      "verb": "POST",
+      "path": "/feeds"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/feeds/{uuid}"
+    },
+    {
+      "verb": "GET",
+      "path": "/feeds/{uuid}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/feeds/{uuid}"
+    },
+    {
+      "verb": "GET",
+      "path": "/inbound/attachments/{downloadToken}"
+    },
+    {
+      "verb": "GET",
+      "path": "/inbound/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/inbound/events/{uuid}"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/balance/programs/{pid}/active-balance"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/balance/programs/{pid}/balance-definitions"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/balance/programs/{pid}/balance-definitions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/loyalty/balance/programs/{pid}/balance-definitions/{bdid}"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/balance/programs/{pid}/balance-definitions/{bdid}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/loyalty/balance/programs/{pid}/balance-definitions/{bdid}"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/balance/programs/{pid}/balance-definitions/{bdid}/limits"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/loyalty/balance/programs/{pid}/balance-definitions/{bdid}/limits/{blid}"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/balance/programs/{pid}/balance-definitions/{bdid}/limits/{blid}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/loyalty/balance/programs/{pid}/balance-definitions/{bdid}/limits/{blid}"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/balance/programs/{pid}/contact-balances"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/balance/programs/{pid}/create-order"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/balance/programs/{pid}/subscriptions/{cid}/balances"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/balance/programs/{pid}/subscriptions/{cid}/balances"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/balance/programs/{pid}/transaction-history"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/balance/programs/{pid}/transactions"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/balance/programs/{pid}/transactions/{tid}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/balance/programs/{pid}/transactions/{tid}/complete"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/config/programs"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/config/programs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/loyalty/config/programs/{pid}"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/config/programs/{pid}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/loyalty/config/programs/{pid}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/loyalty/config/programs/{pid}"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/config/programs/{pid}/account-info"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/config/programs/{pid}/publish"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/loyalty/config/programs/{pid}/subscription-members"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/config/programs/{pid}/subscription-members"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/config/programs/{pid}/subscriptions"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/offer/programs/{pid}/code-pools/{cpid}/codes-count"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/offer/programs/{pid}/offers"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/offer/programs/{pid}/offers"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/offer/programs/{pid}/rewards/{rid}"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/offer/programs/{pid}/rewards/attribute"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/offer/programs/{pid}/rewards/redeem"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/offer/programs/{pid}/rewards/redeem/{tid}/complete"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/loyalty/offer/programs/{pid}/rewards/revoke"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/offer/programs/{pid}/rewards/validate"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/offer/programs/{pid}/vouchers"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/tier/programs/{pid}/contacts/{cid}/tiers/{tid}"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/tier/programs/{pid}/tier-groups"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/tier/programs/{pid}/tier-groups"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/loyalty/tier/programs/{pid}/tier-groups/{gid}"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/tier/programs/{pid}/tier-groups/{gid}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/loyalty/tier/programs/{pid}/tier-groups/{gid}"
+    },
+    {
+      "verb": "POST",
+      "path": "/loyalty/tier/programs/{pid}/tier-groups/{gid}/tiers"
+    },
+    {
+      "verb": "GET",
+      "path": "/loyalty/tier/programs/{pid}/tiers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/loyalty/tier/programs/{pid}/tiers/{tid}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/loyalty/tier/programs/{pid}/tiers/{tid}"
+    },
+    {
+      "verb": "GET",
+      "path": "/orders"
+    },
+    {
+      "verb": "POST",
+      "path": "/orders/status"
+    },
+    {
+      "verb": "POST",
+      "path": "/orders/status/batch"
+    },
+    {
+      "verb": "GET",
+      "path": "/organization/activities"
+    },
+    {
+      "verb": "GET",
+      "path": "/organization/invited/users"
+    },
+    {
+      "verb": "GET",
+      "path": "/organization/user/{email}/permissions"
+    },
+    {
+      "verb": "PUT",
+      "path": "/organization/user/invitation/{action}/{email}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/organization/user/invitation/revoke/{email}"
+    },
+    {
+      "verb": "POST",
+      "path": "/organization/user/invitation/send"
+    },
+    {
+      "verb": "POST",
+      "path": "/organization/user/update/permissions"
+    },
+    {
+      "verb": "POST",
+      "path": "/payments/requests"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/payments/requests/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/payments/requests/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/processes"
+    },
+    {
+      "verb": "GET",
+      "path": "/processes/{processId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/products"
+    },
+    {
+      "verb": "POST",
+      "path": "/products"
+    },
+    {
+      "verb": "GET",
+      "path": "/products/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/products/batch"
+    },
+    {
+      "verb": "GET",
+      "path": "/senders"
+    },
+    {
+      "verb": "POST",
+      "path": "/senders"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/senders/{senderId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/senders/{senderId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/senders/{senderId}/ips"
+    },
+    {
+      "verb": "PUT",
+      "path": "/senders/{senderId}/validate"
+    },
+    {
+      "verb": "GET",
+      "path": "/senders/domains"
+    },
+    {
+      "verb": "POST",
+      "path": "/senders/domains"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/senders/domains/{domainName}"
+    },
+    {
+      "verb": "GET",
+      "path": "/senders/domains/{domainName}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/senders/domains/{domainName}/authenticate"
+    },
+    {
+      "verb": "GET",
+      "path": "/senders/ips"
+    },
+    {
+      "verb": "GET",
+      "path": "/smsCampaigns"
+    },
+    {
+      "verb": "POST",
+      "path": "/smsCampaigns"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/smsCampaigns/{campaignId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/smsCampaigns/{campaignId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/smsCampaigns/{campaignId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/smsCampaigns/{campaignId}/exportRecipients"
+    },
+    {
+      "verb": "POST",
+      "path": "/smsCampaigns/{campaignId}/sendNow"
+    },
+    {
+      "verb": "POST",
+      "path": "/smsCampaigns/{campaignId}/sendReport"
+    },
+    {
+      "verb": "POST",
+      "path": "/smsCampaigns/{campaignId}/sendTest"
+    },
+    {
+      "verb": "PUT",
+      "path": "/smsCampaigns/{campaignId}/status"
+    },
+    {
+      "verb": "GET",
+      "path": "/smtp/blockedContacts"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/smtp/blockedContacts/{email}"
+    },
+    {
+      "verb": "GET",
+      "path": "/smtp/blockedDomains"
+    },
+    {
+      "verb": "POST",
+      "path": "/smtp/blockedDomains"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/smtp/blockedDomains/{domain}"
+    },
+    {
+      "verb": "POST",
+      "path": "/smtp/deleteHardbounces"
+    },
+    {
+      "verb": "POST",
+      "path": "/smtp/email"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/smtp/email/{identifier}"
+    },
+    {
+      "verb": "GET",
+      "path": "/smtp/emails"
+    },
+    {
+      "verb": "GET",
+      "path": "/smtp/emails/{uuid}"
+    },
+    {
+      "verb": "GET",
+      "path": "/smtp/emailStatus/{batchId}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/smtp/log/{identifier}"
+    },
+    {
+      "verb": "GET",
+      "path": "/smtp/statistics/aggregatedReport"
+    },
+    {
+      "verb": "GET",
+      "path": "/smtp/statistics/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/smtp/statistics/reports"
+    },
+    {
+      "verb": "POST",
+      "path": "/smtp/template/preview"
+    },
+    {
+      "verb": "GET",
+      "path": "/smtp/templates"
+    },
+    {
+      "verb": "POST",
+      "path": "/smtp/templates"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/smtp/templates/{templateId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/smtp/templates/{templateId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/smtp/templates/{templateId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/smtp/templates/{templateId}/sendTest"
+    },
+    {
+      "verb": "POST",
+      "path": "/transactionalSMS/sms"
+    },
+    {
+      "verb": "GET",
+      "path": "/transactionalSMS/statistics/aggregatedReport"
+    },
+    {
+      "verb": "GET",
+      "path": "/transactionalSMS/statistics/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/transactionalSMS/statistics/reports"
+    },
+    {
+      "verb": "GET",
+      "path": "/webhooks"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhooks"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/webhooks/{webhookId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/webhooks/{webhookId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/webhooks/{webhookId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhooks/export"
+    },
+    {
+      "verb": "POST",
+      "path": "/whatsapp/sendMessage"
+    },
+    {
+      "verb": "GET",
+      "path": "/whatsapp/statistics/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/whatsappCampaigns"
+    },
+    {
+      "verb": "POST",
+      "path": "/whatsappCampaigns"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/whatsappCampaigns/{campaignId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/whatsappCampaigns/{campaignId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/whatsappCampaigns/{campaignId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/whatsappCampaigns/config"
+    },
+    {
+      "verb": "GET",
+      "path": "/whatsappCampaigns/template-list"
+    },
+    {
+      "verb": "POST",
+      "path": "/whatsappCampaigns/template/approval/{templateId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/whatsppCampaigns/template"
+    }
+  ]
+}

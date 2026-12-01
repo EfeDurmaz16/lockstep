@@ -1,0 +1,1273 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/clerk__clerk-sdk-ruby",
+  "level": "wire",
+  "tool": "read",
+  "source": "clerk/clerk-sdk-ruby@be1817ef189bc544644d0494136aa090075bfd96 .speakeasy/out.openapi.yaml: operations of the spec the SDK was generated from; 252 rows, 252 after dedupe by verb and route shape; skipped {\"ignored\":0,\"otherVerb\":0,\"externalRef\":0}; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-25",
+  "sdk": "clerk__clerk-sdk-ruby",
+  "operations": [
+    {
+      "verb": "POST",
+      "path": "/actor_tokens",
+      "operationId": "CreateActorToken"
+    },
+    {
+      "verb": "POST",
+      "path": "/actor_tokens/{actor_token_id}/revoke",
+      "operationId": "RevokeActorToken"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin_portal_link_tokens",
+      "operationId": "createAdminPortalLinkToken"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin_portal_link_tokens/{adminPortalLinkTokenID}/revoke",
+      "operationId": "revokeAdminPortalLinkToken"
+    },
+    {
+      "verb": "POST",
+      "path": "/agents/tasks",
+      "operationId": "CreateAgentTask"
+    },
+    {
+      "verb": "POST",
+      "path": "/agents/tasks/{agent_task_id}/revoke",
+      "operationId": "RevokeAgentTask"
+    },
+    {
+      "verb": "GET",
+      "path": "/allowlist_identifiers",
+      "operationId": "ListAllowlistIdentifiers"
+    },
+    {
+      "verb": "POST",
+      "path": "/allowlist_identifiers",
+      "operationId": "CreateAllowlistIdentifier"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/allowlist_identifiers/{identifier_id}",
+      "operationId": "DeleteAllowlistIdentifier"
+    },
+    {
+      "verb": "GET",
+      "path": "/api_keys",
+      "operationId": "getApiKeys"
+    },
+    {
+      "verb": "POST",
+      "path": "/api_keys",
+      "operationId": "createApiKey"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api_keys/{apiKeyID}",
+      "operationId": "deleteApiKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/api_keys/{apiKeyID}",
+      "operationId": "getApiKey"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api_keys/{apiKeyID}",
+      "operationId": "updateApiKey"
+    },
+    {
+      "verb": "POST",
+      "path": "/api_keys/{apiKeyID}/revoke",
+      "operationId": "revokeApiKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/api_keys/{apiKeyID}/secret",
+      "operationId": "getApiKeySecret"
+    },
+    {
+      "verb": "POST",
+      "path": "/api_keys/verify",
+      "operationId": "verifyApiKey"
+    },
+    {
+      "verb": "PUT",
+      "path": "/beta_features/domain",
+      "operationId": "UpdateProductionInstanceDomain"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/beta_features/instance_settings",
+      "operationId": "UpdateInstanceAuthConfig"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing/plans",
+      "operationId": "GetCommercePlanList"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing/prices",
+      "operationId": "GetBillingPriceList"
+    },
+    {
+      "verb": "POST",
+      "path": "/billing/prices",
+      "operationId": "CreateBillingPrice"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing/statements",
+      "operationId": "GetBillingStatementList"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing/statements/{statementID}",
+      "operationId": "GetBillingStatement"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing/statements/{statementID}/payment_attempts",
+      "operationId": "GetBillingStatementPaymentAttempts"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing/subscription_items",
+      "operationId": "GetCommerceSubscriptionItemList"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/billing/subscription_items/{subscription_item_id}",
+      "operationId": "CancelCommerceSubscriptionItem"
+    },
+    {
+      "verb": "POST",
+      "path": "/billing/subscription_items/{subscription_item_id}/discounts",
+      "operationId": "ApplyBillingSubscriptionItemDiscount"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/billing/subscription_items/{subscription_item_id}/discounts/{discount_id}",
+      "operationId": "RemoveBillingSubscriptionItemDiscount"
+    },
+    {
+      "verb": "POST",
+      "path": "/billing/subscription_items/{subscription_item_id}/extend_free_trial",
+      "operationId": "ExtendBillingSubscriptionItemFreeTrial"
+    },
+    {
+      "verb": "POST",
+      "path": "/billing/subscription_items/{subscription_item_id}/price_transition",
+      "operationId": "CreateBillingPriceTransition"
+    },
+    {
+      "verb": "GET",
+      "path": "/blocklist_identifiers",
+      "operationId": "ListBlocklistIdentifiers"
+    },
+    {
+      "verb": "POST",
+      "path": "/blocklist_identifiers",
+      "operationId": "CreateBlocklistIdentifier"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/blocklist_identifiers/{identifier_id}",
+      "operationId": "DeleteBlocklistIdentifier"
+    },
+    {
+      "verb": "GET",
+      "path": "/clients",
+      "operationId": "GetClientList"
+    },
+    {
+      "verb": "GET",
+      "path": "/clients/{client_id}",
+      "operationId": "GetClient"
+    },
+    {
+      "verb": "POST",
+      "path": "/clients/verify",
+      "operationId": "VerifyClient"
+    },
+    {
+      "verb": "GET",
+      "path": "/directories",
+      "operationId": "ListDirectories"
+    },
+    {
+      "verb": "POST",
+      "path": "/directories",
+      "operationId": "CreateDirectory"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/directories/{directory_id}",
+      "operationId": "DeleteDirectory"
+    },
+    {
+      "verb": "GET",
+      "path": "/directories/{directory_id}",
+      "operationId": "GetDirectory"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/directories/{directory_id}",
+      "operationId": "UpdateDirectory"
+    },
+    {
+      "verb": "GET",
+      "path": "/directories/{directory_id}/group_role_mappings",
+      "operationId": "ListDirectoryGroupRoleMappings"
+    },
+    {
+      "verb": "POST",
+      "path": "/directories/{directory_id}/group_role_mappings",
+      "operationId": "CreateDirectoryGroupRoleMapping"
+    },
+    {
+      "verb": "PUT",
+      "path": "/directories/{directory_id}/group_role_mappings",
+      "operationId": "ReplaceDirectoryGroupRoleMappings"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/directories/{directory_id}/group_role_mappings/{mapping_id}",
+      "operationId": "DeleteDirectoryGroupRoleMapping"
+    },
+    {
+      "verb": "POST",
+      "path": "/directories/{directory_id}/rotate_api_key",
+      "operationId": "RotateDirectoryAPIKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/domains",
+      "operationId": "ListDomains"
+    },
+    {
+      "verb": "POST",
+      "path": "/domains",
+      "operationId": "AddDomain"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/domains/{domain_id}",
+      "operationId": "DeleteDomain"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/domains/{domain_id}",
+      "operationId": "UpdateDomain"
+    },
+    {
+      "verb": "POST",
+      "path": "/email_addresses",
+      "operationId": "CreateEmailAddress"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/email_addresses/{email_address_id}",
+      "operationId": "DeleteEmailAddress"
+    },
+    {
+      "verb": "GET",
+      "path": "/email_addresses/{email_address_id}",
+      "operationId": "GetEmailAddress"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/email_addresses/{email_address_id}",
+      "operationId": "UpdateEmailAddress"
+    },
+    {
+      "verb": "POST",
+      "path": "/email_addresses/{email_address_id}/attempt_verification",
+      "operationId": "AttemptEmailAddressVerification"
+    },
+    {
+      "verb": "POST",
+      "path": "/email_addresses/{email_address_id}/prepare_verification",
+      "operationId": "PrepareEmailAddressVerification"
+    },
+    {
+      "verb": "GET",
+      "path": "/enterprise_connections",
+      "operationId": "ListEnterpriseConnections"
+    },
+    {
+      "verb": "POST",
+      "path": "/enterprise_connections",
+      "operationId": "CreateEnterpriseConnection"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enterprise_connections/{enterprise_connection_id}",
+      "operationId": "DeleteEnterpriseConnection"
+    },
+    {
+      "verb": "GET",
+      "path": "/enterprise_connections/{enterprise_connection_id}",
+      "operationId": "GetEnterpriseConnection"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/enterprise_connections/{enterprise_connection_id}",
+      "operationId": "UpdateEnterpriseConnection"
+    },
+    {
+      "verb": "GET",
+      "path": "/enterprise_connections/{enterprise_connection_id}/test_runs",
+      "operationId": "ListEnterpriseConnectionTestRuns"
+    },
+    {
+      "verb": "POST",
+      "path": "/enterprise_connections/{enterprise_connection_id}/test_runs",
+      "operationId": "CreateEnterpriseConnectionTestRun"
+    },
+    {
+      "verb": "GET",
+      "path": "/instance",
+      "operationId": "GetInstance"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/instance",
+      "operationId": "UpdateInstance"
+    },
+    {
+      "verb": "POST",
+      "path": "/instance/change_domain",
+      "operationId": "ChangeProductionInstanceDomain"
+    },
+    {
+      "verb": "GET",
+      "path": "/instance/communication",
+      "operationId": "GetInstanceCommunication"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/instance/communication",
+      "operationId": "UpdateInstanceCommunication"
+    },
+    {
+      "verb": "GET",
+      "path": "/instance/oauth_application_settings",
+      "operationId": "GetInstanceOAuthApplicationSettings"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/instance/oauth_application_settings",
+      "operationId": "UpdateInstanceOAuthApplicationSettings"
+    },
+    {
+      "verb": "GET",
+      "path": "/instance/organization_settings",
+      "operationId": "GetInstanceOrganizationSettings"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/instance/organization_settings",
+      "operationId": "UpdateInstanceOrganizationSettings"
+    },
+    {
+      "verb": "GET",
+      "path": "/instance/protect",
+      "operationId": "GetInstanceProtect"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/instance/protect",
+      "operationId": "UpdateInstanceProtect"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/instance/restrictions",
+      "operationId": "UpdateInstanceRestrictions"
+    },
+    {
+      "verb": "GET",
+      "path": "/invitations",
+      "operationId": "ListInvitations"
+    },
+    {
+      "verb": "POST",
+      "path": "/invitations",
+      "operationId": "CreateInvitation"
+    },
+    {
+      "verb": "POST",
+      "path": "/invitations/{invitation_id}/revoke",
+      "operationId": "RevokeInvitation"
+    },
+    {
+      "verb": "POST",
+      "path": "/invitations/bulk",
+      "operationId": "CreateBulkInvitations"
+    },
+    {
+      "verb": "GET",
+      "path": "/jwks",
+      "operationId": "GetJWKS"
+    },
+    {
+      "verb": "GET",
+      "path": "/jwt_templates",
+      "operationId": "ListJWTTemplates"
+    },
+    {
+      "verb": "POST",
+      "path": "/jwt_templates",
+      "operationId": "CreateJWTTemplate"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/jwt_templates/{template_id}",
+      "operationId": "DeleteJWTTemplate"
+    },
+    {
+      "verb": "GET",
+      "path": "/jwt_templates/{template_id}",
+      "operationId": "GetJWTTemplate"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/jwt_templates/{template_id}",
+      "operationId": "UpdateJWTTemplate"
+    },
+    {
+      "verb": "GET",
+      "path": "/m2m_tokens",
+      "operationId": "getM2MTokens"
+    },
+    {
+      "verb": "POST",
+      "path": "/m2m_tokens",
+      "operationId": "createM2MToken"
+    },
+    {
+      "verb": "POST",
+      "path": "/m2m_tokens/{m2m_token_id}/revoke",
+      "operationId": "revokeM2MToken"
+    },
+    {
+      "verb": "POST",
+      "path": "/m2m_tokens/verify",
+      "operationId": "verifyM2MToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/machines",
+      "operationId": "ListMachines"
+    },
+    {
+      "verb": "POST",
+      "path": "/machines",
+      "operationId": "CreateMachine"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/machines/{machine_id}",
+      "operationId": "DeleteMachine"
+    },
+    {
+      "verb": "GET",
+      "path": "/machines/{machine_id}",
+      "operationId": "GetMachine"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/machines/{machine_id}",
+      "operationId": "UpdateMachine"
+    },
+    {
+      "verb": "POST",
+      "path": "/machines/{machine_id}/scopes",
+      "operationId": "CreateMachineScope"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/machines/{machine_id}/scopes/{other_machine_id}",
+      "operationId": "DeleteMachineScope"
+    },
+    {
+      "verb": "GET",
+      "path": "/machines/{machine_id}/secret_key",
+      "operationId": "GetMachineSecretKey"
+    },
+    {
+      "verb": "POST",
+      "path": "/machines/{machine_id}/secret_key/rotate",
+      "operationId": "RotateMachineSecretKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/oauth_applications",
+      "operationId": "ListOAuthApplications"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth_applications",
+      "operationId": "CreateOAuthApplication"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/oauth_applications/{oauth_application_id}",
+      "operationId": "DeleteOAuthApplication"
+    },
+    {
+      "verb": "GET",
+      "path": "/oauth_applications/{oauth_application_id}",
+      "operationId": "GetOAuthApplication"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/oauth_applications/{oauth_application_id}",
+      "operationId": "UpdateOAuthApplication"
+    },
+    {
+      "verb": "PUT",
+      "path": "/oauth_applications/{oauth_application_id}/logo",
+      "operationId": "UploadOAuthApplicationLogo"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth_applications/{oauth_application_id}/revoke_token",
+      "operationId": "RevokeOAuthApplicationToken"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth_applications/{oauth_application_id}/rotate_secret",
+      "operationId": "RotateOAuthApplicationSecret"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth_applications/access_tokens/verify",
+      "operationId": "verifyOAuthAccessToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/organization_domains",
+      "operationId": "ListAllOrganizationDomains"
+    },
+    {
+      "verb": "GET",
+      "path": "/organization_invitations",
+      "operationId": "ListInstanceOrganizationInvitations"
+    },
+    {
+      "verb": "GET",
+      "path": "/organization_memberships",
+      "operationId": "InstanceGetOrganizationMemberships"
+    },
+    {
+      "verb": "GET",
+      "path": "/organization_permissions",
+      "operationId": "ListOrganizationPermissions"
+    },
+    {
+      "verb": "POST",
+      "path": "/organization_permissions",
+      "operationId": "CreateOrganizationPermission"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organization_permissions/{permission_id}",
+      "operationId": "DeleteOrganizationPermission"
+    },
+    {
+      "verb": "GET",
+      "path": "/organization_permissions/{permission_id}",
+      "operationId": "GetOrganizationPermission"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/organization_permissions/{permission_id}",
+      "operationId": "UpdateOrganizationPermission"
+    },
+    {
+      "verb": "GET",
+      "path": "/organization_roles",
+      "operationId": "ListOrganizationRoles"
+    },
+    {
+      "verb": "POST",
+      "path": "/organization_roles",
+      "operationId": "CreateOrganizationRole"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organization_roles/{organization_role_id}",
+      "operationId": "DeleteOrganizationRole"
+    },
+    {
+      "verb": "GET",
+      "path": "/organization_roles/{organization_role_id}",
+      "operationId": "GetOrganizationRole"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/organization_roles/{organization_role_id}",
+      "operationId": "UpdateOrganizationRole"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organization_roles/{organization_role_id}/permissions/{permission_id}",
+      "operationId": "RemovePermissionFromOrganizationRole"
+    },
+    {
+      "verb": "POST",
+      "path": "/organization_roles/{organization_role_id}/permissions/{permission_id}",
+      "operationId": "AssignPermissionToOrganizationRole"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations",
+      "operationId": "ListOrganizations"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations",
+      "operationId": "CreateOrganization"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organizations/{organization_id}",
+      "operationId": "DeleteOrganization"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_id}",
+      "operationId": "GetOrganization"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/organizations/{organization_id}",
+      "operationId": "UpdateOrganization"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_id}/billing/credits",
+      "operationId": "GetOrganizationBillingCreditBalance"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_id}/billing/credits",
+      "operationId": "AdjustOrganizationBillingCreditBalance"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_id}/billing/subscription",
+      "operationId": "GetOrganizationBillingSubscription"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_id}/domains",
+      "operationId": "ListOrganizationDomains"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_id}/domains",
+      "operationId": "CreateOrganizationDomain"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organizations/{organization_id}/domains/{domain_id}",
+      "operationId": "DeleteOrganizationDomain"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/organizations/{organization_id}/domains/{domain_id}",
+      "operationId": "UpdateOrganizationDomain"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_id}/domains/{domain_id}/verify_ownership",
+      "operationId": "VerifyOrganizationDomainOwnership"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_id}/invitations",
+      "operationId": "ListOrganizationInvitations"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_id}/invitations",
+      "operationId": "CreateOrganizationInvitation"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_id}/invitations/{invitation_id}",
+      "operationId": "GetOrganizationInvitation"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_id}/invitations/{invitation_id}/revoke",
+      "operationId": "RevokeOrganizationInvitation"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_id}/invitations/bulk",
+      "operationId": "CreateOrganizationInvitationBulk"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_id}/invitations/pending",
+      "operationId": "ListPendingOrganizationInvitations"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organizations/{organization_id}/logo",
+      "operationId": "DeleteOrganizationLogo"
+    },
+    {
+      "verb": "PUT",
+      "path": "/organizations/{organization_id}/logo",
+      "operationId": "UploadOrganizationLogo"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_id}/memberships",
+      "operationId": "ListOrganizationMemberships"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_id}/memberships",
+      "operationId": "CreateOrganizationMembership"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organizations/{organization_id}/memberships/{user_id}",
+      "operationId": "DeleteOrganizationMembership"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/organizations/{organization_id}/memberships/{user_id}",
+      "operationId": "UpdateOrganizationMembership"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/organizations/{organization_id}/memberships/{user_id}/metadata",
+      "operationId": "UpdateOrganizationMembershipMetadata"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/organizations/{organization_id}/metadata",
+      "operationId": "MergeOrganizationMetadata"
+    },
+    {
+      "verb": "PUT",
+      "path": "/organizations/{organization_id}/metadata",
+      "operationId": "ReplaceOrganizationMetadata"
+    },
+    {
+      "verb": "POST",
+      "path": "/phone_numbers",
+      "operationId": "CreatePhoneNumber"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/phone_numbers/{phone_number_id}",
+      "operationId": "DeletePhoneNumber"
+    },
+    {
+      "verb": "GET",
+      "path": "/phone_numbers/{phone_number_id}",
+      "operationId": "GetPhoneNumber"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/phone_numbers/{phone_number_id}",
+      "operationId": "UpdatePhoneNumber"
+    },
+    {
+      "verb": "POST",
+      "path": "/phone_numbers/{phone_number_id}/attempt_verification",
+      "operationId": "AttemptPhoneNumberVerification"
+    },
+    {
+      "verb": "POST",
+      "path": "/phone_numbers/{phone_number_id}/prepare_verification",
+      "operationId": "PreparePhoneNumberVerification"
+    },
+    {
+      "verb": "POST",
+      "path": "/proxy_checks",
+      "operationId": "VerifyDomainProxy"
+    },
+    {
+      "verb": "GET",
+      "path": "/public/interstitial",
+      "operationId": "GetPublicInterstitial"
+    },
+    {
+      "verb": "GET",
+      "path": "/redirect_urls",
+      "operationId": "ListRedirectURLs"
+    },
+    {
+      "verb": "POST",
+      "path": "/redirect_urls",
+      "operationId": "CreateRedirectURL"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/redirect_urls/{id}",
+      "operationId": "DeleteRedirectURL"
+    },
+    {
+      "verb": "GET",
+      "path": "/redirect_urls/{id}",
+      "operationId": "GetRedirectURL"
+    },
+    {
+      "verb": "GET",
+      "path": "/role_sets",
+      "operationId": "ListRoleSets"
+    },
+    {
+      "verb": "POST",
+      "path": "/role_sets",
+      "operationId": "CreateRoleSet"
+    },
+    {
+      "verb": "GET",
+      "path": "/role_sets/{role_set_key_or_id}",
+      "operationId": "GetRoleSet"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/role_sets/{role_set_key_or_id}",
+      "operationId": "UpdateRoleSet"
+    },
+    {
+      "verb": "POST",
+      "path": "/role_sets/{role_set_key_or_id}/replace",
+      "operationId": "ReplaceRoleSet"
+    },
+    {
+      "verb": "POST",
+      "path": "/role_sets/{role_set_key_or_id}/roles",
+      "operationId": "AddRolesToRoleSet"
+    },
+    {
+      "verb": "POST",
+      "path": "/role_sets/{role_set_key_or_id}/roles/replace",
+      "operationId": "ReplaceRoleInRoleSet"
+    },
+    {
+      "verb": "GET",
+      "path": "/saml_connections",
+      "operationId": "ListSAMLConnections"
+    },
+    {
+      "verb": "POST",
+      "path": "/saml_connections",
+      "operationId": "CreateSAMLConnection"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/saml_connections/{saml_connection_id}",
+      "operationId": "DeleteSAMLConnection"
+    },
+    {
+      "verb": "GET",
+      "path": "/saml_connections/{saml_connection_id}",
+      "operationId": "GetSAMLConnection"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/saml_connections/{saml_connection_id}",
+      "operationId": "UpdateSAMLConnection"
+    },
+    {
+      "verb": "GET",
+      "path": "/scim_directories",
+      "operationId": "ListSCIMDirectories"
+    },
+    {
+      "verb": "POST",
+      "path": "/scim_directories",
+      "operationId": "CreateSCIMDirectory"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/scim_directories/{scim_directory_id}",
+      "operationId": "DeleteSCIMDirectory"
+    },
+    {
+      "verb": "GET",
+      "path": "/scim_directories/{scim_directory_id}",
+      "operationId": "GetSCIMDirectory"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/scim_directories/{scim_directory_id}",
+      "operationId": "UpdateSCIMDirectory"
+    },
+    {
+      "verb": "GET",
+      "path": "/scim_directories/{scim_directory_id}/group_role_mappings",
+      "operationId": "ListSCIMGroupRoleMappings"
+    },
+    {
+      "verb": "POST",
+      "path": "/scim_directories/{scim_directory_id}/group_role_mappings",
+      "operationId": "CreateSCIMGroupRoleMapping"
+    },
+    {
+      "verb": "PUT",
+      "path": "/scim_directories/{scim_directory_id}/group_role_mappings",
+      "operationId": "ReplaceSCIMGroupRoleMappings"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/scim_directories/{scim_directory_id}/group_role_mappings/{mapping_id}",
+      "operationId": "DeleteSCIMGroupRoleMapping"
+    },
+    {
+      "verb": "POST",
+      "path": "/scim_directories/{scim_directory_id}/rotate_api_key",
+      "operationId": "RotateSCIMDirectoryAPIKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/sessions",
+      "operationId": "GetSessionList"
+    },
+    {
+      "verb": "POST",
+      "path": "/sessions",
+      "operationId": "createSession"
+    },
+    {
+      "verb": "GET",
+      "path": "/sessions/{session_id}",
+      "operationId": "GetSession"
+    },
+    {
+      "verb": "POST",
+      "path": "/sessions/{session_id}/refresh",
+      "operationId": "RefreshSession"
+    },
+    {
+      "verb": "GET",
+      "path": "/sessions/{session_id}/reverifications/{reverification_id}",
+      "operationId": "GetReverification"
+    },
+    {
+      "verb": "POST",
+      "path": "/sessions/{session_id}/revoke",
+      "operationId": "RevokeSession"
+    },
+    {
+      "verb": "POST",
+      "path": "/sessions/{session_id}/tokens",
+      "operationId": "CreateSessionToken"
+    },
+    {
+      "verb": "POST",
+      "path": "/sessions/{session_id}/tokens/{template_name}",
+      "operationId": "CreateSessionTokenFromTemplate"
+    },
+    {
+      "verb": "POST",
+      "path": "/sign_in_tokens",
+      "operationId": "CreateSignInToken"
+    },
+    {
+      "verb": "POST",
+      "path": "/sign_in_tokens/{sign_in_token_id}/revoke",
+      "operationId": "RevokeSignInToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/sign_ups/{id}",
+      "operationId": "GetSignUp"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/sign_ups/{id}",
+      "operationId": "UpdateSignUp"
+    },
+    {
+      "verb": "GET",
+      "path": "/templates/{template_type}",
+      "operationId": "GetTemplateList"
+    },
+    {
+      "verb": "GET",
+      "path": "/templates/{template_type}/{slug}",
+      "operationId": "GetTemplate"
+    },
+    {
+      "verb": "PUT",
+      "path": "/templates/{template_type}/{slug}",
+      "operationId": "UpsertTemplate"
+    },
+    {
+      "verb": "POST",
+      "path": "/templates/{template_type}/{slug}/preview",
+      "operationId": "PreviewTemplate"
+    },
+    {
+      "verb": "POST",
+      "path": "/templates/{template_type}/{slug}/revert",
+      "operationId": "RevertTemplate"
+    },
+    {
+      "verb": "POST",
+      "path": "/templates/{template_type}/{slug}/toggle_delivery",
+      "operationId": "ToggleTemplateDelivery"
+    },
+    {
+      "verb": "POST",
+      "path": "/testing_tokens",
+      "operationId": "CreateTestingToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/users",
+      "operationId": "GetUserList"
+    },
+    {
+      "verb": "POST",
+      "path": "/users",
+      "operationId": "CreateUser"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/users/{user_id}",
+      "operationId": "DeleteUser"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{user_id}",
+      "operationId": "GetUser"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/users/{user_id}",
+      "operationId": "UpdateUser"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/users/{user_id}/backup_code",
+      "operationId": "DeleteBackupCode"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/{user_id}/ban",
+      "operationId": "BanUser"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{user_id}/billing/credits",
+      "operationId": "GetUserBillingCreditBalance"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/{user_id}/billing/credits",
+      "operationId": "AdjustUserBillingCreditBalance"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{user_id}/billing/subscription",
+      "operationId": "GetUserBillingSubscription"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{user_id}/biometric_credentials",
+      "operationId": "ListUserBiometricCredentials"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/users/{user_id}/biometric_credentials/{biometric_credential_id}",
+      "operationId": "RevokeUserBiometricCredential"
+    },
+    {
+      "verb": "PUT",
+      "path": "/users/{user_id}/email_address",
+      "operationId": "ReplaceUserEmailAddress"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/users/{user_id}/external_accounts/{external_account_id}",
+      "operationId": "DeleteExternalAccount"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/{user_id}/lock",
+      "operationId": "LockUser"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/users/{user_id}/metadata",
+      "operationId": "UpdateUserMetadata"
+    },
+    {
+      "verb": "PUT",
+      "path": "/users/{user_id}/metadata",
+      "operationId": "ReplaceUserMetadata"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/users/{user_id}/mfa",
+      "operationId": "DisableMFA"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{user_id}/oauth_access_tokens/{provider}",
+      "operationId": "GetOAuthAccessToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{user_id}/organization_invitations",
+      "operationId": "UsersGetOrganizationInvitations"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{user_id}/organization_memberships",
+      "operationId": "UsersGetOrganizationMemberships"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/users/{user_id}/passkeys/{passkey_identification_id}",
+      "operationId": "UserPasskeyDelete"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/{user_id}/password/set_compromised",
+      "operationId": "SetUserPasswordCompromised"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/{user_id}/password/unset_compromised",
+      "operationId": "UnsetUserPasswordCompromised"
+    },
+    {
+      "verb": "PUT",
+      "path": "/users/{user_id}/phone_number",
+      "operationId": "ReplaceUserPhoneNumber"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/users/{user_id}/profile_image",
+      "operationId": "DeleteUserProfileImage"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/{user_id}/profile_image",
+      "operationId": "SetUserProfileImage"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/{user_id}/remove_password",
+      "operationId": "RemoveUserPassword"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/users/{user_id}/totp",
+      "operationId": "DeleteTOTP"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{user_id}/trusted_devices",
+      "operationId": "ListUserTrustedDevices"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/users/{user_id}/trusted_devices/{trusted_device_id}",
+      "operationId": "RevokeUserTrustedDevice"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/{user_id}/unban",
+      "operationId": "UnbanUser"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/{user_id}/unlock",
+      "operationId": "UnlockUser"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/{user_id}/verify_password",
+      "operationId": "VerifyPassword"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/{user_id}/verify_totp",
+      "operationId": "VerifyTOTP"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/users/{user_id}/web3_wallets/{web3_wallet_identification_id}",
+      "operationId": "UserWeb3WalletDelete"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/ban",
+      "operationId": "UsersBan"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/count",
+      "operationId": "GetUsersCount"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/unban",
+      "operationId": "UsersUnban"
+    },
+    {
+      "verb": "GET",
+      "path": "/waitlist_entries",
+      "operationId": "ListWaitlistEntries"
+    },
+    {
+      "verb": "POST",
+      "path": "/waitlist_entries",
+      "operationId": "CreateWaitlistEntry"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/waitlist_entries/{waitlist_entry_id}",
+      "operationId": "DeleteWaitlistEntry"
+    },
+    {
+      "verb": "POST",
+      "path": "/waitlist_entries/{waitlist_entry_id}/invite",
+      "operationId": "InviteWaitlistEntry"
+    },
+    {
+      "verb": "POST",
+      "path": "/waitlist_entries/{waitlist_entry_id}/reject",
+      "operationId": "RejectWaitlistEntry"
+    },
+    {
+      "verb": "POST",
+      "path": "/waitlist_entries/bulk",
+      "operationId": "CreateBulkWaitlistEntries"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/webhooks/svix",
+      "operationId": "DeleteSvixApp"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhooks/svix",
+      "operationId": "CreateSvixApp"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhooks/svix_url",
+      "operationId": "GenerateSvixAuthURL"
+    }
+  ]
+}

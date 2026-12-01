@@ -1897,6 +1897,114 @@ Not done, on purpose: request and result lies of the self-test are still applied
 What would flip it: a founder decision that a spelling some servers refuse (`True`) should fail a run; an emitter that writes one spelling everywhere (then the advisory can become a test of the emitter).
 
 
+## `check --published`: how a published SDK is bound, and what the cross-SDK table counts as a difference (2026-12-01)
+
+`check --published <npm:name[@v] | pypi:name[@v] | folder>` (repeatable) makes published TypeScript and Python SDKs the subjects of a run in place of a kit (design-pr5 4.12). A registry package is fetched through the runtime's workspace with no install script; a folder is copied to scratch. The copy is read with src/read against the spec before anything is built or installed in it. Runtime dependencies are installed offline first: `npm install --ignore-scripts --omit=dev`, `uv pip install --only-binary :all:` (a source distribution would run the package's own build). A TypeScript checkout with no built entry has `src/**/*.ts` transpiled file by file (no package script runs). The package gets the run's placeholder credential, never the secret (4.7). A package the reader does not judge is a subject whose every operation is not provable with the reader's reason; one that cannot be prepared is named in a note and is not a subject an operation must be proven on.
+
+The binding rule (`src/subjects/published-bind.ts`):
+- Operation to request: the reader's claims against the spec ("sends", exact template or a hole where the spec has a literal). A name-guessed fact never binds.
+- Request to method: the public methods whose routes list the fact (a route whose fact a stronger producer replaced finds it by shape and function). Raw-response twins and aliases are skipped; the shortest call path wins, then the first by name.
+- Arguments: a hole or body bound by the reader goes where the reader bound it. What the reader left unbound follows the language: Python takes keywords named as the wire name, its snake_case, its PEP 8 keyword spelling (`from_`) or the one parameter equal without separators (`require2fa`); TypeScript takes one request object when the method's first parameter is one, keyed as its declared type spells the wire names, with a union alias as the body itself and a body under `body` only when the type has that property. A date-time or date text goes to a Python parameter annotated datetime or date as that type, a JSON-encoded query parameter as its text, a union body to the one required keyword left. An input no parameter takes is refused by the adapter as the host (`LS-KIT-CONSTRUCT-DROPPED`, advisory), never dropped in silence. A header the method has no parameter for goes through the SDK's own per-request header option.
+- One call's value is what a user reads: the page a pager holds, the bytes of a binary answer. The SDK keeps its own retries and timeouts: how it retries is compared.
+
+Two judge and graph rules came from the first Whop run and apply to every subject: a date-time sent as another text of the same instant (`.000Z`, `Z`, `+00:00`) is the same value (RFC 3339), and a Relay `page_info` block holds the cursor (`end_cursor`, `has_next_page`).
+
+The cross-SDK table (`src/verdict/cross.ts`, `Verdict.cross`, a report section) compares, per call every subject made with the same input and the same scripted answers: request fields, attempts and waits, outcome, returned fields. Normalized away as representation: key order, header name case, percent-encoding, headers the spec does not name, a media type's parameters, a returned key's case and separators, null against absent in a returned value (a caller reading the field gets no value either way), and two texts of one instant. Not compared, because the difference is the stand-in's and not the SDKs': a returned field each SDK read from its own answer, the request of a flow step whose input came from each SDK's own earlier answer, and the page count of walks served different pages. Spec side: a request field differs from the spec when the subject's own call drew a request finding naming it; a returned value matches when it equals the subject's own wire; an error on a 2xx answer differs. When no side is blamed, the row says the spec allows each.
+
+What would flip it: an SDK whose request object a declared type does not describe (then the binder needs the type from the compiler, not the parser); a stand-in that serves every subject one shared store (then answer-driven rows can be compared directly); a founder decision that null against absent in a returned value is a difference worth showing (it is observable in TypeScript).
+## Landing B vendors four more tree-sitter grammars (2026-11-23). This extends "The source reader parses with tree-sitter (2026-11-18)"
+
+Java, PHP, Ruby and C# get their tree-sitter grammars, vendored the same way as Python and Go:
+copied byte for byte from the npm packages into `vendor/tree-sitter/` with each package's license,
+pinned by version and sha256 in `src/read/frontends/grammars.ts`, loaded in process on the
+`web-tree-sitter` 0.27.2 runtime already in `dependencies`. No package is added to `package.json`;
+`files` already ships `vendor/tree-sitter`.
+
+| From package | Version | License | File | Size | ABI |
+| --- | --- | --- | --- | --- | --- |
+| `tree-sitter-java` | 0.23.5 | MIT | `tree-sitter-java.wasm` | 415 KB | 14 |
+| `tree-sitter-php` | 0.24.2 | MIT | `tree-sitter-php.wasm` | 1.06 MB | 15 |
+| `tree-sitter-ruby` | 0.23.1 | MIT | `tree-sitter-ruby.wasm` | 2.11 MB | 14 |
+| `tree-sitter-c-sharp` | 0.24.0 | MIT | `tree-sitter-c_sharp.wasm` | 7.25 MB | 15 |
+
+PHP uses the full grammar (`tree-sitter-php.wasm`), which reads files that open with `<?php` and
+may hold HTML around the code, not `php_only`, which assumes the file is code from its first byte.
+The four files add 10.8 MB to the package (the six grammars are 11.5 MB); C# is most of it. There
+is no package size budget in the repository (no test or bench row checks the packed size).
+
+Why vendored and not installed: the same reason as for Python and Go. Each of the four packages
+declares a native install script (`node-gyp-build`) for an addon Lockstep never loads, which pnpm
+11 refuses in a consumer's project; the reader needs only the `.wasm` file. Every version named is
+the latest on npm today, and each loaded on the pinned runtime on Node 26.7.0 and Node 22.23.2
+(`test/read-grammars.test.ts` parses one file per language on both). A grammar that goes missing or
+changes is the typed `grammar-missing` skip and the `unsupported-language` abstain, as before.
+
+## Java, PHP, Ruby and C# are read by their tree-sitter frontends; the old extractors stay next to Java, PHP and Ruby (2026-11-25)
+
+`src/lang.ts` gives Java, PHP, Ruby and C# the tree-sitter frontend. The temporary `syntaxFrontends`
+lever and `lockstep read --syntax-frontend` are gone; `--legacy off|dual` stays until the last old
+extractor is deleted.
+
+C# has no old reader, so it reads with the frontend alone (`legacy: false`). Java, PHP and Ruby keep
+`legacy: true`: the old extractors still read next to the frontend and assemble merges the facts.
+The rule for turning one off is the same as for Python and Go: the frontend alone reads at least
+what the old extractor read on the pinned non-held-out sources. Measured on 116 Java, PHP and Ruby
+sources in the clone cache (old build default read against this build with `--legacy off`, real
+routes only, name guesses left out), none of the three meets it:
+
+- Java loses real routes on 9 of 40 sources, among them EasyPost 115, TrueLayer 33 (read again by the
+  annotation-route rule), ShipEngine 9 and firebase-admin 8.
+- PHP loses on 17 of 37, among them mailgun 131, Asana 94, razorpay 37, EasyPost 28 and plivo 21.
+- Ruby loses on 19 of 39, among them Asana 176, mailgun 113, EasyPost 103, vault 91 and octokit 45.
+
+The cost of dual reading is the old extractor's phantoms where it read a path the code does not send
+(Shopify PHP's 48 `$PATHS` rows, bench row PA-15): they stay until PHP's old reader is turned off.
+
+What would flip it, per language: the frontend alone reading at least as much as the old extractor on
+the same sources, measured the same way.
+
+## Python and Go stay dual at the end of landing B (2026-11-25). This updates "Python stays on the old reader after the request-object work (2026-11-23)"
+
+Measured again at the end of landing B, the same way (`--legacy dual` against `--legacy off`, real
+routes only, name guesses left out) on the 161 non-held-out Python and Go sources of the fleet lock,
+the generated-SDK lock and the reader smoke corpus:
+
+- Python loses 397 real routes on 27 of 88 sources, and 7 sources are judged only in the dual read
+  (pinecone, replicate-python, hubspot-api-python, descope, firecrawl-py, livekit, ramp_mcp). The
+  largest single losses are python-slack-sdk 104 (`legacy_client` `api_call`), razorpay-python 53
+  (`getattr(session, method)` dispatch), vercel-py 50 and ramp-cli 39.
+- Go loses 138 on 16 of 73, and 4 are judged only in the dual read (dwolla-cli, checkout-sdk-go, godo,
+  twilio-go). The largest is fly-go 59 (`url.ResolveReference`).
+
+Earlier in landing B the same measure lost 739 routes on 45 sources; the class-resolution, sibling-entry
+and Go fixes closed most of it. So `src/routes/extract-python.ts`, `src/adapt/read-py.ts`,
+`src/routes/extract-lexical.ts` and the files they share stay, and so does `ReadOptions.legacy`. No old
+reader file was deleted in landing B.
+
+What would flip it, per language: the frontend alone reading at least as much on the same sources.
+
+## One reader test stays skipped until labels judge reader absences (2026-11-26)
+
+Review of landing B found three skipped tests. Two are gone:
+
+- "keeps a labeled not-judged row out of precision.json" (bench/test/truth-read-tool.test.ts) runs again.
+  `bench truth --export` now leaves the reader's not-judged rows (READ_FACT_KINDS) out, as it leaves adapt's
+  fact rows out. The change is stick-only (fix/c2-04b-stick), and exporting again changed no cell.
+- The background python3 test in test/read-perf.test.ts was a copy of test/routes-python-async.test.ts once
+  main's `extractPythonFilesAsync` replaced landing B's `startPythonFiles`. The copy is deleted.
+
+One stays skipped: "returns the reader's own missing-in-sdk cell at absence-proof from the table file"
+(test/read-calibrate.test.ts). `src/data/precision.json` has no missing-in-sdk cell at absence-proof. No
+labeled set judges a reader absence today: the wire/reader/claims-checked sample has 54 judged rows, and
+none is missing-in-sdk. Labels are judged by a person, never drafted, so the reader cannot fill the cell
+itself. The test next to it still checks that a reader absence is keyed to that cell and never to the old
+readers' static-lexical one.
+
+Follow-up: a labeled sample of reader missing-in-sdk findings, scored and exported in a stick-only commit.
+Then a product commit removes the skip and flips `precisionOf(finding)` in test/read-claims.test.ts.
+
+What would flip it: that labeled set existing.
+
 ## Only a founder accept accepts a regression (2026-12-01)
 
 The ratchet (`ratchet` in `bench/core/ledger.ts`) counted any `accept` ledger entry as accepted, whatever its `by` said. In PR 6 an agent wrote seven accept entries (seq 546 to 552 on `feat/c2-06-native-runtimes`) whose `by` read "agent draft ... awaits founder review, not a founder approval", and the ratchet counted all seven; they were withdrawn in 0f9f8e18. A draft must not move the baseline before the founder reads it.

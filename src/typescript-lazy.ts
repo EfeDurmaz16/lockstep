@@ -14,3 +14,8 @@ let compiler: typeof TypeScript | undefined;
 export function typescript(): typeof TypeScript {
   return (compiler ??= createRequire(import.meta.url)("typescript") as typeof TypeScript);
 }
+
+/** True once typescript() has loaded the compiler in this module instance (test/read-perf.test.ts). */
+export function typescriptLoaded(): boolean {
+  return compiler !== undefined;
+}
