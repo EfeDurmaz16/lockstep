@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compilerFirst } from "../src/docs/index.js";
-import { argumentClaims, literalValues, sdkJudge } from "../src/docs/judge/sdk.js";
+import { argumentClaims, literalValues, sdkJudge, wireNames } from "../src/docs/judge/sdk.js";
 import { checkScriptExamples, resolveTsSdk, sdkTsJudge, subpathExported, type TextEdit } from "../src/docs/judge/sdk-ts.js";
 import type { JudgeInput, Observation } from "../src/docs/judge/types.js";
 import type { DocsModel } from "../src/docs/types.js";
@@ -137,6 +137,12 @@ describe("argument claims (fix-review: path ids and GET arguments were claimed a
     const opaque = { ...bare, routes: [{ request: "r", site: { file: "f", line: 1 }, shape: "POST /contacts/imports", path: "/contacts/imports", holes: [], body: { kind: "opaque", ref: { index: 0, name: "payload" } }, via: [] }] } as SdkModel["methods"][number];
     expect(argumentClaims("POST /contacts/imports", opaque, ["columnMap"], undefined)).toEqual([]);
     expect(argumentClaims("POST /contacts/imports", opaque, ["column_map"], undefined, { keysAsGiven: true })).toEqual([{ aspect: "body-field", wire: "column_map" }]);
+  });
+  it("a keyword argument that fills a dict parameter is a container: its keys when the docs write the dict, else nothing (resend-python Webhooks.create(params=params))", () => {
+    const dict = { ...bare, params: [{ name: "params", optional: false, variadic: false, type: "CreateParams" }], routes: [] } as SdkModel["methods"][number];
+    expect(wireNames(dict, { language: "python", named: { params: { t: "hole", hole: 0 } } })).toEqual([]);
+    expect(wireNames(dict, { language: "python", named: { params: { t: "obj", fields: [["endpoint", { t: "lit", v: "x" }]] } } })).toEqual(["endpoint"]);
+    expect(wireNames(dict, { language: "ts", named: { params: { t: "hole", hole: 0 } } })).toEqual(["params"]);
   });
   it("a POST argument with no binding is still a body-field claim", () => {
     expect(argumentClaims("POST /emails", bare, ["subject"], undefined)).toEqual([{ aspect: "body-field", wire: "subject" }]);

@@ -224,10 +224,31 @@ function judgeCall(input: JudgeInput, block: DocBlock, call: SdkCall, issues: Do
     });
   }
 
-  if (operation) for (const claim of argumentClaims(operation, method, named.map(([name]) => name), input.spec?.view, { keysAsGiven: KEYWORD_LANGUAGES.has(call.language) })) claims.push(docsClaim(operation, claim.aspect, claim.wire, true, evidence));
+  if (operation) for (const claim of argumentClaims(operation, method, wireNames(method, call), input.spec?.view, { keysAsGiven: KEYWORD_LANGUAGES.has(call.language) })) claims.push(docsClaim(operation, claim.aspect, claim.wire, true, evidence));
   // A spread argument hides keys: what was read is judged above, but the call is not passed as clean.
   if (call.spread) return { reason: "not-lowered", detail: `${call.chain.join(".")} passes a spread argument whose keys were not read` };
   return undefined;
+}
+
+/** A parameter type that is a dict of request fields (resend-python's CreateParams, Optional[ShareParams]), not one value. */
+const DICT_TYPE = /(Params|Options|Dict|Mapping|TypedDict)\b|\bdict\b/;
+
+/**
+ * The names a call's named arguments put on the wire, before argumentClaims places them. A keyword argument that
+ * fills a dict parameter the route binding does not name (resend-python's Webhooks.create(params=params)) is a
+ * container, not a field: its keys are the names when the docs write the dict, and nothing is claimed otherwise.
+ */
+export function wireNames(method: MethodNode, call: Pick<SdkCall, "language" | "named">): string[] {
+  const out: string[] = [];
+  for (const [name, value] of Object.entries(call.named)) {
+    const param = KEYWORD_LANGUAGES.has(call.language) ? parametersOf(method).find((item) => item.name === name) : undefined;
+    if (param && !wireOf(method, name) && DICT_TYPE.test(param.type ?? "")) {
+      if (value.t === "obj") out.push(...value.fields.map(([key]) => key));
+      continue;
+    }
+    out.push(name);
+  }
+  return out;
 }
 
 /**
