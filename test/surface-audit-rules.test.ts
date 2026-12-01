@@ -77,15 +77,17 @@ describe("auditSurface on a planted MCP server", () => {
     expect(hint[0]!.claim).toBe("The tool archive_note declares readOnlyHint true and sends POST /v1/notes/{id}/archive.");
 
     const verb = byKind("entry-verb-differs");
-    expect(verb.map((finding) => finding.anchors?.[1])).toEqual(["rename_tags"]);
+    // update_note sends PUT on /v1/notes/{id}, which the spec has with GET, PATCH and DELETE: since fix-review this
+    // is a verb difference (the netlify known item in bench/data/labels/wire/surface/known.json), not an unknown route.
+    expect(verb.map((finding) => finding.anchors?.[1]).sort()).toEqual(["rename_tags", "update_note"]);
+    verb.sort((a, b) => (a.anchors?.[1] ?? "").localeCompare(b.anchors?.[1] ?? ""));
     // One surface against one spec: two voices, nobody blamed (design 4.6 and the netlify known item).
     expect(verb[0]!.blame).toBe("ambiguous");
     expect(verb[0]!.claim).toBe("The tool rename_tags sends PUT /v1/tags, and the spec lists that path with GET.");
 
     expect(byKind("entry-calls-deprecated").map((finding) => finding.anchors?.[1])).toEqual(["purge_note"]);
     const unknown = byKind("entry-calls-unknown");
-    // PUT /v1/notes/{id} where get_note already sends GET there: PR 4 reads an extra route, not a verb drift.
-    expect(unknown.map((finding) => finding.anchors?.[1]).sort()).toEqual(["tag_note", "update_note"]);
+    expect(unknown.map((finding) => finding.anchors?.[1]).sort()).toEqual(["tag_note"]);
     expect(unknown[0]!.blame).toBe("ambiguous");
     expect(unknown[0]!.severity).toBe("low");
     for (const finding of report.findings) expect(finding.tool).toBe("audit-surface");
@@ -174,5 +176,51 @@ describe("embedded PR 2 pin facts", () => {
 describe("rule table", () => {
   it("has one rule per wording code plus the embedded pin fact", () => {
     expect(SURFACE_RULES.map((rule) => rule.code).sort()).toEqual([...SURFACE_CODES, "LS-ORG-PINS-OLD-SDK"].sort());
+  });
+});
+
+describe("dead-default-host on a surface that is not audited (fix-review: the Stainless item was never probed)", () => {
+  it("--probe still probes the default hosts and reports a dead one when no entry links", async () => {
+    const server = await startRecordingServer({ responder: () => ({ status: 522 }) });
+    // A real PolicyFetch whose requests to the fixture's host go to the recording server, so the probe crosses a
+    // real socket without leaving the machine.
+    const target = new URL(server.url);
+    const http: typeof runtime.http = (url, init) => {
+      const rewritten = new URL(url);
+      rewritten.protocol = target.protocol;
+      rewritten.host = target.host;
+      return runtime.http(rewritten.toString(), init);
+    };
+    try {
+      const report = await auditSurface({ kind: "mcp", label: "dead", root: join(FIXTURE, "unlinked-dead-host"), probe: true, probeIntervalMs: 20 }, { ...runtime, http });
+      expect(report.audited).toBe(false);
+      expect(report.notAudited?.code).toMatch(/entries-unlinked|source-not-judged/);
+      expect(report.inventory.defaultHosts.map((host) => host.host)).toEqual(["api.deadhost.example.test"]);
+      expect(report.findings.map((finding) => [finding.code, finding.severity])).toEqual([["LS-SURF-DEAD-DEFAULT-HOST", "high"]]);
+      expect(server.exchanges().map((exchange) => `${exchange.request.method} ${exchange.request.path}`)).toEqual(["GET /", "GET /"]);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+describe("auditSurface on netlify-shaped tools (fix-review regressions)", () => {
+  it("a request built on a constant base URL of another host is never judged against the API spec", async () => {
+    const view = loadSpecView([join(FIXTURE, "sites.yaml")]);
+    const report = await auditSurface({ kind: "mcp", label: "sites", root: join(FIXTURE, "foreign-host"), reference: referenceFromSpec(view) }, runtime);
+    expect(report.audited).toBe(true);
+    const entriesWith = (kind: string) => report.findings.filter((finding) => finding.kind === kind).map((finding) => finding.anchors?.[1]);
+    expect(entriesWith("entry-calls-unknown")).toEqual([]);
+    expect(report.findings.some((finding) => finding.anchors?.[1] === "get_extensions")).toBe(false);
+  });
+
+  it("a PUT on a template the spec has with other verbs is a verb difference, and a POST query under readOnlyHint is low and unblamed", async () => {
+    const view = loadSpecView([join(FIXTURE, "sites.yaml")]);
+    const report = await auditSurface({ kind: "mcp", label: "sites", root: join(FIXTURE, "foreign-host"), reference: referenceFromSpec(view) }, runtime);
+    const verb = report.findings.filter((finding) => finding.code === "LS-SURF-VERB-DIFFERS");
+    expect(verb.map((finding) => [finding.anchors?.[1], finding.blame])).toEqual([["update_site", "ambiguous"]]);
+    expect(verb[0]!.claim).toContain("DELETE or GET or PATCH");
+    const hint = report.findings.filter((finding) => finding.kind === "hint-contradicts-method");
+    expect(hint.map((finding) => [finding.anchors?.[1], finding.blame, finding.severity])).toEqual([["get_counts", "ambiguous", "low"]]);
   });
 });

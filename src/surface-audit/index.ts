@@ -18,7 +18,9 @@ import type { RuntimeContext } from "../runtime/context.js";
 import { triangulate, type Disagreement } from "../triangulate/blame.js";
 import { claimKeyOf, claimsFromSpec, claimsFromSurface, type ArtifactClaim, type ArtifactId, type ClaimKey, type LineageFacts } from "../triangulate/claims.js";
 import { crawlHelp, listMcp, mergeListed, observeEntries, type Listed, type ListOutcome } from "./blackbox.js";
-import { applySurfaceRules, type HostProbe } from "./rules.js";
+import { applySurfaceRules, LINKAGE_FREE_RULES, type HostProbe } from "./rules.js";
+import type { Finding } from "../findings/types.js";
+import { foreignBases, foreignHostOf, type ForeignBases } from "./foreign.js";
 import { buildInventory } from "./static.js";
 import type { NotAuditedCode, SurfaceAuditInput, SurfaceAuditReport, SurfaceEntry, SurfaceInventory } from "./types.js";
 
@@ -90,14 +92,14 @@ function coverageOf(inventory: SurfaceInventory): Pick<SurfaceAuditReport["cover
   return { entries: inventory.entries.length, linked, localOnly, unlinked: inventory.entries.length - linked - localOnly };
 }
 
-function notAudited(input: SurfaceAuditInput, inventory: SurfaceInventory, code: NotAuditedCode, detail: string, operationsWithEntry = 0): SurfaceAuditReport {
+function notAudited(input: SurfaceAuditInput, inventory: SurfaceInventory, code: NotAuditedCode, detail: string, operationsWithEntry = 0, ruled: { findings: Finding[]; facts: Finding[] } = { findings: [], facts: [] }): SurfaceAuditReport {
   return {
     schema: "lockstep.surface-audit/v1",
     inventory,
     audited: false,
     notAudited: { code, detail },
-    findings: [],
-    facts: [],
+    findings: ruled.findings,
+    facts: ruled.facts,
     disagreements: [],
     coverage: { ...coverageOf(inventory), referenceOperations: referenceCount(input), operationsWithEntry },
   };
@@ -142,13 +144,13 @@ function shownFact(fact: RequestFact): RequestFact {
 }
 
 /** The facts the entries reach, once each, as a read PR 4's claims take: these facts only, and judged. */
-function entryRead(read: ReadResult, inventory: SurfaceInventory, hosts: ReadonlySet<string>): ReadResult {
+function entryRead(read: ReadResult, inventory: SurfaceInventory, hosts: ReadonlySet<string>, bases: ForeignBases): ReadResult {
   const byId = new Map(inventory.model.requests.map((fact) => [fact.id, fact]));
   const facts = new Map<string, RequestFact>();
   for (const entry of inventory.entries) {
     for (const id of entry.requests) {
       const fact = byId.get(id);
-      const kept = fact ? apiFact(fact, hosts) : undefined;
+      const kept = fact && !foreignHostOf(fact, bases) ? apiFact(fact, hosts) : undefined;
       if (kept) facts.set(id, kept);
     }
   }
@@ -341,7 +343,8 @@ export async function auditSurface(input: SurfaceAuditRun, ctx: RuntimeContext):
   const share = coverage.entries ? (coverage.linked + coverage.localOnly) / coverage.entries : 0;
   const callMode = inventory.mode.blackbox === "call";
   const hosts = apiHosts(input, inventory);
-  let surfaceRead = entryRead(read, inventory, hosts);
+  const bases = foreignBases(inventory, hosts, input.root);
+  let surfaceRead = entryRead(read, inventory, hosts, bases);
   let reached = operationsReached(input, surfaceRead);
 
   // 4. Not audited: no entries; a source PR 4 did not judge whose entries do not link either; too few linked entries.
@@ -349,8 +352,20 @@ export async function auditSurface(input: SurfaceAuditRun, ctx: RuntimeContext):
   if (share < AUDITED_SHARE && !callMode) {
     const linked = `${coverage.linked + coverage.localOnly} of ${coverage.entries} entries reach a request or are local-only`;
     const abstain = read.model.abstain;
-    if (abstain) return notAudited(input, inventory, "source-not-judged", `${abstain.detail} (${abstain.code}); ${linked}`, reached.size);
-    return notAudited(input, inventory, "entries-unlinked", `${linked}, under the ${AUDITED_SHARE * 100} percent bar`, reached.size);
+    // A default host and a pinned SDK do not depend on linkage: --probe and org facts still report on them.
+    const probes = input.probe ? await probeDefaultHosts(inventory, ctx, input.probeIntervalMs) : [];
+    const ruled = applySurfaceRules({
+      inventory,
+      disagreements: [],
+      probes,
+      results,
+      ...(input.orgFacts ? { orgFacts: input.orgFacts } : {}),
+      operationsWithEntry: reached,
+      entriesComplete: false,
+      facts: new Map(),
+    }, LINKAGE_FREE_RULES);
+    if (abstain) return notAudited(input, inventory, "source-not-judged", `${abstain.detail} (${abstain.code}); ${linked}`, reached.size, ruled);
+    return notAudited(input, inventory, "entries-unlinked", `${linked}, under the ${AUDITED_SHARE * 100} percent bar`, reached.size, ruled);
   }
 
   // 5. Claims, triangulation, probes, rules.

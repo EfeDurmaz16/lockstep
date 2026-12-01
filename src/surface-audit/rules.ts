@@ -7,7 +7,8 @@ import { operationKey, type OperationKey } from "../match/key.js";
 import type { OrgFact } from "../org/facts.js";
 import type { ClaimSet, RequestClaim } from "../read/claims/claim.js";
 import { hasNameGuess, type RequestFact } from "../read/model.js";
-import { referenceOperations, type ReferenceModel } from "../read/reference.js";
+import { matchRoute } from "../match/route.js";
+import { referenceOperations, referenceTable, type ReferenceModel } from "../read/reference.js";
 import type { JsonObject } from "../source/json.js";
 import { factClass as claimFactClass, type ClaimAspect } from "../triangulate/claims.js";
 import type { Disagreement } from "../triangulate/blame.js";
@@ -170,6 +171,11 @@ const callsUnknown: SurfaceRule = {
   output: "finding",
   apply(context) {
     return perEntry(context, "undocumented", (_claim, fact, entry) => {
+      // PR 4 reads a second verb on a template another entry already sends as an extra route. When the reference
+      // has that path with other verbs, it is a verb difference (netlify-mcp PUT /sites/{site_id}: the spec has
+      // GET, PATCH and DELETE), not an unknown operation.
+      const otherVerbs = context.reference ? matchRoute(referenceTable(context.reference), fact.verb, fact.pathTemplate) : undefined;
+      if (otherVerbs?.kind === "wrong-method") return verbFinding(context, fact, entry, operationKey(fact.verb, fact.pathTemplate), otherVerbs.allowed);
       const key = operationKey(fact.verb, fact.pathTemplate);
       const verdict = verdictOf(context, key, "operation")?.verdict;
       // Blamed on the surface only when triangulation says so; a lone surface against a lone reference is ambiguous.
@@ -186,23 +192,25 @@ const callsUnknown: SurfaceRule = {
   },
 };
 
+function verbFinding(context: RuleContext, fact: RequestFact, entry: SurfaceEntry, key: OperationKey, referenceVerbs: readonly string[]): Finding {
+  const verdict = verdictOf(context, key, "method")?.verdict ?? verdictOf(context, key, "operation")?.verdict;
+  const blame: Blame = verdict && verdict.blamed.length ? verdict.blame : "ambiguous";
+  const observed = factClass(fact) === "executed-wire";
+  return surfaceFinding(context, "LS-SURF-VERB-DIFFERS", {
+    entry: entry.name,
+    claim: surfaceSentence("LS-SURF-VERB-DIFFERS", { kind: entryKind(context), entry: entry.name, request: request(fact), referenceVerb: referenceVerbs.join(" or "), reference: referenceName(context.reference) }),
+    blame,
+    operationKey: key,
+    evidence: [factEvidence(context, fact), referenceEvidence(context.reference, key)],
+    severity: observed ? "high" : "medium",
+  });
+}
+
 const verbDiffers: SurfaceRule = {
   code: "LS-SURF-VERB-DIFFERS",
   output: "finding",
   apply(context) {
-    return perEntry(context, "verbDiffers", (claim, fact, entry) => {
-      const verdict = verdictOf(context, claim.operationKey, "method")?.verdict;
-      const blame: Blame = verdict && verdict.blamed.length ? verdict.blame : "ambiguous";
-      const observed = factClass(fact) === "executed-wire";
-      return surfaceFinding(context, "LS-SURF-VERB-DIFFERS", {
-        entry: entry.name,
-        claim: surfaceSentence("LS-SURF-VERB-DIFFERS", { kind: entryKind(context), entry: entry.name, request: request(fact), referenceVerb: claim.referenceVerbs.join(" or "), reference: referenceName(context.reference) }),
-        blame,
-        operationKey: claim.operationKey,
-        evidence: [factEvidence(context, fact), referenceEvidence(context.reference, claim.operationKey)],
-        severity: observed ? "high" : "medium",
-      });
-    });
+    return perEntry(context, "verbDiffers", (claim, fact, entry) => verbFinding(context, fact, entry, claim.operationKey, claim.referenceVerbs));
   },
 };
 
@@ -245,6 +253,9 @@ export function hintContradiction(entry: SurfaceEntry, facts: readonly RequestFa
   return undefined;
 }
 
+/** A path segment that names a read sent with POST: query, search, count, lookup, filter, graphql and the like. */
+const QUERY_PATH = /\/(?:[\w-]*[_-])?(?:query|queries|search|count|counts|lookup|find|filter|graphql|batch[_-]?get|aggregate|timeseries|topk|logs)(?:[_-][\w-]*)?(?:\/|$)/i;
+
 const hintContradicts: SurfaceRule = {
   code: "LS-SURF-HINT-CONTRADICTS",
   output: "finding",
@@ -257,15 +268,18 @@ const hintContradicts: SurfaceRule = {
       const found = hintContradiction(entry, facts);
       if (!found) continue;
       const observed = factClass(found.fact) === "executed-wire";
+      // A POST to a query or search endpoint is a read sent with POST (netlify-mcp observability/query/*): the verb
+      // alone does not prove the readOnly hint wrong, so nobody is blamed and it stays low.
+      const readByPost = found.hint === "readOnlyHint" && found.fact.verb === "POST" && QUERY_PATH.test(found.fact.pathTemplate);
       out.push(
         surfaceFinding(context, "LS-SURF-HINT-CONTRADICTS", {
           entry: entry.name,
           claim: surfaceSentence("LS-SURF-HINT-CONTRADICTS", { entry: entry.name, hint: found.hint, value: found.value, request: request(found.fact) }),
-          blame: "mcp",
+          blame: readByPost ? "ambiguous" : "mcp",
           operationKey: operationKey(found.fact.verb, found.fact.pathTemplate),
           evidence: [factEvidence(context, found.fact)],
           // Decision 7: static evidence stays at medium; the readOnly case is high once a socket saw it.
-          severity: found.hint === "readOnlyHint" && observed ? "high" : "medium",
+          severity: readByPost ? "low" : found.hint === "readOnlyHint" && observed ? "high" : "medium",
           anchors: [found.hint],
         }),
       );
@@ -368,6 +382,12 @@ const pinsOldSdk: SurfaceRule = {
 
 /** Every rule, in the order of the design's table. */
 export const SURFACE_RULES: readonly SurfaceRule[] = [callsDeprecated, callsUnknown, verbDiffers, pathDiffers, hintContradicts, deadDefaultHost, outputSchema, opsWithoutEntry, pinsOldSdk];
+
+/**
+ * Rules whose facts do not depend on entry linkage: a dead default host and an old pinned SDK. They also run on a
+ * surface that is not audited (entries unlinked, source not judged), so --probe still reports a dead host there.
+ */
+export const LINKAGE_FREE_RULES: readonly SurfaceRule[] = [deadDefaultHost, pinsOldSdk];
 
 /** All rules over one context: findings (severity low and above) and facts (info). */
 export function applySurfaceRules(context: RuleContext, rules: readonly SurfaceRule[] = SURFACE_RULES): { findings: Finding[]; facts: Finding[] } {

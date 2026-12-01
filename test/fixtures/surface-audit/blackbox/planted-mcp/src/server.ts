@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Synthetic fixture written for Lockstep after the README pattern of @modelcontextprotocol/sdk (MIT): a hand-built MCP server with planted drift for the PR 9 surface audit rules.
 // archive_note: readOnlyHint true and POST (hint-contradicts-method). update_note: PUT where notes.yaml has PATCH
-// and get_note sends GET, so PR 4 reads an extra route (entry-calls-unknown). rename_tags: PUT /v1/tags where only
+// and get_note sends GET: a verb difference (entry-verb-differs, since fix-review). rename_tags: PUT /v1/tags where only
 // GET exists and no tool sends it (entry-verb-differs). purge_note: a deprecated operation. tag_note: no such route.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
