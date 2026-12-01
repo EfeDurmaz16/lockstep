@@ -231,6 +231,14 @@ describe("unknown-sdk-import: a subpath the package's export map does not declar
     expect([subpathExported(flare, "flare-sdk/server"), subpathExported(flare, "flare-sdk/client"), subpathExported(tsSdk, "parcel-sdk/x")]).toEqual([true, false, undefined]);
   });
 
+  it("a pattern key counts only when its target file exists (the Vercel README's models/vercelerror.js.js)", () => {
+    const pattern = resolveTsSdk(join(E1_DIR, "sdk-pattern"));
+    expect([subpathExported(pattern, "pattern-sdk/models/patternerror.js"), subpathExported(pattern, "pattern-sdk/models/patternerror.js.js")]).toEqual([true, false]);
+    const code = `import { PatternError } from "pattern-sdk/models/patternerror.js.js";\nthrow new PatternError();`;
+    const outcome = checkScriptExamples([{ id: "x", code, language: "typescript" }], [pattern]).get("x")!;
+    expect(outcome.issues.map((issue) => [issue.kind, issue.expected])).toEqual([["unknown-sdk-import", "pattern-sdk/models/patternerror.js"]]);
+  });
+
   it("an import of an undeclared subpath is a finding with the nearest export, not a skip", () => {
     const code = `import { handler } from "flare-sdk/servr";\nhandler();`;
     const outcome = checkScriptExamples([{ id: "x", code, language: "typescript" }], [flare]).get("x")!;

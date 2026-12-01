@@ -1,0 +1,1 @@
+{ "name": "pattern-sdk", "version": "1.0.0", "types": "./src/index.ts", "exports": { ".": { "source": "./src/index.ts", "default": "./esm/index.js" }, "./*.js": { "source": "./src/*.ts", "default": "./esm/*.js" }, "./*": { "source": "./src/*.ts", "default": "./esm/*.js" } } }

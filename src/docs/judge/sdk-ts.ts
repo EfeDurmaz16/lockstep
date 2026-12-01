@@ -52,6 +52,8 @@ export interface TsSdk {
   entry: string;
   /** The keys of package.json `exports` when it is a subpath map ("." , "./server", "./*"); absent when there is none. */
   exports?: string[];
+  /** The package.json `exports` subpath map itself, so a pattern's targets can be checked on disk. */
+  exportMap?: Record<string, unknown>;
 }
 
 /** The subpath keys of a package.json `exports` field, or undefined when it does not declare subpaths. */
@@ -69,11 +71,25 @@ function exportKeys(pkg: Record<string, unknown>): string[] | undefined {
 export function subpathExported(sdk: TsSdk, specifier: string): boolean | undefined {
   if (!sdk.exports || !specifier.startsWith(`${sdk.name}/`)) return undefined;
   const wanted = `./${specifier.slice(sdk.name.length + 1)}`;
-  return sdk.exports.some((key) => {
-    if (key === wanted) return true;
+  const matches = sdk.exports.flatMap((key): Array<{ key: string; fill?: string }> => {
+    if (key === wanted) return [{ key }];
     const star = key.indexOf("*");
-    return star !== -1 && wanted.startsWith(key.slice(0, star)) && wanted.endsWith(key.slice(star + 1)) && wanted.length >= key.length - 1;
+    if (star === -1 || !wanted.startsWith(key.slice(0, star)) || !wanted.endsWith(key.slice(star + 1)) || wanted.length < key.length - 1) return [];
+    return [{ key, fill: wanted.slice(star, wanted.length - (key.length - star - 1)) }];
   });
+  if (!matches.length) return false;
+  // A pattern key matches by text, but Node then loads its target file: "./*.js" with "models/x.js.js" points at
+  // src/models/x.js.ts, which does not exist (ERR_MODULE_NOT_FOUND). A match counts when one of its targets exists.
+  if (!sdk.exportMap) return true;
+  return matches.some(({ key, fill }) => exportTargets(sdk.exportMap![key]).some((target) => existsSync(join(sdk.dir, fill === undefined ? target : target.replace(/\*/g, fill)))));
+}
+
+/** The file targets of one export map entry: a string, or the string leaves of a condition object. */
+function exportTargets(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(exportTargets);
+  if (value && typeof value === "object") return Object.values(value as Record<string, unknown>).flatMap(exportTargets);
+  return [];
 }
 
 function packageEntryCandidates(dir: string, pkg: Record<string, unknown>): string[] {
@@ -113,7 +129,7 @@ export function resolveTsSdk(path: string, nameOverride?: string): TsSdk {
   const entry = [...packageEntryCandidates(dir, pkg), ...fallbacks].find((file) => existsSync(file) && statSync(file).isFile());
   if (!entry) throw new Error(`no TypeScript or JavaScript entry found in ${path}; pass a file or a folder with package.json types, src/index.ts, or sdk.ts`);
   const exports = exportKeys(pkg);
-  return { name, dir, entry, ...(exports ? { exports } : {}) };
+  return { name, dir, entry, ...(exports ? { exports, exportMap: pkg.exports as Record<string, unknown> } : {}) };
 }
 
 export interface TsExampleInput {
@@ -634,7 +650,9 @@ export function checkScriptExamples(inputs: TsExampleInput[], sdks: TsSdk[]): Ma
       for (const node of notExported) {
         const sdk = sdkOf(node.text)!;
         const subpaths = (sdk.exports ?? []).filter((key) => key !== "." && !key.includes("*")).map((key) => `${sdk.name}/${key.slice(2)}`);
-        const expected = nearestName(node.text, [sdk.name, ...subpaths]) ?? sdk.name;
+        // A doubled extension (x.js.js) is the usual slip: the single form is suggested when it resolves.
+        const single = node.text.replace(/(\.[cm]?js)+$/, "$1");
+        const expected = single !== node.text && subpathExported(sdk, single) ? single : (nearestName(node.text, [sdk.name, ...subpaths]) ?? sdk.name);
         const start = node.getStart(sf) + 1;
         outcome.issues.push({
           kind: "unknown-sdk-import",
