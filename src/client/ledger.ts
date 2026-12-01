@@ -183,7 +183,7 @@ export function targetsWithoutMethod(node: OperationNode): ReadonlyMap<TargetId,
   if (node.graphql) return new Map([["go", "GraphQL operations are not generated for Go yet"]]);
   const media = rawBodyMedia(node.body);
   if (media) {
-    const why = `a ${media.mediaType} request body is sent by the SDKs only; the CLI, MCP and docs read the legacy view, which refuses it`;
+    const why = `the ${media.mediaType} request body is sent by the SDKs only; the CLI, MCP and docs read the legacy view, which refuses it`;
     return new Map([["cli", why], ["mcp", why], ["docs", why]]);
   }
   return new Map();
