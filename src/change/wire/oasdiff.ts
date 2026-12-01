@@ -99,3 +99,64 @@ export async function runOasdiff(
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+/*
+ * What oasdiff is allowed to read. oasdiff follows every `$ref` it sees, over HTTP and from absolute
+ * local paths, outside the runtime's network policy. A pull request's head spec is written by whoever
+ * opened it, so oasdiff is only ever handed a document whose refs all point inside itself (`#...`).
+ */
+
+/**
+ * True when the text cannot hold a `$ref` that leaves the document: every literal `$ref` is followed by a
+ * quoted value that starts with `#`, and no escape could spell `$ref` (a `\u`, `\x` or `\U` escape of one
+ * of its four characters, or a backslash line join in a YAML double-quoted scalar). An unquoted `#` in YAML starts a comment, so it does not count.
+ * Conservative on purpose: a text that fails is checked again on its parsed tree.
+ */
+/** An escape that writes `$`, `r`, `e` or `f` (JSON and YAML), or a YAML backslash line join. */
+const SPELLS_REF = /\\(?:x|u00|U000000)(?:24|72|65|66)|\\\r?\n/i;
+
+export function onlyLocalRefsInText(text: string): boolean {
+  if (SPELLS_REF.test(text)) return false;
+  const ref = /\$ref/g;
+  for (let match = ref.exec(text); match; match = ref.exec(text)) {
+    if (!/^["']?[ \t]*:[ \t]*["']#/.test(text.slice(match.index + 4, match.index + 16))) return false;
+  }
+  return true;
+}
+
+/** Every `$ref` in a parsed tree that is not a string starting with `#`, as JSON text (at most `limit`). */
+export function externalRefs(root: unknown, limit = 5): string[] {
+  const out: string[] = [];
+  const seen = new Set<object>();
+  const walk = (node: unknown): void => {
+    if (out.length >= limit || !node || typeof node !== "object" || seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "$ref" && (typeof value !== "string" || !value.startsWith("#"))) out.push(JSON.stringify(value) ?? String(value));
+      else walk(value);
+    }
+  };
+  walk(root);
+  return out;
+}
+
+/**
+ * The text oasdiff reads for one document: its own text when that holds only local refs, else the
+ * bundled tree Lockstep's loader built (sibling files and fetched refs inlined through the runtime's
+ * policy) when that tree holds only local refs. A ref still pointing outside the document gives
+ * `{ refused }`, and the pair runs on the native differ.
+ */
+export function oasdiffInput(doc: { text: string; root: unknown }): { text: string } | { refused: string } {
+  if (onlyLocalRefsInText(doc.text)) return { text: doc.text };
+  const outside = externalRefs(doc.root);
+  if (outside.length) return { refused: `the spec still holds a $ref outside the document (${outside.join(", ")}), and oasdiff would follow it outside Lockstep's network policy` };
+  try {
+    return { text: `${JSON.stringify(doc.root)}\n` };
+  } catch (error) {
+    return { refused: `the bundled spec could not be written for oasdiff: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}

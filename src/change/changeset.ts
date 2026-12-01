@@ -55,10 +55,10 @@ import { cliSnapshot, mcpSnapshot } from "./surface/from-model.js";
 import { compareText } from "./surface/snapshot.js";
 import type { KitTree } from "./surface/index.js";
 import { treeOfFiles } from "./surface/index.js";
-import { resolveEngine, type EngineOptions, type ResolvedEngine } from "./wire/engine.js";
+import { EngineRefused, native, resolveEngine, type EngineOptions, type ResolvedEngine } from "./wire/engine.js";
 import { causeFindingKey, groupCauses } from "./wire/group.js";
 import { nativeWire } from "./wire/native.js";
-import { runOasdiff, type OasdiffRow } from "./wire/oasdiff.js";
+import { oasdiffInput, onlyLocalRefsInText, runOasdiff, type OasdiffRow } from "./wire/oasdiff.js";
 import { lineOf, resolveRows, warmLines } from "./wire/resolve.js";
 
 export type { EngineOptions };
@@ -224,10 +224,12 @@ interface StartedWire {
   rows?: Promise<OasdiffRow[]>;
 }
 
-async function startWire(base: GenerationInputs, head: GenerationInputs, runtime: RuntimeContext, options: EngineOptions, dialect?: Dialect): Promise<StartedWire> {
+async function startWire(base: GenerationInputs, head: GenerationInputs, runtime: RuntimeContext, options: EngineOptions, dialect?: Dialect, texts?: { base: string; head: string }): Promise<StartedWire> {
   const engine = await resolveEngine(runtime, { ...options, ...(dialect ? { dialect } : {}) });
   if (engine.kind !== "oasdiff") return { engine };
-  const rows = runOasdiff(engine, { text: base.spec.text, name: basename(base.spec.input) || "base.yaml" }, { text: head.spec.text, name: basename(head.spec.input) || "head.yaml" }, runtime);
+  const baseText = texts?.base ?? base.spec.text;
+  const headText = texts?.head ?? head.spec.text;
+  const rows = runOasdiff(engine, { text: baseText, name: basename(base.spec.input) || "base.yaml" }, { text: headText, name: basename(head.spec.input) || "head.yaml" }, runtime);
   // Handled when awaited; a run whose result is dropped (another dialect) must not end the process.
   rows.catch(() => undefined);
   return { engine, rows };
@@ -235,7 +237,20 @@ async function startWire(base: GenerationInputs, head: GenerationInputs, runtime
 
 /** Only an OpenAPI 3 pair can start oasdiff before the documents are loaded; anything else waits for the dialect. */
 function looksOpenApi3(inputs: GenerationInputs): boolean {
-  return !isGraphqlSource(inputs.spec.input) && /^\s*["']?openapi["']?\s*:\s*["']?3\./m.test(inputs.spec.text);
+  return !isGraphqlSource(inputs.spec.input) && /^\s*["']?openapi["']?\s*:\s*["']?3\./m.test(inputs.spec.text) && onlyLocalRefsInText(inputs.spec.text);
+}
+
+/** The wire engine for a pair that could not start early: what oasdiff may read of each side (see oasdiffInput), or the native differ. */
+async function startChecked(base: Side, head: Side, runtime: RuntimeContext, options: EngineOptions, dialect: Dialect): Promise<StartedWire> {
+  if (options.engine === "native" || !dialect.startsWith("openapi3")) return startWire(base.inputs, head.inputs, runtime, options, dialect);
+  const baseIn = oasdiffInput(base.doc);
+  const headIn = oasdiffInput(head.doc);
+  const refused = "refused" in baseIn ? baseIn.refused : "refused" in headIn ? headIn.refused : undefined;
+  if (refused !== undefined) {
+    if (options.engine === "oasdiff") throw new EngineRefused("refs", refused);
+    return { engine: native("external-refs", refused) };
+  }
+  return startWire(base.inputs, head.inputs, runtime, options, dialect, { base: (baseIn as { text: string }).text, head: (headIn as { text: string }).text });
 }
 
 /** The head-file line of the deepest node on a base pointer that the head document still holds. */
@@ -251,7 +266,7 @@ function nearestHeadLine(head: SourceDocument, pointer: JsonPointer): number | u
 async function wireLedger(base: Side, head: Side, runtime: RuntimeContext, options: EngineOptions, early: Promise<StartedWire> | undefined, withLines: boolean): Promise<{ engine: ChangeSet["engine"]; wire: WireChange[]; notes: string[] }> {
   // Either side outside OpenAPI 3 sends the pair to the native differ.
   const dialect = base.doc.dialect.startsWith("openapi3") ? head.doc.dialect : base.doc.dialect;
-  const started = early && dialect.startsWith("openapi3") ? await early : await startWire(base.inputs, head.inputs, runtime, options, dialect);
+  const started = early && dialect.startsWith("openapi3") ? await early : await startChecked(base, head, runtime, options, dialect);
   const notes: string[] = [];
   let wire: WireChange[] = [];
   if (started.rows) {
