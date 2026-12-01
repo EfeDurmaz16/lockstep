@@ -34,7 +34,7 @@ export function errorRole(ctx: { role(name: "get" | "list"): RoleBinding | undef
 export const e1 = defineCriterion({
   id: "go-sdk/E1",
   area: "go-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -95,7 +95,7 @@ export const e1 = defineCriterion({
       describe: "a non-2xx answer becomes a plain string error (errors.New of the message)",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/client.go", "\t\treturn nil, apiErr\n", "\t\treturn nil, errors.New(apiErr.Error())\n", "return a string error"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/client.go", "\t\treturn nil, res.StatusCode, apiErr\n", "\t\treturn nil, res.StatusCode, errors.New(apiErr.Error())\n", "return a string error"));
       },
     },
   ],
@@ -122,7 +122,7 @@ const SECRET = "bench-canary-SECRET-e2";
 export const e2 = defineCriterion({
   id: "go-sdk/E2",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -156,7 +156,7 @@ export const e2 = defineCriterion({
       describe: "Error() prints the raw response body",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/errors.go", "\tb.WriteString(errorPrefix)\n\tb.WriteString(\": \")\n\tb.WriteString(e.Method)", "\tb.WriteString(string(e.Body))\n\tb.WriteString(errorPrefix)\n\tb.WriteString(\": \")\n\tb.WriteString(e.Method)", "put the body in Error()"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/errors.go", "\tif e.Method != \"\" {\n\t\tb.WriteString(strings.ToUpper(e.Method))", "\tb.WriteString(string(e.Body))\n\tif e.Method != \"\" {\n\t\tb.WriteString(strings.ToUpper(e.Method))", "put the body in Error()"));
       },
     },
   ],
@@ -180,7 +180,7 @@ const CLASSES: Array<[number, RegExp]> = [
 export const e3 = defineCriterion({
   id: "go-sdk/E3",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -226,9 +226,8 @@ export const e3 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("go/errors.go", /return errors\.As\(err, &apiErr\) && apiErr\.StatusCode == status/, "return errors.As(err, &apiErr) && apiErr.StatusCode == -status", "IsStatus never matches"),
-          replaceInFile("go/errors.go", /return errors\.As\(err, &apiErr\) && apiErr\.StatusCode >= 500/, "return errors.As(err, &apiErr) && apiErr.StatusCode >= 5000", "IsServerError never matches"),
-          replaceInFile("go/errors.go", "RetryAfter: retryAfter(res.Header),", "RetryAfter: 0,", "drop RetryAfter"),
+          replaceInFile("go/internal/runtime/errors.go", "\tif errors.As(err, &apiErr) {\n\t\treturn apiErr.Kind\n\t}", "\tif errors.As(err, &apiErr) {\n\t\treturn \"\"\n\t}", "every Is* predicate answers false"),
+          replaceInFile("go/internal/runtime/client.go", "\t\tRetryAfter: retryDelayHeader(contract.Retry, res.Header),\n", "\t\tRetryAfter: 0,\n", "drop RetryAfter"),
         );
       },
     },
@@ -238,7 +237,7 @@ export const e3 = defineCriterion({
 export const e4 = defineCriterion({
   id: "go-sdk/E4",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -279,7 +278,8 @@ export const e4 = defineCriterion({
       describe: "transport failures come back as an APIError with status 0 and lose their cause",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/client.go", "\treturn fmt.Errorf(\"%s: %s %s: %w\", errorPrefix, r.method, r.route, err)\n}", "\t_ = err\n\treturn &APIError{Method: r.method, Route: r.route}\n}", "wrap transport errors as APIError"));
+        return fx.mutate(base, replaceInFile("go/option.go", "type APIError = runtime.APIError\n", "type APIError struct {\n\tMethod string\n\tRoute  string\n}\n\n// Error implements error.\nfunc (e *APIError) Error() string { return e.Method + \" \" + e.Route }\n", "a package APIError with no status and no cause"),
+          replaceInFile("go/client.go", "\top, in = bodyless(op, in)\n\treturn c.runtime.Call(ctx, op, in, out, opts...)\n", "\top, in = bodyless(op, in)\n\terr := c.runtime.Call(ctx, op, in, out, opts...)\n\tif kind := runtime.KindOf(err); kind == runtime.KindConnection || kind == runtime.KindTimeout || kind == runtime.KindAborted {\n\t\treturn &APIError{Method: op.Method, Route: op.Path}\n\t}\n\treturn err\n", "wrap transport errors as APIError"));
       },
     },
   ],

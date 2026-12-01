@@ -97,7 +97,7 @@ async function iterate(ctx: RunContext, ready: GoReady, steps: Step[], limit: nu
 export const p1 = defineCriterion({
   id: "go-sdk/P1",
   area: "go-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -136,7 +136,7 @@ export const p1 = defineCriterion({
       describe: "the pager asks for the same page again instead of the next one",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/pagination.go", "r.rawURL = next.String()", "r.rawURL = current.String()", "request the current page again"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/pagination.go", "\treturn fetchPage[T](ctx, p.client, p.op, p.in, p.opts, *p.next)\n", "\treturn fetchPage[T](ctx, p.client, p.op, p.in, p.opts, p.current)\n", "request the current page again"));
       },
     },
   ],
@@ -145,7 +145,7 @@ export const p1 = defineCriterion({
 export const p2 = defineCriterion({
   id: "go-sdk/P2",
   area: "go-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -188,7 +188,12 @@ export const p2 = defineCriterion({
       describe: "the page struct no longer decodes the next cursor",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/models.go", 'json:"next_cursor,omitzero"', 'json:"-"', "the page type drops next_cursor"));
+        return fx.mutate(
+          base,
+          replaceInFile("go/models_orders.go", /`json:"next_cursor,omitzero"`/g, '`json:"-"`', "the page type drops next_cursor"),
+          // The runtime keeps an undeclared member in ExtraFields and writes it back; the page drops that copy too.
+          replaceInFile("go/models_orders.go", /(func \(v (\w*Page)\) MarshalJSON\(\) \(\[\]byte, error\) \{\n\ttype plain \2\n\t)return runtime\.MarshalObject\(plain\(v\), v\.ExtraFields\)/g, "$1return json.Marshal(plain(v))", "the page keeps no copy of next_cursor"),
+        );
       },
     },
   ],
@@ -197,7 +202,7 @@ export const p2 = defineCriterion({
 export const p3 = defineCriterion({
   id: "go-sdk/P3",
   area: "go-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -252,7 +257,7 @@ export const p3 = defineCriterion({
       describe: "the pager follows a continuation it has already followed",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/pagination.go", "\t\t\tif seen[next.String()] {\n\t\t\t\tyield(zero, ErrPageLoop)\n\t\t\t\treturn\n\t\t\t}\n", "", "drop the repeated-page guard"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/pagination.go", "\tif page.next != nil && sameEdit(*page.next, edit) {\n\t\t// The server answered with the request just sent: stop instead of looping.\n\t\tpage.next = nil\n\t}\n", "", "drop the repeated-page guard"));
       },
     },
   ],
