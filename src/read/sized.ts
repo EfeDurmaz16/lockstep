@@ -10,8 +10,25 @@ import { readSdkIsolated, warmReader, type IsolatedReadOptions } from "./isolate
 export const IN_PROCESS_MAX_FILES = 40;
 export const IN_PROCESS_MAX_BYTES = 256 * 1024;
 
+/**
+ * Answers of smallSource by root and languages, for a few seconds: docs-check asks before it loads the spec (to
+ * warm a worker or start python3) and again when it reads. The answer only picks where a read runs (in process or
+ * in the worker), never what it reads, so a folder that changes meanwhile cannot change a result.
+ */
+const answers = new Map<string, { at: number; small: boolean }>();
+const ANSWER_TTL_MS = 10_000;
+
 /** True when the source's files fit the in-process limits. */
 export function smallSource(root: string, languages?: IsolatedReadOptions["languages"]): boolean {
+  const key = `${root}\0${languages?.join(",") ?? ""}`;
+  const known = answers.get(key);
+  if (known && Date.now() - known.at <= ANSWER_TTL_MS) return known.small;
+  const small = measure(root, languages);
+  answers.set(key, { at: Date.now(), small });
+  return small;
+}
+
+function measure(root: string, languages?: IsolatedReadOptions["languages"]): boolean {
   try {
     const listed = listSourceFiles(root, languages ? { languages } : {});
     const bytes = listed.files.reduce((sum, file) => sum + file.bytes, 0);
