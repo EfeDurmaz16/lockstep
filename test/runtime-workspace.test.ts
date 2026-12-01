@@ -142,7 +142,8 @@ describe("runtime workspace clone", () => {
     expect(await partial.read("model.bin", 1024)).toBeDefined();
     expect(existsSync(marker)).toBe(false);
     await ws.dispose();
-  });
+    // Four clones of one repository: a CI runner took over 20 s for them.
+  }, 90_000);
 
   it("stops a 64 MiB repository at a 16 MiB clone cap and leaves no dir", async () => {
     const ws = workspace("big", { cloneCapBytes: 16 * MiB });
