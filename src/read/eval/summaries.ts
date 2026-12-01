@@ -982,6 +982,7 @@ class Engine {
 
   private sinkSends(row: SinkRow, call: CallExpr, env: EvalEnv, at: SourceRef): { sends: SummarySend[]; pending?: UnreadSite } {
     if (row.forwardsRead) return { sends: [] };
+    if (row.authHostArg !== undefined && isTrue(argOf(call, row.authHostArg, env))) return { sends: [] };
     const method = call.k === "call" && call.callee.k === "field" ? call.callee.name : call.k === "call" && call.callee.k === "var" ? call.callee.name : "";
     const verbValue = this.source(row.verb, call, env, method) ?? absent();
     const url = this.source(row.url, call, env, method) ?? absent();
@@ -1438,6 +1439,11 @@ function notPassed(value: Value): boolean {
 }
 
 /** The positional (number) or keyword (string) argument of a call, evaluated. */
+/** True for a value that is the literal true and nothing else (a boolean literal evaluates to the text "true"). */
+function isTrue(value: Value): boolean {
+  return value.t === "str" && !value.v.open && value.v.alts.length === 1 && value.v.alts[0]!.length === 1 && "lit" in value.v.alts[0]![0]! && value.v.alts[0]![0]!.lit === "true";
+}
+
 function argOf(call: CallExpr, which: number | string, env: EvalEnv): Value {
   if (typeof which === "string") {
     const arg = call.args.find((item) => item.name === which && !item.spread);

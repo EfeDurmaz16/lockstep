@@ -86,6 +86,14 @@ export interface SinkRow {
    */
   forwardsRead?: boolean;
   /**
+   * The argument at this position, when it is true, sends the call to the identity provider's host instead of
+   * the API's (Swagger Codegen 2 PHP `callApi($resourcePath, 'POST', ..., $oAuth = true)` builds
+   * `https://<oauth base path>/oauth/token`). Such a call is bound like any other and adds no send: a token or
+   * userinfo endpoint is the identity provider's, never an operation of the API. Optional; absent means the
+   * row always reads the API's host.
+   */
+  authHostArg?: number;
+  /**
    * The row applies only to a call no resolution rule binds to a function of the package: `this.fetch(url,
    * init)` reads as fetch when the class defines no fetch method of its own. Optional; absent means first.
    */

@@ -661,6 +661,33 @@ describe("routes test cases for PHP, through the one reader", () => {
     expect(routes(model.requests)).toEqual(["POST /v2.1/accounts"]);
   });
 
+  it("docusign ApiClient.php:608: callApi(..., true) goes to the OAuth host, so POST /oauth/token is no operation of the API", async () => {
+    const call = (path: string, verb: string, oauth: string) => [
+      `    $resourcePath = "${path}";`,
+      "    list($response, $statusCode, $httpHeader) = $this->callApi($resourcePath, " + `'${verb}'` + ", $queryParams, $postData, $headers, null, null" + oauth + ");",
+    ];
+    const model = await readSnippetModel("php", {
+      ".swagger-codegen/VERSION": "2.4.21",
+      "ApiClient.php": [
+        "<?php",
+        "class ApiClient {",
+        "  public function callApi($resourcePath, $method, $queryParams, $postData, $headerParams, $responseType = null, $endpointPath = null, $oAuth = false) {}",
+        "  public function requestJWTUserToken($client_id) {",
+        ...call("/oauth/token", "POST", ", true"),
+        "  }",
+        "  public function listAccounts() {",
+        ...call("/v2.1/accounts", "GET", ""),
+        "  }",
+        "  public function listBrands() {",
+        ...call("/v2.1/brands", "GET", ", false"),
+        "  }",
+        "}",
+      ].join("\n"),
+    });
+    // OLD POST /oauth/token was read as an API operation, 2 of DocuSign PHP's PA-15 phantoms with GET /oauth/userinfo.
+    expect(routes(model.requests).sort()).toEqual(["GET /v2.1/accounts", "GET /v2.1/brands"]);
+  });
+
   it("resend-php Email.php: a request object handed to a transport is no request", async () => {
     const model = await readSnippetModel("php", {
       "Email.php": "<?php\nclass Email {\n  public function list(array $options = []) {\n    $payload = Payload::list('emails', $options);\n    $result = $this->transporter->request($payload);\n    return $this->createResource('emails', $result);\n  }\n}\n",

@@ -72,8 +72,10 @@ row({ id: "php/fern.sendRequest", receiver: "^(client|RawClient)$", method: "sen
 // Swagger Codegen 2 PHP (DocuSign) and openapi-generator's older PHP template:
 // $this->apiClient->callApi($resourcePath, 'POST', $queryParams, $httpBody, $headerParams, $responseType, $endpointPath);
 // Swagger Codegen 1 (dwolla-swagger-php) spells it callAPI($resourcePath, $method, $queryParams, $httpBody, $headerParams).
+// DocuSign's ApiClient passes an eighth argument, $oAuth = true, for its token and userinfo helpers: the call goes
+// to the OAuth host (account-d.docusign.com), not the eSignature API.
 for (const generator of ["swagger-codegen", "openapi-generator"] as const satisfies readonly GeneratorId[]) {
-  row({ id: `php/${generator}.callApi`, receiver: "^(apiClient|ApiClient)$", method: "callApi|callAPI", generator, verb: { arg: 1 }, url: { arg: 0 }, query: { arg: 2 }, body: { arg: 3 } });
+  row({ id: `php/${generator}.callApi`, receiver: "^(apiClient|ApiClient)$", method: "callApi|callAPI", generator, verb: { arg: 1 }, url: { arg: 0 }, query: { arg: 2 }, body: { arg: 3 }, authHostArg: 7 });
 }
 
 // Speakeasy PHP: $this->sdkConfiguration->client->send($httpRequest, $httpOptions) after
