@@ -223,8 +223,10 @@ function bodyOf(
   if (!match) return undefined;
   const raw = firstGroup(match, template.group);
   if (raw === undefined) return undefined;
-  const literal = template.unescape === "python-literal" || template.unescape === "js-literal";
-  const text = unescapeText(raw, template.unescape);
+  const matched = template.group ?? match.findIndex((value, index) => index > 0 && value !== undefined);
+  const mode = template.groupUnescape?.[matched] ?? template.unescape;
+  const literal = mode === "python-literal" || mode === "js-literal";
+  const text = unescapeText(raw, mode);
   if (text === undefined) return null;
   let parsed: JsonValue | undefined;
   if (literal) {

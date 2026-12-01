@@ -51,6 +51,7 @@ export interface HttpReaderTemplate {
   /** Matched repeatedly. */
   headers?: HttpPairPattern;
   /** Without group, the first group that matched. A Content-Type header, when present, decides the encoding over this default. */
-  body?: { re: string; group?: number; encoding: "json" | "form" | "text"; unescape: HttpUnescape };
+  /** groupUnescape: the unescape step by the group that matched, when one pattern holds two string kinds (C# @"..." and "..."). */
+  body?: { re: string; group?: number; encoding: "json" | "form" | "text"; unescape: HttpUnescape; groupUnescape?: Readonly<Record<number, HttpUnescape>> };
   query?: HttpPairPattern;
 }

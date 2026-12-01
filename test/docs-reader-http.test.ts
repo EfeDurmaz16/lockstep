@@ -123,3 +123,22 @@ describe("raw-HTTP readers: the unescape helpers", () => {
     expect(shellWords(`a 'b c' "d\\"e" \\\n f`)).toEqual(["a", "b c", 'd"e', "f"]);
   });
 });
+
+describe("C# RestSharp blocks as real Fern pages ship them (fix-review: regular strings were read as text)", () => {
+  const dir = join(import.meta.dirname, "fixtures/docs/snippets-real/csharp-restsharp");
+  const read = (file: string) => readHttpSnippet(readFileSync(join(dir, file), "utf8"), "csharp");
+  it("a regular \"...\" body with \\\" and \\n escapes is JSON with its fields", () => {
+    const chat = read("cohere-chat.cs");
+    expect(chat.kind).toBe("wire");
+    if (chat.kind !== "wire") return;
+    expect([chat.method, chat.host, chat.path, chat.body?.encoding, chat.body?.fields]).toEqual(["POST", "api.cohere.com", "/v2/chat", "json", ["stream", "model", "messages"]]);
+    const rerank = read("cohere-rerank.cs");
+    expect(rerank.kind === "wire" ? rerank.body?.fields : undefined).toEqual(["model", "query", "documents"]);
+  });
+  it("no body, and the AddJsonBody form", () => {
+    const brevo = read("brevo-send.cs");
+    expect(brevo.kind === "wire" ? [brevo.method, brevo.path, brevo.body] : brevo).toEqual(["POST", "/v3/smtp/email", undefined]);
+    const v107 = read("restsharp-v107-json-body.cs");
+    expect(v107.kind === "wire" ? [v107.method, v107.body?.fields] : v107).toEqual(["POST", ["to", "tags"]]);
+  });
+});
