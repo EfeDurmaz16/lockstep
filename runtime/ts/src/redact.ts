@@ -53,16 +53,21 @@ export function redactText(text: string, secrets: readonly string[]): string {
 
 export function redactHeaders(headers: Headers | Readonly<Record<string, string>>, from: KitConstants | RedactRules): Record<string, string> {
   const set = rules(from).headers;
-  const entries: Array<[string, string]> = headers instanceof Headers ? [...headers.entries()] : Object.entries(headers);
+  // forEach, not entries(): a consumer compiling the kit with lib ["ES2022", "DOM"] has no DOM.Iterable.
+  const entries: Array<[string, string]> = [];
+  if (headers instanceof Headers) headers.forEach((value, name) => entries.push([name, value]));
+  else entries.push(...Object.entries(headers));
   return Object.fromEntries(entries.map(([name, value]) => [name, set.has(name.toLowerCase()) ? REDACTED : value]));
 }
 
 export function redactUrl(url: string | URL, from: KitConstants | RedactRules): string {
   const copy = new URL(String(url));
   const pattern = rules(from).query;
-  for (const name of [...new Set(copy.searchParams.keys())]) {
+  const names = new Set<string>();
+  copy.searchParams.forEach((_value, name) => names.add(name));
+  names.forEach((name) => {
     if (pattern.test(name.toLowerCase())) copy.searchParams.set(name, REDACTED);
-  }
+  });
   return copy.toString();
 }
 
