@@ -19,14 +19,15 @@ describe("lockstep docs-check through the compiled CLI", () => {
     const run = lockstep("docs", "--spec", "openapi.yaml", "--sdk", "sdk-ts", "--sdk", "py:sdk-py", "--cli", "parcel", "--cli-source", "cli", "--format", "json");
     expect(run.status).toBe(1);
     const report = JSON.parse(run.stdout) as { counts: { drift: number; ok: number } };
-    expect(report.counts).toMatchObject({ drift: 3, ok: 7 });
+    // The v2 engine (PR 9): the RequestExample tabs disagree, see test/docs-fixture.test.ts for the per-row table.
+    expect(report.counts).toMatchObject({ drift: 5, ok: 4 });
   });
 
   it("exits 2 when nothing can be checked, and on bad flags", () => {
     // One file, TS SDK only: the Node example is checked and clean, the rest is skipped.
     expect(lockstep(join("docs", "quickstart.md"), "--sdk", "sdk-ts").status).toBe(0);
     const unreadable = lockstep("docs", "--cli", "parcel", "--cli-source", "sdk-ts");
-    expect([unreadable.status, unreadable.stderr]).toEqual([2, expect.stringContaining("no commander Command found")]);
+    expect([unreadable.status, unreadable.stderr]).toEqual([2, expect.stringContaining("no command declarations found")]);
     expect(lockstep(join("docs", "quickstart.md"), "--cli", "parcel", "--cli-source", "cli").status).toBe(2);
     expect(lockstep("docs").status).toBe(2);
     expect(lockstep("docs", "--spec", "openapi.yaml", "--frmat", "json").stderr).toContain("unknown flag --frmat for docs-check");
