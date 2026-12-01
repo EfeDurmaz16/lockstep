@@ -12,8 +12,8 @@
  *   dist/sdk.{mjs,cjs}   the package-root entry files of earlier kits, re-exporting the tree
  */
 import type { KitFile } from "../../kit/generate.js";
-import { compileTsSdkModules } from "../../ts-sdk-modules.js";
-import { typescript } from "../../typescript-lazy.js";
+import { startTsSdkModules } from "../../ts-sdk-modules.js";
+import { typescriptVersion } from "../../typescript-lazy.js";
 import type { EmitContext } from "../pack.js";
 import { SDK_REEXPORT_FILE, TESTS_ROOT } from "./layout.js";
 
@@ -83,7 +83,7 @@ export function packageJson(ctx: EmitContext): Record<string, unknown> {
     },
     // Exact pins: the TypeScript that compiled dist/ (so a rebuild gives the same bytes), and the pyright the kit's
     // release job runs with `npx --no-install pyright` (ci/lockstep.yml).
-    devDependencies: { "@types/node": NODE_TYPES, pyright: PYRIGHT_VERSION, typescript: typescript().version },
+    devDependencies: { "@types/node": NODE_TYPES, pyright: PYRIGHT_VERSION, typescript: typescriptVersion() },
     sideEffects: false,
     engines: { node: ENGINES_NODE },
   };
@@ -139,18 +139,25 @@ const ROOT_ENTRY: Readonly<Record<string, string>> = {
 
 /**
  * The package files of a native TypeScript kit. `sources` are the pack's kit files: the sdk/** modules among
- * them are compiled once, when the first compiled file is read.
+ * them are compiled once, from when a compiled file is started (KitFile.start) or first read.
  */
 export function emitPackage(ctx: EmitContext, sources: readonly KitFile[] = []): KitFile[] {
-  let compiled: Readonly<Record<string, string>> | undefined;
-  const compile = (): Readonly<Record<string, string>> =>
-    (compiled ??= compileTsSdkModules(Object.fromEntries(sources.filter((file) => file.path.startsWith("sdk/")).map((file) => [file.path, file.text()] as const)), ctx.runtime.precompiled));
   const sdkPaths = sources.filter((file) => file.path.startsWith("sdk/") && file.path.endsWith(".ts")).map((file) => file.path.slice(0, -3));
+  let unread: readonly KitFile[] | undefined = sources;
+  let compiled: (() => Readonly<Record<string, string>>) | undefined;
+  const start = (): (() => Readonly<Record<string, string>>) => {
+    if (!compiled) {
+      compiled = startTsSdkModules(Object.fromEntries(unread!.filter((file) => file.path.startsWith("sdk/")).map((file) => [file.path, file.text()] as const)), ctx.runtime.precompiled);
+      // The texts are taken: the source files (and the emitter state their closures hold) are not kept for the wait.
+      unread = undefined;
+    }
+    return compiled;
+  };
   return [
     { path: "package.json", text: () => json(packageJson(ctx)) },
     { path: BUILD_CONFIG, text: () => json(buildConfig()) },
     { path: CHECK_CONFIG, text: () => json(checkConfig()) },
-    ...sdkPaths.flatMap((base): KitFile[] => [`dist/${base}.mjs`, `dist/${base}.d.mts`].map((path) => ({ path, text: () => compile()[path] ?? "" }))),
+    ...sdkPaths.flatMap((base): KitFile[] => [`dist/${base}.mjs`, `dist/${base}.d.mts`].map((path) => ({ path, start: () => void start(), text: () => start()()[path] ?? "" }))),
     ...Object.entries(ROOT_ENTRY).map(([path, text]): KitFile => ({ path, text: () => text })),
   ];
 }

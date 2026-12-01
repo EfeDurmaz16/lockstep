@@ -1,14 +1,14 @@
-// generate starts the Go gate and the TypeScript checks while the rest of the kit still renders, on the files as
-// the folder will hold them (src/emit/gates.ts startKitGates, src/emit/ts-check.ts TsChecks.early). An early
+// generate starts the Go and Python gates and the TypeScript checks while the rest of the kit still renders, on the
+// files as the folder will hold them (src/emit/gates.ts startKitGates, src/emit/ts-check.ts TsChecks.early). An early
 // result stands only when the written kit is what it checked; otherwise the gate runs again on the written kit.
 // Through the real CLI, the real compiler and the real Go toolchain.
 import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { KitIdentity } from "../src/client/model.js";
-import { startKitGates } from "../src/emit/gates.js";
+import { formatGates, gatesFailed, startKitGates } from "../src/emit/gates.js";
 import { startTsChecks } from "../src/emit/ts-check.js";
 import type { RenderedKitFile } from "../src/kit/generate.js";
 import { createRuntimeContext } from "../src/runtime/index.js";
@@ -89,5 +89,40 @@ describe("gates started before the kit is written", () => {
       const fresh = await runAsync(process.execPath, [CLI, "generate", HARBOR, "--out", kit, "--skip-gates"], { cwd: root, timeoutMs: 300_000 });
       expect(fresh.status, fresh.stderr).toBe(0);
     }
+  }, 300_000);
+
+  it("runs the Python gate again on the written kit when the Python files checked early are not the ones written", async () => {
+    // The Spawner finds uv on the caller's PATH; without uv, py-compile is skipped and py-links still decides.
+    const spawn = createRuntimeContext({ processEnv: { PATH: process.env.PATH, HOME: process.env.HOME, UV_CACHE_DIR: process.env.UV_CACHE_DIR } }).spawn;
+    const identity = { packages: { pyImport: "harbor" } } as KitIdentity;
+    const resources = join(kit, "src/harbor/resources");
+    const module = `src/harbor/resources/${readdirSync(resources).find((name) => name.endsWith(".py") && name !== "__init__.py")!}`;
+    const pyFiles = [module, "pyproject.toml", "sdk.py"];
+    const BAD_IMPORT = "\nfrom ..types import NoSuchModel\n";
+    const scratches = () => readdirSync(tmpdir()).filter((name) => name.startsWith("lockstep-py-gate-"));
+    const before = scratches();
+    // Rendered with an import the written kit does not have: the early run is red, the written kit is clean.
+    const clean = startKitGates(kit, identity, { level: "offline", spawn, targets: ["python"] });
+    clean.hooks.afterGroup!("packages", rendered(pyFiles, { [module]: `${readFileSync(join(kit, module), "utf8")}${BAD_IMPORT}` }));
+    // It started: the scratch copy is there before the kit is written.
+    expect(scratches().filter((name) => !before.includes(name))).toHaveLength(1);
+    const cleanOutcomes = await clean.finish();
+    expect(gatesFailed(cleanOutcomes), formatGates(cleanOutcomes)).toBe(false);
+    expect(cleanOutcomes.map((outcome) => outcome.id)).toEqual(["py-links", "py-compile"]);
+    // Rendered clean, written with the import.
+    const broken = startKitGates(kit, identity, { level: "offline", spawn, targets: ["python"] });
+    broken.hooks.afterGroup!("packages", rendered(pyFiles));
+    appendFileSync(join(kit, module), BAD_IMPORT);
+    try {
+      const outcomes = await broken.finish();
+      const links = outcomes.find((outcome) => outcome.id === "py-links")!;
+      expect(links.ok).toBe(false);
+      expect(links.output).toContain(`${module}:`);
+      expect(links.output).toContain("does not define NoSuchModel");
+    } finally {
+      const fresh = await runAsync(process.execPath, [CLI, "generate", HARBOR, "--out", kit, "--skip-gates"], { cwd: root, timeoutMs: 300_000 });
+      expect(fresh.status, fresh.stderr).toBe(0);
+    }
+    expect(scratches().filter((name) => !before.includes(name))).toEqual([]);
   }, 300_000);
 });

@@ -19,7 +19,6 @@
  * ts` checks that source in Lockstep's CI, with stricter settings. A vendored file whose bytes differ is
  * reported like any other file.
  */
-import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -27,7 +26,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { packageRoot } from "../package-root.js";
 import type { Spawner, SpawnResult } from "../runtime/spawn.js";
-import { typescript } from "../typescript-lazy.js";
+import { observationsStillHold, type Observation } from "../ts-transpile.js";
 import { checkConfig } from "./ts/package.js";
 
 /** The TypeScript files the CLI and MCP emitters write; each imports the SDK. */
@@ -205,32 +204,6 @@ function jobOf(share: Share, kitDir: string, view: KitView, unreported: readonly
   return { kitDir, roots, unreported, ...(share.rootsOnly ? { reported: roots } : {}), ...(overlayFile ? { overlayFile } : {}) };
 }
 
-/** An answer the early job's process got from the file system: [kind, absolute path, answer] (ts-check-child.ts). */
-type Observation = readonly [kind: "file" | "read" | "dir" | "dirs" | "realpath", path: string, answer: string];
-
-/** True when the folder now gives every answer the process got. Asked through the compiler's own file system calls. */
-function stillHolds(observed: readonly Observation[]): boolean {
-  const system = typescript().sys;
-  return observed.every(([kind, path, answer]) => {
-    switch (kind) {
-      case "file":
-        return String(system.fileExists(path)) === answer;
-      case "read": {
-        const text = system.readFile(path);
-        return (text === undefined ? "" : `=${createHash("sha256").update(text).digest("hex")}`) === answer;
-      }
-      case "dir":
-        return String(system.directoryExists(path)) === answer;
-      case "dirs":
-        return JSON.stringify(system.getDirectories(path)) === answer;
-      case "realpath":
-        return (system.realpath?.(path) ?? path) === answer;
-      default:
-        return false;
-    }
-  });
-}
-
 interface Answer {
   readonly diagnostics: readonly { file: string; line: number; column: number; code: number; message: string }[];
   readonly ms: number;
@@ -328,13 +301,15 @@ export function startTsChecks(spawn: Spawner): TsChecks | string {
       // The early job checked the files as they were about to be written. Its result stands when the written kit
       // has the same roots and runtime files and gives every file system answer the processes got.
       const now = jobsFor(kitDir, diskView(kitDir));
-      const same = posted.kitDir === kitDir && now.every((job, index) => {
+      const sameJobs = posted.kitDir === kitDir && now.every((job, index) => {
         const before = jobs[index];
         if (!job || !before) return job === before;
         const answer = results[index]!.answer;
         return JSON.stringify([job.roots, job.unreported, job.reported]) === JSON.stringify([before.roots, before.unreported, before.reported])
-          && typeof answer !== "string" && answer.observed !== undefined && stillHolds(answer.observed);
+          && typeof answer !== "string" && answer.observed !== undefined;
       });
+      // Asked through the compiler's file system calls, on generate's transpile worker when it runs one.
+      const same = sameJobs && (await Promise.all(results.flatMap(({ answer }) => (typeof answer !== "string" && answer.observed ? [observationsStillHold(answer.observed)] : [])))).every(Boolean);
       if (same) return outcomesOf(kitDir, results);
       const again = startTsChecks(spawn);
       if (typeof again === "string") return [{ id: "tsc-strict", ok: true, skipped: again, ms: 0, output: "" }, { id: "kit-surfaces", ok: true, skipped: again, ms: 0, output: "" }];

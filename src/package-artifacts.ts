@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
-import { collectGrowth } from "./memory.js";
-import { typescript } from "./typescript-lazy.js";
 import type { ApiIR } from "./ir.js";
 import type { PublishConfig } from "./project.js";
 import type { KitIdentity } from "./client/model.js";
 import { kitIdentity } from "./client/identity.js";
 import { graphOfView } from "./graph/legacy.js";
 import { compileTsSdkModules } from "./ts-sdk-modules.js";
+import { startTranspiles, type TranspileJob } from "./ts-transpile.js";
+import { typescriptVersion } from "./typescript-lazy.js";
 import { bundleCli } from "./cli-kit/bundle.js";
 
 export interface PackageNames {
@@ -88,12 +88,20 @@ const compiledCache = new Map<string, Readonly<Record<string, string>>>();
  * syntax and emits declarations.
  */
 export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "cliTs" | "mcpTs" | "mcpServerTs" | "webhooksTs">): Record<string, string> {
+  return startTypeScriptArtifacts(sources)();
+}
+
+/**
+ * compileTypeScriptArtifacts in two steps: the compiles start now (on generate's transpile workers,
+ * src/ts-transpile.ts), and the returned function waits for them and returns a fresh copy of the files.
+ */
+export function startTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "cliTs" | "mcpTs" | "mcpServerTs" | "webhooksTs">): () => Record<string, string> {
   const cacheKey = createHash("sha256")
     .update(sources.sdkTs).update("\0").update(sources.cliTs).update("\0").update(sources.mcpTs).update("\0")
     .update(sources.webhooksTs ?? "").update("\0").update(sources.mcpServerTs ?? "")
     .digest("hex");
   const cached = compiledCache.get(cacheKey);
-  if (cached) return { ...cached };
+  if (cached) return () => ({ ...cached });
 
   const virtual = new Map<string, string>([
     ["sdk", rewriteLocalTsImports(sources.sdkTs)],
@@ -102,35 +110,28 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
     ...(sources.mcpServerTs ? [["mcp-server", rewriteLocalTsImports(sources.mcpServerTs)] as const] : []),
     ...(sources.webhooksTs ? [["webhooks", rewriteLocalTsImports(sources.webhooksTs)] as const] : []),
   ]);
-  const emitted: Record<string, string> = {};
+  const paths: string[] = [];
+  const jobs: TranspileJob[] = [];
   for (const [name, source] of virtual) {
     const fileName = `${name}.mts`;
-    // Each pass parses the whole source again and leaves the tree behind (src/memory.ts).
-    collectGrowth();
-    emitted[`dist/${name}.mjs`] = typescript().transpileModule(source, {
-      compilerOptions: { module: typescript().ModuleKind.NodeNext, target: typescript().ScriptTarget.ES2022 },
-      fileName,
-      reportDiagnostics: false,
-    }).outputText;
-    collectGrowth();
-    emitted[`dist/${name}.d.mts`] = typescript().transpileDeclaration(source, {
-      compilerOptions: { target: typescript().ScriptTarget.ES2022 },
-      fileName,
-      reportDiagnostics: false,
-    }).outputText;
+    paths.push(`dist/${name}.mjs`, `dist/${name}.d.mts`);
+    jobs.push({ source, fileName, emit: "nodenext" }, { source, fileName, emit: "declaration" });
   }
-
-  collectGrowth();
-  emitted["dist/sdk.cjs"] = typescript().transpileModule(sources.sdkTs, {
-    compilerOptions: { module: typescript().ModuleKind.CommonJS, target: typescript().ScriptTarget.ES2022 },
-    fileName: "sdk.cts",
-    reportDiagnostics: false,
-  }).outputText;
-  const sdkDeclaration = emitted["dist/sdk.d.mts"];
-  if (!sdkDeclaration) throw new Error("generated TypeScript declaration emit failed");
-  emitted["dist/sdk.d.cts"] = sdkDeclaration;
-  compiledCache.set(cacheKey, Object.freeze({ ...emitted }));
-  return { ...emitted };
+  paths.push("dist/sdk.cjs");
+  jobs.push({ source: sources.sdkTs, fileName: "sdk.cts", emit: "commonjs" });
+  const started = startTranspiles(jobs);
+  return () => {
+    const done = compiledCache.get(cacheKey);
+    if (done) return { ...done };
+    const texts = started();
+    const emitted: Record<string, string> = {};
+    paths.forEach((path, index) => (emitted[path] = texts[index]!));
+    const sdkDeclaration = emitted["dist/sdk.d.mts"];
+    if (!sdkDeclaration) throw new Error("generated TypeScript declaration emit failed");
+    emitted["dist/sdk.d.cts"] = sdkDeclaration;
+    compiledCache.set(cacheKey, Object.freeze({ ...emitted }));
+    return { ...emitted };
+  };
 }
 
 function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean, modules = false, mcpServer = false): string {
@@ -199,7 +200,7 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
     devDependencies: {
       "@types/node": "24.13.3",
       pyright: "1.1.411",
-      typescript: typescript().version,
+      typescript: typescriptVersion(),
     },
     sideEffects: false,
     // The module-tree subpaths are ESM only. A CJS caller loads them through
