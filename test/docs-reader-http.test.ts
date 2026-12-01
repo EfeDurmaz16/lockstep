@@ -4,9 +4,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { HTTP_READERS, readHttpSnippet, runHttpReader } from "../src/docs/readers/http/index.js";
-import { literalToJson, shellWords, unescapeText } from "../src/docs/readers/http/engine.js";
+import { HTTP_READERS, readHttpSnippet, readOutOfScopeSnippet, runHttpReader } from "../src/docs/readers/http/index.js";
+import { literalToJson, shellWords, swiftLiteralToJson, unescapeText } from "../src/docs/readers/http/engine.js";
 import { docValueToJson, type DocValue, type WireCall } from "../src/docs/types.js";
+import { lowerCurl, parseBodyText } from "../src/docs/lower/curl.js";
 
 interface Canonical {
   id: string;
@@ -140,5 +141,63 @@ describe("C# RestSharp blocks as real Fern pages ship them (fix-review: regular 
     expect(brevo.kind === "wire" ? [brevo.method, brevo.path, brevo.body] : brevo).toEqual(["POST", "/v3/smtp/email", undefined]);
     const v107 = read("restsharp-v107-json-body.cs");
     expect(v107.kind === "wire" ? [v107.method, v107.body?.fields] : v107).toEqual(["POST", ["to", "tags"]]);
+  });
+});
+
+describe("bodies as httpsnippet writes them for multipart and Swift (precision harness, Cohere and Brevo pages, 2026-12-01)", () => {
+  const fields = (call: ReturnType<typeof readHttpSnippet>) => (call.kind === "wire" ? [call.body?.encoding, call.body?.value.t === "obj" ? call.body.value.fields.map(([name, value]) => [name, lit(value)]) : lit(call.body!.value)] : call.reason);
+  const boundary = "-----011000010111000001101001";
+  const part = (name: string, value: string, file?: string) => `${boundary}\\r\\nContent-Disposition: form-data; name=\\"${name}\\"${file ? `; filename=\\"${file}\\"\\r\\nContent-Type: application/octet-stream` : ""}\\r\\n\\r\\n${value}\\r\\n`;
+  const multipart = `${part("file", "", "a.wav")}${part("model", "m-1")}${boundary}--\\r\\n`;
+
+  it("a multipart body written out with its boundary gives its parts as fields, a file part as @name", () => {
+    const go = `package main\nimport (\n\t"strings"\n\t"net/http"\n)\nfunc main() {\n\turl := "https://api.acme.test/v1/upload"\n\tpayload := strings.NewReader("${multipart}")\n\treq, _ := http.NewRequest("POST", url, payload)\n\treq.Header.Add("Content-Type", "multipart/form-data; boundary=---011000010111000001101001")\n}`;
+    expect(fields(readHttpSnippet(go, "go"))).toEqual(["multipart", [["file", "@a.wav"], ["model", "m-1"]]]);
+    // RestSharp names the type in AddParameter, not in a header: the body's shape says multipart.
+    const cs = `var client = new RestClient("https://api.acme.test/v1/upload");\nvar request = new RestRequest(Method.POST);\nrequest.AddParameter("multipart/form-data; boundary=---011000010111000001101001", "${multipart}", ParameterType.RequestBody);`;
+    expect(fields(readHttpSnippet(cs, "csharp"))).toEqual(["multipart", [["file", "@a.wav"], ["model", "m-1"]]]);
+  });
+
+  it("Guzzle's multipart option gives the part names and contents", () => {
+    const php = `<?php\n$client = new \\GuzzleHttp\\Client();\n$response = $client->request('POST', 'https://api.acme.test/v1/upload', [\n  'multipart' => [\n    [\n        'name' => 'file',\n        'filename' => 'a.wav',\n        'contents' => null\n    ],\n    [\n        'name' => 'model',\n        'contents' => 'm-1'\n    ]\n  ]\n]);`;
+    expect(fields(readHttpSnippet(php, "php"))).toEqual(["multipart", [["file", ""], ["model", "m-1"]]]);
+  });
+
+  it("a JSON null body is JSON with no fields, not a form field named null", () => {
+    const go = `package main\nimport (\n\t"strings"\n\t"net/http"\n)\nfunc main() {\n\turl := "https://api.acme.test/v1/preview"\n\tpayload := strings.NewReader("null")\n\treq, _ := http.NewRequest("POST", url, payload)\n\treq.Header.Add("Content-Type", "application/json")\n}`;
+    const read = readHttpSnippet(go, "go");
+    expect(read.kind === "wire" ? [read.body?.encoding, read.body?.fields] : read).toEqual(["json", []]);
+  });
+
+  const swift = (parameters: string, type = "application/json") =>
+    `import Foundation\n\nlet headers = [\n  "Content-Type": "${type}"\n]\nlet parameters = ${parameters}\n\nlet request = NSMutableURLRequest(url: NSURL(string: "https://api.acme.test/v1/chat")! as URL)\nrequest.httpMethod = "POST"\nlet session = URLSession.shared\n`;
+
+  it("Swift URLSession: the parameters dictionary is the JSON body, on one line or several", () => {
+    const many = readOutOfScopeSnippet(swift(`[\n  "model": "m-1",\n  "stream": false,\n  "messages": [\n    [\n      "role": "user"\n    ]\n  ]\n] as [String : Any]`), "swift");
+    expect(many && many.kind === "wire" ? [many.method, many.path, many.body?.encoding, docValueToJson(many.body!.value, () => undefined)] : many).toEqual(["POST", "/v1/chat", "json", { model: "m-1", stream: false, messages: [{ role: "user" }] }]);
+    const one = readOutOfScopeSnippet(swift(`["domain": "example.com"] as [String : Any]`), "swift");
+    expect(one?.kind === "wire" ? one.body?.fields : one).toEqual(["domain"]);
+    // `[] as [String : Any]` is httpsnippet's empty body dictionary.
+    const empty = readOutOfScopeSnippet(swift(`[] as [String : Any]`), "swift");
+    expect(empty?.kind === "wire" ? [empty.body?.encoding, empty.body?.fields] : empty).toEqual(["json", []]);
+  });
+
+  it("Swift URLSession: a multipart part list gives the parts; a part with no value is not read, and no other fence is", () => {
+    const parts = readOutOfScopeSnippet(swift(`[\n  [\n    "name": "model",\n    "value": "m-1"\n  ],\n  [\n    "name": "file",\n    "fileName": "a.wav"\n  ]\n]`, "multipart/form-data; boundary=---011000010111000001101001"), "swift");
+    expect(fields(parts ?? { kind: "none", reason: "no-call-found", detail: "" })).toEqual(["multipart", [["model", "m-1"], ["file", "@a.wav"]]]);
+    const broken = readOutOfScopeSnippet(swift(`[\n  [\n    "name": "temperature",\n    "value": \n  ]\n]`, "multipart/form-data; boundary=x"), "swift");
+    expect(broken).toMatchObject({ kind: "none", reason: "parse-failed" });
+    expect(readOutOfScopeSnippet(swift(`["a": 1]`), "kotlin")).toBeUndefined();
+  });
+
+  it("curl --form is multipart whatever header the example writes (the spec judge saw urlencoded)", () => {
+    expect(lowerCurl("curl https://api.acme.test/v1/upload --form model=m-1 --form file=@./a.wav").map((call) => [call.body?.encoding, call.body?.fields])).toEqual([["multipart", ["model", "file"]]]);
+    expect(parseBodyText("null")).toMatchObject({ kind: "json", value: null });
+  });
+
+  it("reads Swift literals as JSON and refuses interpolation", () => {
+    expect(swiftLiteralToJson(`["a": [1, 2.5, nil], "b": [:], "c": "x\\"y"]`)).toBe(`{"a":[1,2.5,null],"b":{},"c":"x\\"y"}`);
+    expect(swiftLiteralToJson(`["a": "\\(name)"]`)).toBeUndefined();
+    expect(swiftLiteralToJson(`["a": value]`)).toBeUndefined();
   });
 });

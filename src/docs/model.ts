@@ -20,7 +20,7 @@ import { lowerHttp } from "./lower/http.js";
 import { responseReadsOf } from "./lower/reads.js";
 import { lowerResponse } from "./lower/response.js";
 import { lowerSdkBatch } from "./lower/sdk-call.js";
-import { readHttpSnippet } from "./readers/http/index.js";
+import { readHttpSnippet, readOutOfScopeSnippet } from "./readers/http/index.js";
 import type { BlockKind, DocBlock, DocsModel, EndpointRef, HostClass, Lowered, PageRef, Platform, SiteManifest, TabGroup } from "./types.js";
 
 export interface ModelInputs {
@@ -240,7 +240,9 @@ export async function modelFromExtractions(pages: AsyncIterable<ExtractedPage> |
     } else if (syntax === "code" && language) {
       code.push(index);
     } else if (syntax === "code") {
-      item.block.lowered = [{ kind: "none", reason: "language-out-of-scope", detail: `${lang} has no LanguageId` }];
+      // A language with no LanguageId is read only by a raw-HTTP template written for it (Swift URLSession).
+      const read = readOutOfScopeSnippet(text, lang);
+      item.block.lowered = read ? [read] : [{ kind: "none", reason: "language-out-of-scope", detail: `${lang} has no LanguageId` }];
     } else if (syntax === "text") {
       item.block.lowered = [{ kind: "none", reason: "no-call-found", detail: lang ? `${lang} is not code` : "unlabeled text" }];
     }

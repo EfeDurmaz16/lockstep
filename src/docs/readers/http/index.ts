@@ -18,6 +18,7 @@ import { PYTHON_HTTPX } from "./python-httpx.js";
 import { PYTHON_REQUESTS } from "./python-requests.js";
 import { RUBY_NET_HTTP } from "./ruby-net-http.js";
 import { SHELL_HTTPIE } from "./shell-httpie.js";
+import { SWIFT_URLSESSION } from "./swift-urlsession.js";
 import type { HttpReaderTemplate } from "./types.js";
 
 export { runHttpReader } from "./engine.js";
@@ -42,6 +43,27 @@ export const HTTP_READERS: readonly HttpReaderTemplate[] = [
   PYTHON_HTTP_CLIENT,
   SHELL_HTTPIE,
 ];
+
+/**
+ * Templates for fences whose language has no LanguageId, by fence language. Such a block is read only by these;
+ * without one it stays language-out-of-scope and gets the lexical key scan.
+ */
+export const OUT_OF_SCOPE_READERS: Readonly<Record<string, readonly HttpReaderTemplate[]>> = { swift: [SWIFT_URLSESSION] };
+
+/**
+ * The request an out-of-scope fence sends, when a template for its fence language reads it; "parse-failed" when
+ * the idiom is there but its URL or body cannot be read (httpsnippet's Swift writes `"value": ` with no value for a
+ * field it has no example for); undefined when no template's idiom is in the code.
+ */
+export function readOutOfScopeSnippet(code: string, lang: string): WireCall | NotLowered | undefined {
+  const tried: string[] = [];
+  for (const template of OUT_OF_SCOPE_READERS[lang.toLowerCase()] ?? []) {
+    const call = runHttpReader(template, code);
+    if (call) return call;
+    if (requireMatches(template, code)) tried.push(template.id);
+  }
+  return tried.length ? { kind: "none", reason: "parse-failed", detail: `the ${tried.join(", ")} idiom is present but its URL or body is not a literal` } : undefined;
+}
 
 /** A JavaScript template also reads TypeScript; a template for "other" (a shell client) reads any fence. */
 function applies(template: HttpReaderTemplate, language: LanguageId | undefined): boolean {

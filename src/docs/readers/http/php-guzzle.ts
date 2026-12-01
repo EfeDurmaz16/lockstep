@@ -16,4 +16,6 @@ export const PHP_GUZZLE: HttpReaderTemplate = {
     unescape: "php-single",
   },
   body: { re: String.raw`'body' => ${SQ}`, encoding: "json", unescape: "php-single" },
+  // 'multipart' => [['name' => 'model', 'contents' => '...'], ['name' => 'file', 'filename' => 'a.wav', 'contents' => null]]
+  multipart: { re: String.raw`'name' => ${SQ},\s*(?:'filename' => '(?:[^'\\]|\\.)*',\s*)?'contents' => (?:${SQ}|null)`, nameGroup: 1, valueGroup: 2, unescape: "php-single" },
 };

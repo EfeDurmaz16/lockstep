@@ -351,7 +351,9 @@ function scriptCall(
   if (options.body) {
     const raw = resolveVar(options.body, scope);
     const literal = raw.k === "lit" ? raw.v : raw.k === "call" && raw.args[0] && /^(strings\.NewReader|bytes\.NewBufferString|bytes\.NewBuffer|bytes\.NewReader)$/.test(dottedText(raw.callee) ?? "") ? textOf(raw.args[0].value, scope) : undefined;
-    if (literal !== undefined) body = wireBodyOf(parseBodyText(literal), table);
+    const contentType = headers.find(([name]) => name.toLowerCase() === "content-type")?.[1];
+    const typeText = contentType?.t === "lit" && typeof contentType.v === "string" ? contentType.v : undefined;
+    if (literal !== undefined) body = wireBodyOf(parseBodyText(literal, typeText), table, typeText);
     else {
       const value = docOf(options.body, scope, table);
       const encoding = options.bodyEncoding ?? "json";

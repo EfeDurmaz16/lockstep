@@ -11,6 +11,7 @@ import type { LanguageId } from "../../../lang.js";
  * - "ruby": a double-quoted Ruby string (adds \# and \$). "csharp-verbatim": @"..." ("" is one quote).
  * - "shell-single": the inside of a single-quoted shell word ('\'' is one quote). "shell-word": one shell word, quotes removed.
  * - "python-literal", "js-literal": a literal expression (dict, list, string, number) read as JSON.
+ * - "swift-literal": a Swift array or dictionary literal ([1, 2], ["key": value], [:]) read as JSON.
  * - "none": as written.
  */
 export type HttpUnescape =
@@ -23,6 +24,7 @@ export type HttpUnescape =
   | "shell-word"
   | "python-literal"
   | "js-literal"
+  | "swift-literal"
   | "none";
 
 /** A repeated name and value pattern. With scope, the pattern runs only inside group 1 of the scope pattern's first match. */
@@ -54,4 +56,6 @@ export interface HttpReaderTemplate {
   /** groupUnescape: the unescape step by the group that matched, when one pattern holds two string kinds (C# @"..." and "..."). */
   body?: { re: string; group?: number; encoding: "json" | "form" | "text"; unescape: HttpUnescape; groupUnescape?: Readonly<Record<number, HttpUnescape>> };
   query?: HttpPairPattern;
+  /** Parts of a multipart body written as name and contents pairs (Guzzle's 'multipart' option), read when `body` finds none. */
+  multipart?: HttpPairPattern;
 }
