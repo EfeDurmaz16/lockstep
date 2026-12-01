@@ -1,5 +1,5 @@
 // A raw HTTP block (request line, headers, blank line, body). parseHttpBlock is moved from
-// src/docs-check/shell.ts (lines 464-501); docs-check keeps its own copy until stage F2. lowerHttp turns
+// the v1 docs-check shell.ts (lines 464-501). lowerHttp turns
 // the request into the model's WireCall.
 import { findHoles, holeTable, type HoleTable } from "../holes.js";
 import type { WireCall } from "../types.js";

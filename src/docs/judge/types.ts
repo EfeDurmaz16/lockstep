@@ -31,7 +31,7 @@ export type NotJudgedReason =
   | "sdk-not-runnable"
   | "not-executed";
 
-/** The v1 kinds (MEASURED docs-check/types.ts:86-104), kept so frozen labels keyed by kind keep matching. */
+/** The v1 kinds (MEASURED v1 docs-check types.ts:86-104), kept so frozen labels keyed by kind keep matching. */
 export type DocsKindV1 =
   | "unknown-endpoint"
   | "wrong-method"

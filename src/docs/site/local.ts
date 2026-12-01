@@ -1,5 +1,5 @@
 // A folder of docs, or one file, read as a site (design PR 9 section 3.5). readLocalDocs is moved
-// (copied) from src/docs-check/source.ts:16-39; the original stays wired to docs-check until stage F.
+// (copied) from the v1 docs-check source.ts:16-39; the v1 file is deleted (stage F2).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import { contentDigest } from "../../source/document.js";

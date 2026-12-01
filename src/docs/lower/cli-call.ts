@@ -1,5 +1,5 @@
-// A CLI command in a docs block. parseCliInvocations is moved from src/docs-check/shell.ts (lines 503-524);
-// docs-check keeps its own copy until stage F2. lowerCli turns each invocation into the model's CliCall:
+// A CLI command in a docs block. parseCliInvocations is moved from the v1 docs-check shell.ts (lines 503-524);
+// lowerCli turns each invocation into the model's CliCall:
 // the subcommand words, the flags and the positionals, with placeholders as holes. Resolution against a
 // surface inventory (resolved.entry) is left to the CLI judge, which holds the inventory.
 import { findHoles, holeTable, type HoleTable } from "../holes.js";

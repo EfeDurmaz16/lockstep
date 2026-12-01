@@ -1,6 +1,6 @@
 // The live judge and the docs target in live mode (design PR 9 4.5 "Live", stage E2). Every API here is a
 // kernel recording server on a real socket; nothing is mocked. The cases of test/docs-check-execute.test.ts
-// that a live target runs are ported here; that file stays until stage F removes docs-check/execute.ts.
+// that a live target runs are ported here; that file is deleted (stage F2).
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

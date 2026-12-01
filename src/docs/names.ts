@@ -1,5 +1,5 @@
 // Names and placeholders the docs judges share: the one "did you mean" (levenshtein, nearestName, moved from
-// docs-check/spec.ts), what a docs page writes where an id, a value or a host goes, and a docs path cleaned of
+// v1 docs-check spec.ts), what a docs page writes where an id, a value or a host goes, and a docs path cleaned of
 // its host. Every docs file that needs one of these imports it from here.
 
 

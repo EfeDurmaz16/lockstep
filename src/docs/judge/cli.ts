@@ -1,7 +1,7 @@
 // The CLI judge (design PR 9 section 4.5, stage E1): each CliCall against the SurfaceInventory of the CLI (read by
 // surface-audit/static.ts from --cli-source, or the command registry for Lockstep's own docs). Unknown command
 // path, unknown flag, and a required option left out. Without an inventory the block is no-reference.
-// The walk is moved from docs-check/cli-source.ts checkCliInvocation, over the inventory's entries instead of a
+// The walk is moved from v1 docs-check cli-source.ts checkCliInvocation, over the inventory's entries instead of a
 // commander tree: an entry "messages send" is the node messages > send; its inputs with a flag are its options;
 // an entry named "" (or the binary's own name) holds the global flags.
 import type { SurfaceEntry, SurfaceInventory } from "../../surface-audit/types.js";

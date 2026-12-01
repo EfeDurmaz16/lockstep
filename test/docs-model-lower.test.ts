@@ -17,7 +17,7 @@ import { readSdk } from "../src/read/index.js";
 
 const fill = () => undefined;
 
-describe("curl (moved from docs-check/shell.ts)", () => {
+describe("curl (moved from v1 docs-check shell.ts)", () => {
   it("keeps ANSI-C $'...' bodies, line continuations and the URL span", () => {
     const code = "curl -X POST 'https://api.shop.test/v2/orders' \\\n  -H 'Content-Type: application/json' \\\n  -d $'{\\n  \"id\": \"o_1\",\n  \"status\": \"open\"\n}'";
     const [call] = parseCurlCalls(code);
@@ -56,7 +56,7 @@ describe("curl (moved from docs-check/shell.ts)", () => {
   });
 });
 
-describe("raw HTTP (moved from docs-check/shell.ts)", () => {
+describe("raw HTTP (moved from v1 docs-check shell.ts)", () => {
   it("reads a raw HTTP block with a Host header", () => {
     const [call] = parseHttpBlock("GET /v2/orders/o_1 HTTP/1.1\nHost: api.shop.test\nAccept: application/json\n");
     expect(call).toMatchObject({ method: "GET", host: "api.shop.test", path: "/v2/orders/o_1" });

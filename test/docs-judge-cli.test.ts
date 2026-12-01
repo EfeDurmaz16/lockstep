@@ -1,5 +1,5 @@
 // CLI judge (design PR 9 section 4.5, stage E1). The CLI assertions of test/docs-check-sdk.test.ts, ported onto a
-// SurfaceInventory of the same commander fixture CLI (test/fixtures/docs-check/cli/src/index.mjs), written by hand
+// SurfaceInventory of the same commander fixture CLI (test/fixtures/docs-check (cli/src/index.mjs)), written by hand
 // in the shape surface-audit/static.ts produces.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

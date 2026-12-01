@@ -115,18 +115,11 @@
       "why": "no PLAN area names it; the campaign-close default (PR 10)"
     },
     {
-      "file": "src/docs-check/command.ts",
-      "kind": "fetch",
-      "max": 1,
-      "ownerPr": 9,
-      "why": "docs truth (PLAN 14: PR 9)"
-    },
-    {
-      "file": "src/docs-check/command.ts",
-      "kind": "process.env",
+      "file": "src/docs/judge/preload/node.ts",
+      "kind": "http",
       "max": 2,
       "ownerPr": 9,
-      "why": "docs truth (PLAN 14: PR 9)"
+      "why": "the docs snippet preload runs only inside a snippet's child process: it patches node:http and node:https there to send API hosts to the loopback proxy and refuse other sockets, and sends nothing itself (design PR 9 4.5)"
     },
     {
       "file": "src/env.ts",
@@ -274,13 +267,6 @@
       "max": 1,
       "ownerPr": 8,
       "why": "change, release and delivery (PLAN 14: PR 8)"
-    },
-    {
-      "file": "src/routes/docs.ts",
-      "kind": "fetch",
-      "max": 1,
-      "ownerPr": 9,
-      "why": "docs truth (PLAN 14: PR 9)"
     },
     {
       "file": "src/routes/extract-python.ts",

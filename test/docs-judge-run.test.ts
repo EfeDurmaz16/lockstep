@@ -1,6 +1,6 @@
 // The run judge, its tiers and the Node preload (design PR 9 4.5 "Run", stage E2). Targets are PR 5's
 // stand-in behind the recording proxy, on real sockets. The stand-in cases of test/docs-check-execute.test.ts
-// are ported here; that file stays until stage F removes docs-check/execute.ts.
+// are ported here; that file is deleted (stage F2).
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

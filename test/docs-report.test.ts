@@ -19,7 +19,7 @@ async function run(extra: Partial<CheckDocsOptions>): Promise<DocsReport> {
   return checkDocs(options(extra), createRuntimeContext({ cwd: fixture, processEnv: {} }));
 }
 
-describe("docsExitCode: the v1 policy (docs-check/report.ts:19-27)", () => {
+describe("docsExitCode: the v1 policy (v1 docs-check report.ts:19-27)", () => {
   const counts = (over: Partial<DocsCounts>): DocsCounts => ({
     pages: 1, examples: 1, checked: 1, ok: 1, drift: 0, skipped: 0, paramDocs: 0, findings: 0, errors: 0, warnings: 0,
     apiRelevant: 1, judged: 1, judgedShare: 1, outOfScopeLanguage: 0, byTier: { sent: 0, ran: 0, compiled: 0, static: 1 }, notJudged: {}, ...over,

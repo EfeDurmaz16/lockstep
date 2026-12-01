@@ -1,4 +1,4 @@
-/** Help for `lockstep docs-check`. Kept apart so `help.ts` does not load the checker. Moved from docs-check/help-text.ts. */
+/** Help for `lockstep docs-check`. Kept apart so `help.ts` does not load the checker. Moved from v1 docs-check help-text.ts. */
 export const DOCS_CHECK_HELP = `lockstep docs-check <docs-dir|file|url> [--spec file|url]... [--sdk [lang:]dir]... [--cli name [--cli-source dir]]
                    [--host api.example.com]... [--execute | --base-url url] [--run] [--set name=value]...
                    [--format text|json|markdown|github] [--out report.json] [--strict] [--baseline file]

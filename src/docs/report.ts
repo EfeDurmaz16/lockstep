@@ -1,6 +1,6 @@
 // The docs-check report, version 2 (design PR 9 section 3.9), and its four printed forms. The v1 fields that
 // drift-matrix/DM-06, DM-07 and fleet-report/FR-09 read (examples[].id, file, status, code) keep their names and
-// meanings. Moved from src/docs-check/report.ts and rewritten over kernel findings.
+// meanings. Moved from the v1 docs-check report.ts and rewritten over kernel findings.
 import { realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Finding } from "../findings/types.js";
@@ -77,7 +77,7 @@ export interface DocsReport {
 /**
  * 2: no page read, or nothing judged (no block and no parameter row): a green would say nothing; with --strict,
  * also when most requests call a host that is not a known API host. 1: at least one finding of severity high or
- * medium (with --strict also low). 0 otherwise. Same policy as docsCheckExitCode in v1 (docs-check/report.ts:19-27).
+ * medium (with --strict also low). 0 otherwise. Same policy as docsCheckExitCode in v1 (v1 docs-check report.ts:19-27).
  */
 export function docsExitCode(report: DocsReport, strict = false): 0 | 1 | 2 {
   if (!report.counts.pages) return 2;

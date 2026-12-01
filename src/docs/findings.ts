@@ -19,7 +19,7 @@ function codeFor(kind: string): FindingCode {
   return `LS-DOCS-${part}`;
 }
 
-/** Kinds the v1 docs-check reported (docs-check/types.ts FindingKind): same codes as the PR 1 adapter emits today. */
+/** Kinds the v1 docs-check reported (v1 docs-check types.ts FindingKind): same codes as the PR 1 adapter emits today. */
 const V1_KINDS = [
   "unknown-endpoint",
   "wrong-method",

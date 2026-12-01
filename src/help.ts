@@ -1,5 +1,5 @@
 import { ORG_FLAGS } from "./commands/org.js";
-import { DOCS_CHECK_HELP } from "./docs-check/help-text.js";
+import { DOCS_CHECK_HELP } from "./docs/help-text.js";
 
 const PRODUCT = `lockstep <command>
 

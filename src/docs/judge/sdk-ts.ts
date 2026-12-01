@@ -1,5 +1,5 @@
 // The TypeScript compile tier of the SDK judge (design PR 9 section 4.5, stage E1). Moved from
-// src/docs-check/ts-check.ts (a copy until stage F2 deletes the original): every TS and JS example is typechecked
+// the v1 docs-check ts-check.ts: every TS and JS example is typechecked
 // against the SDK sources in one program, nothing runs, and only diagnostics on an SDK import, inside an SDK call,
 // or on a field read or destructured from an SDK result are kept. Evidence class "compiled".
 // Changes from the original: the fetch and axios reader moved to the lowering (stage D1 lowerSdkCalls returns

@@ -868,7 +868,7 @@ class Matcher {
     return tree.matches(this.program);
   }
 
-  // ---- commander chains (the logic of docs-check/cli-source.ts indexCommanderCli, over ProgramFacts).
+  // ---- commander chains (the logic of v1 docs-check cli-source.ts indexCommanderCli, over ProgramFacts).
   chains(rule: DeclRule): DeclMatch[] {
     const spec = rule.chain!;
     const test = {
@@ -1173,7 +1173,7 @@ function chainDepth(expr: Expr): number {
   return depth;
 }
 
-// commander option and argument specs (docs-check/cli-source.ts parseOptionFlags and argCount).
+// commander option and argument specs (v1 docs-check cli-source.ts parseOptionFlags and argCount).
 
 /** The flags of a commander option spec: "-f, --folder <id>" gives ["-f", "--folder"]. */
 export function parseOptionFlags(spec: string): { flags: string[]; takesValue: boolean; optionalValue: boolean; variadic: boolean } {

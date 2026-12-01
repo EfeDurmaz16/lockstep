@@ -1,5 +1,5 @@
 // Markdown and MDX pages (twins, llms-full sections, local files, ReadMe's page body). Moved from the Markdown
-// half of src/docs-check/extract.ts, which stays wired until stage F2 deletes it. What changed on the move:
+// half of the v1 docs-check extract.ts, deleted in stage F2. What changed on the move:
 // blocks come out raw (no language class, no request or response role: model.ts decides those, design 4.4),
 // grouped into tab groups (code-group containers, Tabs, adjacent fences), each with its heading path, and
 // fences inside block quotes are read (Perplexity's twin puts most of its fences in `>` quotes, MEASURED).

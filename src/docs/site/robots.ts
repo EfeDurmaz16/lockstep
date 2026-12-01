@@ -1,5 +1,5 @@
-// robots.txt for the docs site reader. Moved (copied) from src/docs-check/source.ts:74-123; the original
-// stays wired to docs-check until stage F switches it over and deletes it. The Robots type is declared in
+// robots.txt for the docs site reader. Moved (copied) from the v1 docs-check source.ts:74-123; the v1 file is
+// deleted (stage F2). The Robots type is declared in
 // site/fetcher.ts (stage T0) and re-exported here.
 import type { Robots } from "./fetcher.js";
 

@@ -1,6 +1,6 @@
 // How hand-built CLIs declare their commands (design PR 9 section 4.7). Data only; decl/match.ts reads it.
-// The commander rows carry the logic of docs-check/cli-source.ts (indexCommanderCli) over ProgramFacts instead
-// of a TypeScript syntax tree; cli-source.ts stays wired to docs-check until stage F moves docs-check over.
+// The commander rows carry the logic of v1 docs-check cli-source.ts (indexCommanderCli) over ProgramFacts instead
+// of a TypeScript syntax tree; cli-source.ts is deleted (stage F2).
 import type { DeclRule } from "./types.js";
 
 const TS = ["ts", "js"] as const;

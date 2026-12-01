@@ -36,7 +36,7 @@ const MARKDOWN_ACCEPT = "text/markdown, text/plain;q=0.9, */*;q=0.1";
 const TEXT_ACCEPT = "text/plain, text/markdown;q=0.9, */*;q=0.1";
 const XML_ACCEPT = "application/xml, text/xml;q=0.9, */*;q=0.1";
 
-/** The path prefix a crawl from `start` stays under (moved from docs-check/source.ts scopeOf). */
+/** The path prefix a crawl from `start` stays under (moved from v1 docs-check source.ts scopeOf). */
 export function scopeOf(start: URL): string {
   const path = start.pathname;
   if (path.endsWith("/")) return path;
