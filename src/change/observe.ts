@@ -66,7 +66,9 @@ function isBreaking(cause: WireCause): boolean {
 function probeOf(cause: WireCause, wire: readonly WireChange[]): Probe | undefined {
   const row = wire[cause.rows[0] ?? -1];
   if (!row) return undefined;
-  if (row.location.in === "operation" && /^api-(path-)?removed/.test(cause.rule)) return { kind: "operation-removed" };
+  // The native differ spells its rules "lockstep/<family>.<oasdiff twin>"; the twin is what a probe reads.
+  const rule = cause.rule.replace(/^lockstep\/[^.]*\./, "");
+  if (row.location.in === "operation" && /^api-(path-)?removed/.test(rule)) return { kind: "operation-removed" };
   if (row.location.in === "response" && cause.direction === "response") {
     const field = row.location.path.at(-1);
     if (field) return { kind: "response-field", field };

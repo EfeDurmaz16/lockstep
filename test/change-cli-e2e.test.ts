@@ -1,8 +1,8 @@
 // diff, regenerate, bump and pr-check (without GitHub) on the ChangeSet, run in process with a real runtime
 // (design-pr8 2.13, 3.2; stage W1-flip). The wire engine is the stub that replays the pinned oasdiff's
 // recordings through runtime.spawn, the native differ, or a refused download from a loopback release host.
-import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -14,8 +14,9 @@ import { runDiff, type CommandIo, type SpecOptions } from "../src/commands/diff.
 import { runPrCheck } from "../src/commands/pr-check.js";
 import { runRegenerate } from "../src/commands/regenerate.js";
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
-import { generateKit, kitFiles } from "../src/kit/generate.js";
+import { generateKit, kitFiles, writeKit } from "../src/kit/generate.js";
 import { resolveInputs } from "../src/kit/inputs.js";
+import { loadProjectFile, type ProjectConfig } from "../src/project.js";
 import { createRuntimeContext, type RuntimeContext } from "../src/runtime/context.js";
 import { startRecordingServer, type RecordingServer } from "../src/wirekit/index.js";
 
@@ -239,6 +240,100 @@ describe("lockstep bump", () => {
     expect(await runBump([join(SPECS, "T05.yaml")], run.io, runtimeOf(), { cwd: tempDir(), env: {} })).toBe(2);
     expect(run.err()).toContain("--base");
   });
+
+  // Ported from the deleted test/github-bump.test.ts ("lockstep bump"), onto release.json.
+  type Entry = { version: string; head?: string };
+  const entries = (kit: string): Entry[] => (JSON.parse(readFileSync(join(kit, ".lockstep/release.json"), "utf8")) as { entries: Entry[] }).entries;
+
+  /** `lockstep generate <spec> --out <kit>` in process: the kit renders CHANGELOG.md and the manifest from release.json. */
+  function generateInto(kit: string, spec: string, project: ProjectConfig | null = null): void {
+    const inputs = resolveInputs(kit, { cwd: kit, project, specOverride: spec, sanitizeIds: true });
+    const view = legacyApi(spec, { text: inputs.spec.text });
+    writeKit(generateKit(graphOfView(view), inputs, { view }), kit);
+  }
+
+  it("prints the plan and writes nothing without --write", async () => {
+    const kit = tempDir();
+    const run = capture();
+    expect(await runBump([join(SPECS, "T05.yaml"), "--base-spec", join(SPECS, "acme-v1.yaml"), "--kit", kit], run.io, runtimeOf(), { cwd: kit, env: {} })).toBe(0);
+    expect(run.out()).toContain("kit: major 1.0.0 -> 2.0.0");
+    expect(run.out()).toContain("Dry run: nothing written");
+    expect(existsSync(join(kit, ".lockstep"))).toBe(false);
+  }, 60_000);
+
+  it("bumps once for one diff, however often it reruns after generate", async () => {
+    const kit = tempDir();
+    const runtime = runtimeOf();
+    const argv = [join(SPECS, "T05.yaml"), "--base-spec", join(SPECS, "acme-v1.yaml"), "--kit", kit, "--write"];
+    generateInto(kit, join(SPECS, "acme-v1.yaml"));
+    const outputs: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const run = capture();
+      expect(await runBump(argv, run.io, runtime, { cwd: kit, env: {} }), run.err()).toBe(0);
+      outputs.push(run.out());
+      generateInto(kit, join(SPECS, "T05.yaml"));
+    }
+    for (const out of outputs) expect(out).toContain("kit: major 1.0.0 -> 2.0.0");
+    expect(outputs[0]).toContain("Wrote 2.0.0");
+    expect(outputs[1]).toContain("Already bumped");
+    expect(outputs[2]).toContain("Already bumped");
+    // One 2.0.0 entry above the 1.0.0 section the first generate wrote.
+    expect(entries(kit).map((entry) => entry.version)).toEqual(["2.0.0", "1.0.0"]);
+    const changelog = readFileSync(join(kit, "CHANGELOG.md"), "utf8");
+    expect(changelog.match(/^## \[2\.0\.0\]/gm)).toHaveLength(1);
+    expect(JSON.parse(readFileSync(join(kit, "release-manifest.json"), "utf8")).version).toBe("2.0.0");
+  }, 120_000);
+
+  it("re-bumps from the same base when the diff grows, and keeps one entry", async () => {
+    const kit = tempDir();
+    const runtime = runtimeOf();
+    const bump = async (head: string) => {
+      const run = capture();
+      expect(await runBump([join(SPECS, head), "--base-spec", join(SPECS, "acme-v1.yaml"), "--kit", kit, "--write"], run.io, runtime, { cwd: kit, env: {} }), run.err()).toBe(0);
+      generateInto(kit, join(SPECS, head));
+      return run.out();
+    };
+    // First push on a pull request: only an added endpoint, a minor.
+    expect(await bump("T02.yaml")).toContain("kit: minor 1.0.0 -> 1.1.0");
+    // Second push on the same pull request: now breaking. Still measured from 1.0.0, not from 1.1.0.
+    expect(await bump("T05.yaml")).toContain("kit: major 1.0.0 -> 2.0.0");
+    expect(entries(kit).map((entry) => entry.version)).toEqual(["2.0.0"]);
+    const changelog = readFileSync(join(kit, "CHANGELOG.md"), "utf8");
+    expect(changelog).not.toContain("## [1.1.0]");
+    expect(changelog.match(/^## \[2\.0\.0\]/gm)).toHaveLength(1);
+    // Back to the first head: the same base again, so it is re-decided, not stacked.
+    expect(await bump("T02.yaml")).toContain("kit: minor 1.0.0 -> 1.1.0");
+    expect(entries(kit).map((entry) => entry.version)).toEqual(["1.1.0"]);
+  }, 120_000);
+
+  it("with --base, reads the version at the merge base, so a committed bump is not bumped again", async () => {
+    const dir = tempDir();
+    const git = (...args: string[]): string => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: dir, encoding: "utf8" });
+    git("init", "-q", "-b", "main");
+    const projectPath = join(dir, "lockstep.yaml");
+    writeFileSync(projectPath, "name: Acme\napi:\n  spec: ./openapi.yaml\ngenerate:\n  out: ./kit\npublish:\n  version: 0.4.0\n");
+    const spec = join(dir, "openapi.yaml");
+    copyFileSync(join(SPECS, "acme-v1.yaml"), spec);
+    git("add", ".");
+    git("commit", "-q", "-m", "v1");
+    git("checkout", "-q", "-b", "change");
+    copyFileSync(join(SPECS, "T05.yaml"), spec);
+    const runtime = runtimeOf();
+    for (let push = 0; push < 2; push += 1) {
+      const project = loadProjectFile(projectPath);
+      const run = capture();
+      expect(await runBump([spec, "--base", "main", "--write"], run.io, runtime, { cwd: dir, env: {}, project }), run.err()).toBe(0);
+      expect(run.out()).toContain("kit: minor 0.4.0 -> 0.5.0");
+      // The second push writes the same version again: the head kit now holds the first push's generate.
+      expect(run.out()).toMatch(/(Wrote|Already bumped to) 0\.5\.0/);
+      expect(run.out()).not.toContain("0.6.0");
+      generateInto(join(dir, "kit"), spec, project);
+      git("add", ".");
+      git("commit", "-q", "-m", `push ${push}`);
+    }
+    expect(entries(join(dir, "kit")).map((entry) => entry.version)).toEqual(["0.5.0"]);
+    expect(readFileSync(join(dir, "kit/CHANGELOG.md"), "utf8").match(/^## \[0\.5\.0\]/gm)).toHaveLength(1);
+  }, 120_000);
 });
 
 

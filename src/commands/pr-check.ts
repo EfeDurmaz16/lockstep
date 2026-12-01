@@ -32,6 +32,7 @@ import { upsertCheckRun, upsertComment, type CheckConclusion, type UpsertResult 
 import type { GenerationInputs, KitSources } from "../kit/inputs.js";
 import { readKitSources, PROJECT_FILE } from "../kit/inputs.js";
 import { CHANGELOG_FILE, RELEASE_FILE } from "../kit/release.js";
+import { supersededEntry } from "../kit/release-write.js";
 import { LOCKFILE_NAME } from "../lock/v2.js";
 import type { ProjectConfig } from "../project.js";
 import { GITHUB_TOKEN_NAMES, isLoopbackHost } from "../runtime/credentials.js";
@@ -189,13 +190,15 @@ export function changeInputOf(located: LocatedSpecs & { base: NonNullable<Locate
 
 /**
  * The version a change is decided from when the base side's release state already holds this change's entry
- * (a rerun of `bump --write` with --base-spec, where base and head read the same kit folder): the entry
- * before it, or, for the first entry, the version the kit's sources give without release.json. Undefined
- * otherwise (the base side's own version is used).
+ * (a rerun of `bump --write` with --base-spec, where base and head read the same kit folder), or the entry an
+ * earlier push of the same change wrote at another head (supersededEntry): the entry before it, or, for the
+ * first entry, the version the kit's sources give without release.json. Undefined otherwise (the base side's
+ * own version is used).
  */
 function versionBefore(base: GenerationInputs, head: GenerationInputs, sources: KitSources | undefined, without: (sources: KitSources) => GenerationInputs): string | undefined {
   const entries = base.release.entries;
-  const at = entries.findIndex((entry) => entry.base === base.spec.digest && entry.head === head.spec.digest);
+  let at = entries.findIndex((entry) => entry.base === base.spec.digest && entry.head === head.spec.digest);
+  if (at < 0 && supersededEntry(entries, base.spec.digest, head.spec.digest)) at = 0;
   if (at < 0) return undefined;
   const older = entries[at + 1];
   if (older) return older.version;

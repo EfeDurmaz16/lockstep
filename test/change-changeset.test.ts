@@ -125,6 +125,21 @@ describe("No API change", () => {
   }, 60_000);
 });
 
+// Ported from the deleted test/impact.test.ts (omitted operations): an operation the legacy model could not hold
+// (a 2XX range as its only success response) was listed as omitted, and its removal was breaking. The wire ledger
+// reads the spec itself, so the change is a cause like any other, from the pinned engine's recording.
+describe("an operation the model leaves out", () => {
+  it("still reports its removal as a break and its change, with full coverage", async () => {
+    const own = resolve("test/fixtures/change/oasdiff-pin/pairs");
+    const side = (name: string): ChangeInput["base"] => inputsOf({}, { cwd: own, project: null, specOverride: join(own, name), specText: readFileSync(join(own, name), "utf8") });
+    const set = await buildChangeSet({ base: side("unmodeled.base.yaml"), head: side("unmodeled.head.yaml"), policy: DEFAULT_POLICY }, pinned);
+    expect(set.engine.name).toBe("oasdiff");
+    expect(set.causes.find((cause) => cause.rule === "api-removed-without-deprecation")).toMatchObject({ severity: "high" });
+    expect(set.causes.map((cause) => cause.rule)).toContain("request-body-added-optional");
+    expect(set.verdict).toMatchObject({ conclusion: "failure", noChange: false, reducedCoverage: false });
+  }, 60_000);
+});
+
 describe("the 40 planted singles", () => {
   it("detects at least 39 with the pinned engine and never says No API change", async () => {
     const missed: string[] = [];
