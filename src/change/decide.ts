@@ -70,17 +70,64 @@ export function nextVersion(current: string, level: Level, preOneShift: boolean)
 
 type Reason = SemverDecision["reasons"][number];
 
+type TypedTarget = "ts" | "python" | "go";
+type TypedLevels = Readonly<Record<TypedTarget, Level>>;
+const ALL_MAJOR: TypedLevels = { ts: "major", python: "major", go: "major" };
+/** Optional or nullable on an input: a wider type in TypeScript and Python, a pointer in Go. */
+const GO_MAJOR: TypedLevels = { ts: "minor", python: "minor", go: "major" };
+
+/**
+ * Wire rules oasdiff does not rate as breaking for a client already running, that still stop a typed caller
+ * from compiling once its SDK is regenerated (F1 compile mode, the compile-break labels of
+ * bench/data/labels/wire/change-impact): the response field it reads is gone or has another type
+ * (`me.phone` in TypeScript, a struct field in Go, a model attribute in Python), the argument it passes is
+ * gone or has another type, the method it calls lost its operationId name. Until the language lanes build
+ * the surface ledger, such a cause asks a typed SDK for at least this level, so bump never writes a patch
+ * for a change that breaks the build.
+ */
+const TYPED_BREAKS: ReadonlyMap<string, TypedLevels> = new Map([
+  ["response-optional-property-removed", ALL_MAJOR],
+  ["response-required-property-removed", ALL_MAJOR],
+  ["response-property-type-changed", ALL_MAJOR],
+  ["response-body-type-changed", ALL_MAJOR],
+  ["response-property-became-optional", ALL_MAJOR],
+  ["response-property-became-nullable", ALL_MAJOR],
+  ["request-parameter-removed", ALL_MAJOR],
+  ["request-property-removed", ALL_MAJOR],
+  ["request-body-removed", ALL_MAJOR],
+  ["request-parameter-type-changed", ALL_MAJOR],
+  ["request-parameter-type-generalized", ALL_MAJOR],
+  ["request-property-type-changed", ALL_MAJOR],
+  ["request-property-type-generalized", ALL_MAJOR],
+  ["request-body-type-changed", ALL_MAJOR],
+  ["request-body-type-generalized", ALL_MAJOR],
+  ["api-operation-id-removed", ALL_MAJOR],
+  ["request-parameter-became-optional", GO_MAJOR],
+  ["request-parameter-became-nullable", GO_MAJOR],
+  ["request-property-became-optional", GO_MAJOR],
+  ["request-property-became-nullable", GO_MAJOR],
+  ["request-body-became-optional", GO_MAJOR],
+  ["request-body-became-nullable", GO_MAJOR],
+]);
+
+/** The level a typed SDK needs for a cause, by its rule (a native twin carries the oasdiff id after its family). */
+function typedLevel(rule: string, target: PackageRef["target"]): Level | undefined {
+  if (target !== "ts" && target !== "python" && target !== "go") return undefined;
+  return TYPED_BREAKS.get(rule.replace(/^lockstep\/[^.]*\./, ""))?.[target];
+}
+
 /**
  * The level one wire cause asks of a package that has no surface ledger yet (design-pr8 4.3 interim):
  * high is a major, medium a minor, info a minor when the engine's rule names an addition and a patch
  * otherwise. A policy rule override wins. Rule-only, so the decision is marked unproven.
  */
-function wireOnlyLevel(cause: WireCause, policy: ReleasePolicy): Level {
+function wireOnlyLevel(cause: WireCause, policy: ReleasePolicy, target: PackageRef["target"]): Level {
   const override = policy.rules[cause.rule]?.requires;
   if (override) return override;
   if (cause.severity === "high" || cause.severity === "critical") return "major";
-  if (cause.severity === "medium") return "minor";
-  return /(^|-)added$/.test(cause.rule) ? "minor" : "patch";
+  const wire: Level = cause.severity === "medium" ? "minor" : /(^|-)added$/.test(cause.rule) ? "minor" : "patch";
+  const typed = typedLevel(cause.rule, target);
+  return typed ? maxLevel(wire, typed) : wire;
 }
 
 function isHighCause(id: string, byId: ReadonlyMap<string, WireCause>): boolean {
@@ -121,11 +168,13 @@ export function decidePackage(
 
   if (noLedger) {
     for (const cause of causes) {
-      const wanted = wireOnlyLevel(cause, policy);
+      const wanted = wireOnlyLevel(cause, policy, pkg.target);
       if (wanted === "none") continue;
       level = maxLevel(level, wanted);
-      reasons.push({ level: wanted, source: "wire", refs: [cause.id], note: `${cause.rule} (${cause.severity}), rule only` });
-      if (wanted === "major" && !cause.approval) needsApproval = true;
+      const typed = !isHighCause(cause.id, byId) && typedLevel(cause.rule, pkg.target) === wanted;
+      reasons.push({ level: wanted, source: "wire", refs: [cause.id], note: typed ? `${cause.rule} (${cause.severity}): a typed caller of this field or argument stops compiling, rule only` : `${cause.rule} (${cause.severity}), rule only` });
+      // Approval is asked of wire breaks; a major only the typed client needs asks a version, not an approval.
+      if (wanted === "major" && !typed && !cause.approval) needsApproval = true;
     }
   } else {
     for (const change of changes) {

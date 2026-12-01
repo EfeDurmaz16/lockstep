@@ -119,6 +119,20 @@ describe("decidePackage", () => {
     expect(decidePackage(ts, [], [], [file], [cause("wc_a", "high")], override, { surfaceLedger: "missing" }).required).toBe("minor");
   });
 
+  it("asks a typed SDK for a major when a response field it reads is removed or retyped, without asking an approval", () => {
+    const removed = cause("wc_p", "info", { rule: "response-optional-property-removed", level: "info", direction: "response" });
+    const py: PackageRef = { key: "python:acme", target: "python", name: "acme", version: "1.2.0" };
+    for (const pkg of [ts, go, py]) {
+      const decision = decidePackage(pkg, [], [], [file], [removed], DEFAULT_POLICY, { surfaceLedger: "missing" });
+      expect(decision).toMatchObject({ required: "major", gate: "pass", unproven: "surface ledger not built yet" });
+      expect(decision.reasons[0]?.note).toMatch(/typed caller/);
+    }
+    const native = cause("wc_q", "info", { rule: "lockstep/body.response-property-type-changed", level: "info", direction: "response" });
+    expect(decidePackage(ts, [], [], [file], [native], DEFAULT_POLICY, { surfaceLedger: "missing" }).required).toBe("major");
+    const cli: PackageRef = { key: "cli:acme", target: "cli", name: "acme", version: "1.2.0" };
+    expect(decidePackage(cli, [], [], [file], [removed], DEFAULT_POLICY, { surfaceLedger: "missing" }).required).toBe("patch");
+  });
+
   it("carries a missing toolchain as unproven", () => {
     expect(decidePackage(ts, [change({})], [], [file], causes, DEFAULT_POLICY, { toolchainMissing: "go toolchain not found" }).unproven).toBe("go toolchain not found");
   });

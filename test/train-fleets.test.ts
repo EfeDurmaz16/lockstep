@@ -50,7 +50,11 @@ function expectedLevel(target: TrainTarget, set: ChangeSet): Level {
   return target.versionPolicy === "kit" ? set.kit.level : decisionOf(target, set)!.level;
 }
 
-const agreement = { level: 0, cells: 0 };
+const agreement = { level: 0, cells: 0, under: [] as string[] };
+const RANK: Readonly<Record<string, number>> = { none: 0, patch: 1, minor: 2, major: 3 };
+const AGREEMENT_FLOOR = 177;
+/** A plan below its label writes a version that does not warn callers their build breaks: never allowed. */
+const UNDER_CEILING = 0;
 
 describe("the release train on 20 changes x 3 fleets of 4 targets", () => {
   for (const change of LABELS.changes.map((row) => row.id)) {
@@ -92,6 +96,7 @@ describe("the release train on 20 changes x 3 fleets of 4 targets", () => {
             }
             agreement.cells += 1;
             if (label.level === plan.level) agreement.level += 1;
+            else if ((RANK[plan.level ?? "none"] ?? 0) < (RANK[label.level ?? "none"] ?? 0)) agreement.under.push(`${fleet.id}/${target.id} ${change}: ${plan.level} < ${label.level}`);
           }
           fake.clearRequests();
           const second = await train(fake, fleet, change, true);
@@ -108,10 +113,13 @@ describe("the release train on 20 changes x 3 fleets of 4 targets", () => {
     }, 120_000);
   }
 
-  it("the labeled levels: how many generated cells the wire-only decisions get right (no gate until the language lanes land)", () => {
+  // Gated on the hand labels (fleets.json), not on the ChangeSet's own decision. A ratchet: the floors are the
+  // values measured on wire-only decisions (2026-12-01) and move only up as the language lanes land.
+  it("the labeled levels: the wire-only decisions agree with the hand labels on at least the measured cells", () => {
     expect(agreement.cells).toBe(180);
-    expect(agreement.level).toBeGreaterThan(0);
-    process.stdout.write(`train-fleets: ${agreement.level} of ${agreement.cells} generated cells take the labeled level on wire-only decisions\n`);
+    process.stdout.write(`train-fleets: ${agreement.level} of ${agreement.cells} generated cells take the labeled level on wire-only decisions; ${agreement.under.length} under the label\n${agreement.under.join("\n")}\n`);
+    expect(agreement.level).toBeGreaterThanOrEqual(AGREEMENT_FLOOR);
+    expect(agreement.under.length).toBeLessThanOrEqual(UNDER_CEILING);
   });
 });
 
