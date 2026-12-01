@@ -2010,6 +2010,27 @@ the gates end 0.71 s in. The worker's compiler load and compiles run while the c
 about 0.06 s (ready 0.41 s in without it), on a machine whose 6 performance cores the other load already fills.
 Not taken: two or three workers (no faster, about 90 MB of peak memory each).
 
+### D19 (2026-12-01). The checkers start at CLI entry and the Go toolchain runs below normal priority
+
+Both levers the founder named are built and drop no check: the TypeScript checker processes start in
+src/cli.ts before bootstrap and the generation modules load (src/emit/ts-check-entry.ts), and gofmt, go vet,
+go build and go test run at nice 10 through `SpawnOptions.lowPriority`. A V8 compile cache stays out (D16).
+
+Measured on the merged head d281ddb4 (paired, interleaved, alternating order, 7 rounds, `/usr/bin/time -l`,
+empty cwd, every round started at load under 8; peak load 7.95, 9.95 on GitHub):
+
+| spec | head wall | anchor fa44b9b | base 9338690 | head/anchor | head user / anchor user |
+|---|---|---|---|---|---|
+| petstore | 0.850 s | 0.730 s | 2.030 s | 1.164 | 5.70 / 1.36 s |
+| Harbor | 0.760 s | 0.690 s | 1.900 s | 1.101 | 5.42 / 1.31 s |
+| GitHub | 7.170 s | 7.800 s | 44.66 s | 0.919 | 33.4 / 11.7 s |
+
+The founder rule (head/anchor at most 1.00 with every gate on) is NOT met on petstore and Harbor. The head
+also carries this round's typed error bodies and planner fixes. On small specs the strict TypeScript check
+chain (checker warm-up plus the cli.ts check) is the floor; generation and three checkers compete for the
+same cores. What would flip it: a cheaper strict check of the kit's CLI and MCP modules, or a founder
+decision on which default gate may move to `--gate=fast`.
+
 ### D14 (draft, 2026-11-26). Design-pr6 parts not built in PR 6, each with an owner
 
 - I.4: docs examples come from the pack binding (`tsBindingOf`, the Python and Go call builders), not from
