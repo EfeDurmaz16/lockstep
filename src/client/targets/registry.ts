@@ -207,6 +207,11 @@ export const PY_CLIENT_MEMBERS: ReadonlySet<string> = Object.freeze(new Set([
 /** The client members the PR 6 Python runtime owns (design-pr6 A7); one set with PY_CLIENT_MEMBERS. */
 export const PY_RUNTIME_CLIENT_MEMBERS: ReadonlySet<string> = PY_CLIENT_MEMBERS;
 export const GO_RUNTIME_CLIENT_MEMBERS: ReadonlySet<string> = Object.freeze(new Set(["WithOptions"])) as ReadonlySet<string>;
+/**
+ * Exported package-level names the Go client file declares itself (src/emit/go/client.ts and index.ts): the SDK
+ * version constant and the constructor. A schema type or an error code may not take one (polar's `Version`).
+ */
+export const GO_PACKAGE_OWN_NAMES: ReadonlySet<string> = Object.freeze(new Set(["Version", "NewClient"])) as ReadonlySet<string>;
 /** Parameter names a generated TypeScript method owns. Moved from src/legacy-emit/shared.ts. */
 export const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts", "urlPath"]);
 /** Parameter names a generated Python method owns. Moved from src/legacy-emit/shared.ts. */
@@ -460,7 +465,7 @@ const GO_PROFILE: TargetProfile = Object.freeze({
   casing: casingTable("pascal", { param: "camel", package: "lower" }),
   verbs: Object.freeze({}),
   reserved: GO_RESERVED_ALL,
-  runtimeNames: Object.freeze({ client: GO_RUNTIME_CLIENT_MEMBERS, params: RESERVED_LOCALS }),
+  runtimeNames: Object.freeze({ client: GO_RUNTIME_CLIENT_MEMBERS, params: RESERVED_LOCALS, types: GO_PACKAGE_OWN_NAMES }),
   joiner: "",
   capabilities: GO_CAPABILITIES,
   spell(words: readonly string[], role: NameRole): string {
