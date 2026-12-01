@@ -1910,3 +1910,15 @@ What was checked before pinning (2026-12-01, `npm view parse5 license dependenci
 The alternative was an own tolerant tokenizer of about 400 lines in `adapters/html.ts`: no dependency, and a higher risk on malformed pages, which docs platforms serve often.
 
 What would flip it: a page the count check (design-pr9 4.3) shows parse5 losing blocks on, which a narrow tokenizer reads, would put that tokenizer behind the same file; a second runtime dependency in a later parse5 release would be read again before the pin moves.
+
+## The routes view keeps the v1 text reader (2026-12-01, PR 9 fix-review)
+
+`src/docs/legacy/text-reader.ts` is the v1 endpoint reader of `src/routes/docs.ts`, moved unchanged, with its own regular expressions over HTML tags. It is a second HTML reader beside parse5 (`src/docs/adapters/html.ts`), kept on purpose and only for the routes view (`extractDocs`, used by fleet, routes, recover and the org probe).
+
+Why: the docs model does not hold endpoint mentions in tables and lists, which five `test/fleet.test.ts` assertions and the org probe's one-GET contract depend on. Moving the routes view onto the model would change what those commands report.
+
+Rules:
+- Nothing else imports `text-reader.ts`. The docs engine reads HTML only through parse5.
+- The one converter from a DocsModel to endpoint rows is `triangulate/consensus.ts` `referenceFromDocsModel`. A second converter (`toDocsExtraction`, no caller) was deleted.
+
+What would flip it: the docs model gaining table and list endpoint mentions; then the routes view moves onto `referenceFromDocsModel` and text-reader.ts is deleted.

@@ -3,17 +3,16 @@
 // model instead of a second reader. src/routes/docs.ts becomes a shim over this file (stage F2); until then both
 // exist and nothing imports this one but its test.
 // Stage F2: the shim is in place. extractDocs reads a local site through the new site layer, or one page through
-// the policy fetcher, and takes endpoints with the v1 text reader (text-reader.ts); toDocsExtraction is the
-// model-based view, kept for callers that already hold a DocsModel.
+// the policy fetcher, and takes endpoints with the v1 text reader (text-reader.ts, a deliberate legacy reader: see
+// DECISIONS.md). The one converter from a DocsModel to endpoint rows is triangulate/consensus.ts
+// referenceFromDocsModel; fix-review deleted the second one (toDocsExtraction), which had no caller.
 import { existsSync } from "node:fs";
-import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../../match/route.js";
+import type { HttpVerb } from "../../match/route.js";
 import { memoryFactStore } from "../../org/store.js";
 import type { FetchLike } from "../../routes/registry.js";
 import { createRuntimeContext } from "../../runtime/context.js";
-import { hostName, isLocalHost } from "../hosts.js";
 import { createPageFetcher, crawlBudget, type FetchedText, type PageFetcher } from "../site/fetcher.js";
 import { LEGACY_TEXT_EXTENSIONS, readLocalDocs } from "../site/local.js";
-import type { DocsModel, EndpointRef, WireCall } from "../types.js";
 import { extractDocsText } from "./text-reader.js";
 
 /** The 12 fields of src/routes/docs.ts:11-33, unchanged. */
@@ -60,89 +59,6 @@ export function redactSecrets(text: string): string {
     .replace(/([?&](?:api_?key|key|token|access_?token|auth|signature|sig|secret|password)=)[^&\s"'#]+/gi, "$1REDACTED")
     .replace(/(https?:\/\/)[^/\s:@"']+:[^/\s@"']+@/gi, "$1REDACTED@")
     .replace(/\b(sk|pk|rk)_(live|test)_[A-Za-z0-9]{8,}/g, "$1_$2_REDACTED");
-}
-
-/** Query keys that carry a credential: left out of the endpoint's query list (as src/routes/docs.ts did). */
-const AUTH_PARAMS = /^(api_?key|key|token|access_?token|auth|signature|sig)$/i;
-
-function endpointOfCall(call: WireCall, file: string, line: number, code: string, heading: string | undefined): DocumentedEndpoint | undefined {
-  const verb = asVerb(call.method);
-  const clean = cleanPath(unifyHoles(call.path));
-  if (!verb || !clean) return undefined;
-  const snippet = code.slice(call.span.start, call.span.end) || code;
-  return {
-    verb,
-    path: clean.path,
-    shape: routeShape(verb, clean.path),
-    query: [...new Set([...call.query.map(([name]) => name), ...clean.query])].filter((name) => !AUTH_PARAMS.test(name)).sort(),
-    body: [...(call.body?.fields ?? [])].sort(),
-    file,
-    line,
-    snippet: redactSecrets(snippet.replace(/\s+/g, " ").trim()).slice(0, 200),
-    notation: "curl",
-    context: "code",
-    ...(heading ? { anchor: heading } : {}),
-    ...(call.host ? { host: hostName(call.host) } : {}),
-  };
-}
-
-/** On this machine: what hosts.ts calls local, less the reserved test names (*.test, *.local) docs use for an API. */
-function onThisMachine(host: string): boolean {
-  return isLocalHost(host) && !/\.(test|local)$/.test(hostName(host));
-}
-
-function endpointOfRef(ref: EndpointRef): DocumentedEndpoint | undefined {
-  const verb = asVerb(ref.method);
-  const clean = cleanPath(unifyHoles(ref.path));
-  if (!verb || !clean) return undefined;
-  return {
-    verb,
-    path: clean.path,
-    shape: routeShape(verb, clean.path),
-    query: clean.query.filter((name) => !AUTH_PARAMS.test(name)).sort(),
-    body: [],
-    file: ref.file,
-    line: ref.line,
-    snippet: `${verb} ${ref.path}`,
-    notation: "verb-path",
-    context: ref.source === "prose" ? "prose" : "heading",
-  };
-}
-
-/**
- * endpoints: one per WireCall in a block with hostClass api or unknown (notation "curl", context "code"), and one
- * per EndpointRef (notation "verb-path"; context "prose" for prose, else "heading"). Calls to this machine (loopback
- * and private addresses) or to another company's API are left out; a reserved test name (api.acme.test) is kept. Sorted by file, line and shape; duplicates (same shape, line, notation) kept once.
- */
-export function toDocsExtraction(model: DocsModel, source: string = model.site.origin): DocsExtraction {
-  const endpoints: DocumentedEndpoint[] = [];
-  for (const block of model.blocks) {
-    if (block.hostClass === "third-party") continue;
-    for (const call of block.lowered) {
-      if (call.kind !== "wire") continue;
-      // hosts.ts files reserved test names (*.test, *.local) under localhost; the routes view keeps them and leaves
-      // out only loopback and private addresses, as src/routes/docs.ts did.
-      if (block.hostClass === "localhost" && (call.host === undefined || onThisMachine(call.host))) continue;
-      const line = (block.anchor.line ?? 1) + block.code.slice(0, call.span.start).split("\n").length - 1;
-      const endpoint = endpointOfCall(call, block.anchor.page, line, block.code, block.anchor.headingPath.at(-1));
-      if (endpoint) endpoints.push(endpoint);
-    }
-  }
-  for (const ref of model.endpoints) {
-    const endpoint = endpointOfRef(ref);
-    if (endpoint) endpoints.push(endpoint);
-  }
-  const seen = new Set<string>();
-  const unique = endpoints.filter((endpoint) => {
-    const key = `${endpoint.file}|${endpoint.shape}|${endpoint.line}|${endpoint.notation}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  unique.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || a.shape.localeCompare(b.shape)));
-  const hosts = [...new Set(unique.map((endpoint) => endpoint.host).filter((host): host is string => host !== undefined).map(hostName))].sort();
-  const notes = model.site.complete ? [] : [`the docs crawl stopped early (${model.site.stoppedBy ?? "a limit"}); endpoints on pages after that point were not read`];
-  return { source, filesRead: model.stats.pages, endpoints: unique, hosts, notes };
 }
 
 /** The extractDocs budget: fleet-report/FR-11 allows 60 s per org. */
