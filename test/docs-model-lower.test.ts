@@ -6,6 +6,7 @@ import { findHoles, holeTable } from "../src/docs/holes.js";
 import { lowerCli } from "../src/docs/lower/cli-call.js";
 import { lowerCurl, parseCurlCalls, parseShell } from "../src/docs/lower/curl.js";
 import { lowerHttp, parseHttpBlock } from "../src/docs/lower/http.js";
+import { responseReadsOf } from "../src/docs/lower/reads.js";
 import { lowerResponse } from "../src/docs/lower/response.js";
 import { lowerSdkCalls } from "../src/docs/lower/sdk-call.js";
 import { docValueToJson, type SdkCall, type WireCall } from "../src/docs/types.js";
@@ -178,8 +179,33 @@ describe("SDK snippets through PR 4's frontends", () => {
     ]);
   });
 
+  it("Go: a fragment with no imports still lowers net/http (standard-library imports are added)", async () => {
+    const code = ['body := strings.NewReader(`{"name": "Ada"}`)', 'req, _ := http.NewRequest("PATCH", "https://api.harbor.test/v1/customers/cus_1", body)', 'req.Header.Set("Content-Type", "application/json")'].join("\n");
+    const calls = await lowerSdkCalls(code, "go", { packages: [], scratch });
+    expect(calls).toMatchObject([{ kind: "wire", method: "PATCH", path: "/v1/customers/cus_1", body: { encoding: "json", fields: ["name"] }, span: { start: code.indexOf("req, _") } }]);
+  });
+
   it("a snippet with no call lowers to nothing, and a language with no frontend says so", async () => {
     expect(await lowerSdkCalls("const x = 1 + 2;", "ts", { packages: [], scratch })).toEqual([]);
     expect(await lowerSdkCalls("Resend.api_key = 'x'", "ruby", { packages: [], scratch })).toMatchObject([{ kind: "none", reason: "no-call-found" }]);
+  });
+});
+
+describe("response fields a code example reads (lower/reads.ts)", () => {
+  const at = (code: string, line: string) => ({ start: code.indexOf(line), end: code.indexOf(line) + line.length });
+  it("reads attribute, subscript and get() reads from an SDK result, and leaves method calls out", () => {
+    const ts = 'const order = await harbor.orders.retrieve("ord_1");\nconsole.log(order.createdAt, order.customer?.name);\norder.toString();';
+    expect(responseReadsOf(ts, "ts", at(ts, "const order"), "sdk")).toEqual([["createdAt"], ["customer", "name"]]);
+    const py = 'order = client.orders.get("ord_1")\nprint(order["created_at"], order.get("status"))';
+    expect(responseReadsOf(py, "python", at(py, "order ="), "sdk")).toEqual([["created_at"], ["status"]]);
+  });
+  it("reads the JSON body of a wire call: .json() on the same line or a later one, and Go struct tags", () => {
+    const py = 'page = requests.get(url).json()\nfor o in page["data"]: pass';
+    expect(responseReadsOf(py, "python", at(py, "page ="), "wire")).toEqual([["data"]]);
+    const ts = 'const res = await fetch(url);\nconst body = await res.json();\nconsole.log(body.id, res.status);';
+    expect(responseReadsOf(ts, "ts", at(ts, "const res"), "wire")).toEqual([["id"]]);
+    const go = 'resp, _ := http.DefaultClient.Do(req)\nvar order struct {\n\tID string `json:"id"`\n\tAt string `json:"created_at,omitempty"`\n}\njson.NewDecoder(resp.Body).Decode(&order)';
+    expect(responseReadsOf(go, "go", at(go, "resp"), "wire")).toEqual([["id"], ["created_at"]]);
+    expect(responseReadsOf("req, _ := http.NewRequest(\"GET\", u, nil)", "go", { start: 0, end: 5 }, "wire")).toEqual([]);
   });
 });
