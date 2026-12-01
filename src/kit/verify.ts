@@ -12,10 +12,13 @@
  * point) from a hand edit. Unlike the design's first text it also runs when an input changed, so a spec edit
  * names every file it rewrites.
  *
- * A hand edit fails until it is sealed (decision 10, F7). The seal is K2's (kit/pristine.ts); until then the
- * caller may hand one in through VerifyOptions.seal, and an edit it names is `custom`.
+ * A hand edit fails until it is sealed (decision 10, F7). generate seals the edits it keeps in
+ * `.lockstep/custom.json` (kit/ownership.ts, kit/merge.ts): an edit the seal names, on the recorded bytes and
+ * with the committed bytes, is `custom`; a generated file the seal says was deleted on purpose is
+ * `custom-deleted`. A file holding the merge's conflict markers, or waiting beside its `.lockstep-new`, is
+ * `conflict` until the user resolves it and generate runs once more. A recorded file the user owns through
+ * `.lockstepignore` or `ownership.user` is never drift.
  */
-import { createHash } from "node:crypto";
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { isTrustedLockstepActionPin, LOCKSTEP_ACTION_REPOSITORY, parseLockstepActionPin } from "../ci-workflow.js";
@@ -29,8 +32,9 @@ import { LOCKFILE_NAME, lockOfText } from "../lock/v2.js";
 import { loadProjectFile, type ProjectConfig } from "../project.js";
 import { generateKit, kitFiles } from "./generate.js";
 import { inputDigests, inputsOf, PROJECT_FILE, projectLoadOptions, readKitSources, type GenerationInputs, type InputDigests, type Invocation } from "./inputs.js";
-import { ARTIFACT_MANIFEST_FILE, readArtifactManifest, type ArtifactManifestV2 } from "./manifest.js";
+import { ARTIFACT_MANIFEST_FILE, readArtifactManifest, sha256Hex as sha256, type ArtifactManifestV2 } from "./manifest.js";
 import type { McpMode } from "./options.js";
+import { classify, hasConflictMarkers, INPUT_FILES, isUntracked, NEW_SUFFIX, ownershipOf, readSeal, type CustomSeal } from "./ownership.js";
 import { treeOfDir, treeOfFiles, type KitTree } from "./tree.js";
 
 export type FileState = "clean" | "custom" | "custom-deleted" | "stale" | "edited" | "missing" | "orphaned" | "untracked" | "conflict" | "unreadable";
@@ -126,9 +130,6 @@ const SEVERITY: Record<FileState, Severity> = {
   unreadable: "medium",
 };
 
-function sha256(text: string): string {
-  return createHash("sha256").update(text, "utf8").digest("hex");
-}
 
 function real(path: string): string {
   try {
@@ -203,19 +204,15 @@ function committedOf(tree: KitTree, kit: string, path: string): Committed {
   }
 }
 
-/** Directories generation owns outright (dist/, src/<package>/): a file there that generation did not write ships in a package. */
-function ownedDirectories(paths: Iterable<string>): string[] {
-  const dirs = new Set<string>();
-  for (const path of paths) {
-    const match = /^(dist|src\/[^/]+)\//.exec(path);
-    if (match?.[1]) dirs.add(match[1]);
+/** The seal the kit holds, as verify reads it. A seal that does not parse seals nothing, and says so. */
+export function sealViewOf(seal: CustomSeal): SealView {
+  const edits = new Map<string, { base: string; mine: string }>();
+  const deletes = new Set<string>();
+  for (const [path, entry] of Object.entries(seal.files)) {
+    if (entry.kind === "edit" && entry.mine) edits.set(path, { base: entry.base, mine: entry.mine });
+    else if (entry.kind === "delete") deletes.add(path);
   }
-  return [...dirs].sort();
-}
-
-/** The merge's conflict markers, as K2 writes them. */
-function hasConflictMarkers(text: string): boolean {
-  return /^<{7}( |$)/m.test(text) && /^={7}$/m.test(text) && /^>{7}( |$)/m.test(text);
+  return { edits, deletes };
 }
 
 /** The legacy view generation reads, loaded the way generate loads it for these inputs. */
@@ -295,6 +292,16 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
 
   const manifest: ArtifactManifestV2 = read.manifest;
   const inputs = verifyInputs(kit, invocation);
+  let sealProblem: string | undefined;
+  let seal: SealView | undefined = options.seal;
+  if (!seal) {
+    try {
+      seal = sealViewOf(readSeal(tree));
+    } catch (error) {
+      sealProblem = error instanceof Error ? error.message : String(error);
+    }
+  }
+  const ownership = ownershipOf(tree, manifest.files.map((file) => file.path), manifest, inputs.project);
   const current: InputDigests = inputDigests(inputs, (path) => tree.read(path));
   const inputsChanged = read.from === 2 ? INPUT_NAMES.filter((name) => current[name] !== manifest.inputs[name]) : [];
   const same = sameOutput(manifest.generator, running);
@@ -341,8 +348,17 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
       push("unreadable", `${committed.reason}; verify does not follow it`);
       continue;
     }
+    const owner = classify(path, ownership);
+    if (owner === "ignored" || owner === "user") {
+      // The user's by .lockstepignore or ownership.user: generation never writes it, so it is never drift.
+      const why = owner === "ignored" ? ".lockstepignore" : "ownership.user";
+      if (committed.kind === "absent") push("custom-deleted", `yours by ${why}; generation does not write it`);
+      else if (committed.kind === "file" && committed.sha !== entry.sha256) push("custom", `yours by ${why}; generation does not write it`);
+      else push("clean", "");
+      continue;
+    }
     if (committed.kind === "absent") {
-      if (options.seal?.deletes.has(path)) push("custom-deleted", "deleted on purpose; the seal records it");
+      if (seal?.deletes.has(path)) push("custom-deleted", "deleted on purpose; the seal records it");
       else if (fresh && want === undefined) push("stale", `the inputs no longer generate it; ${generate} updates the record`);
       else push("missing", `deleted by hand: generation writes this file, and ${generate} restores it`);
       continue;
@@ -353,14 +369,19 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
       else push("clean", "");
       continue;
     }
-    // The committed bytes differ from the record. K2's seal names the edits generate merged.
-    const sealed = options.seal?.edits.get(path);
-    if (sealed && sealed.base === entry.sha256 && sealed.mine === committed.sha) {
-      push("custom", "a sealed edit on the recorded bytes");
+    // The committed bytes differ from the record. A conflict generate left is open until the user resolves it.
+    if (hasConflictMarkers(committed.text)) {
+      push("conflict", `holds the merge's conflict markers; resolve them, then run ${generate}`);
       continue;
     }
-    if (hasConflictMarkers(committed.text)) {
-      push("conflict", "holds the merge's conflict markers; resolve them, then run generate");
+    if (tree.read(`${path}${NEW_SUFFIX}`) !== undefined) {
+      push("conflict", `the new generated bytes wait in ${path}${NEW_SUFFIX}; merge them by hand, delete that file, then run ${generate}`);
+      continue;
+    }
+    // The seal names the edits generate kept or merged; an input file is never sealed.
+    const sealed = INPUT_FILES.has(path) ? undefined : seal?.edits.get(path);
+    if (sealed && sealed.base === entry.sha256 && sealed.mine === committed.sha) {
+      push("custom", "a sealed edit on the recorded bytes");
       continue;
     }
     if (path === LOCKFILE_NAME) {
@@ -391,7 +412,7 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
     const lineEndings = sha256(committed.text.replace(/\r\n/g, "\n")) === entry.sha256;
     push("edited", lineEndings
       ? "only line endings differ (git core.autocrlf?)"
-      : `edited by hand after generation: ${generate} overwrites it (put the change in the spec or lockstep.yaml), or git checkout -- ${quote(path)} drops it`);
+      : `edited by hand after generation and not sealed: ${generate} keeps and seals it, or git checkout -- ${quote(path)} drops it`);
   }
 
   // Paths the record does not list.
@@ -410,9 +431,9 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
       });
     }
   }
-  for (const dir of ownedDirectories(listed)) {
+  for (const dir of ownership.owned) {
     for (const path of tree.list(`${dir}/`)) {
-      if (listed.has(path) || fresh?.[path] !== undefined || path.split("/").some((part) => LOCAL_ONLY.has(part))) continue;
+      if (fresh?.[path] !== undefined || !isUntracked(path, ownership) || path.split("/").some((part) => LOCAL_ONLY.has(part))) continue;
       extra += 1;
       rows.push({ path, state: "untracked", detail: `generation never wrote it, and it would ship in the package: git rm ${quote(path)}, add it to .lockstepignore, or move it to custom/` });
     }
@@ -432,6 +453,7 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
     : [];
 
   const notes: string[] = [];
+  if (sealProblem) notes.push(`${sealProblem}: no hand edit is sealed until ${generate} rewrites it`);
   if (read.from === 1) {
     notes.push(`${ARTIFACT_MANIFEST_FILE} is format 1 (written by ${describeGenerator(manifest.generator)}): it records no input digests, so only the files are checked; ${generate} rewrites it as format 2`);
   }
@@ -569,7 +591,7 @@ export function formatVerify(report: VerifyReportV2): string {
   const edited = report.rows.filter((row) => row.state === "edited");
   if (edited.length) {
     lines.push("");
-    lines.push(`  ${edited.length} file${edited.length === 1 ? " was" : "s were"} edited by hand. Move the change into the spec or lockstep.yaml (naming, overlay) first: regenerating overwrites it.`);
+    lines.push(`  ${edited.length} file${edited.length === 1 ? " was" : "s were"} edited by hand and not sealed. ${report.fix[0] ?? "lockstep generate"} keeps and seals ${edited.length === 1 ? "it" : "them"}; a change the spec or lockstep.yaml (naming, overlay) can express belongs there.`);
   }
   if (notes.length) lines.push("", ...notes);
   if (report.fix.length) lines.push("", "fix:", ...report.fix.map((command) => `  ${command}`));
