@@ -160,6 +160,7 @@ type message struct {
 	Options  *callOptions       \`json:"options"\`
 	Client   *clientSpec        \`json:"client"\`
 	Via      string             \`json:"via"\`
+	Alias    []string           \`json:"alias"\`
 	Abort    *float64           \`json:"abortAfterMs"\`
 	Copies   *int               \`json:"concurrent"\`
 }
@@ -1118,14 +1119,26 @@ func call(m *message) (map[string]any, string, string) {
 			return hostFailure("call via derived, but the load named no client.derive", "HostArgError"), "", ""
 		}
 		root = derived
+	case "alias":
+		// The deprecated old name: a method on another service (or the same one) with the operation's signature.
+		if len(m.Alias) != 2 {
+			return hostFailure("call via alias needs the alias as [Service, Method]", "HostArgError"), "", ""
+		}
 	default:
 		return hostFailure("the Go host cannot call via "+m.Via, "HostArgError"), "", ""
 	}
-	svc, err := serviceOf(root, b.Service)
+	serviceName, methodName := b.Service, b.Method
+	if m.Via == "alias" {
+		serviceName, methodName = m.Alias[0], m.Alias[1]
+	}
+	svc, err := serviceOf(root, serviceName)
 	if err != nil {
 		return hostFailure(err.Error(), "HostError"), "", ""
 	}
-	method := svc.MethodByName(b.Method)
+	method := svc.MethodByName(methodName)
+	if !method.IsValid() {
+		return hostFailure(serviceName+" has no method "+methodName, "HostError"), "", ""
+	}
 	withBody := true
 	switch m.Mode {
 	case "iterate":

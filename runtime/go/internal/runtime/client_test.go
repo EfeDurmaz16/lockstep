@@ -788,6 +788,19 @@ func TestDeprecationWarnsOnce(t *testing.T) {
 	}
 }
 
+func TestWarnRenamedWarnsOncePerClient(t *testing.T) {
+	var buf bytes.Buffer
+	c := client(t, testConstants("http://127.0.0.1:1"), WithLogger(slog.New(slog.NewTextHandler(&buf, nil))))
+	derived := c.WithOptions()
+	c.WarnRenamed(context.Background(), getItem, "Items.Fetch", "Items.Get")
+	derived.WarnRenamed(context.Background(), getItem, "Items.Fetch", "Items.Get")
+	if strings.Count(buf.String(), "level=WARN") != 1 || !strings.Contains(buf.String(), "Items.Fetch is renamed to Items.Get") || !strings.Contains(buf.String(), getItem.ID) {
+		t.Fatalf("renamed warnings: %q", buf.String())
+	}
+	var none *Client
+	none.WarnRenamed(context.Background(), getItem, "Items.Fetch", "Items.Get")
+}
+
 func TestEnvLogLevels(t *testing.T) {
 	if envLogger("") != nil || envLogger("off") != nil {
 		t.Fatal("off must log nothing")

@@ -241,4 +241,14 @@ paths:
   test("the API default keeps the spec's alternative order", () => {
     expect(planned().model.transport.defaultAuth).toEqual([["bearerAuth"], ["basicAuth"]]);
   });
+
+  test("Go keeps TypeScript's flat deprecated alias, on the flat namespace's service", () => {
+    const graph = load("runtime/vectors/specs/compat.yaml");
+    const model = planClient(graph, clientConfigOf(undefined));
+    const go = descriptorsOf(model, graph, "go");
+    expect(go.get("GET /v1/accounts/{account_id}/gadgets")?.renamedFrom).toEqual(["Accounts.GetGadgets"]);
+    expect(go.get("POST /v1/accounts/{account_id}/gadgets")?.renamedFrom).toEqual(["Accounts.CreateGadget"]);
+    // An alias never takes an operation's own name: GET /v1/accounts is Accounts.Get.
+    expect(model.operations.get("GET /v1/accounts")?.names.go?.path).toEqual(["Accounts", "Get"]);
+  });
 });
