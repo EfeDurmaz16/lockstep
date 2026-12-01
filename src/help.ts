@@ -46,6 +46,7 @@ Integrator
 Also
   analyze [spec] [--out graph.ndjson]
   init [--out lockstep.yaml] [--force]
+  doctor [--online] [--json]                is this machine ready: tools, versions, the kit's generator
   demo-harbor
   demo-evolve
 
@@ -368,6 +369,13 @@ Below 1.0.0: breaking is minor, everything else is patch.
 The current version is read from release-manifest.json in the kit, else publish.version.
 --write sets publish.version in lockstep.yaml and updates CHANGELOG.md in the kit.
 Run lockstep generate after it; generate keeps the changelog.
+`,
+  doctor: `lockstep doctor [--online] [--json]
+
+Not built yet: exits 2. It will check that this machine can generate, verify and
+publish a kit: the Node, Python and Go toolchains, the pinned differ, and whether
+the kit's recorded generator matches the one running. --online also checks that
+the registries and GitHub answer.
 `,
   sync: `lockstep sync [spec] [--fleet file] [--base <git-ref> | --base-spec <file>] [--only id[,id]] [--out dir] [--spec-url url] [--force-branch] [--json] [--write] [--verbose]
 

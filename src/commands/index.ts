@@ -97,13 +97,143 @@ export const REPLAY_FLAGS: readonly FlagSpec[] = [
   { name: "--fetch-refs", kind: "boolean" },
 ];
 
+/**
+ * Flags every command that reads a spec or the project file accepts: the project file, the spec URL rules, and the
+ * token bootstrap puts on argv in memory when --token-env or --token-stdin named one (a token typed on argv is
+ * refused before any command runs).
+ */
+const SPEC_INPUT_FLAGS: readonly FlagSpec[] = [
+  { name: "--config", kind: "value", summary: "lockstep.yaml to read" },
+  { name: "--allow-private-spec-url", kind: "boolean" },
+  { name: "--fetch-refs", kind: "boolean", summary: "read remote $ref URLs first" },
+  { name: "--token", kind: "value" },
+];
+
+// The change, release and delivery commands (design-pr8 2.13). A flag marked "(stage Xn)" is accepted and has no
+// effect until that stage builds it.
+const DIFF_FLAGS: readonly FlagSpec[] = [
+  { name: "--scenarios", kind: "value", summary: "scenario file whose flows the impact names" },
+  { name: "--observe", kind: "boolean", summary: "probe the stand-in of the new spec, or --base-url, and report what broke on the wire" },
+  { name: "--base-url", kind: "value", summary: "with --observe: GET a live host instead of the stand-in" },
+  { name: "--header", kind: "value", summary: "with --observe --base-url: a header to send, k:v" },
+  { name: "--json", kind: "boolean", summary: "print the report as JSON" },
+  { name: "--fail-on-predicted", kind: "boolean", summary: "exit 1 on a predicted breaking change" },
+  { name: "--engine", kind: "value", summary: "auto, oasdiff or native (stage W1)" },
+  { name: "--offline", kind: "boolean", summary: "never download the differ (stage W1)" },
+  { name: "--no-witness", kind: "boolean", summary: "levels from the rules alone, marked unproven (stage S1)" },
+  { name: "--targets", kind: "value", summary: "package ledgers to compute: ts,python,go,cli,mcp (stage W1)" },
+  { name: "--files", kind: "boolean", summary: "the generated file deltas per package (stage W1)" },
+  ...SPEC_INPUT_FLAGS,
+];
+
+const REGENERATE_FLAGS: readonly FlagSpec[] = [...SPEC_INPUT_FLAGS];
+
+/** Read by every GitHub command: the base to compare, the project file, the write switch, the request log. */
+const GITHUB_SHARED_FLAGS: readonly FlagSpec[] = [
+  { name: "--base", kind: "value", summary: "compare with the spec at the merge base with this git ref" },
+  { name: "--base-spec", kind: "value", summary: "compare with this spec file" },
+  { name: "--scenarios", kind: "value", summary: "scenario file" },
+  { name: "--write", kind: "boolean", summary: "write or send; without it nothing changes" },
+  { name: "--verbose", kind: "boolean", summary: "log every GitHub request to stderr" },
+  { name: "--json", kind: "boolean", summary: "print the result as JSON" },
+  ...SPEC_INPUT_FLAGS,
+];
+
+const PR_CHECK_FLAGS: readonly FlagSpec[] = [
+  ...GITHUB_SHARED_FLAGS,
+  { name: "--observe", kind: "boolean", summary: "probe the stand-in of the new spec" },
+  { name: "--docs", kind: "value", summary: "docs folder whose examples are checked against the change" },
+  { name: "--fleet", kind: "value", summary: "fleet file" },
+  { name: "--fail-on", kind: "value", summary: "breaking, observed or never" },
+  { name: "--allow-breaking", kind: "boolean", summary: "approve the breaking changes this run shows; writes nothing" },
+  { name: "--repo", kind: "value", summary: "owner/name" },
+  { name: "--pr", kind: "value", summary: "pull request number" },
+  { name: "--out", kind: "value", summary: "write the comment and the check to this folder" },
+  { name: "--sarif", kind: "value", summary: "write SARIF 2.1.0 to this file" },
+  { name: "--approve", kind: "value", summary: "add a baseline entry for this finding fingerprint; needs --reason (stage W1)" },
+  { name: "--reason", kind: "value", summary: "why the change is approved (stage W1)" },
+  { name: "--expires", kind: "value", summary: "date the approval ends, YYYY-MM-DD (stage W1)" },
+  { name: "--ticket", kind: "value", summary: "ticket id kept with the approval (stage W1)" },
+  { name: "--engine", kind: "value", summary: "auto, oasdiff or native (stage W1)" },
+  { name: "--offline", kind: "boolean", summary: "never download the differ (stage W1)" },
+];
+
+const BUMP_FLAGS: readonly FlagSpec[] = [
+  ...GITHUB_SHARED_FLAGS,
+  { name: "--kit", kind: "value", summary: "the kit folder whose version is bumped (default generate.out)" },
+  { name: "--engine", kind: "value", summary: "auto, oasdiff or native (stage W1)" },
+  { name: "--offline", kind: "boolean", summary: "never download the differ (stage W1)" },
+];
+
+const SYNC_FLAGS: readonly FlagSpec[] = [
+  ...GITHUB_SHARED_FLAGS,
+  { name: "--fleet", kind: "value", summary: "fleet file (default .lockstep/fleet.yml)" },
+  { name: "--only", kind: "value", summary: "only these SDK ids, comma separated" },
+  { name: "--out", kind: "value", summary: "where the plan is written (default .lockstep/sync)" },
+  { name: "--spec-url", kind: "value", summary: "link the pull request and issue bodies give for the spec" },
+  { name: "--force-branch", kind: "boolean", summary: "reset a sync branch someone else pushed to" },
+];
+
+/** Read by the commands that generate or regenerate a kit in memory: where it is, and the options that change its bytes. */
+const KIT_FLAGS: readonly FlagSpec[] = [
+  { name: "--out", kind: "value", summary: "the kit folder (default generate.out, else generated)" },
+  { name: "--mcp", kind: "value", summary: "code or classic" },
+  { name: "--no-sanitize", kind: "boolean", summary: "keep raw identifiers" },
+  ...SPEC_INPUT_FLAGS,
+];
+
+const VERIFY_FLAGS: readonly FlagSpec[] = [
+  ...KIT_FLAGS,
+  { name: "--json", kind: "boolean", summary: "print the report as JSON" },
+  { name: "--report", kind: "value", summary: "write verify.json and verify.md to this folder" },
+  { name: "--strict", kind: "boolean", summary: "also fail when only the generator changed (stage K1)" },
+  { name: "--published", kind: "value", summary: "npm or pypi: compare with the published package (stage K1)" },
+  { name: "--kit", kind: "value", summary: "the kit folder, as --out (stage K1; accepted and not read before it, as today)" },
+];
+
+const GENERATE_FLAGS: readonly FlagSpec[] = [
+  ...KIT_FLAGS,
+  { name: "--previous", kind: "value", summary: "the previous spec, for the changelog and migration notes" },
+  { name: "--strict", kind: "boolean", summary: "refuse a kit in which a target omits what the spec declares" },
+  { name: "--python-lie", kind: "boolean" },
+  { name: "--skip-go-gate", kind: "boolean", summary: "do not run gofmt, go vet, go build and go test on the Go SDK" },
+  { name: "--allow-stub", kind: "boolean" },
+  { name: "--pristine", kind: "boolean", summary: "drop custom code and write what the generator writes (stage K2)" },
+  { name: "--dry-run", kind: "boolean", summary: "print what would change and write nothing (stage K2)" },
+];
+
+const INIT_FLAGS: readonly FlagSpec[] = [
+  { name: "--out", kind: "value", summary: "where lockstep.yaml is written" },
+  { name: "--force", kind: "boolean", summary: "write over an existing lockstep.yaml" },
+  { name: "--ci", kind: "boolean", summary: "also copy ci/lockstep.yml to .github/workflows/lockstep.yml (stage D1)" },
+  { name: "--spec", kind: "value", summary: "the spec lockstep.yaml names (stage D1; accepted and not read before it, as today)" },
+  { name: "--token", kind: "value" },
+];
+
+const PUBLISH_FLAGS: readonly FlagSpec[] = [
+  { name: "--npm", kind: "boolean", summary: "only the npm package" },
+  { name: "--pypi", kind: "boolean", summary: "only the Python package" },
+  { name: "--live", kind: "boolean", summary: "upload; without it the run is a dry run" },
+  { name: "--previous-manifest", kind: "value", summary: "the previous release-manifest.json the release is compared with" },
+  { name: "--initial-release", kind: "boolean", summary: "there is no previous release" },
+  { name: "--out", kind: "value", summary: "the kit folder (default generate.out)" },
+  { name: "--verify-published", kind: "boolean", summary: "after the upload, compare the registry's bytes with the kit (stage D1)" },
+  ...SPEC_INPUT_FLAGS,
+];
+
+const DOCTOR_FLAGS: readonly FlagSpec[] = [
+  { name: "--online", kind: "boolean", summary: "also check the registries and GitHub can be reached (stage D1)" },
+  { name: "--json", kind: "boolean", summary: "print the checks as JSON (stage D1)" },
+  { name: "--token", kind: "value" },
+];
+
 export const COMMANDS: readonly Command[] = [
   // Provider loop
   { name: "inspect", group: "provider", summary: "read the model", flags: legacy, load: lazy(() => import("./inspect.js")) },
   { name: "names", group: "provider", summary: "every operation, its name, the rule that chose it", flags: legacy, load: lazy(() => import("./names.js")) },
-  { name: "generate", group: "provider", summary: "kit: SDKs, CLI, mcp.ts, docs, CI, project file", flags: legacy, load: lazy(() => import("./generate.js")) },
-  { name: "verify", group: "provider", summary: "drift gate: fail when the committed kit is stale", flags: legacy, load: lazy(() => import("./verify.js")) },
-  { name: "publish", group: "provider", summary: "prove then upload; dry run unless --live", flags: legacy, load: lazy(() => import("./publish.js")) },
+  { name: "generate", group: "provider", summary: "kit: SDKs, CLI, mcp.ts, docs, CI, project file", flags: GENERATE_FLAGS, load: lazy(() => import("./generate.js")) },
+  { name: "verify", group: "provider", summary: "drift gate: fail when the committed kit is stale", flags: VERIFY_FLAGS, load: lazy(() => import("./verify.js")) },
+  { name: "publish", group: "provider", summary: "prove then upload; dry run unless --live", flags: PUBLISH_FLAGS, load: lazy(() => import("./publish.js")) },
   { name: "polish", group: "provider", summary: "prose-only docs into lockstep.lock", flags: legacy, load: lazy(() => import("./polish.js")) },
   { name: "upgrade", group: "provider", summary: "apply a frozen naming bump", flags: legacy, load: lazy(() => import("./upgrade.js")) },
   { name: "check", group: "provider", summary: "kit, CLI and MCP calls judged against the spec on real HTTP", flags: CHECK_FLAGS, load: lazy(() => import("./check.js")) },
@@ -111,11 +241,11 @@ export const COMMANDS: readonly Command[] = [
   { name: "replay", group: "provider", summary: "run one case again through one subject: expected request, observed request, findings", flags: REPLAY_FLAGS, load: lazy(() => import("./replay.js")) },
   { name: "propose", group: "provider", summary: "high-signal scenarios", flags: legacy, load: lazy(() => import("./propose.js")) },
   { name: "serve", group: "provider", summary: "reference server from the model", flags: legacy, load: lazy(() => import("./serve.js")) },
-  { name: "diff", group: "provider", summary: "predicted, or observed with --observe, impact of a spec change", flags: legacy, load: lazy(() => import("./diff.js")) },
-  { name: "regenerate", group: "provider", summary: "which generated files change", flags: legacy, load: lazy(() => import("./regenerate.js")) },
-  { name: "pr-check", group: "provider", summary: "spec pull request: impact comment and check", flags: legacy, load: lazy(() => import("./github.js")) },
-  { name: "bump", group: "provider", summary: "semver bump and changelog from the diff", flags: legacy, load: lazy(() => import("./github.js")) },
-  { name: "sync", group: "provider", summary: "fix pull request per SDK repo; dry run unless --write", flags: legacy, load: lazy(() => import("./github.js")) },
+  { name: "diff", group: "provider", summary: "predicted, or observed with --observe, impact of a spec change", flags: DIFF_FLAGS, load: lazy(() => import("./diff.js")) },
+  { name: "regenerate", group: "provider", summary: "which generated files change", flags: REGENERATE_FLAGS, load: lazy(() => import("./regenerate.js")) },
+  { name: "pr-check", group: "provider", summary: "spec pull request: impact comment and check", flags: PR_CHECK_FLAGS, load: lazy(() => import("./pr-check.js")) },
+  { name: "bump", group: "provider", summary: "semver bump and changelog from the diff", flags: BUMP_FLAGS, load: lazy(() => import("./bump.js")) },
+  { name: "sync", group: "provider", summary: "fix pull request per SDK repo; dry run unless --write", flags: SYNC_FLAGS, load: lazy(() => import("./sync.js")) },
   { name: "audit", group: "provider", summary: "published clients vs live HTTP", flags: legacy, load: lazy(() => import("./audit.js")) },
   { name: "adapt", group: "provider", summary: "map a published SDK by route, write its adapter", flags: legacy, readsSource: true, load: lazy(() => import("./adapt.js")) },
   { name: "docs-check", group: "provider", summary: "docs examples vs spec, SDKs and CLI", flags: "own", load: lazy(() => import("./docs-check.js")) },
@@ -132,7 +262,8 @@ export const COMMANDS: readonly Command[] = [
   { name: "read", group: "integrator", summary: "Read the requests an SDK, CLI or MCP source sends", flags: READ_FLAGS, readsSource: true, load: lazy(() => import("./read.js")) },
   // Also
   { name: "analyze", group: "also", summary: "spec summary, optionally the IR to a file", flags: legacy, load: lazy(() => import("./analyze.js")) },
-  { name: "init", group: "also", summary: "write lockstep.yaml, adapters and a scenario file", flags: legacy, load: lazy(() => import("./init.js")) },
+  { name: "init", group: "also", summary: "write lockstep.yaml, adapters and a scenario file", flags: INIT_FLAGS, load: lazy(() => import("./init.js")) },
+  { name: "doctor", group: "also", summary: "is this machine ready: tools, versions, the kit's generator", flags: DOCTOR_FLAGS, load: lazy(() => import("./doctor.js")) },
   { name: "demo-harbor", group: "demo", summary: "published Python FAIL to PASS on Harbor", flags: legacy, load: lazy(() => import("./demo-harbor.js")) },
   { name: "demo-evolve", group: "demo", summary: "understand, generate, verify, evolve on Harbor", flags: legacy, load: lazy(() => import("./demo-evolve.js")) },
   { name: "demo-lies", group: "demo", summary: "a planted Python lie, caught against HTTP", flags: legacy, load: lazy(() => import("./demo-lies.js")) },
