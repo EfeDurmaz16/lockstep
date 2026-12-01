@@ -444,12 +444,12 @@ function legacyOperation(graph: ApiGraph, nodes: LegacyNodes, pages: PaginationI
     .map((param) => legacyParam(graph, nodes, param));
   const chosen = sentMedia(node.body);
   const success = legacySuccess(graph, nodes, node);
-  const errorBodies: Record<string, Schema> = {};
+  const errorBodies = new Map<string, () => Schema>();
   for (const error of node.errors) {
     const decl = graph.responses.byId.get(error.response);
     if (!decl) continue;
     const index = errorMedia(mediaChoices(decl.content), graph.source.dialect);
-    if (index !== undefined) errorBodies[String(error.status)] = nodes.schemaOf(decl.content[index]!.type);
+    if (index !== undefined) errorBodies.set(String(error.status), () => nodes.schemaOf(decl.content[index]!.type));
   }
   const errorStatuses = [...new Set(node.responses.map((use) => use.status).filter((status): status is number => typeof status === "number" && status >= 400 && status <= 599))].sort((a, b) => a - b);
   const base = node.variant ? graph.operations.get(node.variant.of) : undefined;
@@ -487,7 +487,7 @@ function legacyOperation(graph: ApiGraph, nodes: LegacyNodes, pages: PaginationI
     // parseGraphql wrote `deprecated` only on a deprecated field.
     deprecated: graphql ? (node.deprecated ? true : undefined) : node.deprecated !== undefined,
     errorStatuses,
-    errorBodies: Object.keys(errorBodies).length ? errorBodies : undefined,
+    errorBodies: errorBodies.size ? lazyRecord(errorBodies) : undefined,
     stream: stream.stream || undefined,
     ...(stream.event ? { streamEvent: stream.event } : {}),
     streamJson: stream.json || undefined,
@@ -505,6 +505,20 @@ function legacyOperation(graph: ApiGraph, nodes: LegacyNodes, pages: PaginationI
 }
 
 /** "$" for the body itself, "$.a.b" below it: v1's path strings. */
+/**
+ * A record whose entries are built on first read and kept: each read of a key returns the same node. The
+ * error bodies are a root each (a fresh tree per use, cut the way v1 cut it), so building one later gives the
+ * node an eager build gave. Few readers open them, and on Stripe they were about half of the view's heap.
+ */
+function lazyRecord(entries: ReadonlyMap<string, () => Schema>): Record<string, Schema> {
+  const record: Record<string, Schema> = {};
+  for (const [key, build] of entries) {
+    let built: Schema | undefined;
+    Object.defineProperty(record, key, { enumerable: true, get: () => (built ??= build()) });
+  }
+  return record;
+}
+
 function dollarPath(path: ValuePath): string {
   return path.length ? `$.${path.join(".")}` : "$";
 }

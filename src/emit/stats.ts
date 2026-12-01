@@ -42,7 +42,7 @@ function configHash(model: ClientModel, inputs: GenerationInputs, projectText: s
   return contentDigest(canonicalJson({ ...rest, identity: model.identity }));
 }
 
-export function kitStats(model: ClientModel, inputs: GenerationInputs, results: readonly EmitResult[], projectText?: string): KitStats {
+export function kitStats(model: ClientModel, inputs: GenerationInputs, results: readonly Pick<EmitResult, "stamp" | "stats">[], projectText?: string): KitStats {
   const total = model.operations.size;
   const counted = new Map<SdkTarget, number>(results.map((result) => [result.stamp.target, result.stats.operations] as const));
   const targets = {} as Record<SdkTarget, { operations: number; omitted: number }>;

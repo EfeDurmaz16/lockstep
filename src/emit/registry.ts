@@ -12,7 +12,7 @@ import type { GenerationInputs } from "../kit/inputs.js";
 import { packageNamesOf } from "../package-artifacts.js";
 import { kitConstants, SDK_TARGETS, type SdkTarget } from "./contract.js";
 import { descriptorsOf } from "./descriptor.js";
-import type { EmitContext, EmitResult, EmitStats, LanguagePack } from "./pack.js";
+import type { EmitContext, EmitStats, LanguagePack } from "./pack.js";
 import { planTypes } from "./types.js";
 import { pyIdentifier } from "./python/typing.js";
 import { words } from "../client/names/words.js";
@@ -90,7 +90,8 @@ export interface SdkGroupRun {
   readonly packageFiles?: Readonly<Record<string, string>>;
   readonly stamp: RuntimeStampEntry;
   readonly stats: EmitStats;
-  readonly result: EmitResult;
+  /** The pack's section of the kit's api.md. */
+  readonly apiMd?: string;
 }
 export interface SdkGroup {
   readonly target: SdkTarget;
@@ -112,6 +113,9 @@ function nativeRun(pack: LanguagePack, ctx: EmitContext): SdkGroupRun {
     if (file.ownership === "user") userOwned.push(file.path);
   }
   const packageFiles = result.packageFiles ? Object.fromEntries(result.packageFiles.map((file) => [file.path, file.text()] as const)) : undefined;
+  // The texts and the pack's account, not the EmitResult: its files' text closures hold the pack's emitter
+  // state, which on Stripe was about 180 MB the kit kept to the end of generation. apiMd may be a getter.
+  const apiMd = result.apiMd;
   return {
     files,
     userOwned,
@@ -119,7 +123,7 @@ function nativeRun(pack: LanguagePack, ctx: EmitContext): SdkGroupRun {
     ...(packageFiles ? { packageFiles } : {}),
     stamp: result.stamp,
     stats: result.stats,
-    result,
+    ...(apiMd !== undefined ? { apiMd } : {}),
   };
 }
 
