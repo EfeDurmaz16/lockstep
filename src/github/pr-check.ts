@@ -1,4 +1,5 @@
 import type { Change, ImpactReport } from "../impact.js";
+import { BREAKING_OK_LABEL } from "../change/approvals.js";
 import { bumpLabel, type BumpDecision } from "./bump.js";
 import { explainChange, labelOf, subjectOf } from "./explain.js";
 import type { HandwrittenReport } from "./handwritten.js";
@@ -16,8 +17,8 @@ import { BODY_LIMIT, marker, type CheckConclusion } from "./upsert.js";
 /** When the check fails. `breaking` is the default: a breaking change needs a human to say yes. */
 export type FailPolicy = "breaking" | "observed" | "never";
 
-/** Adding this label to the pull request accepts its breaking changes. */
-export const BREAKING_OK_LABEL = "lockstep:breaking-ok";
+/** Adding this label to the pull request accepts its breaking changes. Defined once, in src/change/approvals.ts. */
+export { BREAKING_OK_LABEL } from "../change/approvals.js";
 
 export interface Verdict {
   conclusion: CheckConclusion;
