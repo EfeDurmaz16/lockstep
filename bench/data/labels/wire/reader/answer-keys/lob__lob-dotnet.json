@@ -1,0 +1,229 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/lob__lob-dotnet",
+  "level": "wire",
+  "tool": "read",
+  "source": "lob/lob-dotnet@8bd4e43927fb0468a37f73b721398083868d5b1e docs: rows of the generated endpoint table; 54 rows, 54 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-25",
+  "sdk": "lob__lob-dotnet",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/addresses"
+    },
+    {
+      "verb": "POST",
+      "path": "/addresses"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/addresses/{adr_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/addresses/{adr_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/bank_accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/bank_accounts"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/bank_accounts/{bank_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/bank_accounts/{bank_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/bank_accounts/{bank_id}/verify"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing_groups"
+    },
+    {
+      "verb": "POST",
+      "path": "/billing_groups"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing_groups/{bg_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/billing_groups/{bg_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/bulk/intl_verifications"
+    },
+    {
+      "verb": "POST",
+      "path": "/bulk/us_verifications"
+    },
+    {
+      "verb": "GET",
+      "path": "/cards"
+    },
+    {
+      "verb": "POST",
+      "path": "/cards"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/cards/{card_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/cards/{card_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/cards/{card_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/cards/{card_id}/orders"
+    },
+    {
+      "verb": "POST",
+      "path": "/cards/{card_id}/orders"
+    },
+    {
+      "verb": "GET",
+      "path": "/checks"
+    },
+    {
+      "verb": "POST",
+      "path": "/checks"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/checks/{chk_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/checks/{chk_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/intl_autocompletions"
+    },
+    {
+      "verb": "POST",
+      "path": "/intl_verifications"
+    },
+    {
+      "verb": "GET",
+      "path": "/letters"
+    },
+    {
+      "verb": "POST",
+      "path": "/letters"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/letters/{ltr_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/letters/{ltr_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/postcards"
+    },
+    {
+      "verb": "POST",
+      "path": "/postcards"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/postcards/{psc_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/postcards/{psc_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/self_mailers"
+    },
+    {
+      "verb": "POST",
+      "path": "/self_mailers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/self_mailers/{sfm_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/self_mailers/{sfm_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/templates"
+    },
+    {
+      "verb": "POST",
+      "path": "/templates"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/templates/{tmpl_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/templates/{tmpl_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/templates/{tmpl_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/templates/{tmpl_id}/versions"
+    },
+    {
+      "verb": "POST",
+      "path": "/templates/{tmpl_id}/versions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/templates/{tmpl_id}/versions/{vrsn_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/templates/{tmpl_id}/versions/{vrsn_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/templates/{tmpl_id}/versions/{vrsn_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/us_autocompletions"
+    },
+    {
+      "verb": "POST",
+      "path": "/us_reverse_geocode_lookups"
+    },
+    {
+      "verb": "POST",
+      "path": "/us_verifications"
+    },
+    {
+      "verb": "POST",
+      "path": "/us_zip_lookups"
+    }
+  ]
+}
