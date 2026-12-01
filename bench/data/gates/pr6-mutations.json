@@ -10,8 +10,8 @@
       "language": "ts",
       "area": "auth",
       "file": "src/auth.ts",
-      "find": "headers.set(\"authorization\", `Bearer ${value}`)",
-      "replace": "headers.set(\"authorization\", `Token ${value}`)",
+      "find": "headers.set(\"authorization\", value.includes(\" \") ? value : `Bearer ${value}`)",
+      "replace": "headers.set(\"authorization\", value.includes(\" \") ? value : `Token ${value}`)",
       "describe": "a bearer credential is sent with the scheme word Token"
     },
     {
@@ -190,8 +190,8 @@
       "language": "python",
       "area": "options",
       "file": "lockstep_runtime/_async/_client.py",
-      "find": "self._layer(headers, self._default_headers)",
-      "replace": "self._layer(headers, {})",
+      "find": "self._layer(headers, self._default_headers, held)",
+      "replace": "self._layer(headers, {}, held)",
       "describe": "client default headers are never sent (async client)"
     },
     {
