@@ -118,6 +118,20 @@ describe("objects that declare additionalProperties inline or nested", () => {
   });
 });
 
+describe("oneOf variants told apart by a one-value tag, with no discriminator mapping", async () => {
+  const content = await judge("spec-content.json", "content.yaml");
+
+  it("judges each item against the variant its tag names, not the first variant's enum", () => {
+    expect(of(content, "both", ["kind", "found", "expected"])).toEqual([]);
+    // The image item misses image_url: the image variant's required field, and the schema check agrees.
+    expect(of(content, "no-image", ["kind", "expected"])).toEqual([["invalid-type", undefined], ["missing-required", "content.0.image_url"]]);
+  });
+
+  it("a tag no variant allows is still invalid, and names every allowed value", () => {
+    expect(of(content, "bad-tag", ["kind", "found", "expected"]).filter(([kind]) => kind === "invalid-enum")).toEqual([["invalid-enum", "video", "text, image_url"]]);
+  });
+});
+
 describe("a path parameter that swallows a route the spec lacks", async () => {
   const mail = await judge("spec-mail.json", "mail.yaml");
 
