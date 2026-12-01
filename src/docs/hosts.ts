@@ -42,7 +42,8 @@ export function isLocalHost(host: string): boolean {
 }
 
 /**
- * A host the user or the spec's servers name is api first, even on a local name. Then
+ * A host the user names (--host) is api first, even on a local name; a spec server too, unless it is a loopback or
+ * private address. Then
  * localhost: loopback names and addresses, *.local, *.test, host.docker.internal, and private address literals.
  * api: a host in the context, or a placeholder host. third-party: any other host when at least one API host is known.
  * unknown: any other host when no API host is known. No host at all (a bare path) addresses the API when one is known.
@@ -51,7 +52,10 @@ export function classifyHost(host: string | undefined, context: HostContext): Ho
   const known = new Set([...context.apiHosts, ...context.specServers, ...context.userHosts].map(hostName).filter(Boolean));
   if (host === undefined || !host.trim()) return known.size ? "api" : "unknown";
   // A host the user (--host) or the spec's servers name is the API even on a reserved local name (api.harbor.test).
-  if ([...context.specServers, ...context.userHosts].some((item) => hostName(item) === hostName(host))) return "api";
+  // A spec server on loopback or a private address (http://localhost:4010 in many specs) does not count: that would
+  // turn app-code curls to the reader's own server into API calls (G9-14). Only --host overrides that.
+  if (context.userHosts.some((item) => hostName(item) === hostName(host))) return "api";
+  if (context.specServers.some((item) => hostName(item) === hostName(host) && !isLoopbackOrPrivate(host))) return "api";
   if (isLocalHost(host)) return "localhost";
   if (PLACEHOLDER.test(host.trim())) return "api";
   if (known.has(hostName(host))) return "api";
@@ -88,4 +92,10 @@ export function inferApiHosts(blocks: readonly DocBlock[]): string[] {
   if (total === 0) return [];
   const [best] = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   return best && best[1] / total >= 0.6 ? [best[0]] : [];
+}
+
+/** localhost, *.localhost, 0.0.0.0, loopback and private address literals: a reader's own machine or network. */
+function isLoopbackOrPrivate(host: string): boolean {
+  const name = hostName(host);
+  return /^(localhost|.*\.localhost|0\.0\.0\.0|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|\[?::1\]?|host\.docker\.internal)$/i.test(name);
 }

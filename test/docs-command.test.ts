@@ -46,7 +46,7 @@ describe("lockstep docs-check: flags and exit codes", () => {
     expect(ran.status).toBe(1);
     const report = JSON.parse(ran.stdout) as DocsReport;
     expect(report).toMatchObject({ schema: "lockstep.docs-check/v2", version: 2 });
-    expect(report.counts).toMatchObject({ drift: 5, ok: 4 });
+    expect(report.counts).toMatchObject({ drift: 3, ok: 6 });
     expect(report.examples.filter((example) => example.status === "drift").map((example) => example.id)).toEqual(expect.arrayContaining(["guides/messages.mdx:41", "guides/messages.mdx:47", "guides/messages.mdx:54"]));
   }, 120_000);
 

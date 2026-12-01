@@ -600,6 +600,9 @@ function judgeCall(context: CallContext, contracts: readonly DocsContract[], cal
     if (finding.code === "LS-REQ-BODY-SCHEMA" && keyword && WALKED_KEYWORDS.has(keyword)) continue;
     // A body the docs do not show (curl -d @file) is not judged: only the route and the parameters are.
     if (call.bodyUnread && (finding.code.startsWith("LS-REQ-BODY") || finding.code === "LS-REQ-CONTENT-TYPE")) continue;
+    // A credential the example builds from a variable (`Bearer ${process.env.KEY}`, a hole) cannot be placed from the
+    // text: the filled value is a stand-in, so its scheme says nothing about the docs. Only a literal is judged.
+    if (finding.code === "LS-REQ-AUTH-PLACEMENT" && !literalCredential(call)) continue;
     const anchor = (prefix: string) => finding.anchors?.find((item) => item.startsWith(prefix))?.slice(prefix.length);
     const kind = docsKindOf(finding) ?? (KEEP_PR5_KIND.has(finding.code) ? finding.kind : finding.code === "LS-REQ-BODY-MISSING" ? "missing-required" : undefined);
     if (!kind || kind === "unknown-endpoint" || kind === "wrong-method") continue;
@@ -832,4 +835,10 @@ function itemsNode(node: RawNode | undefined, deref: Deref): RawNode | undefined
   const items = (node as { items?: unknown }).items;
   if (!items || typeof items !== "object") return undefined;
   return deref(items) as RawNode;
+}
+
+/** True unless a credential-looking header of the call is built from a variable, an interpolation or a placeholder. */
+function literalCredential(call: WireCall): boolean {
+  const credentials = call.headers.filter(([name]) => /^(authorization|proxy-authorization|x-api-key|api-key|apikey|x-auth-token)$/i.test(name));
+  return credentials.every(([, value]) => value.t === "lit" && typeof value.v === "string" && !/\$\{|\{\{|<[^>]+>|\$[A-Z_]/.test(value.v) && !isDocPlaceholder(value.v.replace(/^(Bearer|Basic|Token)\s+/i, "")));
 }

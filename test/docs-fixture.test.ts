@@ -4,9 +4,9 @@
 // What moved, row by row (v1 status -> v2 status):
 //   guides/messages.mdx:41 curl, :47 ts, :54 python   drift -> drift (same kinds, same found and expected)
 //   guides/messages.mdx:31 cli, quickstart.md:8 curl, :21 ts, :35 python   ok -> ok
-//   guides/messages.mdx:18 http, :24 fetch   ok -> drift. The three blocks sit in one <RequestExample>, which the
-//     Mintlify adapter reads as tabs of one example; the tabs judge (new) finds that they send different requests.
-//     The fetch tab also carries the spec judge's auth-placement kind (PR 5's code, kept by the judge).
+//   guides/messages.mdx:18 http, :24 fetch   ok -> ok. The three blocks of one <RequestExample> bind to three
+//     different operations, so the tabs judge does not compare them (fix-review restored the v1 controls), and a
+//     credential built from a variable is not judged for placement.
 //   quickstart.md:46 json   ok -> skipped, unbound: v1 bound it to the page's one POST; the binder of design 4.4
 //     binds a response only to its own group or to a request group directly before it.
 //   quickstart.md:58 go   skipped (language not checked) -> skipped (not-api: no API package was given for Go).
@@ -45,12 +45,12 @@ const findingsOf = (report: DocsReport, id: string) => {
 };
 
 describe("docs-check on the v1 fixture, through checkDocs", () => {
-  it("keeps the three v1 drifts and the four v1 passes that do not depend on tabs", async () => {
+  it("keeps the three v1 drifts and the v1 passes (v1: 7 good and 3 broken)", async () => {
     const report = await run();
     const status = Object.fromEntries(report.examples.map((example) => [example.id, example.status]));
     expect(status).toEqual({
-      "guides/messages.mdx:18": "drift",
-      "guides/messages.mdx:24": "drift",
+      "guides/messages.mdx:18": "ok",
+      "guides/messages.mdx:24": "ok",
       "guides/messages.mdx:31": "ok",
       "guides/messages.mdx:41": "drift",
       "guides/messages.mdx:47": "drift",
@@ -64,8 +64,8 @@ describe("docs-check on the v1 fixture, through checkDocs", () => {
     const byId = new Map(report.examples.map((example) => [example.id, example]));
     expect(byId.get("quickstart.md:46")!.reason).toBe("unbound");
     expect(byId.get("quickstart.md:58")!.reason).toMatch(/^not-api/);
-    expect(findingsOf(report, "guides/messages.mdx:18").map((finding) => finding.kind)).toEqual(["tab-mismatch", "tab-mismatch", "tab-mismatch"]);
-    expect(report.counts).toMatchObject({ pages: 2, examples: 11, checked: 9, ok: 4, drift: 5, skipped: 2, paramDocs: 2 });
+    expect(report.findings.filter((finding) => finding.kind === "tab-mismatch" || finding.kind === "auth-placement")).toEqual([]);
+    expect(report.counts).toMatchObject({ pages: 2, examples: 11, checked: 9, ok: 6, drift: 3, skipped: 2, paramDocs: 2 });
     expect(docsExitCode(report)).toBe(1);
   });
 
@@ -100,12 +100,12 @@ describe("docs-check on the v1 fixture, through checkDocs", () => {
     const sent = findingsOf(report, "guides/messages.mdx:41").filter((finding) => finding.evidenceClass === "executed-wire" || finding.evidence.some((row) => row.class === "executed-wire"));
     expect(sent.length).toBeGreaterThan(0);
     expect(sent.every((finding) => finding.severity === "high")).toBe(true);
-    expect(report.counts.drift).toBe(5);
+    expect(report.counts.drift).toBe(3);
   });
 
   it("prints every output format without losing a finding", async () => {
     const report = await run();
-    expect(formatDocs(report, "text")).toContain("2 pages, 11 code blocks: 9 checked (4 ok, 5 drift), 2 skipped. 2 parameter rows checked.");
+    expect(formatDocs(report, "text")).toContain("2 pages, 11 code blocks: 9 checked (6 ok, 3 drift), 2 skipped. 2 parameter rows checked.");
     const json = JSON.parse(formatDocs(report, "json")) as DocsReport;
     expect(json.schema).toBe("lockstep.docs-check/v2");
     expect(json.findings).toHaveLength(report.findings.length);

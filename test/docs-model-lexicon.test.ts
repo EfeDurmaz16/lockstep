@@ -75,6 +75,12 @@ describe("host classes", () => {
     expect(classifyHost("localhost:3000", { apiHosts: [], specServers: [], userHosts: [] })).toBe("localhost");
   });
 
+  it("a spec server on localhost does not make localhost blocks API calls; --host and a *.test spec server do (fix-review)", () => {
+    expect(classifyHost("localhost:4010", { apiHosts: [], specServers: ["http://localhost:4010"], userHosts: [] })).toBe("localhost");
+    expect(classifyHost("localhost:4010", { apiHosts: [], specServers: [], userHosts: ["localhost:4010"] })).toBe("api");
+    expect(classifyHost("api.harbor.test", { apiHosts: [], specServers: ["https://api.harbor.test/v1"], userHosts: [] })).toBe("api");
+  });
+
   it("infers the API host only when at least 60 percent of wire calls name it", () => {
     const block = (...hosts: string[]) => ({ lowered: hosts.map((host) => ({ kind: "wire", method: "GET", host, path: "/", query: [], headers: [], via: "curl", span: { start: 0, end: 0 } })) }) as unknown as DocBlock;
     expect(inferApiHosts([block("api.resend.com", "api.resend.com"), block("api.resend.com", "localhost:3000", "hooks.slack.com")])).toEqual(["api.resend.com"]);

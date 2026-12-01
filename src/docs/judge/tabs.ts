@@ -114,7 +114,12 @@ export const tabsJudge: Judge = {
   async run(input: JudgeInput): Promise<Observation> {
     const observation: Observation = { judge: "tabs", judged: [], notJudged: [], issues: [], claims: [] };
     for (const group of input.model.groups) {
-      if (group.source === "adjacent-fences" && input.spec && operationsOf(group, input.spec.view).size > 1) continue;
+      // Members that bind one by one to different spec operations are examples of several operations kept in one
+      // container (v1 fixture: a list, a get and a CLI send in one <RequestExample>), not tabs of one request.
+      if (input.spec && operationsOf(group, input.spec.view).size > 1) continue;
+      // Fences grouped only because they sit together are compared only when every member binds to the same
+      // operation: an unbound member next to a curl (v1 fixture: a POST curl, a list call, a get call) is not a tab.
+      if (group.source === "adjacent-fences" && (!input.spec || !everyMemberBinds(group, input.spec.view))) continue;
       judgeGroup(group, observation);
     }
     return observation;
@@ -124,8 +129,8 @@ export const tabsJudge: Judge = {
 /**
  * The spec operations the request members of a group bind to one by one. Blocks grouped only because they sit
  * next to each other (adjacent fences) can be examples of different operations; such a group is not tabs of one
- * request and is not compared. Platform tabs and code groups are always compared: there a tab that names another
- * operation is the drift.
+ * request and is not compared. Since fix-review this holds for every group source: a code group whose members each
+ * bind cleanly to a different operation is a set of examples, and the v1 controls pinned that as correct.
  */
 function operationsOf(group: ExampleGroup, view: NonNullable<JudgeInput["spec"]>["view"]): Set<string> {
   const context = { table: view.table, basePaths: view.basePaths };
@@ -142,6 +147,10 @@ function operationsOf(group: ExampleGroup, view: NonNullable<JudgeInput["spec"]>
     }
   }
   return out;
+}
+
+function everyMemberBinds(group: ExampleGroup, view: NonNullable<JudgeInput["spec"]>["view"]): boolean {
+  return group.requests.every((block) => operationsOf({ ...group, requests: [block] }, view).size === 1);
 }
 
 function judgeGroup(group: ExampleGroup, observation: Observation): void {
