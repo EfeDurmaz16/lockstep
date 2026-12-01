@@ -23,7 +23,7 @@ function silent(report: PyReport | undefined): boolean {
 export const e1 = defineCriterion({
   id: "py-sdk/E1",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -97,7 +97,7 @@ export const e1 = defineCriterion({
       describe: "str(error) is only the status number",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("src/harbor/_exceptions.py", "message if message is not None else _status_message(status, self.body, request_id)", "message if message is not None else str(status)", "the message is the bare status"));
+        return fx.mutate(base, replaceInFile("src/harbor/_runtime/_errors.py", '    head = f"{status} {code}" if code else str(status)\n', "    return str(status)\n", "the message is the bare status"));
       },
     },
   ],
@@ -122,7 +122,7 @@ function sdkBase(report: PyReport, pkg: string): string | undefined {
 export const e2 = defineCriterion({
   id: "py-sdk/E2",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -209,7 +209,7 @@ export const e2 = defineCriterion({
       describe: "a 404 no longer maps to its own class",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("src/harbor/_exceptions.py", "    if status == 404:\n", "    if status == -404:\n", "404 falls through to the base error"));
+        return fx.mutate(base, replaceInFile("src/harbor/_runtime/_constants.py", '                "404": "not-found",\n', "", "404 falls through to the base error"));
       },
     },
   ],

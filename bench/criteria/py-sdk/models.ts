@@ -83,7 +83,7 @@ export const t4 = defineCriterion({
   area: "py-sdk",
   // v2: picks a get whose response has an enum field (roleWhere) instead of not-applicable on the get role.
   // v3: the enum field is read from the spec, not the kit's ir.json, so a pinned spec serves an exemplar too.
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -130,7 +130,7 @@ export const t4 = defineCriterion({
       describe: "every call validates its response strictly, so a new enum value raises",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFiles(["src/harbor/resources/*.py"], "if self._client._validate:", "if True:", "validate every response"));
+        return fx.mutate(base, replaceInFiles(["src/harbor/_runtime/_async/_client.py", "src/harbor/_runtime/_sync/_client.py"], "built = validate_type(value, cast_to) if self._strict else construct_type(value, cast_to)", "built = validate_type(value, cast_to)", "validate every response"));
       },
     },
   ],

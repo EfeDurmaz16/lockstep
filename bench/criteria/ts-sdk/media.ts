@@ -125,7 +125,8 @@ export async function invoke(ctx) {
 export const s4 = defineCriterion({
   id: "ts-sdk/S4",
   area: "ts-sdk",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -169,7 +170,7 @@ export const s4 = defineCriterion({
       describe: "the binary download is read through the text path",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "file:bench/criteria/ts-sdk/red/media.yaml" });
-        return fx.mutate(base, replaceInFile("dist/sdk/resources/files.mjs", 'accept: "application/octet-stream", raw: true,', 'accept: "application/octet-stream",', "the download is not raw"));
+        return fx.mutate(base, replaceInFile("dist/sdk/resources/files.mjs", '"response": { "kind": "bytes" }, "accept": "application/octet-stream"', '"response": { "kind": "text" }, "accept": "application/octet-stream"', "the download is not raw"));
       },
     },
   ],
@@ -253,7 +254,8 @@ function partOf(contentType: string | undefined, body: Buffer, field: string): {
 export const s3 = defineCriterion({
   id: "ts-sdk/S3",
   area: "ts-sdk",
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -310,7 +312,7 @@ export const s3 = defineCriterion({
       describe: "a Blob in a file field is walked as a plain object",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "file:bench/criteria/ts-sdk/red/media.yaml" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/form.mjs", "        if (value instanceof Blob) {\n            const filename = value.name;", "        if (false) {\n            const filename = value.name;", "Blob is not a file part"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/multipart.mjs", '(typeof Blob !== "undefined" && value instanceof Blob) || value instanceof ArrayBuffer', "value instanceof ArrayBuffer", "Blob is not a file part"));
       },
     },
   ],

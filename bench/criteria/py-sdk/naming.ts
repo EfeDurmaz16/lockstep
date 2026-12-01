@@ -39,7 +39,7 @@ function singular(word: string): string {
 export const n2 = defineCriterion({
   id: "py-sdk/N2",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -90,7 +90,7 @@ export const n2 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("src/harbor/resources/orders.py", "    def get(self, id: str, *, max_retries", "    def orders(self, id: str, *, max_retries", "rename orders.get to orders.orders"),
+          replaceInFile("src/harbor/resources/orders/__init__.py", "    def get(self, id: str, **request_options", "    def orders(self, id: str, **request_options", "rename orders.get to orders.orders"),
           editJson(
             "surface-manifest.v2.json",
             (value) => {

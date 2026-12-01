@@ -113,7 +113,7 @@ function optionalBodyField(ctx: RunContext): { role: RoleBinding; binding: PyBin
 export const t3 = defineCriterion({
   id: "py-sdk/T3",
   area: "py-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -231,8 +231,8 @@ export const t3 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("src/harbor/resources/orders.py", "    def get(self, id: str, *, max_retries:", "    def get(self, id: str = \"\", max_retries:", "orders.get takes everything by position and id is optional"),
-          replaceInFile("src/harbor/resources/orders.py", '        if not isinstance(status, _NotGiven): _body["status"] = status\n', '        if not isinstance(status, _NotGiven) and status is not None: _body["status"] = status\n', "None is dropped"),
+          replaceInFile("src/harbor/resources/orders/__init__.py", "    def get(self, id: str, **request_options", "    def get(self, id: str = \"\", max_retries: object = None, **request_options", "orders.get takes everything by position and id is optional"),
+          replaceInFile("src/harbor/_runtime/_request.py", "for key, item in value.items() if not isinstance(item, NotGiven)}", "for key, item in value.items() if not isinstance(item, NotGiven) and item is not None}", "None is dropped"),
         );
       },
     },
@@ -248,7 +248,7 @@ function callRole(ctx: Pick<RunContext, "role">) {
 export const c4 = defineCriterion({
   id: "py-sdk/C4",
   area: "py-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -353,8 +353,8 @@ export const c4 = defineCriterion({
           "    import functools as _ft, importlib as _il, inspect as _insp, pkgutil as _pu",
           "    _drop = {'max_retries', 'timeout', 'idempotency_key', 'extra_body', 'extra_headers', 'extra_query'}",
           "    _res = _il.import_module(__package__ + '.resources')",
-          "    for _info in _pu.iter_modules(_res.__path__):",
-          "        _mod = _il.import_module(_res.__name__ + '.' + _info.name)",
+          "    for _info in _pu.walk_packages(_res.__path__, _res.__name__ + '.'):",
+          "        _mod = _il.import_module(_info.name)",
           "        for _name, _cls in list(vars(_mod).items()):",
           "            if not (isinstance(_cls, type) and _name.endswith('Resource') and not _name.startswith('_')):",
           "                continue",
@@ -362,7 +362,7 @@ export const c4 = defineCriterion({
           "                if _m.startswith('_') or not _insp.isfunction(_f):",
           "                    continue",
           "                _sig = _insp.signature(_f)",
-          "                _keep = [p for p in _sig.parameters.values() if p.name not in _drop]",
+          "                _keep = [p for p in _sig.parameters.values() if p.name not in _drop and p.kind is not p.VAR_KEYWORD]",
           "                def _make(f, keep):",
           "                    @_ft.wraps(f)",
           "                    def wrapper(*a, **k):",
@@ -374,7 +374,7 @@ export const c4 = defineCriterion({
           "        _c = globals().get(_cls_name)",
           "        if _c is not None:",
           "            for _attr in ('with_raw_response', 'with_options', 'copy'):",
-          "                if _attr in vars(_c):",
+          "                if hasattr(_c, _attr):",
           "                    setattr(_c, _attr, property(lambda self: None))",
           "_bench_strip()",
           "",

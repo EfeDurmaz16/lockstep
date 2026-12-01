@@ -103,7 +103,7 @@ function formDifference(body: unknown, sent: URLSearchParams): string | undefine
 export const w1 = defineCriterion({
   id: "go-sdk/W1",
   area: "go-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -228,7 +228,7 @@ export const w1 = defineCriterion({
       describe: "request bodies are sent with Content-Type text/plain",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/client.go", 'header.Set("Content-Type", contentType)', 'header.Set("Content-Type", "text/plain")', "send bodies as text/plain"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/request.go", 'header.Set("Content-Type", body.contentType)', 'header.Set("Content-Type", "text/plain")', "send bodies as text/plain"));
       },
     },
   ],

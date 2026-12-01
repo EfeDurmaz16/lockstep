@@ -132,7 +132,8 @@ describe("the committed truth", () => {
     const run = await runTruth("all", benchEnv(), "recorded");
     const table = exportPrecision(run.scores, run.corpusHash, run.date);
     expect(precisionJson(table)).toBe(readFileSync(join(repoRoot(), "src", "data", "precision.json"), "utf8"));
-    expect(table.date).toBe("2026-11-17");
+    // The newest labeledAt: surface/change-impact/compile-breaks.json after its surface-v2 relabel (ledger seq 544).
+    expect(table.date).toBe("2026-11-26");
     const loaded = loadPrecision(repoRoot());
     expect(loaded.corpusHash).toBe(run.corpusHash);
     expect(precisionFor(loaded, "body-field", "executed-wire")).toEqual({ kind: "body-field", evidenceClass: "executed-wire", n: 10, defect: 1, trueNotDefect: 0, false: 9, lowerBound: Math.round(wilsonLower(1, 10) * 10_000) / 10_000 });

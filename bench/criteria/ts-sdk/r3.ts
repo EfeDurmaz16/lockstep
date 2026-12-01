@@ -16,7 +16,8 @@ const KEY_HEADERS = ["idempotency-key", "x-idempotency-key", "idempotency_key"];
 export const r3 = defineCriterion({
   id: "ts-sdk/R3",
   area: "ts-sdk",
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -68,8 +69,7 @@ export const r3 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("dist/sdk/core/client.mjs", 'const unsafe = method !== "GET" && method !== "QUERY";', "const unsafe = false;", "treat every method as safe to replay"),
-          replaceInFile("dist/sdk/core/client.mjs", '(retry || (unsafe && baseHeaders["idempotency-key"] !== undefined) ? 2 : 0)', "2", "retry every call twice by default"),
+          replaceInFile("dist/sdk/core/client.mjs", '(op.retry === "safe" || op.retry === "idempotent" || key !== undefined)', "true", "treat every method as safe to replay"),
         );
       },
     },
