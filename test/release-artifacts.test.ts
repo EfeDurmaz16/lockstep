@@ -82,8 +82,8 @@ describe("generated release authority", () => {
     // The attestation MAINTAINING.md asks the owner to commit binds the same hash and its format.
     expect(files["MAINTAINING.md"]).toContain(`"irSha256": "${release.irSha256}"`);
     expect(files["MAINTAINING.md"]).toContain(`"irFormat": ${IR_FORMAT}`);
-    // A manifest from before the field still parses (format 1 of the hash); an unknown format does not.
-    const old = JSON.parse(files["artifact-manifest.json"]!) as Record<string, unknown>;
+    // A format 1 manifest from before the field still parses (format 1 of the hash); an unknown format does not.
+    const old = JSON.parse(readFileSync(resolve("test/fixtures/manifest-v1/harbor/artifact-manifest.json"), "utf8")) as Record<string, unknown>;
     delete old.irFormat;
     expect(parseArtifactManifest(old).irFormat).toBeUndefined();
     expect(() => parseArtifactManifest({ ...old, irFormat: 3 })).toThrow(/irFormat must be 2 or absent/);
