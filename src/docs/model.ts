@@ -4,13 +4,13 @@
 // driven from adapter output or from hand-written extractions alike.
 import { createHash } from "node:crypto";
 import { LANGUAGES, type LanguageId } from "../lang.js";
-import type { OperationKey } from "../match/key.js";
+import { parseOperationKey, type OperationKey } from "../match/key.js";
 import { fromMatches } from "../read/eval/program.js";
 import type { SdkModel } from "../read/model.js";
 import type { SpecView } from "../read/spec-view.js";
 import { extractPage } from "./adapters/index.js";
 import type { FetchedPage, PageExtraction, RawBlock } from "./adapters/types.js";
-import { bindGroups } from "./bind.js";
+import { bindGroups, operationFor } from "./bind.js";
 import { parseFenceContract } from "./fence.js";
 import { findHoles, holeTable, type HoleTable } from "./holes.js";
 import { classifyHost, hostName, inferApiHosts, strongestHost, type HostContext } from "./hosts.js";
@@ -250,8 +250,16 @@ export async function modelFromExtractions(pages: AsyncIterable<ExtractedPage> |
     code.map((index) => ({ code: pending[index]!.block.code, language: pending[index]!.block.language!, holes: pending[index]!.table })),
     { packages: sdks, scratch: core.scratch },
   );
+  // An SDK method resolves to the SDK's own route template (POST /contacts/{email}/segments/{segmentId}); with a
+  // spec, the call names the spec operation that template matches, so judges and claims key it as the binder does.
+  const specKey = (call: Lowered): Lowered => {
+    if (call.kind !== "sdk" || !call.resolved?.operation || !core.spec) return call;
+    const parsed = parseOperationKey(call.resolved.operation);
+    const key = parsed ? operationFor(parsed.method, parsed.path, undefined, { table: core.spec.table, basePaths: core.spec.basePaths }) : undefined;
+    return key && key !== call.resolved.operation ? { ...call, resolved: { ...call.resolved, operation: key } } : call;
+  };
   const withReads = (calls: Lowered[], block: { code: string; language?: LanguageId }): Lowered[] =>
-    calls.map((call) => {
+    calls.map(specKey).map((call) => {
       if ((call.kind !== "wire" && call.kind !== "sdk") || !block.language) return call;
       const reads = responseReadsOf(block.code, block.language, call.span, call.kind);
       return reads.length ? { ...call, responseReads: reads } : call;
