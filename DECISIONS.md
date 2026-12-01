@@ -2257,3 +2257,96 @@ Four rules changed because a frozen vector named the gap (design-pr6 4.12 and 9.
 - Go keeps TypeScript's flat deprecated alias (`client.Accounts.GetGadgets` for `client.AccountsGadgets.Get`) on the flat namespace's service, named after every operation so an alias never takes an operation's name. The alias warns once per client through the runtime (`Client.WarnRenamed`, the message names the operation id) and calls the new method.
 
 What would flip it: a CLI or MCP emitter on the client model that sends raw bodies (then the legacy refusal goes); a spec whose path-parameter list cannot be walked with the parameter held fixed.
+
+## Landing B vendors four more tree-sitter grammars (2026-11-23). This extends "The source reader parses with tree-sitter (2026-11-18)"
+
+Java, PHP, Ruby and C# get their tree-sitter grammars, vendored the same way as Python and Go:
+copied byte for byte from the npm packages into `vendor/tree-sitter/` with each package's license,
+pinned by version and sha256 in `src/read/frontends/grammars.ts`, loaded in process on the
+`web-tree-sitter` 0.27.2 runtime already in `dependencies`. No package is added to `package.json`;
+`files` already ships `vendor/tree-sitter`.
+
+| From package | Version | License | File | Size | ABI |
+| --- | --- | --- | --- | --- | --- |
+| `tree-sitter-java` | 0.23.5 | MIT | `tree-sitter-java.wasm` | 415 KB | 14 |
+| `tree-sitter-php` | 0.24.2 | MIT | `tree-sitter-php.wasm` | 1.06 MB | 15 |
+| `tree-sitter-ruby` | 0.23.1 | MIT | `tree-sitter-ruby.wasm` | 2.11 MB | 14 |
+| `tree-sitter-c-sharp` | 0.24.0 | MIT | `tree-sitter-c_sharp.wasm` | 7.25 MB | 15 |
+
+PHP uses the full grammar (`tree-sitter-php.wasm`), which reads files that open with `<?php` and
+may hold HTML around the code, not `php_only`, which assumes the file is code from its first byte.
+The four files add 10.8 MB to the package (the six grammars are 11.5 MB); C# is most of it. There
+is no package size budget in the repository (no test or bench row checks the packed size).
+
+Why vendored and not installed: the same reason as for Python and Go. Each of the four packages
+declares a native install script (`node-gyp-build`) for an addon Lockstep never loads, which pnpm
+11 refuses in a consumer's project; the reader needs only the `.wasm` file. Every version named is
+the latest on npm today, and each loaded on the pinned runtime on Node 26.7.0 and Node 22.23.2
+(`test/read-grammars.test.ts` parses one file per language on both). A grammar that goes missing or
+changes is the typed `grammar-missing` skip and the `unsupported-language` abstain, as before.
+
+## Java, PHP, Ruby and C# are read by their tree-sitter frontends; the old extractors stay next to Java, PHP and Ruby (2026-11-25)
+
+`src/lang.ts` gives Java, PHP, Ruby and C# the tree-sitter frontend. The temporary `syntaxFrontends`
+lever and `lockstep read --syntax-frontend` are gone; `--legacy off|dual` stays until the last old
+extractor is deleted.
+
+C# has no old reader, so it reads with the frontend alone (`legacy: false`). Java, PHP and Ruby keep
+`legacy: true`: the old extractors still read next to the frontend and assemble merges the facts.
+The rule for turning one off is the same as for Python and Go: the frontend alone reads at least
+what the old extractor read on the pinned non-held-out sources. Measured on 116 Java, PHP and Ruby
+sources in the clone cache (old build default read against this build with `--legacy off`, real
+routes only, name guesses left out), none of the three meets it:
+
+- Java loses real routes on 9 of 40 sources, among them EasyPost 115, TrueLayer 33 (read again by the
+  annotation-route rule), ShipEngine 9 and firebase-admin 8.
+- PHP loses on 17 of 37, among them mailgun 131, Asana 94, razorpay 37, EasyPost 28 and plivo 21.
+- Ruby loses on 19 of 39, among them Asana 176, mailgun 113, EasyPost 103, vault 91 and octokit 45.
+
+The cost of dual reading is the old extractor's phantoms where it read a path the code does not send
+(Shopify PHP's 48 `$PATHS` rows, bench row PA-15): they stay until PHP's old reader is turned off.
+
+What would flip it, per language: the frontend alone reading at least as much as the old extractor on
+the same sources, measured the same way.
+
+## Python and Go stay dual at the end of landing B (2026-11-25). This updates "Python stays on the old reader after the request-object work (2026-11-23)"
+
+Measured again at the end of landing B, the same way (`--legacy dual` against `--legacy off`, real
+routes only, name guesses left out) on the 161 non-held-out Python and Go sources of the fleet lock,
+the generated-SDK lock and the reader smoke corpus:
+
+- Python loses 397 real routes on 27 of 88 sources, and 7 sources are judged only in the dual read
+  (pinecone, replicate-python, hubspot-api-python, descope, firecrawl-py, livekit, ramp_mcp). The
+  largest single losses are python-slack-sdk 104 (`legacy_client` `api_call`), razorpay-python 53
+  (`getattr(session, method)` dispatch), vercel-py 50 and ramp-cli 39.
+- Go loses 138 on 16 of 73, and 4 are judged only in the dual read (dwolla-cli, checkout-sdk-go, godo,
+  twilio-go). The largest is fly-go 59 (`url.ResolveReference`).
+
+Earlier in landing B the same measure lost 739 routes on 45 sources; the class-resolution, sibling-entry
+and Go fixes closed most of it. So `src/routes/extract-python.ts`, `src/adapt/read-py.ts`,
+`src/routes/extract-lexical.ts` and the files they share stay, and so does `ReadOptions.legacy`. No old
+reader file was deleted in landing B.
+
+What would flip it, per language: the frontend alone reading at least as much on the same sources.
+
+## One reader test stays skipped until labels judge reader absences (2026-11-26)
+
+Review of landing B found three skipped tests. Two are gone:
+
+- "keeps a labeled not-judged row out of precision.json" (bench/test/truth-read-tool.test.ts) runs again.
+  `bench truth --export` now leaves the reader's not-judged rows (READ_FACT_KINDS) out, as it leaves adapt's
+  fact rows out. The change is stick-only (fix/c2-04b-stick), and exporting again changed no cell.
+- The background python3 test in test/read-perf.test.ts was a copy of test/routes-python-async.test.ts once
+  main's `extractPythonFilesAsync` replaced landing B's `startPythonFiles`. The copy is deleted.
+
+One stays skipped: "returns the reader's own missing-in-sdk cell at absence-proof from the table file"
+(test/read-calibrate.test.ts). `src/data/precision.json` has no missing-in-sdk cell at absence-proof. No
+labeled set judges a reader absence today: the wire/reader/claims-checked sample has 54 judged rows, and
+none is missing-in-sdk. Labels are judged by a person, never drafted, so the reader cannot fill the cell
+itself. The test next to it still checks that a reader absence is keyed to that cell and never to the old
+readers' static-lexical one.
+
+Follow-up: a labeled sample of reader missing-in-sdk findings, scored and exported in a stick-only commit.
+Then a product commit removes the skip and flips `precisionOf(finding)` in test/read-claims.test.ts.
+
+What would flip it: that labeled set existing.

@@ -57,7 +57,8 @@ describe("judge: every source ends judged or with a typed reason", () => {
   it("judges a source whose request sites were read, and says how many", async () => {
     const { model } = await readSdk(resolve("test/fixtures/fleet/ruby"));
     expect(model.abstain).toBeUndefined();
-    expect(model.sites).toEqual({ graph: 9, package: 9, witnessedUnread: 0 });
+    // OLD 9 sites (the old extractor alone); NEW 10: the Ruby frontend adds GET /form/{formID}/webhooks, which the code sends.
+    expect(model.sites).toEqual({ graph: 10, package: 10, witnessedUnread: 0 });
     expect(model.graphShare).toBe(1);
   });
 });

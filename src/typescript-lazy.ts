@@ -25,3 +25,8 @@ let installedVersion: string | undefined;
 export function typescriptVersion(): string {
   return compiler?.version ?? (installedVersion ??= (createRequire(import.meta.url)("typescript/package.json") as { version: string }).version);
 }
+
+/** True once typescript() has loaded the compiler in this module instance (test/read-perf.test.ts). */
+export function typescriptLoaded(): boolean {
+  return compiler !== undefined;
+}

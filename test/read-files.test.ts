@@ -39,6 +39,43 @@ describe("listSourceFiles", () => {
     expect(listed.artifacts.declarations).toBe(1);
   });
 
+  it("skips IntelliJ's out/production compile output, which copies every class (shippo-php-sdk)", () => {
+    const root = tree({ "src/Shippo.php": "<?php\n", "out/production/shippo-php-sdk/src/Shippo.php": "<?php\n", "src/out/production/Keep.php": "<?php\n" });
+    expect(listSourceFiles(root).files.map((file) => file.rel).sort()).toEqual(["src/Shippo.php", "src/out/production/Keep.php"].sort());
+  });
+
+  it("skips .NET test, sample and benchmark projects, bin and obj output, and *Tests.cs files", () => {
+    // contentful.net read 371 dynamic-path sites from Contentful.Core.Tests before this rule.
+    const root = tree({
+      "Contentful.Core/Contentful.Core.csproj": "<Project />\n",
+      "Contentful.Core/ContentfulClient.cs": "class A {}\n",
+      "Contentful.Core/Requests.cs": "class R {}\n",
+      "Contentful.Core.Tests/ClientTests.cs": "x",
+      "Xero.NetStandard.OAuth2.Test/Api.cs": "x",
+      "EasyPost.Benchmarks/Bench.cs": "x",
+      "Contentful.Core/bin/Debug/Gen.cs": "x",
+      "Contentful.Core/obj/Gen.cs": "x",
+      "Contentful.Core/ContentfulClientTests.cs": "x",
+    });
+    expect(listSourceFiles(root).files.map((file) => file.rel)).toEqual(["Contentful.Core/ContentfulClient.cs", "Contentful.Core/Requests.cs"]);
+  });
+
+  it("keeps bin/ and obj/ that are not .NET build output (a Node CLI's bin entry, Ruby and Python scripts)", () => {
+    // OLD (566229cc): bin and obj were skipped for every language, so a Node CLI whose package.json "bin"
+    // is bin/widgets.js read no file and abstained no-source-in-repo.
+    const root = tree({
+      "package.json": '{"name":"widgets","bin":{"widgets":"bin/widgets.js"}}\n',
+      "bin/widgets.js": "fetch('https://api.example.com/widgets');\n",
+      "ruby/bin/console.rb": "puts 1\n",
+      "obj/model.py": "x = 1\n",
+      "Net/Net.csproj": "<Project />\n",
+      "Net/Client.cs": "class C {}\n",
+      "Net/bin/Debug/Gen.cs": "x",
+      "Net/obj/Gen.cs": "x",
+    });
+    expect(listSourceFiles(root).files.map((file) => file.rel).sort()).toEqual(["Net/Client.cs", "bin/widgets.js", "obj/model.py", "ruby/bin/console.rb"]);
+  });
+
   it("reads a skipped folder after all when the package's own code imports a module inside it", () => {
     // Synthetic shapes of generated clients whose API has a resource named "tests" or "samples". OLD: both
     // folders were skipped by name, so their requests were never read and their operations looked absent.

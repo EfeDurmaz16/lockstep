@@ -7,9 +7,8 @@
 // Forms not covered on purpose, because one row cannot read their verb without guessing: axios(url,
 // config) and http.request(url, options) (the verb sits in a second argument a row keyed on the first
 // cannot reach). Those calls stay unread until a row for the form is added.
-import type { SinkRow } from "./types.js";
+import { VERB_NAMES, type SinkRow } from "./types.js";
 
-const VERB_NAMES = { get: "GET", post: "POST", put: "PUT", patch: "PATCH", delete: "DELETE", head: "HEAD" } as const;
 
 export const TS_SINKS: readonly SinkRow[] = [
   // The global fetch, and node-fetch, cross-fetch or undici's fetch under the same name.

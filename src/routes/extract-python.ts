@@ -437,8 +437,9 @@ export function extractPythonFiles(files: { path: string; rel: string }[]): Pyth
  * extractPythonFiles without blocking the thread: the reader starts python3 before the tree-sitter frontend and
  * the evaluator run, and collects it after, so the two readers of a dual-read Python SDK overlap instead of
  * adding up (algoliasearch-client-python: python3 alone is 2.6 s). Same arguments, limits and answers.
+ * `onChild` is told the subprocess pid when it starts and again when it ends.
  */
-export function extractPythonFilesAsync(files: { path: string; rel: string }[]): Promise<PythonExtraction | undefined> {
+export function extractPythonFilesAsync(files: { path: string; rel: string }[], onChild?: (pid: number, running: boolean) => void): Promise<PythonExtraction | undefined> {
   if (files.length === 0) return Promise.resolve({ candidates: [], errors: [] });
   // The file list goes in through a file, not a pipe: a pipe is written only when the thread's event loop
   // runs, and the reader keeps the thread busy until it collects the answer, so python3 would wait the whole time.
@@ -459,6 +460,13 @@ export function extractPythonFilesAsync(files: { path: string; rel: string }[]):
     } catch {
       resolve(undefined);
       return;
+    }
+    // The timeout is a timer of this thread's event loop: a read worker ended at its deadline takes it along, so
+    // the pid goes to whoever must kill a child left running (isolate.ts).
+    const pid = child.pid;
+    if (pid !== undefined) {
+      onChild?.(pid, true);
+      child.on("exit", () => onChild?.(pid, false));
     }
     const chunks: Buffer[] = [];
     let size = 0;

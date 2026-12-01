@@ -78,17 +78,27 @@ function moduleBase(from: string): string {
 }
 
 /** True when the name is a parameter or a local of the function: a call through it is dynamic. */
-function locallyBound(name: string, fn: FnIR): boolean {
+export function locallyBound(name: string, fn: FnIR): boolean {
   return fn.params.some((param) => param.name === name) || fn.assigns.some((assign) => assign.target === name);
 }
 
 /** The class a constructor-like value builds: new T(...), or T(...) where T is a class of the package (Python). */
-function ctorClass(value: Expr | undefined, file: string, index: ProgramIndex): ClassIR | undefined {
+function ctorClass(value: Expr | undefined, file: string, index: ProgramIndex, scope?: FnIR): ClassIR | undefined {
   if (!value) return undefined;
   if (value.k === "new") return index.classByName(value.type, file);
   if (value.k === "call" && value.callee.k === "var") {
     const cls = index.classByName(value.callee.name, file);
-    return cls && cls.name === value.callee.name ? cls : undefined;
+    if (cls && cls.name === value.callee.name) return cls;
+    return scope ? localClassValue(value.callee.name, scope, index) : undefined;
+  }
+  // okta-python: user_config.get("requestExecutor", RequestExecutor)(config, ...) builds the package class
+  // named as the default of a mapping lookup unless the caller configured another one.
+  if (value.k === "call" && value.callee.k === "call" && value.callee.callee.k === "field" && value.callee.callee.name === "get") {
+    const fallback = value.callee.args.filter((arg) => arg.name === undefined && !arg.spread)[1]?.value;
+    if (fallback?.k === "var") {
+      const cls = index.classByName(fallback.name, file);
+      return cls && cls.name === fallback.name ? cls : undefined;
+    }
   }
   if (value.k === "cond") {
     for (const branch of value.branches) {
@@ -99,7 +109,37 @@ function ctorClass(value: Expr | undefined, file: string, index: ProgramIndex): 
   return undefined;
 }
 
-const MAX_CLASS_HOPS = 6;
+/**
+ * The package class a local names when the function calls the local to build an object:
+ * `impl = http_client or HTTPClient; self._http_client = impl(...)` (okta-python). The assignments must
+ * name one class between them; the caller's own value (a parameter) is the configured override.
+ */
+function localClassValue(name: string, fn: FnIR, index: ProgramIndex): ClassIR | undefined {
+  let found: ClassIR | undefined;
+  for (const assign of fn.assigns) {
+    if (assign.target !== name) continue;
+    const options = assign.value.k === "cond" ? assign.value.branches : [assign.value];
+    for (const option of options) {
+      if (option.k !== "var") continue;
+      const cls = index.classByName(option.name, fn.file);
+      if (!cls || cls.name !== option.name) continue;
+      if (found && found.id !== cls.id) return undefined;
+      found = cls;
+    }
+  }
+  return found;
+}
+
+const MAX_CLASS_HOPS = 10;
+
+/**
+ * A Python typing.Protocol: a structural type with no implementation. A field or parameter declared with one
+ * holds whatever class the constructor's callers pass (postmark-python BounceManager(client: HTTPClient) is
+ * built with the ServerClient), so the passed class wins over the declared one.
+ */
+function isProtocol(cls: ClassIR): boolean {
+  return cls.bases.some((base) => /(^|\.)Protocol(\[.*\])?$/.test(base));
+}
 
 /**
  * The class of a receiver such as this.client, this.api.http, a typed parameter or a local built with new,
@@ -118,24 +158,36 @@ function receiverClass(expr: Expr, fn: FnIR, index: ProgramIndex, depth = 0): { 
     const param = fn.params.find((item) => item.name === expr.name);
     if (param) {
       const declared = param.type ? index.classByName(param.type, fn.file) : undefined;
-      if (declared) return { cls: declared, rule: "param-declared-type" };
+      if (declared && !isProtocol(declared)) return { cls: declared, rule: "param-declared-type" };
       // A constructor's own parameter (constructor(http) { http.request(...) }): the class its sites pass.
       const owner = fn.owner !== undefined && CTOR_NAMES.has(fn.name) ? index.classOf(fn) : undefined;
       const position = owner ? callerParams(fn).findIndex((item) => item.name === expr.name) : -1;
       const passed = owner && position >= 0 ? passedAt(owner, position, index, depth + 1) : undefined;
-      return passed ? { cls: passed, rule: "ctor-arg" } : undefined;
+      if (passed) return { cls: passed, rule: "ctor-arg" };
+      return declared ? { cls: declared, rule: "param-declared-type" } : undefined;
     }
     if (expr.k !== "var") return undefined;
     // A local: every assignment builds the same class (const client = new Core(o)) or reads a receiver of it.
     const assigns = fn.assigns.filter((assign) => assign.target === expr.name);
     if (!assigns.length) return undefined;
     let found: ClassIR | undefined;
+    let protocol: ClassIR | undefined;
     for (const assign of assigns) {
       if (assign.value.k === "var" && assign.value.name === expr.name) continue; // T = T in an arm that leaves it
       const cls = ctorClass(assign.value, fn.file, index) ?? (assign.value.k === "field" || assign.value.k === "param" || assign.value.k === "var" ? receiverClass(assign.value, fn, index, depth + 1)?.cls : undefined);
+      // `t = transport` (a Protocol-typed parameter) in one arm, `t = HttpxTransport(...)` in the other: the
+      // Protocol names no implementation, so the concrete class the package builds is what the local holds.
+      if (cls && isProtocol(cls)) {
+        protocol ??= cls;
+        continue;
+      }
+      // `t = transport` from the function's own untyped parameter: the caller's override, as for a Protocol.
+      const value = assign.value;
+      if (!cls && (value.k === "param" || value.k === "var") && fn.params.some((item) => item.name === value.name)) continue;
       if (!cls || (found && found.id !== cls.id)) return undefined;
       found = cls;
     }
+    found ??= protocol;
     return found ? { cls: found, rule: "local-ctor" } : undefined;
   }
   if (expr.k !== "field") return undefined;
@@ -150,12 +202,15 @@ function receiverClass(expr: Expr, fn: FnIR, index: ProgramIndex, depth = 0): { 
 export function fieldClass(owner: ClassIR, name: string, index: ProgramIndex, depth = 0): { cls: ClassIR; rule: ClassRule } | undefined {
   const field = index.fieldOf(owner, name);
   if (field) {
-    const built = ctorClass(field.field.value, field.cls.file, index);
+    const built = ctorClass(field.field.value, field.cls.file, index, ownCtor(field.cls, index));
     if (built) return { cls: built, rule: "field-ctor" };
     const declared = field.field.type ? index.classByName(field.field.type, field.cls.file) : undefined;
-    if (declared) return { cls: declared, rule: "field-declared-type" };
+    if (declared && !isProtocol(declared)) return { cls: declared, rule: "field-declared-type" };
     const passed = ctorParamClass(field.cls, field.field.value, index, depth + 1);
     if (passed) return { cls: passed, rule: "ctor-arg" };
+    const fallback = ctorDefaultClass(field.cls, field.field.value, index);
+    if (fallback) return { cls: fallback, rule: "field-ctor" };
+    if (declared) return { cls: declared, rule: "field-declared-type" };
   }
   const getter = index.getterOf(owner, name);
   if (getter) {
@@ -164,7 +219,18 @@ export function fieldClass(owner: ClassIR, name: string, index: ProgramIndex, de
       if (built) return { cls: built, rule: "field-ctor" };
     }
   }
-  return undefined;
+  if (field || getter || depth > MAX_CLASS_HOPS) return undefined;
+  // A mixin uses a field only the class that mixes it in sets (okta-python: class Client(AgentPoolsApi, ...)
+  // sets self._request_executor; AgentPoolsApi's methods call it). Every subclass that holds the field must
+  // agree on its class.
+  let found: { cls: ClassIR; rule: ClassRule } | undefined;
+  for (const sub of tablesOf(index).descendants.get(owner.id) ?? []) {
+    if (!index.fieldOf(sub, name)) continue;
+    const held = fieldClass(sub, name, index, depth + 1);
+    if (!held || (found && found.cls.id !== held.cls.id)) return undefined;
+    found = held;
+  }
+  return found;
 }
 
 // ---------------------------------------------------------------------------
@@ -213,7 +279,7 @@ function tablesOf(index: ProgramIndex): ClassTables {
 }
 
 /** Names a class's constructor has, in every language the reader reads. */
-export const CTOR_NAMES: ReadonlySet<string> = new Set(["constructor", "__init__", "initialize", "__construct"]);
+export const CTOR_NAMES: ReadonlySet<string> = new Set(["constructor", "__init__", "initialize", "__construct", "<init>"]);
 
 /** Per program: the first constructor-named function of each owner name and file, in facts.fns order. */
 const ctorsByOwner = new WeakMap<ProgramFacts, Map<string, FnIR>>();
@@ -257,6 +323,26 @@ function ctorParamClass(cls: ClassIR, value: Expr | undefined, index: ProgramInd
   return position < 0 ? undefined : passedAt(cls, position, index, depth);
 }
 
+/**
+ * The class a constructor builds for a parameter or local it stores in a field, when no caller passes one:
+ * `if api_client is None: api_client = ApiClient()` then `self.api_client = api_client` (openapi-generator
+ * Python). Every assignment of the name in the constructor that builds a class must build the same one.
+ */
+function ctorDefaultClass(cls: ClassIR, value: Expr | undefined, index: ProgramIndex): ClassIR | undefined {
+  if (!value || (value.k !== "param" && value.k !== "var")) return undefined;
+  const ctor = ownCtor(cls, index);
+  if (!ctor) return undefined;
+  let found: ClassIR | undefined;
+  for (const assign of ctor.assigns) {
+    if (assign.target !== value.name) continue;
+    const built = ctorClass(assign.value, ctor.file, index);
+    if (!built) continue;
+    if (found && found.id !== built.id) return undefined;
+    found = built;
+  }
+  return found;
+}
+
 /** The class of an argument expression at a `new` site, inside the function that holds the site. */
 function argClass(expr: Expr, fn: FnIR, index: ProgramIndex, depth: number): ClassIR | undefined {
   if (isSelfExpr(expr, fn)) return index.classOf(fn);
@@ -271,6 +357,37 @@ function argClass(expr: Expr, fn: FnIR, index: ProgramIndex, depth: number): Cla
     if (position >= 0 && owner) return passedAt(owner, position, index, depth + 1);
   }
   return undefined;
+}
+
+/**
+ * The argument expressions the package's own `new` sites of `cls` pass for one constructor parameter, each
+ * with the function that holds the site (positional, or by keyword). Sites that spread their arguments are
+ * left out. The evaluator reads a field the constructor stores from that parameter as what the sites pass
+ * when no class does (typeform js-api-client: `new Forms(http)` with `http` an object of functions).
+ */
+export function ctorArgSites(cls: ClassIR, param: string, index: ProgramIndex): Array<{ fn: FnIR; expr: Expr }> {
+  const ctor = ownCtor(cls, index);
+  if (!ctor) return [];
+  const position = callerParams(ctor).findIndex((item) => item.name === param);
+  if (position < 0) return [];
+  const out: Array<{ fn: FnIR; expr: Expr }> = [];
+  for (const site of tablesOf(index).sites.get(cls.id) ?? []) {
+    const found = argAtPosition(site.args, position, param);
+    if (found) out.push({ fn: site.fn, expr: found });
+  }
+  return out;
+}
+
+/** The argument a call passes for a parameter: at its position among the positional ones, else by its keyword. */
+function argAtPosition(args: readonly Arg[], position: number, name: string | undefined): Expr | undefined {
+  let positional = 0;
+  for (const arg of args) {
+    if (arg.spread) break;
+    if (arg.name !== undefined) continue;
+    if (positional === position) return arg.value;
+    positional += 1;
+  }
+  return name !== undefined ? args.find((arg) => !arg.spread && arg.name === name)?.value : undefined;
 }
 
 /**
@@ -299,15 +416,16 @@ function passedAt(cls: ClassIR, position: number, index: ProgramIndex, depth: nu
     if (common) found = common;
     else disagree = true;
   };
+  // Python passes constructor arguments by keyword too (super().__init__(transport=t), Api(api_client=c)).
+  const name = (() => {
+    const ctor = ownCtor(cls, index);
+    return ctor ? callerParams(ctor)[position]?.name : undefined;
+  })();
+  const argAt = (args: readonly Arg[], at: number): Expr | undefined => argAtPosition(args, at, name);
   const sitesOf = (target: ClassIR, at: number): void => {
     for (const site of tables.sites.get(target.id) ?? []) {
-      let positional = 0;
-      for (const arg of site.args) {
-        if (arg.spread) break;
-        if (arg.name !== undefined) continue;
-        if (positional === at) consider(argClass(arg.value, site.fn, index, depth + 1));
-        positional += 1;
-      }
+      const value = argAt(site.args, at);
+      if (value) consider(argClass(value, site.fn, index, depth + 1));
     }
   };
   sitesOf(cls, position);
@@ -321,8 +439,11 @@ function passedAt(cls: ClassIR, position: number, index: ProgramIndex, depth: nu
     }
     if (nearest?.id !== sub.id) continue; // an intermediate class's own sites are counted when it is visited
     const subCtor = ownCtor(sub, index)!;
-    const superCall = subCtor.calls.find(({ expr }) => expr.k === "call" && ((expr.callee.k === "var" && expr.callee.name === "super") || (expr.callee.k === "field" && expr.callee.name === "__init__" && expr.callee.obj.k === "call")));
-    const handed = superCall?.expr.args.filter((arg) => !arg.spread && arg.name === undefined)[position]?.value;
+    // Python's super().__init__(...) first: its inner super() is a call with no arguments of its own.
+    const superCall =
+      subCtor.calls.find(({ expr }) => expr.k === "call" && expr.callee.k === "field" && expr.callee.name === "__init__" && expr.callee.obj.k === "call") ??
+      subCtor.calls.find(({ expr }) => expr.k === "call" && expr.callee.k === "var" && expr.callee.name === "super");
+    const handed = superCall ? argAt(superCall.expr.args, position) : undefined;
     if (!handed) continue;
     const subPosition = handed.k === "param" || handed.k === "var" ? callerParams(subCtor).findIndex((param) => param.name === handed.name) : -1;
     if (subPosition >= 0) consider(passedAt(sub, subPosition, index, depth + 1));
@@ -431,11 +552,17 @@ function matchSink(fn: FnIR, call: CallExpr, rows: readonly SinkRow[], index: Pr
       if (index.moduleFn(fn.file, name)) continue;
       return row;
     }
+    // Ruby: a receiverless call inside a class is a call on self (`get "/items"` in a class that includes HTTParty).
+    if (fn.owner !== undefined && index.facts.language === "ruby") {
+      const onSelf: CallExpr = { ...call, callee: { k: "field", obj: { k: "var", name: "self", at: callee.at }, name, at: callee.at } };
+      return matchSink(fn, onSelf, rows, index);
+    }
     return undefined;
   }
   if (callee.k !== "field") return undefined;
   const text = dottedText(callee);
   let candidates: string[] | undefined;
+  let ownMethod: boolean | undefined;
   for (const row of rows) {
     if (row.requiresImport && !importsModule(imports, row.requiresImport)) continue;
     if (row.callee !== undefined) {
@@ -446,6 +573,13 @@ function matchSink(fn: FnIR, call: CallExpr, rows: readonly SinkRow[], index: Pr
     // A row's method names whole methods, in every language: unanchored, "_get" bound _get_page_items and
     // "NewRequest" bound NewRequestWithContext.
     if (!cachedRegex(`^(?:${row.method})$`).test(callee.name)) continue;
+    // A package class that defines the method is read through its body, never a library row by its name
+    // (firecrawl-php's own FirecrawlHttpClient held in $this->http, next to a GuzzleHttp import). A row for an
+    // SDK's own runtime (stripe-python's _APIRequestor.request, imported from the package) binds it on purpose.
+    if (row.generator === undefined && row.requiresImport !== undefined && !imports.some((item) => fromMatches(item.from, row.requiresImport!) && index.isPackageImport(item))) {
+      ownMethod ??= packageDefines(callee, fn, index);
+      if (ownMethod) continue;
+    }
     candidates ??= receiverCandidates(callee.obj, fn, index);
     const re = cachedRegex(row.receiver);
     if (candidates.some((name) => re.test(name))) return row;
@@ -453,19 +587,32 @@ function matchSink(fn: FnIR, call: CallExpr, rows: readonly SinkRow[], index: Pr
   return undefined;
 }
 
+/** True when the receiver is an instance of a package class (not self) that defines the called method. */
+function packageDefines(callee: Extract<Expr, { k: "field" }>, fn: FnIR, index: ProgramIndex): boolean {
+  if (isSelfExpr(callee.obj, fn)) return false;
+  const own = receiverClass(callee.obj, fn, index)?.cls;
+  return own !== undefined && index.methodOf(own, callee.name) !== undefined;
+}
+
 /** A method of the class or its bases, as a binding. */
-function methodBinding(cls: ClassIR | undefined, name: string, rule: ResolutionRule, index: ProgramIndex): CallBinding | undefined {
-  const method = cls ? index.methodOf(cls, name) : undefined;
+function methodBinding(cls: ClassIR | undefined, name: string, rule: ResolutionRule, index: ProgramIndex, args?: readonly Arg[]): CallBinding | undefined {
+  const method = cls ? index.methodOf(cls, name, args) : undefined;
   return method ? { target: { fn: method.id }, rule } : undefined;
 }
 
 /**
  * An abstract method the class calls on itself (`this.initHttpClient()` declared without a body) bound to
- * the one subclass that defines it. Two subclasses that both define it leave the call unbound.
+ * the one subclass that defines it, or with `inherited` the one method each descendant inherits from its other bases (a Ruby mixin module calling `get`, which Octokit::Connection
+ * defines and Octokit::Client, the one includer, inherits). Descendants that resolve it differently leave
+ * the call unbound.
  */
-function subclassMethod(cls: ClassIR, name: string, index: ProgramIndex): CallBinding | undefined {
-  const found = (tablesOf(index).descendants.get(cls.id) ?? []).map((sub) => (sub.methods.map((id) => index.fnById.get(id)).find((fn) => fn?.name === name))).filter((fn): fn is FnIR => fn !== undefined);
-  return found.length === 1 ? { target: { fn: found[0]!.id }, rule: "self-call" } : undefined;
+function subclassMethod(cls: ClassIR, name: string, index: ProgramIndex, inherited = false): CallBinding | undefined {
+  const found = new Set<string>();
+  for (const sub of tablesOf(index).descendants.get(cls.id) ?? []) {
+    const method = inherited ? index.methodOf(sub, name) : sub.methods.map((id) => index.fnById.get(id)).find((fn) => fn?.name === name);
+    if (method) found.add(method.id);
+  }
+  return found.size === 1 ? { target: { fn: [...found][0]! }, rule: "self-call" } : undefined;
 }
 
 /** A resolver shared by resolveCalls and the summaries: the same rules in the same order everywhere. */
@@ -533,26 +680,26 @@ function byRules(facts: ProgramFacts, index: ProgramIndex): CallResolver {
       const name = callee.name;
       if (isSelfExpr(obj, fn)) {
         const cls = index.classOf(fn);
-        return methodBinding(cls, name, "self-call", index) ?? (cls ? subclassMethod(cls, name, index) : undefined);
+        return methodBinding(cls, name, "self-call", index, call.args) ?? (cls ? subclassMethod(cls, name, index) : undefined);
       }
       if (isSuperExpr(obj)) {
         const cls = index.classOf(fn);
         for (const base of cls ? index.basesOf(cls) : []) {
-          const found = methodBinding(base, name, "self-call", index);
+          const found = methodBinding(base, name, "self-call", index, call.args);
           if (found) return found;
         }
         return undefined;
       }
-      if (isClassSelfExpr(obj, fn)) return methodBinding(index.classOf(fn), name, "same-class", index);
+      if (isClassSelfExpr(obj, fn)) return methodBinding(index.classOf(fn), name, "same-class", index, call.args);
       const viaField = receiverClass(obj, fn, index);
-      if (viaField) return methodBinding(viaField.cls, name, viaField.rule, index);
+      if (viaField) return methodBinding(viaField.cls, name, viaField.rule, index, call.args);
       if (obj.k === "var" && !locallyBound(obj.name, fn)) {
         const member = index.namespaceMember(fn.file, obj.name, name);
         if (member?.fn) return { target: { fn: member.fn.id }, rule: "import" };
-        if (member?.cls) return methodBinding(member.cls, name, "import", index);
+        if (member?.cls) return methodBinding(member.cls, name, "import", index, call.args);
         // A static call on a class the file defines or imports: Utils.encode(...).
         const cls = index.classByName(obj.name, fn.file);
-        if (cls && cls.name === obj.name && (cls.file === fn.file || index.importOf(fn.file, obj.name))) return methodBinding(cls, name, "import", index);
+        if (cls && cls.name === obj.name && (cls.file === fn.file || index.importOf(fn.file, obj.name))) return methodBinding(cls, name, "import", index, call.args);
       }
       return undefined; // never by unique name
     }
@@ -560,7 +707,8 @@ function byRules(facts: ProgramFacts, index: ProgramIndex): CallResolver {
     const name = callee.name;
     if (locallyBound(name, fn)) return undefined;
     if (fn.owner !== undefined && RECEIVERLESS_SELF.has(facts.language)) {
-      const self = methodBinding(index.classOf(fn), name, "self-call", index);
+      const cls = index.classOf(fn);
+      const self = methodBinding(cls, name, "self-call", index, call.args) ?? (cls && facts.language === "ruby" ? subclassMethod(cls, name, index, true) : undefined);
       if (self) return self;
     }
     // The import rule covers a name bound in the file's own module scope as well as one an import binds.

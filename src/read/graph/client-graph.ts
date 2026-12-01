@@ -8,13 +8,13 @@
 // module __getattr__ serves. Private functions a public method calls are reached through the call graph.
 // Iterative, with a cap on classes and methods, so a cycle of resources (a.b.a) or a huge SDK ends.
 import type { LanguageId } from "../../lang.js";
-import type { CallGraph } from "../eval/callgraph.js";
+import { fieldClass, type CallGraph } from "../eval/callgraph.js";
 import { programIndex, typeName, type ProgramIndex } from "../eval/program.js";
 import { emitSend, implOf, type Summary } from "../eval/summaries.js";
 import { builtByOf, isAbsent, joinValues, type Value } from "../eval/values.js";
 import type { ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
 import type { BodyBinding, BodyFieldBinding, EntryPlan, MethodNode, MethodRoute, ParamRef, RequestFact, UnreadSite } from "../model.js";
-import { exprsOf } from "./entry.js";
+import { exprsOf, factoryResources } from "./entry.js";
 
 /** Languages whose facts are narrowed to what the client graph reaches (design 4.1). Landing B adds its languages here. */
 export const CLIENT_GRAPH_LANGUAGES: ReadonlySet<LanguageId> = new Set<LanguageId>(["ts", "js", "python"]);
@@ -320,6 +320,8 @@ class Walk {
         if (seen.has(fn.name)) continue;
         seen.add(fn.name);
         if (fn.visibility !== "public" || !isPublicName(fn.name) || getters.has(fn.name)) continue;
+        // Ruby's initialize is the constructor, private whatever the class body says: Formo.new calls it, never a caller.
+        if (this.facts.language === "ruby" && fn.name === "initialize") continue;
         if (statics && !fn.isStatic) continue;
         out.push(fn);
       }
@@ -460,6 +462,8 @@ class Walk {
     const fn = this.idx.fnById.get(id);
     if (fn) {
       if (fn.visibility === "public") this.addMethod(name, fn);
+      // A factory that returns its resources: createClient().forms.list(), walked under createClient.forms.
+      for (const resource of factoryResources(fn)) this.enqueue(this.classNamed(resource.type, fn.file), join(name, resource.key), false);
       return;
     }
     const cls = this.idx.classById.get(id);
@@ -499,6 +503,35 @@ class Walk {
     if (built) this.enqueue(built, name, false);
   }
 
+  /**
+   * Exported classes a user constructs on the same client as the root: openapi-generator and swagger-codegen
+   * Python export one API class per tag (AccessRequestsApi(api_client), UsersApi(api_client)), each holding the
+   * shared ApiClient in a field. When the root is such a class or that client itself, every exported class whose
+   * field holds the same client is an entry too, walked under its export name. A class is never added by its
+   * name alone: its field must resolve to the client by a constructor, a declared type or the default the
+   * constructor builds.
+   */
+  siblingEntries(root: ClassIR): Array<{ cls: ClassIR; name: string }> {
+    const clientOf = (cls: ClassIR): ClassIR | undefined => {
+      for (const field of cls.fields) {
+        const held = fieldClass(cls, field.name, this.idx)?.cls;
+        if (held && held.id !== cls.id) return held;
+      }
+      return undefined;
+    };
+    const shared = clientOf(root) ?? root;
+    const out: Array<{ cls: ClassIR; name: string }> = [];
+    const seen = new Set<string>([root.id]);
+    for (const [name, id] of Object.entries(this.facts.entry.names)) {
+      if (name === "default" || !isPublicName(name) || seen.has(id)) continue;
+      const cls = this.idx.classById.get(id);
+      if (!cls || clientOf(cls)?.id !== shared.id) continue;
+      seen.add(id);
+      out.push({ cls, name });
+    }
+    return out;
+  }
+
   /** The class a class entry walked from; its file is handed on with the entry. */
   rootClass?: ClassIR;
 
@@ -509,6 +542,9 @@ class Walk {
       const root = (id ? this.idx.classById.get(id) : undefined) ?? (entry.exportName ? this.classNamed(entry.exportName, this.facts.files[0] ?? "") : undefined);
       if (root) this.rootClass = root;
       this.enqueue(root, "", false);
+      this.run();
+      // After the root walk, so a class the root already reaches keeps its path under the root.
+      if (root) for (const sibling of this.siblingEntries(root)) this.enqueue(sibling.cls, sibling.name, false);
       this.run();
       return;
     }

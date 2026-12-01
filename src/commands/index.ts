@@ -38,6 +38,7 @@ const READ_FLAGS: readonly FlagSpec[] = [
   { name: "--deadline", kind: "value", summary: "seconds before the read stops and the source is not judged (default 60)" },
   { name: "--json", kind: "boolean", summary: "print lockstep.read/v1 JSON" },
   { name: "--out", kind: "value", summary: "also write the JSON to this file" },
+  { name: "--legacy", kind: "value", summary: "TEMPORARY build lever: off or dual (default), whether the old extractors read the languages that have a syntax frontend" },
 ];
 
 /** Every flag `check` takes. The registry refuses anything else before the command loads. */

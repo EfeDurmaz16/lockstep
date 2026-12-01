@@ -8,7 +8,7 @@ import type { Arg, ClassIR, EnumIR, Expr, FnIR, ProgramFacts } from "../facts.js
 import { weakestProvenance, type ParamRef, type Provenance, type ViaStep } from "../model.js";
 import { clip } from "../text.js";
 import { dottedText, isClassSelfExpr, isSelfExpr, isSuperExpr, programIndex } from "./program.js";
-import { fieldClass } from "./callgraph.js";
+import { CTOR_NAMES, ctorArgSites, fieldClass } from "./callgraph.js";
 import type { Summary } from "./summaries.js";
 
 export type Part = { lit: string } | { hole: string; param?: ParamRef } | { unknown: string };
@@ -661,6 +661,8 @@ function lambdaValue(fnId: string, env: EvalEnv): FnValue {
 type FmtPiece = { lit: string } | { arg: number | string } | { slot: string };
 
 const PRINTF = /^%(?:\[(\d+)\])?[-+# 0]*(?:\d+|\*)?(?:\.(?:\d+|\*))?([a-zA-Z])/;
+/** Ruby's named references in a printf format: `%<name>s` (formatted) and `%{name}`, filled from keyword arguments. */
+const PRINTF_NAMED = /^%(?:<(\w+)>[-+# 0]*(?:\d+)?(?:\.\d+)?[a-zA-Z]|\{(\w+)\})/;
 const PERCENT_NAMED = /^%\(([A-Za-z_][A-Za-z0-9_]*)\)[-+# 0]*\d*(?:\.\d+)?[a-zA-Z]/;
 
 /** Split a format template into literal pieces and argument references. */
@@ -686,6 +688,13 @@ function fmtPieces(style: "printf" | "brace" | "percent" | "template", text: str
         flush();
         pieces.push({ arg: named[1]! });
         i += named[0].length;
+        continue;
+      }
+      const byName = style === "printf" ? PRINTF_NAMED.exec(rest) : null;
+      if (byName) {
+        flush();
+        pieces.push({ arg: (byName[1] ?? byName[2])! });
+        i += byName[0].length;
         continue;
       }
       const match = PRINTF.exec(rest);
@@ -755,7 +764,7 @@ function fmtPieces(style: "printf" | "brace" | "percent" | "template", text: str
  */
 function evalFmt(expr: Extract<Expr, { k: "fmt" }>, env: EvalEnv, slotHoles = false): Value {
   const template = toStr(evaluate(expr.template, env));
-  const { positional, named } = splitArgs(expr.args, env);
+  const { positional, named, rest } = splitArgs(expr.args, env);
   const alts: Part[][] = [];
   let open = template.open;
   const froms: Provenance[] = [template.from];
@@ -779,6 +788,8 @@ function evalFmt(expr: Extract<Expr, { k: "fmt" }>, env: EvalEnv, slotHoles = fa
         return byOrder ? toStr(byOrder) : makeStr([[{ hole: piece.slot || "param" }]], false, "literal");
       }
       const value = typeof piece.arg === "number" ? positional[piece.arg] : named.get(piece.arg);
+      if (!value && rest && typeof piece.arg === "number" && rest.from !== undefined && piece.arg >= rest.from) return makeStr([[{ hole: rest.name }]], false, "literal");
+      if (!value && rest?.keywords && typeof piece.arg === "string" && piece.arg !== "") return makeStr([[{ hole: piece.arg }]], false, "literal");
       return value ? toStr(value) : makeStr([[{ unknown: `format argument ${String(piece.arg)}` }]], false, "literal");
     });
     const joined = concatAll(strs);
@@ -790,15 +801,26 @@ function evalFmt(expr: Extract<Expr, { k: "fmt" }>, env: EvalEnv, slotHoles = fa
   return strValue(makeStr(alts, open, weakestProvenance(froms), chain));
 }
 
-/** Positional and keyword argument values; a lone tuple or dict argument is spread (Python `%`). */
-function splitArgs(args: readonly Arg[], env: EvalEnv): { positional: Value[]; named: Map<string, Value> } {
+/**
+ * Positional and keyword argument values; a lone tuple or dict argument is spread (Python `%`). `rest`: the
+ * last positional argument is a spread of a list the reader cannot expand (Go `fmt.Sprintf(format, args...)`
+ * in stripe-go FormatURLPath): each placeholder from there on takes one of its elements, a value the caller
+ * supplies, so it reads as a hole named after the list instead of an unknown part. The same for a Python
+ * `**mapping` the reader cannot expand (stytch-python `url.format(**encoded_data)`, a dict comprehension of
+ * the caller's data): each named placeholder it does not fill otherwise is a hole named after the placeholder.
+ */
+type RestArgs = { from?: number; name: string; keywords?: boolean };
+function splitArgs(args: readonly Arg[], env: EvalEnv): { positional: Value[]; named: Map<string, Value>; rest?: RestArgs } {
   const positional: Value[] = [];
   const named = new Map<string, Value>();
-  for (const arg of args) {
+  let rest: RestArgs | undefined;
+  for (const [i, arg] of args.entries()) {
     const value = evaluate(arg.value, env);
     if (arg.spread) {
       if (value.t === "arr") positional.push(...value.items);
       else if (value.t === "obj") for (const [key, entry] of Object.entries(value.entries)) named.set(key, entry);
+      else if (arg.name === "**" && (arg.value.k === "var" || arg.value.k === "param")) rest = { ...rest, name: arg.value.name, keywords: true };
+      else if (i === args.length - 1 && (arg.value.k === "var" || arg.value.k === "param")) rest = { ...rest, from: positional.length, name: arg.value.name };
       else positional.push(unknown("spread argument"));
     } else if (arg.name !== undefined) {
       named.set(arg.name, value);
@@ -811,7 +833,7 @@ function splitArgs(args: readonly Arg[], env: EvalEnv): { positional: Value[]; n
     if (only.t === "arr") return { positional: [...only.items], named };
     if (only.t === "obj") return { positional: [], named: new Map(Object.entries(only.entries)) };
   }
-  return { positional, named };
+  return rest ? { positional, named, rest } : { positional, named };
 }
 
 // ---------------------------------------------------------------------------
@@ -850,6 +872,8 @@ const MODULE_BUILTINS = new Map<string, Builtin>([
   ["environ.get", "env"],
   ["os.getenv", "env"],
   ["os.Getenv", "env"],
+  // Ruby: ENV.fetch("NAME", default) (the Ruby frontend writes ENV["NAME"] || default the same way).
+  ["ENV.fetch", "env"],
   ["strings.ToUpper", "upper"],
   ["strings.ToLower", "lower"],
   ["strings.TrimSpace", "trim"],
@@ -875,8 +899,21 @@ const MODULE_BUILTINS = new Map<string, Builtin>([
   ["Uri.EscapeDataString", "identity"],
   ["HttpUtility.UrlEncode", "identity"],
   ["WebUtility.UrlEncode", "identity"],
+  // ASP.NET QueryHelpers.AddQueryString(uri, query): the URI with a query string appended; the path is the URI.
+  ["QueryHelpers.AddQueryString", "identity"],
   ["URLEncoder.encode", "identity"],
+  // Java: OkHttp HttpUrl.parse(s) and HttpUrl.get(s) are the URL s; java.net URI.create(s) is s.
+  ["HttpUrl.parse", "identity"],
+  ["HttpUrl.get", "identity"],
+  ["URI.create", "identity"],
   ["CGI.escape", "identity"],
+  // Ruby: URI.parse(s) and URI(s) are the URI s; URI.join(base, path) resolves path against base.
+  ["URI.parse", "identity"],
+  ["URI.join", "url-join"],
+  ["URI.encode_www_form_component", "identity"],
+  ["URI.encode_uri_component", "identity"],
+  ["ERB::Util.url_encode", "identity"],
+  ["Addressable::URI.parse", "identity"],
 ]);
 
 /** Receiverless functions. */
@@ -894,9 +931,14 @@ const FREE_BUILTINS = new Map<string, Builtin>([
   ["strtoupper", "upper"],
   ["strtolower", "lower"],
   ["trim", "trim"],
+  // PHP ltrim($path, '/'): the path shape is the same once slashes are collapsed. Not rtrim, which trims a base URL.
+  ["ltrim", "identity"],
   ["implode", "join-php"],
   ["urljoin", "url-join"],
   ["cast", "second"],
+  // Ruby: Kernel#URI(s), and ERB::Util#url_encode in a class that includes ERB::Util.
+  ["URI", "identity"],
+  ["url_encode", "identity"],
 ]);
 
 /**
@@ -909,17 +951,29 @@ const FREE_BUILTINS = new Map<string, Builtin>([
  * - Stainless TypeScript: multipartFormRequestOptions({ body, ...options }, client) and its maybe- form send
  *   the same options with the body as multipart form fields under the same keys: the options object itself.
  */
-type RuntimeHelper = { generator: string; kind: "brace" | "curried-template" | "second" | "first" };
+type RuntimeHelper = { generator: string; kind: "brace" | "curried-template" | "second" | "first" | "base" } | { generator: string; kind: "template"; arg: number };
 const RUNTIME_HELPERS = new Map<string, RuntimeHelper>([
   ["path_template", { generator: "stainless", kind: "brace" }],
   ["multipartFormRequestOptions", { generator: "stainless", kind: "first" }],
   ["maybeMultipartFormRequestOptions", { generator: "stainless", kind: "first" }],
   ["pathToFunc", { generator: "speakeasy", kind: "curried-template" }],
   ["encodeSimple", { generator: "speakeasy", kind: "second" }],
+  // Speakeasy Ruby: base_url = Utils.template_url(url, params) is the server's base URL (a hole the path cleaner
+  // drops), and Utils.generate_url(Request, base_url, "/x/{id}", request) fills each {name} from the request.
+  ["template_url", { generator: "speakeasy", kind: "base" }],
+  ["generate_url", { generator: "speakeasy", kind: "template", arg: 2 }],
+  // Speakeasy PHP 1.x: Utils::generateUrl($baseUrl, '/x/{id}', Request::class, $request) fills the {name}
+  // holes of its second argument (shippo-php-sdk: 70 sends).
+  ["generateUrl", { generator: "speakeasy", kind: "template", arg: 1 }],
+  // Fern PHP RawClient::encodePathParam($v) percent-encodes one path segment. Followed as a body, its
+  // is_bool branch (`$v ? 'true' : 'false'`) put /true and /false segments into 113 intercom-php shapes.
+  ["encodePathParam", { generator: "fern", kind: "first" }],
 ]);
 
 /** Methods on a string (or array) value. */
-const METHOD_BUILTINS = new Map<string, Builtin | "format" | "formatted" | "join" | "replace" | "concat-method" | "receiver">([
+const METHOD_BUILTINS = new Map<string, Builtin | "format" | "formatted" | "join" | "replace" | "concat-method" | "receiver" | "split">([
+  // Python and Ruby s.split("/"): the pieces of the text (splitValue).
+  ["split", "split"],
   ["toUpperCase", "upper"],
   ["upper", "upper"],
   ["ToUpper", "upper"],
@@ -931,6 +985,11 @@ const METHOD_BUILTINS = new Map<string, Builtin | "format" | "formatted" | "join
   ["trim", "trim"],
   ["strip", "trim"],
   ["Trim", "trim"],
+  // C# path.TrimStart('/') and TrimEnd('/'): the path shape is the same once slashes are collapsed.
+  ["TrimStart", "receiver"],
+  ["TrimEnd", "receiver"],
+  // Python path.lstrip("/"), for the same reason. Not rstrip: base_url.rstrip("/") is a base URL, never the path.
+  ["lstrip", "receiver"],
   ["toString", "receiver"],
   ["to_s", "receiver"],
   ["ToString", "receiver"],
@@ -945,7 +1004,25 @@ const METHOD_BUILTINS = new Map<string, Builtin | "format" | "formatted" | "join
   ["concat", "concat-method"],
   // Go: u.String() on a URL value is its text.
   ["String", "receiver"],
+  // OkHttp HttpUrl: url.newBuilder().addPathSegments("v1/calls").addPathSegment(id).build() on a URL value
+  // is that URL with the segments joined by "/". Only on a string value (STRING_ONLY_METHODS).
+  ["newBuilder", "receiver"],
+  ["build", "receiver"],
+  ["addPathSegment", "path-join"],
+  ["addPathSegments", "path-join"],
+  ["addEncodedPathSegment", "path-join"],
+  ["addEncodedPathSegments", "path-join"],
+  // A query parameter added to a URL value is not part of its path template.
+  ["addQueryParameter", "receiver"],
+  ["addEncodedQueryParameter", "receiver"],
+  ["setQueryParameter", "receiver"],
+  // PSR-7 UriInterface: $uri->withQuery($q) and withFragment($f) on a URI value keep its path.
+  ["withQuery", "receiver"],
+  ["withFragment", "receiver"],
 ]);
+
+/** Method builtins that apply to a string receiver only: on anything else they are a library's own method. */
+const STRING_ONLY_METHODS = new Set(["withQuery", "withFragment", "newBuilder", "build", "addPathSegment", "addPathSegments", "addEncodedPathSegment", "addEncodedPathSegments", "addQueryParameter", "addEncodedQueryParameter", "setQueryParameter"]);
 
 /** Methods whose receiver must be a value in scope (a local, a parameter, a field), never a module name. */
 const VALUE_METHOD_BUILTINS = new Map<string, "url-join">([
@@ -1152,7 +1229,9 @@ function applyBuiltin(kind: Builtin, args: readonly Value[], call: CallExpr, env
     }
     case "url-join": {
       const base = toStr(first);
-      const path = toStr(args[1] ?? absent());
+      // Go base.ResolveReference(&url.URL{Path: p, RawQuery: q}): the reference is its Path.
+      const reference = args[1]?.t === "obj" ? own(args[1].entries, "Path") : undefined;
+      const path = toStr(reference ?? args[1] ?? absent());
       // urljoin(base, "/x") keeps only the path; a relative path is added under the base.
       const absolutePath = path.alts.length > 0 && path.alts.every((alt) => alt[0] !== undefined && "lit" in alt[0] && alt[0].lit.startsWith("/"));
       return strValue(absolutePath ? path : joinPair(base, path, "/"));
@@ -1281,6 +1360,11 @@ function runtimeHelper(call: CallExpr, env: EvalEnv): Value | undefined {
   if (!helper || !first || first.spread || first.name !== undefined) return undefined;
   if (helper.kind === "second") return call.args[1] && !call.args[1].spread ? strValue(toStr(evaluate(call.args[1].value, env))) : undefined;
   if (helper.kind === "first") return evaluate(first.value, env);
+  if (helper.kind === "base") return strValue(makeStr([[{ hole: "base_url" }]], false, "literal"));
+  if (helper.kind === "template") {
+    const template = call.args[helper.arg];
+    return template && !template.spread ? evalFmt({ k: "fmt", style: "template", template: template.value, args: [] }, env, true) : undefined;
+  }
   if (helper.kind === "brace") return evalFmt({ k: "fmt", style: "brace", template: first.value, args: call.args.slice(1) }, env);
   return undefined;
 }
@@ -1330,6 +1414,7 @@ function builtin(call: CallExpr, env: EvalEnv): Value | undefined {
   if (!method) return undefined;
   const receiver = evaluate(callee.obj, env);
   if (receiver.t !== "str" && receiver.t !== "param" && receiver.t !== "arr") return undefined;
+  if (STRING_ONLY_METHODS.has(callee.name) && (receiver.t !== "str" || !headIsValue(callee.obj, env))) return undefined;
   const args = argValues(call, env);
   switch (method) {
     case "receiver":
@@ -1355,9 +1440,26 @@ function builtin(call: CallExpr, env: EvalEnv): Value | undefined {
     }
     case "concat-method":
       return receiver.t === "arr" ? undefined : strValue(concatAll([toStr(receiver), ...args.map(toStr)]));
+    case "split":
+      return splitValue(receiver, args[0]);
     default:
       return receiver.t === "arr" ? undefined : applyBuiltin(method, [receiver, ...args], call, env);
   }
+}
+
+/**
+ * `s.split(sep)` with a literal separator. A literal text splits into its pieces. A parameter's text is the
+ * parameter at key path "split", so each piece (`owner, name = name.split("/", 1)`, replicate-python) is still
+ * the caller's value, a hole in a path, and a caller that passes text gets no key and an unknown piece.
+ * Anything else is unknown, as before.
+ */
+function splitValue(receiver: Value, separator: Value | undefined): Value | undefined {
+  const sep = separator ? singleLiteral(separator) : undefined;
+  if (sep === undefined || sep === "") return undefined;
+  const text = singleLiteral(receiver);
+  if (text !== undefined) return { t: "arr", items: text.split(sep).map((piece) => strValue(litStr(piece))), open: false };
+  if (receiver.t === "param") return { t: "param", ref: { ...receiver.ref, keyPath: [...(receiver.ref.keyPath ?? []), "split"] } };
+  return undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -1456,6 +1558,8 @@ function memberOf(cls: ClassIR, name: string, env: EvalEnv, at: { file: string; 
         // this._client = client from the constructor: the class the package's `new` sites pass, or the declared one.
         const held = fieldClass(cls, name, index);
         if (held) return { t: "instance", cls: held.cls.id };
+        const passed = passedValue(field.cls, field.field.value, env);
+        if (passed) return passed;
         return settle(value, name);
       }
       const typed = field.field.type ? index.classByName(field.field.type, field.cls.file) : undefined;
@@ -1472,6 +1576,39 @@ function memberOf(cls: ClassIR, name: string, env: EvalEnv, at: { file: string; 
 }
 
 /**
+ * What the package's own `new` sites pass for the constructor parameter a field is stored from, when that is
+ * an object of functions or a function (typeform js-api-client: `const http = clientConstructor(args)` then
+ * `new Forms(http)`, where clientConstructor returns `{ request: (args) => axios(...) }`). A local argument is
+ * read through its last assignment before the site. Every site must give the same function members; a class
+ * instance is fieldClass's case, and anything else (a string, an unknown) leaves the field as it was.
+ */
+function passedValue(cls: ClassIR, value: Expr, env: EvalEnv): Value | undefined {
+  if (value.k !== "param" && value.k !== "var") return undefined;
+  const index = programIndex(env.facts);
+  const sites = ctorArgSites(cls, value.name, index);
+  if (!sites.length || sites.length > 8) return undefined;
+  let found: Value | undefined;
+  let key: string | undefined;
+  for (const site of sites) {
+    const siteEnv: EvalEnv = { ...staticEnv(env, site.fn.file, site.fn.owner), fn: site.fn };
+    let expr = site.expr;
+    if (expr.k === "var" && !isSelfExpr(expr, site.fn)) {
+      const name = expr.name;
+      const assigns = site.fn.assigns.filter((assign) => assign.target === name);
+      const last = assigns[assigns.length - 1];
+      if (last) expr = last.value;
+    }
+    const read = evaluate(expr, siteEnv);
+    if (read.t !== "fn" && read.t !== "obj") return undefined;
+    const shape = read.t === "fn" ? `fn:${read.fn}` : Object.entries(read.entries).filter(([, entry]) => entry.t === "fn").map(([member, entry]) => `${member}=${(entry as FnValue).fn}`).sort().join(",");
+    if (!shape || (key !== undefined && key !== shape)) return undefined;
+    key = shape;
+    found ??= read;
+  }
+  return found;
+}
+
+/**
  * A field set from a constructor parameter that has a default (`def __init__(self, baseUrl=DEFAULT_BASE_URL):
  * self.__baseUrl = baseUrl`): read where no `new` site binds it, the default is what an instance built without
  * that argument holds, so it joins the value as an alternative (settle keeps it as the known one, as for
@@ -1480,13 +1617,20 @@ function memberOf(cls: ClassIR, name: string, env: EvalEnv, at: { file: string; 
 function withCtorDefault(cls: ClassIR, value: Expr, read: Value, env: EvalEnv): Value {
   if (value.k !== "param" && value.k !== "var") return read;
   const index = programIndex(env.facts);
-  const ctor = ["__init__", "constructor", "initialize", "__construct"].map((name) => index.methodOf(cls, name)).find((fn) => fn !== undefined);
+  const ctor = [...CTOR_NAMES].map((name) => index.methodOf(cls, name)).find((fn) => fn !== undefined);
   const param = ctor?.params.find((item) => item.name === value.name);
   if (!param?.default) return read;
   // A Python default is evaluated in the class body, where a bare name is a class attribute (DEFAULT_BASE_URL).
   const attribute = param.default.k === "var" ? index.constantOf(cls, param.default.name) : undefined;
   const fallback = attribute ? evaluate(attribute.expr, staticEnv(env, attribute.cls.file, attribute.cls.name)) : evaluate(param.default, staticEnv(env, ctor!.file, cls.name));
   return joinValues([read, fallback]);
+}
+
+/** True when the class's constructor calls its base's with arguments (Java super("/v1"), C# : base(p), Ruby super(p), PHP parent::__construct(p)). */
+function passesToBase(cls: ClassIR, env: EvalEnv): boolean {
+  const index = programIndex(env.facts);
+  const ctor = [...CTOR_NAMES].map((name) => index.methodOf(cls, name)).find((fn) => fn !== undefined);
+  return ctor !== undefined && ctor.calls.some(({ expr }) => expr.k === "call" && expr.args.length > 0 && expr.callee.k === "field" && isSuperExpr(expr.callee.obj) && CTOR_NAMES.has(expr.callee.name));
 }
 
 /** A static entity a name or a dotted name refers to, without evaluating any value. */
@@ -1574,6 +1718,11 @@ function evalField(expr: Extract<Expr, { k: "field" }>, env: EvalEnv): Value {
     }
     if (member?.fn) return { t: "fn", fn: member.fn.id };
   }
+  // self.prefix after `self.prefix = p` (or after super(p) stored it) in the body being run: the value it holds now.
+  if ((expr.obj.k === "var" || expr.obj.k === "param") && isSelfExpr(expr.obj, env.fn)) {
+    const held = env.bindings.get(`${expr.obj.name}.${expr.name}`);
+    if (held !== undefined) return held;
+  }
   const obj = isSuperExpr(expr.obj) ? superOf(env) : evaluate(expr.obj, env);
   switch (obj.t) {
     case "obj":
@@ -1593,6 +1742,8 @@ function evalField(expr: Extract<Expr, { k: "field" }>, env: EvalEnv): Value {
       // url.href and url.toString() of a URL value are its text; its origin parts are holes named after them
       // (`${u.protocol}//${u.host}/settings/regions` is a path under the host).
       if (expr.name === "href") return obj;
+      // Go: u.Path of a parsed URL value (url.Parse is the text) is that text; the send cuts its query.
+      if (env.facts.language === "go" && expr.name === "Path") return obj;
       if (URL_PARTS.has(expr.name)) return strValue(makeStr([[{ hole: expr.name }]], false, "literal"));
       // A free name's member (`opts.path` where opts is not read): still a hole, named after the member.
       if (obj.v.alts.length === 1 && obj.v.alts[0]!.length === 1 && "hole" in obj.v.alts[0]![0]! && !obj.v.alts[0]![0]!.param) return strValue(makeStr([[{ hole: expr.name }]], false, "literal"));
@@ -1640,9 +1791,11 @@ export function lambdaObject(fnId: string, env: EvalEnv, closure?: ReadonlyMap<s
 /** new URL(path) is the path; new URL(path, base) resolves path against base. */
 function urlValue(expr: Extract<Expr, { k: "new" }>, env: EvalEnv): Value | undefined {
   const name = expr.type.split(".").pop();
-  if (name !== "URL" || programIndex(env.facts).classByName(expr.type, env.fn.file)) return undefined;
+  // JavaScript new URL(path, base); C# new Uri(baseUri, relative) puts the base first.
+  if ((name !== "URL" && name !== "Uri") || programIndex(env.facts).classByName(expr.type, env.fn.file)) return undefined;
   if (expr.args.some((arg) => arg.spread || arg.name !== undefined)) return undefined;
-  const [path, base] = expr.args.map((arg) => evaluate(arg.value, env));
+  const values = expr.args.map((arg) => evaluate(arg.value, env));
+  const [path, base] = name === "Uri" && values.length >= 2 ? [values[1], values[0]] : values;
   if (!path) return undefined;
   return base && !isAbsent(base) ? applyBuiltin("url-join", [base, path], expr, env) : strValue(toStr(path));
 }
@@ -1686,6 +1839,77 @@ function libraryConstructed(call: CallExpr, env: EvalEnv): Value | undefined {
   return { t: "obj", entries, open: true };
 }
 
+/** Static factories that start a library builder: java.net.http HttpRequest.newBuilder(uri), X.builder(). */
+const BUILDER_FACTORIES = new Set(["newBuilder", "builder"]);
+
+/**
+ * `HttpRequest.newBuilder(uri)` where the file imports HttpRequest from a library: a library object with the
+ * factory's arguments as $0, $1, like `new T(...)`, so the builder calls after it are recorded (builderStep).
+ */
+function libraryFactory(call: CallExpr, env: EvalEnv): Value | undefined {
+  if (call.k !== "call" || call.callee.k !== "field" || call.callee.obj.k !== "var" || !BUILDER_FACTORIES.has(call.callee.name)) return undefined;
+  const head = call.callee.obj.name;
+  if (env.bindings.has(head) || !/^[A-Z]/.test(head)) return undefined;
+  const index = programIndex(env.facts);
+  const imp = index.importOf(env.fn.file, head);
+  if (!imp || index.isPackageImport(imp)) return undefined;
+  const entries = record<Value>();
+  entries.$type = strValue(litStr(head));
+  argValues(call, env).forEach((value, at) => {
+    entries[`$${at}`] = value;
+  });
+  return { t: "obj", entries, open: true };
+}
+
+/** Namespaces whose PSR-17 request factory a PHP file names when it builds a request: the interface and php-http discovery. */
+const PSR17_IMPORTS = ["Psr/Http/Message", "Http/Discovery"];
+
+/**
+ * PHP PSR-17 factories, in a file that imports the PSR-7 message interfaces or php-http discovery.
+ * `$factory->createRequest($method, $uri)` (RequestFactoryInterface) is a library request object with the
+ * method as $0 and the URI as $1, like `new Request($method, $uri)`, so the with*() calls after it are recorded
+ * (builderStep) and a PSR-18 sendRequest row reads it (mailgun-php RequestBuilder).
+ * `$factory->createUri($text)` (UriFactoryInterface) is the URI text itself (webscraping-ai-php).
+ * A receiver whose value is a package instance is the package's own method and is left to it.
+ */
+export function psr17Request(call: CallExpr, env: EvalEnv): Value | undefined {
+  if (call.k !== "call" || env.facts.language !== "php" || call.callee.k !== "field") return undefined;
+  const name = call.callee.name;
+  if (!((name === "createRequest" && call.args.length === 2) || (name === "createUri" && call.args.length === 1))) return undefined;
+  const index = programIndex(env.facts);
+  if (!index.importsOf(env.fn.file).some((imp) => PSR17_IMPORTS.some((from) => imp.from === from || imp.from.startsWith(`${from}/`)))) return undefined;
+  if (evaluate(call.callee.obj, env).t === "instance") return undefined;
+  if (name === "createUri") return evaluate(call.args[0]!.value, env);
+  const entries = record<Value>();
+  entries.$type = strValue(litStr("RequestInterface"));
+  argValues(call, env).forEach((value, at) => {
+    entries[`$${at}`] = value;
+  });
+  return { t: "obj", entries, open: true };
+}
+
+/**
+ * A method called on a library object (a value with $type that no rule of the package binds): the object with
+ * the call recorded as an entry named after the method, its first argument the value (`name$1` the second, an
+ * empty string when there is none). Entries are copied in call order, the new one last, so a sink row's `built`
+ * source can tell which was set last. `.build()` and `.headers(h)` add an entry and change nothing a row reads.
+ */
+function builderStep(call: CallExpr, env: EvalEnv): Value | undefined {
+  if (call.k !== "call" || call.callee.k !== "field") return undefined;
+  const receiver = evaluate(call.callee.obj, env);
+  if (receiver.t !== "obj" || own(receiver.entries, "$type") === undefined) return undefined;
+  const name = call.callee.name;
+  const values = argValues(call, env);
+  const replaced = (key: string): boolean => key === name || key.startsWith(`${name}$`);
+  const entries = record<Value>();
+  for (const [key, value] of Object.entries(receiver.entries)) if (!replaced(key)) entries[key] = value;
+  entries[name] = values[0] ?? strValue(litStr(""));
+  values.slice(1).forEach((value, at) => {
+    entries[`${name}$${at + 1}`] = value;
+  });
+  return { t: "obj", entries, open: true };
+}
+
 function evalCall(expr: CallExpr, env: EvalEnv): Value {
   const helper = runtimeHelper(expr, env);
   if (helper) return helper;
@@ -1695,7 +1919,9 @@ function evalCall(expr: CallExpr, env: EvalEnv): Value {
     const url = urlValue(expr, env);
     if (url) return url;
     // A package class whose constructor stores its arguments (self.path = path): the instance with them.
-    const ctorCls = expr.args.length > 0 && env.construct ? programIndex(env.facts).classByName(expr.type, env.fn.file) : undefined;
+    // `new Widgets()` with no arguments runs its constructor only when that hands arguments to the base's (super("/v1/widgets")).
+    const named = env.construct ? programIndex(env.facts).classByName(expr.type, env.fn.file) : undefined;
+    const ctorCls = named && (expr.args.length > 0 || passesToBase(named, env)) ? named : undefined;
     const fields = ctorCls ? env.construct!(expr, ctorCls, env) : undefined;
     if (ctorCls && fields) return { t: "instance", cls: ctorCls.id, fields };
     // A record literal with named fields (Go &Request{Method: "GET", Path: p}): the fields are the value.
@@ -1717,8 +1943,10 @@ function evalCall(expr: CallExpr, env: EvalEnv): Value {
   }
   const folded = builtin(expr, env);
   if (folded) return folded;
-  const libraryObject = libraryConstructed(expr, env);
+  const libraryObject = libraryConstructed(expr, env) ?? libraryFactory(expr, env) ?? psr17Request(expr, env);
   if (libraryObject) return libraryObject;
+  const step = builderStep(expr, env);
+  if (step) return step;
   // An options helper this package does not define, handed a lambda that returns an object literal
   // (openai resolveResourceRequestOptions(options, (o) => ({ method: 'post' }))): the call's value is that
   // object merged with the object arguments, open because the helper may add more.
