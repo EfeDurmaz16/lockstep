@@ -214,7 +214,7 @@ describe("init stub: no judgment on the placeholder", () => {
 });
 
 describe("vacuous success becomes exit 2", () => {
-  it("audit right after init compares nothing and exits 2: no token, then scenarios that name no operation of the spec", async () => {
+  it("audit right after init is never green: no token exits 2, and with a token the API is read against the spec", async () => {
     // cold-start.md B11: "Customer API: 0 findings, 0 scenarios, mode undefined", exit 0.
     const dir = project("audit-nomode");
     copyFileSync(RESEND, join(dir, "resend.yaml"));
@@ -225,11 +225,12 @@ describe("vacuous success becomes exit 2", () => {
     expect(audit.stdout).not.toContain("0 findings");
     expect(audit.stderr).toContain("lockstep audit cannot judge: live audit configuration needs a token from LOCKSTEP_TOKEN");
     expect(audit.stderr).toContain("export LOCKSTEP_TOKEN=");
-    // With a token the template scenarios init wrote are read, and they name an operation this spec does not have.
+    // Beside a real spec init writes no template scenarios (design-pr8 D1): with a token, audit reads the API
+    // against the spec itself, and a host that answers 404 to every operation is a finding, never a green run.
+    expect(existsSync(join(dir, "scenarios", "proposed.yaml"))).toBe(false);
     const withToken = await lockstep(dir, ["audit", "--base-url", notFound.url], { LOCKSTEP_TOKEN: "x" });
-    expect(withToken.status).toBe(2);
-    expect(withToken.stderr).toContain("no scenario could be read");
-    expect(withToken.stderr).toContain("lockstep propose");
+    expect(withToken.status).toBe(1);
+    expect(withToken.stdout).not.toContain("0 findings");
     rmSync(dir, { recursive: true, force: true });
   });
 
