@@ -217,7 +217,9 @@ async function readSdks(refs: readonly string[], spec: LoadedSpec | undefined): 
   // The reads run at the same time (small ones in process, others in the reader's worker pool); the result keeps the --sdk order.
   return Promise.all(
     planned.map(async ({ root, language, label }) => {
-      const read = await readSdkSized(root, { label, languages: [language], ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
+      // A TypeScript package often ships JavaScript (and a JavaScript one .d.ts files): both are read for either prefix.
+      const languages: LanguageId[] = language === "ts" || language === "js" ? ["ts", "js"] : [language];
+      const read = await readSdkSized(root, { label, languages, ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
       const names = [...new Set([read.model.package?.name, basename(root), label].filter((name): name is string => Boolean(name)))];
       return { artifact: `sdk:${label}`, language, root, read, names };
     }),
