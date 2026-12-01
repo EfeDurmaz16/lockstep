@@ -5,13 +5,13 @@
   "https://docs.cohere.com/v2/reference"
  ],
  "spec": [
-  "../cohere/cohere-api.json"
+  "cohere-api.json"
  ],
  "args": [
   "--max-pages",
-  "4"
+  "5"
  ],
- "license": "Pages and spec are excerpts of Cohere's public API reference and OpenAPI document, copyright Cohere, trimmed for Lockstep's docs-check precision test (page headers say how); the spec keeps the operations the crawled pages name and the components they reach. Not for redistribution. This folder is a corrected subset: four Cohere reference pages with their true findings corrected: each twin gets the curl fence the page shows, and the create-embed-job curl sends the required input_type, so docs-check must exit 0.",
+ "license": "Pages and spec are excerpts of Cohere's public API reference and OpenAPI document, copyright Cohere, trimmed for Lockstep's docs-check precision test (page headers say how); the spec keeps the operations the crawled pages name and the components they reach. Not for redistribution. This folder is a corrected subset: four Cohere reference pages with their true findings corrected: each twin gets the curl fence the page shows, and the create-embed-job curl sends the required input_type, so docs-check must exit 0. The chat page joins them: each hand-written curl sends \"stream\": false and the generated tabs use the curl's model, and this folder's spec copy (cohere-api.json) corrects the spec defects the docs exposed: on POST /v2/chat, stream is an optional boolean with default false instead of required with enum [true], and the 200 answer also declares the JSON body (id, finish_reason, message, usage) beside the event stream.",
  "pages": [
   {
    "url": "https://docs.cohere.com/v2/reference",
@@ -87,7 +87,7 @@
   },
   {
    "url": "https://docs.cohere.com/openapi/cohere-api.json",
-   "file": "../cohere/cohere-api.json",
+   "file": "cohere-api.json",
    "contentType": "application/json; charset=utf-8"
   },
   {
@@ -101,6 +101,19 @@
   {
    "url": "https://docs.cohere.com/v2/reference/create-embed-job.md",
    "file": "pages/v2__reference__create-embed-job.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/chat",
+   "file": "pages/v2__reference__chat.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/chat.md",
+   "file": "pages/v2__reference__chat.md",
    "contentType": "text/markdown; charset=utf-8"
   }
  ],

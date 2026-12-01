@@ -77,6 +77,7 @@ const TEMPLATES: Readonly<Record<string, Template>> = {
   "expected-failure-passed": (_issue, at) => `${at} is marked as an example that is meant to be refused, and it was accepted.`,
   "llms-dead-link": (issue, at) => `${at === "The docs" ? "The llms.txt index" : at} links to ${quote(issue.found)}, which answers ${issue.expected ?? "an error status"}.`,
   "twin-lossy": (issue) => `The markdown twin holds fewer code examples than the page: ${quote(issue.found)}${issue.expected ? ` (the page shows ${issue.expected})` : ""}.`,
+  "spec-schema-unsatisfiable": (issue, at, other) => `${at} is judged against ${other}'s schema ${quote(issue.found)}, which accepts no value${issue.expected ? ` (no body meets its ${issue.expected})` : ""}: no example of ${issue.operation ? quote(issue.operation) : "this operation"} can match it, so the fix belongs in the spec, not in the example.`,
   "spec-advertised-differs": (issue) => `The spec the docs advertise and the spec given differ${issue.found ? `: ${issue.found}` : ""}.`,
 };
 

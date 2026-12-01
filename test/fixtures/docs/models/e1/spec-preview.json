@@ -1,0 +1,12 @@
+{
+  "_source": "A request body that is oneOf two schemas that each accept any value, so no value matches exactly one (developers.brevo.com, POST /smtp/template/preview, 2026-12-01: every tab was told it sent the wrong type).",
+  "blocks": [
+    { "id": "preview-curl", "code": "curl -X POST https://api.acme.com/preview -d '{\"templateId\": 1}'", "lowered": [{ "wire": "POST /preview", "json": { "templateId": 1 } }] },
+    { "id": "preview-go", "code": "strings.NewReader(\"null\")", "lowered": [{ "wire": "POST /preview", "json": null }] },
+    { "id": "render-bad", "code": "curl -X POST https://api.acme.com/render -d '{\"templateId\": \"x\"}'", "lowered": [{ "wire": "POST /render", "json": { "templateId": "x" } }] }
+  ],
+  "groups": [
+    { "id": "g-preview", "operation": "POST /preview", "requests": ["preview-curl", "preview-go"] },
+    { "id": "g-render", "operation": "POST /render", "requests": ["render-bad"] }
+  ]
+}

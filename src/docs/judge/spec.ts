@@ -495,6 +495,46 @@ function contractsFor(view: SpecView, paths?: readonly string[]): readonly DocsC
 /** PR 5 codes kept with their PR 5 kind although v1 has none (pr5-kinds.ts PR5_WITHOUT_DOCS_KIND says "keep"). */
 const KEEP_PR5_KIND = new Set(["LS-REQ-OPERATION", "LS-REQ-AUTH-PLACEMENT", "LS-REQ-CONTENT-TYPE", "LS-REQ-BODY-UNDECLARED", "LS-REQ-BODY-MALFORMED", "LS-REQ-READONLY-SENT"]);
 /** Body schema keywords the closed-world walk judges itself, with a dotted path: PR 5's finding for them is dropped. */
+/** Keywords that only annotate: a schema made of them alone accepts any value. */
+const ANNOTATIONS = new Set(["description", "title", "example", "examples", "default", "deprecated", "readOnly", "writeOnly", "$comment", "externalDocs", "xml"]);
+
+function acceptsAnyValue(node: unknown, deref: Deref): boolean {
+  if (node === true) return true;
+  if (!isObject(node)) return false;
+  const resolved = typeof node.$ref === "string" ? deref(node) : node;
+  return isObject(resolved) && Object.keys(resolved).every((key) => ANNOTATIONS.has(key) || key.startsWith("x-"));
+}
+
+/**
+ * True only when no JSON value can satisfy the schema, read conservatively: false, an empty enum, not of a schema
+ * that accepts anything, allOf with such a part, anyOf or oneOf whose every branch is such, and oneOf with two
+ * branches that each accept any value (every value then matches both, never exactly one).
+ */
+export function acceptsNoValue(node: unknown, deref: Deref, depth = 0): boolean {
+  if (node === false) return true;
+  if (!isObject(node) || depth > 8) return false;
+  const resolved = typeof node.$ref === "string" ? deref(node) : node;
+  if (!isObject(resolved)) return false;
+  if (Array.isArray(resolved.enum) && resolved.enum.length === 0) return true;
+  if (Array.isArray(resolved.type) && resolved.type.length === 0) return true;
+  if (resolved.not !== undefined && acceptsAnyValue(resolved.not, deref)) return true;
+  if (Array.isArray(resolved.allOf) && resolved.allOf.some((part) => acceptsNoValue(part, deref, depth + 1))) return true;
+  for (const key of ["anyOf", "oneOf"] as const) {
+    const branches = resolved[key];
+    if (Array.isArray(branches) && branches.length && branches.every((branch) => acceptsNoValue(branch, deref, depth + 1))) return true;
+  }
+  if (Array.isArray(resolved.oneOf) && resolved.oneOf.filter((branch) => acceptsAnyValue(branch, deref)).length >= 2) return true;
+  return false;
+}
+
+/** The schema a judge finding's pointer names, the failing keyword's own segment removed ("#/.../X/oneOf" is X). */
+function schemaAtPointer(pointer: string, keyword: string | undefined, deref: Deref): unknown {
+  const owner = keyword && pointer.endsWith(`/${keyword}`) ? pointer.slice(0, -keyword.length - 1) : pointer;
+  if (!owner.startsWith("#/")) return undefined;
+  const node = deref({ $ref: owner });
+  return isObject(node) && Object.keys(node).length ? node : undefined;
+}
+
 const WALKED_KEYWORDS = new Set(["required", "enum", "const", "type", "additionalProperties", "unevaluatedProperties"]);
 /** Headers a docs page leaves to prose or to the client: never missing-required. */
 const AMBIENT_HEADERS = new Set(["content-type", "accept", "user-agent", "authorization"]);
@@ -657,6 +697,31 @@ function judgeCall(context: CallContext, contracts: readonly DocsContract[], cal
   for (const finding of judgeWireRequest(contract, request, { operation: route.key })) {
     const keyword = finding.anchors?.find((anchor) => anchor.startsWith("keyword:"))?.slice("keyword:".length);
     if (finding.code === "LS-REQ-BODY-SCHEMA" && keyword && WALKED_KEYWORDS.has(keyword)) continue;
+    // A schema no value satisfies (Brevo's preview body: oneOf two empty schemas) fails every example: the defect is
+    // the spec's, so it is reported once per operation and schema, with blame on the spec, never as the docs' type.
+    const pointer = finding.anchors?.find((item) => item.startsWith("schema:"))?.slice("schema:".length);
+    if ((finding.code === "LS-REQ-BODY-SCHEMA" || finding.code === "LS-REQ-PARAM-SCHEMA") && pointer) {
+      const schema = schemaAtPointer(pointer, keyword, bodyDeref);
+      if (schema !== undefined && acceptsNoValue(schema, bodyDeref)) {
+        const found = pointer.replace(new RegExp(`/${keyword ?? "$^"}$`), "");
+        const known = context.issues.find((issue) => issue.kind === "spec-schema-unsatisfiable" && issue.operation === route.key && issue.found === found);
+        if (known) {
+          if (!known.blocks.includes(block.id)) known.blocks.push(block.id);
+        } else {
+          context.issues.push({
+            kind: "spec-schema-unsatisfiable",
+            operation: route.key,
+            blocks: [block.id],
+            found,
+            ...(keyword ? { expected: keyword } : {}),
+            evidence: [evidence, { class: "static-resolved", source: "spec", anchor: found, excerpt: JSON.stringify(schema).slice(0, 200) }],
+            blame: "spec",
+            severity: severityOf("error"),
+          });
+        }
+        continue;
+      }
+    }
     // A body the docs do not show (curl -d @file) is not judged: only the route and the parameters are.
     if (call.bodyUnread && (finding.code.startsWith("LS-REQ-BODY") || finding.code === "LS-REQ-CONTENT-TYPE")) continue;
     // A multipart body (curl -F, or a hand-built multipart string in a reader tab) is judged by its part names

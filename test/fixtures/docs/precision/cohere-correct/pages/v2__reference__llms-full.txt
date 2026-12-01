@@ -22,6 +22,7 @@ trim: links cut to the crawled pages
 - [List Datasets](https://docs.cohere.com/v2/reference/list-datasets.md): Cohere API > Utilities > datasets
 - [Get Dataset Usage](https://docs.cohere.com/v2/reference/get-dataset-usage.md): Cohere API > Utilities > datasets
 - [Create an Embed Job](https://docs.cohere.com/v2/reference/create-embed-job.md): Cohere API > Inference > embed-jobs
+- [Chat](https://docs.cohere.com/v2/reference/chat.md): Cohere API > Inference > chat
 
 ## OpenAPI Specification
 
