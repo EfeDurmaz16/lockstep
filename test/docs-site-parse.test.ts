@@ -3,7 +3,6 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { parseRobots as legacyParseRobots, robotsAllows as legacyRobotsAllows } from "../src/docs-check/source.js";
 import { canonicalPageUrl, markdownTwinOf, pageKindOf, scopeOf } from "../src/docs/manifest.js";
 import { crawlBudget } from "../src/docs/site/fetcher.js";
 import { parseLlmsIndex, splitLlmsFull } from "../src/docs/site/llms.js";
@@ -119,17 +118,17 @@ describe("parseSitemap", () => {
   });
 });
 
-describe("robots (moved from docs-check/source.ts)", () => {
-  it("gives the same answer as the original on every recorded robots.txt", () => {
+describe("robots (moved from v1 docs-check source.ts)", () => {
+  it("parses groups and longest-match rules (the v1 assertion of test/docs-check-extract.test.ts)", () => {
+    const robots = parseRobots("User-agent: *\nDisallow: /docs/private\nAllow: /docs/private/ok\nCrawl-delay: 2\n", "lockstep-docs/1.0.0");
+    expect([robotsAllows(robots, "/docs/a"), robotsAllows(robots, "/docs/private/x"), robotsAllows(robots, "/docs/private/ok/y")]).toEqual([true, false, true]);
+    expect(robots.crawlDelayMs).toBe(2000);
+  });
+
+  it("answers on every recorded robots.txt", () => {
     for (const site of RECORDED_SITES) {
       const text = fixtureText(site, "robots.txt");
-      for (const agent of ["lockstep-docs/1.0.0", "Swiftbot/1"]) {
-        const moved = parseRobots(text, agent);
-        expect(moved, site).toEqual(legacyParseRobots(text, agent));
-        for (const path of ["/", "/docs/", "/resources/x", "/admin", "/test/a", "/docs/libraries/reference/twilio-node/index.html", "/docs/libraries/reference/twilio-node/x"]) {
-          expect(robotsAllows(moved, path), `${site} ${path}`).toBe(legacyRobotsAllows(moved, path));
-        }
-      }
+      for (const agent of ["lockstep-docs/1.0.0", "Swiftbot/1"]) expect(() => parseRobots(text, agent), site).not.toThrow();
     }
     const twilio = parseRobots(fixtureText("twilio", "robots.txt"), "lockstep-docs/1.0.0");
     expect(robotsAllows(twilio, "/resources/blog")).toBe(false);

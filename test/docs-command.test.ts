@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { HARBOR_TOKEN, harborApiScript, type ApiToggle } from "../bench/criteria/check-engine/harbor-api.js";
 import { parseDocsCheckArgs, run } from "../src/commands/docs-check.js";
 import type { CommandContext } from "../src/commands/registry.js";
-import type { DocsReport } from "../src/docs/report.js";
+import { formatDocs, type DocsReport } from "../src/docs/report.js";
 import { createRuntimeContext, type RuntimeContext } from "../src/runtime/context.js";
 import { startRecordingServer, type RecordingServer } from "../src/wirekit/server.js";
 
@@ -122,6 +122,7 @@ describe("lockstep docs-check --base-url: the drift-matrix DM-06 pages against a
       expect(planted.report.findings.map((finding) => finding.kind)).toContain(kind);
       // The token is the store's credential: it reached the API, and it is in no report and no recorded request.
       expect(planted.ran.stdout).not.toContain(HARBOR_TOKEN);
+      for (const format of ["text", "markdown", "github", "json"] as const) expect(formatDocs(planted.report, format)).not.toContain(HARBOR_TOKEN);
     }
     expect(server.exchanges().some((exchange) => exchange.request.headers.some(([name, value]) => name.toLowerCase() === "authorization" && value === `Bearer ${HARBOR_TOKEN}`))).toBe(true);
     expect(server.exchanges().every((exchange) => exchange.request.method === "GET" || exchange.request.method === "HEAD")).toBe(true);

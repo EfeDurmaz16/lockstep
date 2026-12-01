@@ -4,7 +4,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOptionFlags as legacyOptionFlags } from "../src/docs-check/cli-source.js";
 import { forbiddenWordIn } from "../src/org/report/wording.js";
 import { programFactsOf } from "../src/read/index.js";
 import { ambientCounts } from "../src/runtime/ambient.js";
@@ -134,8 +133,15 @@ describe("DeclRules on framework snippets", () => {
     expect(click.find((match) => match.name === "board archive-board")!.inputs).toEqual([{ name: "board_id", required: true }, { name: "force", flag: "--force", required: true }]);
   });
 
-  it("commander option specs parse as docs-check's cli-source.ts parses them", () => {
-    for (const spec of ["-f, --folder <id>", "--dry-run", "-n, --name [value...]", "--tls <mode>", "-V, --version"]) expect(parseOptionFlags(spec)).toEqual(legacyOptionFlags(spec));
+  it("commander option specs parse as the v1 docs-check cli-source.ts parsed them (values recorded before its deletion)", () => {
+    const flag = (flags: string[], takesValue: boolean, optionalValue = false, variadic = false) => ({ flags, takesValue, optionalValue, variadic });
+    expect(["-f, --folder <id>", "--dry-run", "-n, --name [value...]", "--tls <mode>", "-V, --version"].map(parseOptionFlags)).toEqual([
+      flag(["-f", "--folder"], true),
+      flag(["--dry-run"], false),
+      flag(["-n", "--name"], true, true, true),
+      flag(["--tls"], true),
+      flag(["-V", "--version"], false),
+    ]);
   });
 });
 

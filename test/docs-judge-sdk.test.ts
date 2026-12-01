@@ -1,5 +1,5 @@
 // SDK judges (design PR 9 section 4.5, stage E1): the static judge over PR 4's method graph (sdk.ts) and the
-// TypeScript compile tier (sdk-ts.ts, moved from docs-check/ts-check.ts). The assertions of
+// TypeScript compile tier (sdk-ts.ts, moved from v1 docs-check ts-check.ts). The assertions of
 // test/docs-check-sdk.test.ts are ported with the same kinds, found and expected values where the behavior is
 // the same; the TypeScript ones run the moved compiler check on the same fixture SDK.
 import { readFileSync } from "node:fs";
@@ -12,6 +12,8 @@ import type { DocsModel } from "../src/docs/types.js";
 import { readSdk, type ReadResult } from "../src/read/index.js";
 import type { SdkModel } from "../src/read/model.js";
 import { createRuntimeContext } from "../src/runtime/context.js";
+import { checkPythonSdkCalls, indexPythonSdk, parsePythonModule, type PySdkIndex } from "../src/docs/lower/py-legacy/py-sdk.js";
+import { pythonHttpCalls, readPythonScript } from "../src/docs/lower/py-legacy/py-parse.js";
 import { E1_DIR, expandModel, loadModel } from "./fixtures/docs/models/e1/model.js";
 
 const ctx = createRuntimeContext();
@@ -229,3 +231,73 @@ describe("the compile tier as a judge", () => {
     expect(observation.notJudged).toEqual([{ block: "ts-app", reason: "not-api" }]);
   });
 });
+
+const pySdk = indexPythonSdk(join(import.meta.dirname, "fixtures", "docs-check", "sdk-py"));
+
+// The v1 Python checker, moved unchanged to src/docs/lower/py-legacy (design PR 9 section 5: PR 4's method graph
+// does not carry TypedDict keys or return types, so the two TypedDict assertions below cannot run on judge/sdk.ts).
+// Assertions unchanged from test/docs-check-sdk.test.ts.
+describe("Python SDK examples, checked against a static index of the package (py-legacy)", () => {
+  function py(code: string, sdks: PySdkIndex[] = [pySdk]) {
+    return checkPythonSdkCalls(readPythonScript(code), sdks);
+  }
+
+  it("follows client attributes set in __init__ to the resource class", () => {
+    expect(py(`from parcel import Parcel\nclient = Parcel(api_key="k")\nclient.messages.send(to="a", subject="b")`)).toMatchObject({ sdkCalls: 2, issues: [] });
+  });
+
+  it("unknown-sdk-method with a suggestion, and an unknown import", () => {
+    expect(py(`from parcel import Parcel\nclient = Parcel()\nclient.messages.sendd(to="a", subject="b")`).issues.map((issue) => [issue.kind, issue.expected])).toEqual([["unknown-sdk-method", "send"]]);
+    expect(py(`from parcel import Parcle`).issues.map((issue) => [issue.kind, issue.expected])).toEqual([["unknown-sdk-method", "Parcel"]]);
+  });
+
+  it("unknown-sdk-argument and missing-sdk-argument on keyword-only params", () => {
+    const outcome = py(`from parcel import Parcel\nclient = Parcel()\nclient.messages.send(to="a", subjet="b")`);
+    expect(outcome.issues.map((issue) => [issue.kind, issue.expected])).toEqual([["unknown-sdk-argument", "subject"]]);
+    expect(py(`from parcel import Parcel\nclient = Parcel()\nclient.messages.send(to="a")`).issues.map((issue) => [issue.kind, issue.expected])).toEqual([["missing-sdk-argument", "subject"]]);
+  });
+
+  it("invalid-sdk-value against a Literal annotation", () => {
+    expect(py(`from parcel import Parcel\nclient = Parcel()\nclient.messages.send(to="a", subject="b", priority="urgent")`).issues.map((issue) => issue.kind)).toEqual(["invalid-sdk-value"]);
+  });
+
+  it("checks dict keys against a TypedDict param, including functional TypedDict bases", () => {
+    const module = parsePythonModule([
+      "from typing_extensions import NotRequired, TypedDict",
+      "_From = TypedDict(",
+      '    "_From",',
+      "    {",
+      '        "from": NotRequired[str],',
+      "    },",
+      ")",
+      "class _Send(_From):",
+      "    to: str",
+      "    subject: NotRequired[str]",
+      "class Emails:",
+      "    class SendParams(_Send):",
+      '        """Docs."""',
+      "    @classmethod",
+      "    def send(cls, params: SendParams) -> dict:",
+      "        ...",
+    ].join("\n"), "mail", "mail/__init__.py");
+    const index: PySdkIndex = { packageName: "mail", root: "mail", modules: new Map([["mail", module]]) };
+    const code = `import mail\nparams = {"from": "a@b.c", "to": "x@y.z", "subjct": "hi"}\nmail.Emails.send(params)`;
+    const outcome = py(code, [index]);
+    expect(outcome.issues.map((issue) => [issue.kind, issue.found, issue.expected])).toEqual([["unknown-sdk-argument", "subjct", "subject"]]);
+    expect(applyEdits(code, outcome.issues[0]!.edits!)).toContain(`"subject": "hi"`);
+    expect(py(`import mail\nmail.Emails.send({"subject": "hi"})`, [index]).issues.map((issue) => [issue.kind, issue.expected])).toEqual([["missing-sdk-argument", "to"]]);
+  });
+
+  it("unknown-response-field on a key read from a TypedDict result", () => {
+    const outcome = py(`from parcel import Parcel\nclient = Parcel()\nmessage = client.messages.get("m_1")\nprint(message["state"])`);
+    expect(outcome.issues.map((issue) => [issue.kind, issue.found, issue.expected])).toEqual([["unknown-response-field", "state", "status"]]);
+  });
+
+  it("reads requests and httpx calls as HTTP requests", () => {
+    const code = `import requests\nr = requests.post("https://api.parcel.test/v1/messages", json={"to": "a", "subject": "b"}, params={"dry": "1"})`;
+    const calls = pythonHttpCalls(readPythonScript(code), code);
+    expect(calls.map((call) => [call.via, call.method, call.host, call.path, call.query])).toEqual([["requests", "POST", "api.parcel.test", "/v1/messages", [["dry", "1"]]]]);
+    expect(calls[0]!.body).toMatchObject({ kind: "json", value: { to: "a", subject: "b" } });
+  });
+});
+
