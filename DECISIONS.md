@@ -1927,6 +1927,12 @@ Rules:
 
 What would flip it: the docs model gaining table and list endpoint mentions; then the routes view moves onto `referenceFromDocsModel`.
 
+## The command line keeps Node's compile cache (2026-12-01)
+
+`src/cli.ts` calls `module.enableCompileCache()` before it loads a command, as `tsc` and the reader's worker (`src/read/isolate.ts`) already do. A warm start then reads compiled code for the TypeScript compiler (9 MB) and the command's modules instead of compiling them again: about 40 ms on docs-check over the v1 fixture with SDKs, about 20 ms without.
+
+The cache lives under the OS temp folder (or `NODE_COMPILE_CACHE`). Node checks every entry against its source, so an upgrade or an edited module recompiles. It holds compiled JavaScript of Lockstep and its dependencies, never a spec, a token or user data. A folder that cannot be written, or a Node without the API, only means no cache.
+
 ## `check --published`: how a published SDK is bound, and what the cross-SDK table counts as a difference (2026-12-01)
 
 `check --published <npm:name[@v] | pypi:name[@v] | folder>` (repeatable) makes published TypeScript and Python SDKs the subjects of a run in place of a kit (design-pr5 4.12). A registry package is fetched through the runtime's workspace with no install script; a folder is copied to scratch. The copy is read with src/read against the spec before anything is built or installed in it. Runtime dependencies are installed offline first: `npm install --ignore-scripts --omit=dev`, `uv pip install --only-binary :all:` (a source distribution would run the package's own build). A TypeScript checkout with no built entry has `src/**/*.ts` transpiled file by file (no package script runs). The package gets the run's placeholder credential, never the secret (4.7). A package the reader does not judge is a subject whose every operation is not provable with the reader's reason; one that cannot be prepared is named in a note and is not a subject an operation must be proven on.
