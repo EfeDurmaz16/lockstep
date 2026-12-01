@@ -15,18 +15,20 @@
  * be proven against the generated files (decision 7).
  */
 import { basename } from "node:path";
-import { surfaceContractOf } from "../client/manifest.js";
-import type { ClientModel } from "../client/model.js";
+import { kitIdentity } from "../client/identity.js";
+import { surfaceContractOf, type SurfaceContractV2 } from "../client/manifest.js";
+import type { ClientModel, KitIdentity } from "../client/model.js";
 import { planClient } from "../client/plan.js";
 import type { Evidence, Finding } from "../findings/types.js";
 import { makeFinding } from "../findings/fingerprint.js";
+import { graphDigest } from "../graph/hash.js";
 import { openApi } from "../graph/lower.js";
 import type { ApiGraph, GraphIndex } from "../graph/types.js";
 import { isGraphqlSource } from "../graphql.js";
 import type { GenerationInputs } from "../kit/inputs.js";
 import { projectLoadOptions } from "../project.js";
 import type { RuntimeContext } from "../runtime/context.js";
-import type { Dialect, SourceDocument } from "../source/document.js";
+import type { Dialect, Digest, SourceDocument } from "../source/document.js";
 import type { JsonPointer } from "../source/pointers.js";
 import type { Baseline } from "../suppress/baseline.js";
 import { applyApprovals } from "./approvals.js";
@@ -115,13 +117,21 @@ export interface ChangeInput {
   lines?: boolean;
 }
 
-/** One side, loaded once: the document, its graph and index, and the client model. */
+/**
+ * One side, loaded once: the document, its graph and index. The client model is planned on first read only
+ * (about 110 ms on a 1 MB spec): the CLI and MCP ledgers, an extractor and the kit read it; a run whose targets
+ * are SDK packages only and that generates no kit never plans.
+ */
 interface Side {
   inputs: GenerationInputs;
   doc: SourceDocument;
   graph: ApiGraph;
   index: GraphIndex;
-  model: ClientModel;
+  readonly model: ClientModel;
+  /** The package names and version, without planning (the model carries the same kitIdentity). */
+  readonly identity: KitIdentity;
+  /** graphDigest(graph): the model's when it is planned, else hashed once on its own. */
+  readonly digest: Digest;
 }
 
 const sides = new WeakMap<GenerationInputs, Side>();
@@ -135,7 +145,25 @@ function loadSide(inputs: GenerationInputs, withLines = false): Side {
   const lines = withLines && !graphqlName && !isGraphqlSource(inputs.spec.input) ? parseWithLines(inputs.spec.text) : undefined;
   const { doc, graph, index } = openApi(inputs.spec.input, { text: inputs.spec.text, ...(lines ? { parsed: lines.root } : {}), ...projectLoadOptions(inputs.project), ...(graphqlName ? { graphqlName } : {}) });
   if (lines) primeLines(doc, lines);
-  const side = { inputs, doc, graph, index, model: planClient(graph, inputs.client, inputs.lock) };
+  let model: ClientModel | undefined;
+  let identity: KitIdentity | undefined;
+  let digest: Digest | undefined;
+  const side: Side = {
+    inputs,
+    doc,
+    graph,
+    index,
+    get model() {
+      return (model ??= planClient(graph, inputs.client, inputs.lock));
+    },
+    get identity() {
+      return model?.identity ?? (identity ??= kitIdentity(graph, inputs.client.identity));
+    },
+    get digest() {
+      // The model already carries graphDigest(graph): hashing the graph again costs as much as a parse on a large spec.
+      return model?.graph ?? (digest ??= graphDigest(graph));
+    },
+  };
   sides.set(inputs, side);
   return side;
 }
@@ -150,15 +178,14 @@ export function loadedSpec(inputs: GenerationInputs): { doc: SourceDocument; gra
 async function kitOf(side: Side): Promise<Record<string, string>> {
   const [{ toLegacyIr }, { generateKit, kitFiles }] = await Promise.all([import("../graph/legacy.js"), import("../kit/generate.js")]);
   const view = toLegacyIr(side.graph, side.doc.dialect === "graphql" ? {} : { doc: side.doc });
-  return kitFiles(generateKit(side.graph, side.inputs, { view }));
+  return kitFiles(generateKit(side.graph, side.inputs, { view, model: side.model }));
 }
 
 /* ------------------------------------------------------------------------
  * Packages and files.
  * --------------------------------------------------------------------- */
 
-function packagesOf(model: ClientModel, version: string, targets: readonly SurfaceTarget[]): Map<SurfaceTarget, PackageRef> {
-  const ids = model.identity;
+function packagesOf(ids: KitIdentity, version: string, targets: readonly SurfaceTarget[]): Map<SurfaceTarget, PackageRef> {
   const names: Record<SurfaceTarget, string> = {
     ts: ids.packages.npm,
     python: ids.packages.pypi,
@@ -216,8 +243,7 @@ export function diffKitFiles(before: KitTree, after: KitTree): Array<FileDelta &
  * --------------------------------------------------------------------- */
 
 function sideOf(side: Side, label: string | undefined, commit: string | undefined): SpecSide {
-  // The model already carries graphDigest(graph): hashing the graph again costs as much as a parse on a large spec.
-  return { label: label ?? side.inputs.spec.input, digest: side.inputs.spec.digest, graph: side.model.graph, ...(commit ? { commit } : {}) };
+  return { label: label ?? side.inputs.spec.input, digest: side.inputs.spec.digest, graph: side.digest, ...(commit ? { commit } : {}) };
 }
 
 
@@ -363,7 +389,7 @@ export async function buildChangeSet(input: ChangeInput, runtime: RuntimeContext
   const { engine, wire, notes } = await wireLedger(base, head, runtime, options, early, input.lines !== false);
   const causes = applyApprovals(groupCauses(wire, { base: base.index, head: head.index }), input.baseline, input.approval, today);
 
-  const packages = packagesOf(head.model, from, targets);
+  const packages = packagesOf(head.identity, from, targets);
   const keys = [...packages.values()].map((pkg) => pkg.key);
   const surface = emptyRecord<readonly SurfaceChange[]>(keys, () => []);
   const snapshots: Record<PackageKey, ChangeSet["snapshots"][PackageKey]> = {};
@@ -373,11 +399,12 @@ export async function buildChangeSet(input: ChangeInput, runtime: RuntimeContext
   const witness: Record<PackageKey, ChangeSet["witness"][PackageKey]> = {};
   const ledger = new Map<PackageKey, "built" | "missing">();
 
-  // The CLI and MCP ledgers come from the model; contracts are read once per side.
-  const baseContract = surfaceContractOf(base.model);
-  const headContract = surfaceContractOf(head.model);
+  // The CLI and MCP ledgers come from the model (planned here, on first read); contracts are read once per side.
+  let contracts: { base: SurfaceContractV2 | undefined; head: SurfaceContractV2 | undefined } | undefined;
   for (const [target, pkg] of packages) {
     if (target !== "cli" && target !== "mcp") continue;
+    contracts ??= { base: surfaceContractOf(base.model), head: surfaceContractOf(head.model) };
+    const { base: baseContract, head: headContract } = contracts;
     const snap = target === "cli" ? cliSnapshot : mcpSnapshot;
     const before = snap(base.model, base.index, baseContract);
     const after = snap(head.model, head.index, headContract);
@@ -439,7 +466,7 @@ export async function buildChangeSet(input: ChangeInput, runtime: RuntimeContext
   const decisions: Record<PackageKey, SemverDecision> = {};
   for (const [, pkg] of packages) {
     const decision = decidePackage(pkg, surface[pkg.key] ?? [], silent[pkg.key] ?? [], files[pkg.key] ?? [], causes, policy, {
-      ...(pkg.target === "go" ? { goModule: head.model.identity.packages.goModule } : {}),
+      ...(pkg.target === "go" ? { goModule: head.identity.packages.goModule } : {}),
       surfaceLedger: ledger.get(pkg.key) ?? "missing",
     });
     decisions[pkg.key] = decision;

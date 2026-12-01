@@ -79,6 +79,11 @@ export interface LoadedViews {
   readonly view?: ApiIR;
   /** Not read: the `--previous` changelog path is retired (design-pr8 4.3). */
   readonly previous?: ApiIR;
+  /**
+   * planClient(graph, inputs.client, inputs.lock), when the caller already planned it (the ChangeSet plans each side
+   * for its CLI and MCP ledgers). planClient is pure, so the kit is the same; absent: planned here.
+   */
+  readonly model?: ClientModel;
 }
 
 /** The emitters' settings, from the generation inputs. */
@@ -111,7 +116,7 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
   const view = loaded.view ?? toLegacyIr(graph);
   const origin = loaded.view ? legacyOrigin(loaded.view) : undefined;
   if (origin && origin.graph !== graph) throw new Error("generateKit: the view was built from another graph");
-  const model = planClient(graph, inputs.client, inputs.lock);
+  const model = loaded.model ?? planClient(graph, inputs.client, inputs.lock);
   if (inputs.options.strict) {
     const omitted = strictFailures(model.ledger);
     if (omitted.length) throw new StrictError(omitted);
