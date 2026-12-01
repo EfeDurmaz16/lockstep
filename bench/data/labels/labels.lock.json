@@ -1,8 +1,9 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "23ab3d42499bb7d576b7a9182f49b1226a11489e651c2e9ecb63490e6826845d",
+  "corpusHash": "cab0223c088fb120af5af8f9eb5a64ce652cafda7e2edfc422e554091c540f9d",
   "files": {
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
+    "wire/blame/cases.json": "a2dade1403436777a99b8f5a741b03eff5d5e6e026a3cbfe9e790dd154c73904",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
     "wire/change-impact/real-pairs.json": "f66bf0378e1b96ab6b9aa6d5a710230cc23e4bb01c87b887c4c0b7c73105927e",
     "wire/change-impact/recorded/T01.diff.json": "59b457e7f159643f17cb487cabde5a7b91a8c81c34945094e9e04e865a9ef2fd",
@@ -146,6 +147,7 @@
     "wire/drift-matrix/recorded/audit-reviewed.audit.json": "68cb1d6adb2f0c8243d5b1acf277e1b7809eaabc61c45e694991bb69ce572f2b",
     "wire/fleet/findings.json": "e9737c891170edf64b1408d76a5d8d5bd138725139433fd1bf82680bfd9f271e",
     "wire/fleet/jotform-matrix.json": "6c33e83eb501ce3fe184ceb6008928574112453610b05845a247da9834698c28",
+    "wire/fleet/jotform-samples.json": "58112098487c7e1d539615b1fdb3fa94d0233cebefb0398ba3b261b4588a01ed",
     "wire/fleet/known-drift.json": "26ee5802a93d2afded8e524cc8855f62d8f33b6188c346efd760c096b28520f6",
     "wire/fleet/recorded/activecampaign.fleet.json": "28b9cd77748778ec8e962a9e7710b7df450abc865134a8fa1ddcb6696ed7d3ca",
     "wire/fleet/recorded/airtable.fleet.json": "7a5f58cfe5603c86f7a324b538867e921d55fa6637ecc15b5d6e9861b30e1695",
@@ -274,6 +276,8 @@
     "wire/reader/handwritten/well-known/salesforcepy.json": "a381af0f1fc00b36c8a863b5878e482cf6a25f12dc2e9d39b1ee0173511a46c4",
     "wire/reader/handwritten/well-known/selection.json": "5af45052548acc643dd1a915539a6c1ee5e7c9a43d10761701a560871d201067",
     "wire/reader/missing.json": "580f9efd0f0d8aeca956dc1af76add0c02f2dc6a2e039c1f8d58831e0892ac28",
-    "wire/reader/phantoms.json": "57235bca8742f1708541af0f3c443e04c394dc8e1b4236577baf297f8f2ab321"
+    "wire/reader/phantoms.json": "57235bca8742f1708541af0f3c443e04c394dc8e1b4236577baf297f8f2ab321",
+    "wire/surface/hosted.json": "e20a7f6935eb12b58fa663ad407b83207b4b2e1fc1dac3fb5cf6d56673b17d69",
+    "wire/surface/known.json": "53e3e92f97c81eeff7bb0d3eadb159e6cfc0cc37111d4b5f15276238a6ed401b"
   }
 }
