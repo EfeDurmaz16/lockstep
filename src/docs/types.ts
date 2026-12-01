@@ -158,6 +158,8 @@ export interface WireCall {
   bodyUnread?: string;
   /** "curl", "http", "script" (fetch or requests inside a script), or "reader:<template id>". */
   via: string;
+  /** Response fields the block reads from this call's JSON body (lower/reads.ts), judged like a response sample. */
+  responseReads?: string[][];
   span: Span;
 }
 
@@ -174,6 +176,8 @@ export interface SdkCall {
   resolved?: { callPath: string; operation?: OperationKey; requestFact?: string };
   /** The call passes a spread (`**params`, `*args`, `...rest`) whose keys were not read: no argument is missing. */
   spread?: boolean;
+  /** Response fields the block reads from the value this call returned (lower/reads.ts). */
+  responseReads?: string[][];
   span: Span;
 }
 

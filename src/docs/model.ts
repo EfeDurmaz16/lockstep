@@ -17,6 +17,7 @@ import { classifyHost, hostName, inferApiHosts, strongestHost, type HostContext 
 import { lowerCli } from "./lower/cli-call.js";
 import { lowerCurl } from "./lower/curl.js";
 import { lowerHttp } from "./lower/http.js";
+import { responseReadsOf } from "./lower/reads.js";
 import { lowerResponse } from "./lower/response.js";
 import { lowerSdkBatch } from "./lower/sdk-call.js";
 import { readHttpSnippet } from "./readers/http/index.js";
@@ -249,16 +250,22 @@ export async function modelFromExtractions(pages: AsyncIterable<ExtractedPage> |
     code.map((index) => ({ code: pending[index]!.block.code, language: pending[index]!.block.language!, holes: pending[index]!.table })),
     { packages: sdks, scratch: core.scratch },
   );
+  const withReads = (calls: Lowered[], block: { code: string; language?: LanguageId }): Lowered[] =>
+    calls.map((call) => {
+      if ((call.kind !== "wire" && call.kind !== "sdk") || !block.language) return call;
+      const reads = responseReadsOf(block.code, block.language, call.span, call.kind);
+      return reads.length ? { ...call, responseReads: reads } : call;
+    });
   code.forEach((index, at) => {
     const item = pending[index]!;
     const found = lowered[at] ?? [];
     if (isCall(found)) {
-      item.block.lowered = found.filter((call) => call.kind !== "none");
+      item.block.lowered = withReads(found.filter((call) => call.kind !== "none"), item.block);
       return;
     }
     const read = readHttpSnippet(item.block.code, item.block.language);
     if (read.kind === "wire") {
-      item.block.lowered = [read];
+      item.block.lowered = withReads([read], item.block);
       return;
     }
     const failed = found.find((call) => call.kind === "none" && call.reason === "parse-failed");
