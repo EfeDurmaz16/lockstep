@@ -729,8 +729,13 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
       const expected = requireManifest();
       // Hatchling always adds the nearest .gitignore up to the repository root to the sdist, so a kit
       // inside a git work tree built in place ships the repository's .gitignore. The package is built
-      // from a staging copy of exactly the files the sdist lists, outside any work tree.
+      // from a staging copy of exactly the files the sdist lists. The temp dir itself may sit inside a
+      // work tree (TMPDIR under a checkout), so empty .git and .hg markers stop hatchling's search at
+      // the staging folder.
       const stage = join(temp, "python-source");
+      mkdirSync(stage, { recursive: true });
+      writeFileSync(join(stage, ".git"), "");
+      writeFileSync(join(stage, ".hg"), "");
       for (const entry of expected.python.sdistFiles) {
         const rel = entry.slice(entry.indexOf("/") + 1);
         if (rel === "PKG-INFO") continue;
