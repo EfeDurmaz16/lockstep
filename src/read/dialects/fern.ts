@@ -61,7 +61,8 @@ export const fernPhp: DialectRule = {
   unit: "function",
   require: ["new\\s+\\w*ApiRequest\\("],
   verb: { re: "\\bmethod:\\s*HttpMethod::([A-Z]+)" },
-  path: { re: "\\bpath:\\s*(\"[^\"]*\"|'[^']*'(?:\\s*\\.\\s*[^,\\n]+)?)", transform: "dollar-holes" },
+  // "admins/" . RawClient::encodePathParam($id) . "/away" (Fern PHP 1.x and later): the concat is part of the path.
+  path: { re: "\\bpath:\\s*((?:\"[^\"]*\"|'[^']*')(?:\\s*\\.\\s*[^,\\n]+)?)", transform: "dollar-holes" },
 };
 
 export const fern: DialectPack = {

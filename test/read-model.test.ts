@@ -40,7 +40,8 @@ describe("model helpers", () => {
 
 describe("readSdk", () => {
   // A name-guessed fact comes only from the old extractors (finalize.ts verbFrom "name"), which still read Ruby, PHP
-  // and Java. The JavaScript fixture these cases used is read by the TypeScript frontend now (last case).
+  // and Java next to their tree-sitter frontends (legacy: "dual" keeps the snippet helper on them). The JavaScript fixture these cases used is read
+  // by the TypeScript frontend now (last case).
   const LEDGER = {
     "ledger.gemspec": 'Gem::Specification.new do |s|\n  s.name = "ledger-model"\n  s.version = "1.2.0"\nend\n',
     "lib/orders.rb": 'class Orders\n  def list\n    @client.get("/v1/orders")\n  end\n  def create(body)\n    @client.post("/v1/orders", body)\n  end\nend\n',
@@ -48,9 +49,9 @@ describe("readSdk", () => {
   };
 
   it("keeps a name-guessed request in the model, marked, and counts it as unread", async () => {
-    const model = await readSnippetModel("ruby", LEDGER);
+    const model = await readSnippetModel("ruby", LEDGER, { legacy: "dual" });
     expect(model.schema).toBe("lockstep.sdk-model/v1");
-    expect(model).toMatchObject({ label: "ledger-model", kind: "sdk", languages: ["ruby"], producers: ["legacy-extractor"], package: { registry: "rubygems", name: "ledger-model" } });
+    expect(model).toMatchObject({ label: "ledger-model", kind: "sdk", languages: ["ruby"], producers: ["evaluator", "legacy-extractor"], package: { registry: "rubygems", name: "ledger-model" } });
     expect(model.requests.map((fact) => `${fact.shape} ${fact.impl} ${fact.provenance.verb}/${fact.provenance.path}`)).toEqual([
       "GET /v1/orders Orders.list literal/literal",
       "POST /v1/orders Orders.create literal/literal",
@@ -75,7 +76,7 @@ describe("readSdk", () => {
   });
 
   it("shows only judged requests as call sites in the routes view, and a guess as an unread site", async () => {
-    const view = toRouteExtraction(await readSnippetModel("ruby", LEDGER));
+    const view = toRouteExtraction(await readSnippetModel("ruby", LEDGER, { legacy: "dual" }));
     expect(view.callSites.map((site) => `${site.shape} ${site.method}`)).toEqual(["GET /v1/orders Orders.list", "POST /v1/orders Orders.create", "GET /v1/users Users.list"]);
     expect(view.unparsed.map((site) => `${site.method} ${site.reason}`)).toEqual(["Users.history verb-unknown", "Users.raw dynamic-path"]);
     expect(view.confidence).toMatchObject({ level: "low", extracted: 3, unparsed: 2, ratio: 0.6 });
@@ -133,6 +134,17 @@ describe("assemble", () => {
     // Two unread sites of one function in one file both stay.
     const twice: ProducerOutput = { ...evaluator, unread: [unread({ impl: "$do", site: { file: "src/funcs/a.ts", line: 9 } }), unread({ impl: "$do", site: { file: "src/funcs/a.ts", line: 12 } })] };
     expect(assemble(identity, [dialect, twice], context).unread).toHaveLength(2);
+  });
+
+  it("drops a table rule's dynamic-path record inside a call another producer read through, and nothing else", () => {
+    // Fern Go: c.caller.Call(ctx, &core.CallParams{URL: endpointURL, ...}) at line 40, the record at line 43.
+    const evaluator: ProducerOutput = { producer: "evaluator", requests: [fact({ impl: "List", site: { file: "client.go", line: 60 }, via: [{ at: { file: "client.go", line: 40 }, rule: "go/fern" }] })], unread: [] };
+    const table: ProducerOutput = {
+      producer: "table",
+      requests: [],
+      unread: [unread({ impl: "ctx", site: { file: "client.go", line: 43 } }), unread({ impl: "ctx", site: { file: "client.go", line: 80 } }), unread({ impl: "ctx", reason: "verb-unknown", site: { file: "client.go", line: 44 } })],
+    };
+    expect(assemble(identity, [evaluator, table], context).unread.map((site) => `${site.site.line} ${site.reason}`)).toEqual(["80 dynamic-path", "44 verb-unknown"]);
   });
 
   it("never merges a name-guessed request into a read one, and keeps two sites of one producer apart", () => {

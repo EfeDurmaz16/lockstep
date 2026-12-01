@@ -16,8 +16,8 @@
 //   of the package, binds the module: from ".emails", imported "*". @typing.overload stubs are skipped.
 import type { Node } from "web-tree-sitter";
 import type { Arg, ClassIR, EntryExports, Expr, FnIR, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
-import { armGuards, callToNew, isConstantName, joinConcat, leftmostAdd, loopParts, named, typeTextOf, unescapeString, type GuardParts } from "./maps/kit.js";
-import type { ExprRule, FinishCx, FnSpec, LowerCx, NodeMap, StmtRule } from "./treesitter.js";
+import { armGuards, callToNew, isConstantName, joinConcat, loopAppend, named, typeTextOf, unescapeString, type GuardParts } from "./maps/kit.js";
+import type { ClassSpec, ExprRule, FinishCx, FnSpec, LowerCx, NodeMap, StmtRule } from "./treesitter.js";
 
 type Lit = Extract<Expr, { k: "lit" }>;
 
@@ -350,6 +350,8 @@ function defineFunction(node: Node, cx: LowerCx, decorators: readonly Node[]): v
     body: node.childForFieldName("body"),
   };
   if (receiver !== undefined) spec.receiver = receiver;
+  const returnType = node.childForFieldName("return_type");
+  if (returnType) spec.returnType = typeTextOf(cx.text(returnType));
   const id = cx.defineFunction(spec);
   if (name === "__getattr__" && !nested && spec.body) {
     const table = lazyTableName(spec.body, params[0]?.name, cx);
@@ -366,13 +368,21 @@ function defineClass(node: Node, cx: LowerCx): void {
   if (!nameNode) return;
   const name = cx.text(nameNode);
   const bases: string[] = [];
+  const keywords: Record<string, string> = {};
   const superclasses = node.childForFieldName("superclasses");
   for (const base of superclasses?.namedChildren ?? []) {
+    if (base?.type === "keyword_argument") {
+      const key = base.childForFieldName("name");
+      const value = base.childForFieldName("value");
+      if (key && value) keywords[cx.text(key)] = cx.text(value, 200);
+    }
     if (!base || base.type === "keyword_argument" || base.type === "comment") continue;
     const plain = base.type === "subscript" ? base.childForFieldName("value") ?? base : base;
     bases.push(cx.text(plain));
   }
-  cx.defineClass({ name, node, bases, exported: !cx.inFunction && cx.className === undefined && !name.startsWith("_"), body: node.childForFieldName("body") });
+  const spec: ClassSpec = { name, node, bases, exported: !cx.inFunction && cx.className === undefined && !name.startsWith("_"), body: node.childForFieldName("body") };
+  if (Object.keys(keywords).length > 0) spec.keywords = keywords;
+  cx.defineClass(spec);
 }
 
 // ---- statements ----
@@ -511,23 +521,10 @@ function loopJoin(statement: Node, loopVar: string, over: Expr, cx: LowerCx): bo
   const right = inner.childForFieldName("right");
   if (!left || left.type !== "identifier" || !right) return false;
   const name = cx.text(left);
-  if (name === loopVar) return false;
-  let appended: Expr | undefined;
-  if (inner.type === "augmented_assignment") {
-    if (cx.text(inner.childForFieldName("operator") ?? inner) !== "+=") return false;
-    appended = cx.expr(right);
-  } else if (inner.type === "assignment" && right.type === "binary_operator") {
-    const head = leftmostAdd(right, cx, "binary_operator");
-    if (head === right || head.type !== "identifier" || cx.text(head) !== name) return false;
-    const whole = cx.expr(right);
-    if (whole.k !== "concat" || whole.parts.length < 2) return false;
-    const tail = whole.parts.slice(1);
-    appended = tail.length === 1 ? tail[0]! : { k: "concat", parts: tail };
-  }
-  if (!appended) return false;
-  const { sep, each } = loopParts(appended);
-  cx.assign(name, { k: "loopJoin", seed: cx.ident(name, left), each, over, sep }, inner);
-  return true;
+  const compound = inner.type === "augmented_assignment";
+  if (compound ? cx.text(inner.childForFieldName("operator") ?? inner) !== "+=" : inner.type !== "assignment") return false;
+  const append = { at: inner, left, name, compound, right };
+  return loopAppend(cx, append, loopVar, over, { binary: "binary_operator", isName: (head) => head.type === "identifier" && cx.text(head) === name });
 }
 
 const PY_STRING_SET = new Set(["tuple", "list", "set"]);
@@ -938,18 +935,25 @@ function resolveExport(file: string, name: string, defined: Defined, imports: Im
 
 /** Calls to a class of the package become constructor calls. */
 function markConstructors(facts: ProgramFacts, defined: Defined, imports: Imports): void {
+  const classCount = new Map<string, number>();
+  for (const cls of facts.classes) classCount.set(cls.name, (classCount.get(cls.name) ?? 0) + 1);
   for (const fn of facts.fns) {
     for (const { expr } of fn.calls) {
       if (expr.k !== "call") continue;
       const callee = expr.callee;
       let found: ClassIR | undefined;
+      let type: string | undefined;
       if (callee.k === "var") {
         found = resolveExport(fn.file, callee.name, defined, imports)?.cls;
+        type = found?.name;
       } else if (callee.k === "field" && callee.obj.k === "var") {
         const module = imports.get(fn.file)?.get(callee.obj.name);
         if (module?.target !== undefined && module.imported === "*") found = resolveExport(module.target, callee.name, defined, imports)?.cls;
+        // The module stays in the type (rest.RESTClientObject) when packages of the SDK repeat the class name
+        // (hubspot-api-python: one RESTClientObject per API package); a unique name stays bare.
+        type = found ? ((classCount.get(found.name) ?? 0) > 1 ? `${callee.obj.name}.${found.name}` : found.name) : undefined;
       }
-      if (found) callToNew(expr, found.name);
+      if (found && type) callToNew(expr, type);
     }
   }
 }

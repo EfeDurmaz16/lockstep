@@ -22,6 +22,7 @@ export interface LanguageInfo {
    * pinned TypeScript and JavaScript clones, and src/routes/extract-js.ts is gone (DECISIONS.md, 2026-11-22). Python
    * and Go stay on: with the old extractors off the frontend still misses requests they read
    * (resend-python, jotform-api-python and stripe-go read nothing), so both producers run and merge.
+   * Java, PHP and Ruby: see DECISIONS.md, 2026-11-25. C# never had an old extractor.
    */
   legacy: boolean;
 }
@@ -31,10 +32,10 @@ export const LANGUAGES: readonly LanguageInfo[] = [
   { id: "js", name: "JavaScript", extensions: [".js", ".jsx", ".mjs", ".cjs"], frontend: "ts-compiler", legacy: false },
   { id: "python", name: "Python", extensions: [".py"], frontend: "tree-sitter", legacy: true },
   { id: "go", name: "Go", extensions: [".go"], frontend: "tree-sitter", legacy: true },
-  { id: "java", name: "Java", extensions: [".java"], frontend: "legacy-lexical", legacy: true },
-  { id: "php", name: "PHP", extensions: [".php"], frontend: "legacy-lexical", legacy: true },
-  { id: "ruby", name: "Ruby", extensions: [".rb"], frontend: "legacy-lexical", legacy: true },
-  { id: "csharp", name: "C#", extensions: [".cs"], frontend: "none", legacy: false },
+  { id: "java", name: "Java", extensions: [".java"], frontend: "tree-sitter", legacy: true },
+  { id: "php", name: "PHP", extensions: [".php"], frontend: "tree-sitter", legacy: true },
+  { id: "ruby", name: "Ruby", extensions: [".rb"], frontend: "tree-sitter", legacy: true },
+  { id: "csharp", name: "C#", extensions: [".cs"], frontend: "tree-sitter", legacy: false },
 ];
 
 const BY_EXTENSION = new Map<string, LanguageId>(LANGUAGES.flatMap((info) => info.extensions.map((extension) => [extension, info.id] as const)));

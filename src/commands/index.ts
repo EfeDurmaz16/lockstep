@@ -24,6 +24,7 @@ const READ_FLAGS: readonly FlagSpec[] = [
   { name: "--deadline", kind: "value", summary: "seconds before the read stops and the source is not judged (default 60)" },
   { name: "--json", kind: "boolean", summary: "print lockstep.read/v1 JSON" },
   { name: "--out", kind: "value", summary: "also write the JSON to this file" },
+  { name: "--legacy", kind: "value", summary: "TEMPORARY build lever: off or dual (default), whether the old extractors read the languages that have a syntax frontend" },
 ];
 
 /** Every flag `audit-surface` takes; src/commands/surface-audit.ts parses them. */
@@ -48,8 +49,9 @@ export const CHECK_FLAGS: readonly FlagSpec[] = [
   // subjects
   { name: "--kit", kind: "value", summary: "check the kit in this directory (default: the kit in the working directory, else one generated into scratch)" },
   { name: "--gen", kind: "boolean", summary: "generate a kit into scratch even when the working directory holds one" },
+  { name: "--spec", kind: "value", summary: "the spec to check, the same as naming it as the first argument" },
   { name: "--subject", kind: "value", summary: "run only this subject (ts, python, python-async, go, cli, mcp, control); may be repeated" },
-  { name: "--published", kind: "value", summary: "a published package as a subject (not available in this build)" },
+  { name: "--published", kind: "value", summary: "a published SDK as a subject: npm:<name>[@v], pypi:<name>[@v] or a folder; may be repeated, and the packages are compared with each other" },
   // target
   { name: "--base-url", kind: "value", summary: "a live target, read-only unless --allow-writes names its host" },
   { name: "--against", kind: "value", summary: "alias of --base-url" },

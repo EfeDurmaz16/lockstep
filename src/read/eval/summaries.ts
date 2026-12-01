@@ -17,8 +17,9 @@ import type { Arg, CallGuard, ClassIR, Expr, FnIR, ProgramFacts } from "../facts
 import { requestId, weakestProvenance, type ParamRef, type Provenance, type RequestFact, type Segment, type SourceRef, type UnreadReason, type UnreadSite, type ViaStep } from "../model.js";
 import type { SinkRow, ValueSource } from "../sinks/types.js";
 import { clip, SNIPPET_MAX } from "../text.js";
+import { languageInfo } from "../../lang.js";
 import { isBareVerb, isDataReceiver, isServerReceiver } from "../../routes/normalize.js";
-import { CTOR_NAMES, callResolver, looksLikeTransport, type CallBinding, type CallGraph, type CallResolver } from "./callgraph.js";
+import { CTOR_NAMES, callResolver, locallyBound, looksLikeTransport, type CallBinding, type CallGraph, type CallResolver } from "./callgraph.js";
 import { dottedText, exprText, isSelfExpr, isSuperExpr, lastName, programIndex, typeName, type ProgramIndex } from "./program.js";
 import {
   BUDGET,
@@ -35,6 +36,7 @@ import {
   joinValues,
   lambdaObject,
   libraryClassOf,
+  psr17Request,
   litStr,
   makeStr,
   navigate,
@@ -141,6 +143,16 @@ function armKey(assign: FnIR["assigns"][number]): string {
 }
 
 /** The names a method body uses for its own instance: this, self, $this, and a Go receiver's name. */
+/**
+ * The name a body uses for its own instance when the frontend set no FnIR.selfName. Every tree-sitter
+ * frontend lowers the instance to `self` (Java and C# `this`, PHP `$this`, Ruby `self`, a Go receiver),
+ * so a base constructor's stored fields must land on `self.<key>` there; the TypeScript compiler
+ * frontend keeps `this`.
+ */
+function instanceVar(language: ProgramFacts["language"]): string {
+  return languageInfo(language).frontend === "tree-sitter" ? "self" : "this";
+}
+
 function selfNamesOf(fn: FnIR): string[] {
   return fn.selfName !== undefined ? ["this", "self", "$this", fn.selfName] : ["this", "self", "$this"];
 }
@@ -257,8 +269,26 @@ export function hostCut(alt: readonly Part[]): readonly Part[] {
   return alt;
 }
 
+/**
+ * A URL whose whole first part the reader cannot see, followed by a literal that starts with "/"
+ * (`Configuration::getHostString($hostSettings, ...) . '/projects/' . $id`, ory client-php): the unseen part is
+ * the scheme and host, read as an origin hole as `{baseUrl}/x` is, never as a path segment.
+ */
+export function originCut(alt: readonly Part[]): readonly Part[] {
+  const [first, second] = alt;
+  if (!first || !second || !("lit" in second)) return alt;
+  // `$this->baseUri . $path` with baseUri "https://api.checkout.com/" and path "payments" (checkout-sdk-php): a
+  // base-URL hole glued to a segment with no "/" between is the origin, and the segment starts the path.
+  if ("hole" in first && BASE_URL_NAME.test(first.hole) && /^[A-Za-z0-9_~-]/.test(second.lit)) return [first, { lit: `/${second.lit}` }, ...alt.slice(2)];
+  if (!("unknown" in first) || !second.lit.startsWith("/") || second.lit.startsWith("//")) return alt;
+  return [{ hole: "origin" }, ...alt.slice(1)];
+}
+
+/** A hole named for a base URL or host (baseUri, base_url, apiBase, host, serverUrl, endpoint). */
+const BASE_URL_NAME = /^(?:_*)(?:api_?)?(?:base_?(?:ur[il]|path)?|host(?:_?name)?|origin|server_?ur[il]|endpoint|root_?ur[il])$/i;
+
 function cutQueries(path: StrVal): StrVal {
-  const cut = (alt: readonly Part[]): readonly Part[] => queryCut(hostCut(alt));
+  const cut = (alt: readonly Part[]): readonly Part[] => queryCut(hostCut(originCut(alt)));
   return path.alts.some((alt) => cut(alt) !== alt) ? makeStr(path.alts.map(cut), path.open, path.from, path.chain) : path;
 }
 
@@ -521,7 +551,7 @@ class Engine {
   construct(call: Extract<CallExpr, { k: "new" }>, cls: ClassIR, env: EvalEnv): Record<string, Value> | undefined {
     let ctor: FnIR | undefined;
     for (const name of CTOR_NAMES) {
-      ctor = this.index.methodOf(cls, name);
+      ctor = this.index.methodOf(cls, name, call.args);
       if (ctor) break;
     }
     if (!ctor) return undefined;
@@ -912,6 +942,12 @@ class Engine {
       if ("receiverCtor" in source) return own(target.entries, `$${source.receiverCtor}`) ?? (source.keyword === undefined ? undefined : own(target.entries, source.keyword)) ?? absent();
       return ctorVerbOf(source.ctorVerb, target, env);
     }
+    if ("built" in source) {
+      const spec = source.built;
+      const target = spec.arg !== undefined ? argOf(call, spec.arg, env) : call.k === "call" && call.callee.k === "field" ? evaluate(call.callee.obj, env) : absent();
+      if (target.t !== "obj") return { t: "unknown", why: "request built elsewhere" };
+      return builtValue(spec, target.entries);
+    }
     if ("arg" in source) {
       // The same argument by position or by keyword, then the row's default.
       let value = argOf(call, source.arg, env);
@@ -946,6 +982,7 @@ class Engine {
 
   private sinkSends(row: SinkRow, call: CallExpr, env: EvalEnv, at: SourceRef): { sends: SummarySend[]; pending?: UnreadSite } {
     if (row.forwardsRead) return { sends: [] };
+    if (row.authHostArg !== undefined && isTrue(argOf(call, row.authHostArg, env))) return { sends: [] };
     const method = call.k === "call" && call.callee.k === "field" ? call.callee.name : call.k === "call" && call.callee.k === "var" ? call.callee.name : "";
     const verbValue = this.source(row.verb, call, env, method) ?? absent();
     const url = this.source(row.url, call, env, method) ?? absent();
@@ -1005,7 +1042,7 @@ class Engine {
     const events = eventsOf(fn);
     const env = (): EvalEnv => this.env(fn, state, depth);
     const ctor = fn.owner !== undefined && CTOR_NAMES.has(fn.name);
-    const selfVar = fn.selfName ?? (this.facts.language === "python" ? "self" : this.facts.language === "php" ? "$this" : "this");
+    const selfVar = fn.selfName ?? instanceVar(this.facts.language);
 
     for (const event of events) {
       if (event.assign) {
@@ -1087,7 +1124,18 @@ class Engine {
       const target = this.targetOf(expr, here);
       const runs: Array<{ target: Target; result: BodyResult }> = [];
       if (target) {
-        if (!this.isQuiet(target.fn) || this.handsFunction(expr, here)) runs.push({ target, result: this.instantiateTarget(target, expr, here) });
+        // A quiet base constructor still runs from a constructor (super(path)): its stored fields are this one's.
+        const baseCtor = ctor && CTOR_NAMES.has(target.fn.name);
+        if (!this.isQuiet(target.fn) || baseCtor || this.handsFunction(expr, here)) runs.push({ target, result: this.instantiateTarget(target, expr, here) });
+        // A function the callee keeps and runs later (stripe-go GetIter(params, func(...) { c.B.CallRaw(...) })
+        // stores the query in an Iter that its next() calls): when the callee's own sends never went through the
+        // lambda, the lambda's sends are this function's, with the closure it was written in.
+        for (const callback of this.callbacksOf(expr, here)) {
+          if (this.isQuiet(callback.fn)) continue;
+          const symbol = implOf(callback.fn);
+          if (runs.some((run) => run.result.sends.some((send) => send.via.some((step) => step.symbol === symbol)))) continue;
+          runs.push({ target: callback, result: this.instantiateWith(callback.fn, this.bindValues(callback.fn, this.callbackArgs(expr, here, callback.fn)), here, callback.closure) });
+        }
       } else {
         // Functions handed to a call the reader cannot follow (new Promise(executor), list.forEach(cb),
         // promise.then(cb)) run as part of this function, with the closure they were written in.
@@ -1154,9 +1202,12 @@ class Engine {
    */
   unboundSite(fn: FnIR, call: CallExpr, at: SourceRef, env: EvalEnv): { pending?: UnreadSite; own?: true } | undefined {
     if (call.k !== "call") return undefined;
-    // urllib.request.Request(url): a library object is built, nothing is sent (its sink is urlopen).
-    if (libraryClassOf(call, env) !== undefined) return undefined;
+    // urllib.request.Request(url) or a PSR-17 factory call: a library object is built, nothing is sent.
+    if (libraryClassOf(call, env) !== undefined || psr17Request(call, env) !== undefined) return undefined;
     const callee = call.callee;
+    // Go `T(x)` with T a type of the package is a conversion, never a call (Fern Go UnmarshalJSON:
+    // FulfilledAdHocExecutePromptEvent(unmarshaler.embed)); a class name read as a transport made each one unread.
+    if (this.facts.language === "go" && callee.k === "var" && call.args.length === 1 && !locallyBound(callee.name, fn) && this.index.classByName(callee.name, fn.file)?.name === callee.name) return undefined;
     const verbNamed = (callee.k === "field" || callee.k === "var") && isBareVerb(callee.name) && !(callee.k === "field" && this.holdsData(callee.obj, fn));
     const undefinedMember = !verbNamed && this.callsUndefinedMember(callee, env);
     if (!verbNamed && !undefinedMember && !looksLikeTransport(call, fn)) return undefined;
@@ -1336,6 +1387,37 @@ class Engine {
   }
 }
 
+/**
+ * The value a `built` source names in a library request object (sinks/types.ts): the verb its class names,
+ * else the entry of `keys` or the verb of a `calls` method, whichever the builder set last.
+ */
+function builtValue(spec: Extract<ValueSource, { built: unknown }>["built"], entries: Readonly<Record<string, Value>>): Value {
+  if (spec.types) {
+    const type = own(entries, "$type");
+    const text = type?.t === "str" && type.v.alts.length === 1 && type.v.alts[0]!.length === 1 && "lit" in type.v.alts[0]![0]! ? type.v.alts[0]![0]!.lit : undefined;
+    const verb = text === undefined ? undefined : own(spec.types, text.split(".").pop() ?? text);
+    if (verb !== undefined) return { t: "str", v: litStr(verb, "constant") };
+  }
+  const order = Object.keys(entries);
+  let at = -1;
+  let found: Value | undefined;
+  for (const key of spec.keys ?? []) {
+    const index = order.indexOf(key);
+    if (index > at) {
+      at = index;
+      found = entries[key];
+    }
+  }
+  for (const [name, verb] of Object.entries(spec.calls ?? {})) {
+    const index = order.indexOf(name);
+    if (index > at) {
+      at = index;
+      found = { t: "str", v: litStr(verb, "constant") };
+    }
+  }
+  return found ?? absent();
+}
+
 /** The verb of a library request object, by the rule its sink row states (ValueSource ctorVerb). */
 function ctorVerbOf(spec: Extract<ValueSource, { ctorVerb: unknown }>["ctorVerb"], target: Extract<Value, { t: "obj" }>, env: EvalEnv): Value {
   const given = own(target.entries, `$${spec.arg}`) ?? own(target.entries, spec.keyword);
@@ -1357,6 +1439,11 @@ function notPassed(value: Value): boolean {
 }
 
 /** The positional (number) or keyword (string) argument of a call, evaluated. */
+/** True for a value that is the literal true and nothing else (a boolean literal evaluates to the text "true"). */
+function isTrue(value: Value): boolean {
+  return value.t === "str" && !value.v.open && value.v.alts.length === 1 && value.v.alts[0]!.length === 1 && "lit" in value.v.alts[0]![0]! && value.v.alts[0]![0]!.lit === "true";
+}
+
 function argOf(call: CallExpr, which: number | string, env: EvalEnv): Value {
   if (typeof which === "string") {
     const arg = call.args.find((item) => item.name === which && !item.spread);
@@ -1548,8 +1635,16 @@ function originAsUrl(text: string): string {
   return text.replace(/^\{[^}]*\}\/\//, "https://");
 }
 
+/**
+ * A relative reference's "./" segments name the same path (RFC 3986 5.2.4): swagger-codegen and openapi-generator
+ * C# write `localVarPath = "./account"`, which RestSharp resolves against the base URL as /account.
+ */
+function withoutDotSegments(text: string): string {
+  return text.replace(/^\.\//, "/").replace(/\/(?:\.\/)+/g, "/");
+}
+
 function templateOf(alt: readonly Part[]): Template | undefined {
-  const cleaned = cleanPath(unifyHoles(originAsUrl(renderAlt(alt))));
+  const cleaned = cleanPath(unifyHoles(withoutDotSegments(originAsUrl(renderAlt(alt)))));
   if (!cleaned) return undefined;
   const holeParts = alt.filter((part): part is { hole: string; param?: ParamRef } => "hole" in part);
   const used = new Set<number>();
