@@ -198,6 +198,8 @@ export interface RatchetRegression {
   from: string;
   to: string;
   accepted: boolean;
+  /** Why a matching accept entry did not accept: its by does not name the founder. */
+  unaccepted?: string;
 }
 export interface RatchetResult {
   ok: boolean;
@@ -249,14 +251,30 @@ const field = (record: unknown, name: string, key: string): number | undefined =
 };
 
 /**
- * Compare a new run with the previous run entry of the same tier. A regression is allowed only by an
- * accept entry for that key, written after the previous run, whose from and to match. Rows whose
+ * Compare a new run with the previous run entry of the same tier. A regression is allowed only by a
+ * founder accept entry (isFounderBy) for that key, written after the previous run, whose from and to
+ * match; an accept by anyone else is recorded but accepts nothing, and the result names it. Rows whose
  * criterion version changed need a criterion-change entry; a changed instrument hash needs some
  * ledger entry since the previous run (stick-change, criterion-change, relabel, row-drop, policy-freeze);
- * a changed kit set needs an accept of "kit-set". Besides rows the ratchet holds per-kit cells, facts,
+ * a changed kit set needs a founder accept of "kit-set". Besides rows the ratchet holds per-kit cells, facts,
  * journeys, perf (ok, and the anchor ratio may not rise above the recorded one beyond its interval)
  * and live truth scores (recall and defect precision may not fall below the recorded interval).
  */
+/**
+ * The by values that name the founder on an accept entry. Founder-written entries in the repo ledger
+ * say "founder-default" (seqs 525, 528, 555 to 558, 560) or "founder-default-2026-11-23" (seq 524);
+ * the ratchet tests have always written "founder". Anything else, an agent stage name or a draft that
+ * "awaits founder review", is not a founder accept.
+ */
+export function isFounderBy(by: string): boolean {
+  return by === "founder" || /^founder-default(-\d{4}-\d{2}-\d{2})?$/.test(by);
+}
+
+/** Why the accept entries that match a key did not accept it (each one's seq and by), or "" when none matched. */
+function refusedAccepts(matching: ReadonlyArray<Extract<LedgerEntry, { kind: "accept" }>>): string {
+  return matching.map((entry) => `accept entry ${entry.seq} is by ${JSON.stringify(entry.by)}, not a founder accept`).join("; ");
+}
+
 export function ratchet(previous: LedgerEntry | undefined, current: RatchetInput, entries: readonly LedgerEntry[]): RatchetResult {
   if (!previous || previous.kind !== "run") return { ok: true, regressions: [], improvements: 0, incomparable: [], problems: [] };
   // A run recorded before F1 carries no kit set, cells or versions and was recorded under rules F1
@@ -264,7 +282,15 @@ export function ratchet(previous: LedgerEntry | undefined, current: RatchetInput
   // recorded run is the new baseline. Every later run carries a kit set, so this happens once.
   if (!previous.kitSet) return { ok: true, legacy: previous.seq, regressions: [], improvements: 0, incomparable: [], problems: [] };
   const since = entries.filter((entry) => entry.seq > previous.seq);
-  const accepted = (key: string, from: string, to: string): boolean => since.some((entry) => entry.kind === "accept" && entry.row === key && entry.from === from && entry.to === to);
+  const accepts = (key: string, from?: string, to?: string) =>
+    since.filter((entry): entry is Extract<LedgerEntry, { kind: "accept" }> => entry.kind === "accept" && entry.row === key && (from === undefined || entry.from === from) && (to === undefined || entry.to === to));
+  const accepted = (key: string, from: string, to: string): boolean => accepts(key, from, to).some((entry) => isFounderBy(entry.by));
+  const regressions: RatchetRegression[] = [];
+  /** Record a regression; an unaccepted one names the non-founder accepts that matched it. */
+  const regress = (area: Area | "-", row: string, from: string, to: string, ok: boolean, keys: readonly string[] = [row]): void => {
+    const refused = ok ? "" : refusedAccepts(keys.flatMap((key) => accepts(key, from, to)));
+    regressions.push(refused ? { area, row, from, to, accepted: ok, unaccepted: refused } : { area, row, from, to, accepted: ok });
+  };
   const problems: string[] = [];
   const incomparable = COMPARED_HASHES.filter((key) => previous.hashes[key] !== current.hashes[key]);
   if (incomparable.length && !since.some((entry) => ["stick-change", "criterion-change", "relabel", "row-drop", "policy-freeze"].includes(entry.kind))) {
@@ -273,7 +299,11 @@ export function ratchet(previous: LedgerEntry | undefined, current: RatchetInput
   if (previous.kitSet && current.kitSet && JSON.stringify([...previous.kitSet].sort()) !== JSON.stringify([...current.kitSet].sort())) {
     const gone = previous.kitSet.filter((kit) => !current.kitSet!.includes(kit));
     const added = current.kitSet.filter((kit) => !previous.kitSet!.includes(kit));
-    if (!since.some((entry) => entry.kind === "accept" && entry.row === "kit-set")) problems.push(`the kit set changed since run ${previous.seq} (gone: ${gone.join(", ") || "none"}; new: ${added.join(", ") || "none"}); accept "kit-set" to compare`);
+    const kitAccepts = accepts("kit-set");
+    if (!kitAccepts.some((entry) => isFounderBy(entry.by))) {
+      const refused = refusedAccepts(kitAccepts);
+      problems.push(`the kit set changed since run ${previous.seq} (gone: ${gone.join(", ") || "none"}; new: ${added.join(", ") || "none"}); ${refused ? `${refused}; ` : ""}a founder accept of "kit-set" is needed to compare`);
+    }
   }
   // A row whose criterion changed version is compared only with a criterion-change entry for it.
   const changedCriterion = new Set<string>();
@@ -286,11 +316,10 @@ export function ratchet(previous: LedgerEntry | undefined, current: RatchetInput
       else changedCriterion.add(row);
     }
   }
-  const regressions: RatchetRegression[] = [];
   let improvements = 0;
   const statusPair = (area: Area | "-", key: string, row: string, from: VerdictStatus | undefined, to: VerdictStatus): void => {
     if (!from) return;
-    if (isRegression(from, to)) regressions.push({ area, row: key, from, to, accepted: changedCriterion.has(row) || accepted(key, from, to) || (key !== row && accepted(row, from, to)) });
+    if (isRegression(from, to)) regress(area, key, from, to, changedCriterion.has(row) || accepted(key, from, to) || (key !== row && accepted(row, from, to)), key !== row ? [key, row] : [key]);
     else if (RANK[to] > RANK[from]) improvements += 1;
   };
   for (const area of current.areas) {
@@ -302,7 +331,7 @@ export function ratchet(previous: LedgerEntry | undefined, current: RatchetInput
   const bool = (key: string, from: boolean | undefined, to: boolean | undefined): void => {
     if (from !== true || to === true) return;
     const toText = to === undefined ? "missing" : "false";
-    regressions.push({ area: "-", row: key, from: "true", to: toText, accepted: accepted(key, "true", toText) });
+    regress("-", key, "true", toText, accepted(key, "true", toText));
   };
   for (const fact of previous.facts ?? []) bool(`fact:${fact.key}`, fact.ok, current.facts?.find((candidate) => candidate.key === fact.key)?.ok);
   for (const journey of previous.journeys ?? []) bool(`journey:${journey.journey}`, journey.ok, current.journeys?.find((candidate) => candidate.journey === journey.journey)?.ok);
@@ -315,7 +344,7 @@ export function ratchet(previous: LedgerEntry | undefined, current: RatchetInput
     const low = field(now, "headVsAnchor", "low");
     if (before !== undefined && low !== undefined && low > before) {
       const key = `perf:${perf.budget}:anchor`;
-      regressions.push({ area: "-", row: key, from: `${before}x`, to: `${low}x (95% low)`, accepted: accepted(key, `${before}x`, `${low}x (95% low)`) });
+      regress("-", key, `${before}x`, `${low}x (95% low)`, accepted(key, `${before}x`, `${low}x (95% low)`));
     }
   }
   for (const tool of previous.tools ?? []) {
@@ -323,7 +352,7 @@ export function ratchet(previous: LedgerEntry | undefined, current: RatchetInput
     const now = current.tools?.find((candidate) => candidate.tool === tool.tool && candidate.dataset === tool.dataset && candidate.mode === "live");
     const key = `tool:${tool.tool}@${tool.dataset}`;
     if (!now) {
-      regressions.push({ area: "-", row: key, from: "live", to: "missing", accepted: accepted(key, "live", "missing") });
+      regress("-", key, "live", "missing", accepted(key, "live", "missing"));
       continue;
     }
     // Truth scores (Interval from src/stats: point, lower, upper). A drop below the recorded interval is a regression.
@@ -331,13 +360,13 @@ export function ratchet(previous: LedgerEntry | undefined, current: RatchetInput
     const recall = num(now.recall);
     if (recallLow !== undefined && recall !== undefined && recall < recallLow) {
       const from = String(num(tool.recall));
-      regressions.push({ area: "-", row: `${key}:recall`, from, to: String(recall), accepted: accepted(`${key}:recall`, from, String(recall)) });
+      regress("-", `${key}:recall`, from, String(recall), accepted(`${key}:recall`, from, String(recall)));
     }
     const precisionLow = field(tool, "precisionDefect", "lower");
     const precision = field(now, "precisionDefect", "point");
     if (precisionLow !== undefined && precision !== undefined && precision < precisionLow) {
       const from = String(field(tool, "precisionDefect", "point"));
-      regressions.push({ area: "-", row: `${key}:precision`, from, to: String(precision), accepted: accepted(`${key}:precision`, from, String(precision)) });
+      regress("-", `${key}:precision`, from, String(precision), accepted(`${key}:precision`, from, String(precision)));
     }
   }
   return { ok: problems.length === 0 && regressions.every((regression) => regression.accepted), regressions, improvements, incomparable, problems };

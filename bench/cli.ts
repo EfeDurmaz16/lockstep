@@ -7,7 +7,7 @@ import { CannotJudgeError, EXIT } from "../src/exit-policy.js";
 import type { Tier } from "./core/criterion.js";
 import { criterionChangesSince, guardDiff, stickChangesSince } from "./core/guard.js";
 import { globMatch } from "./core/mutation.js";
-import { appendLedger, genesisLine, latestRun, ledgerPath, ratchet, readLedger, stageRegressions, type LedgerEntry } from "./core/ledger.js";
+import { appendLedger, genesisLine, isFounderBy, latestRun, ledgerPath, ratchet, readLedger, stageRegressions, type LedgerEntry } from "./core/ledger.js";
 import { kernelLint } from "./core/lint.js";
 import { benchEnv, prFromBranch } from "./core/paths.js";
 import { recordRefusal } from "./core/record.js";
@@ -216,7 +216,7 @@ async function run(argv: readonly string[], tier?: Tier): Promise<number> {
     const check = ratchet(latestRun(entries, plan.tier), ratchetInput(result, env.repoRoot), entries);
     if (check.legacy !== undefined) process.stderr.write(`ratchet: run entry ${check.legacy} was recorded before F1 (no kit set, cells or versions); this run is compared with nothing and, recorded, starts the new baseline\n`);
     for (const problem of check.problems) process.stderr.write(`ratchet: ${problem}\n`);
-    for (const regression of check.regressions) process.stderr.write(`ratchet: ${regression.row} ${regression.from} -> ${regression.to}${regression.accepted ? " (accepted)" : ""}\n`);
+    for (const regression of check.regressions) process.stderr.write(`ratchet: ${regression.row} ${regression.from} -> ${regression.to}${regression.accepted ? " (accepted)" : regression.unaccepted ? ` (unaccepted: ${regression.unaccepted})` : ""}\n`);
     if (!check.ok) exit = 1;
   }
   if (plan.tier === "stage" && full) {
@@ -446,6 +446,7 @@ function ledger(argv: readonly string[]): number {
     if (!keyed && (!VERDICT_STATUSES.includes(from as VerdictStatus) || !VERDICT_STATUSES.includes(to as VerdictStatus))) throw new UsageError("--from and --to take a verdict status");
     const entry = appendLedger({ kind: "accept", at: new Date().toISOString(), commit: benchEnv().commit, row, from, to, why, by });
     process.stdout.write(`${summarize(entry)}\n`);
+    if (!isFounderBy(by)) process.stderr.write(`recorded, but by ${JSON.stringify(by)} is not a founder accept: the ratchet does not count it\n`);
     return 0;
   }
   if (sub === "stick-change") {

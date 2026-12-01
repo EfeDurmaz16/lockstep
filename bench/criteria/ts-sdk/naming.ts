@@ -36,7 +36,8 @@ function shapeProblem(opKey: string, signature: SignatureShape): { kind: "path" 
 export const n3 = defineCriterion({
   id: "ts-sdk/N3",
   area: "ts-sdk",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -84,7 +85,7 @@ export const n3 = defineCriterion({
       describe: "a get method takes its request options before the path parameter",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/resources/customers.d.mts", "get(id: string, opts?: RequestOptions): APIPromise<Customer>;", "get(opts: RequestOptions | undefined, id: string): APIPromise<Customer>;", "options before the path parameter"));
+        return fx.mutate(base, replaceInFile("dist/sdk/resources/customers.d.mts", "get(id: string, options?: RequestOptions): APIPromise<Customer>;", "get(options: RequestOptions | undefined, id: string): APIPromise<Customer>;", "options before the path parameter"));
       },
     },
   ],

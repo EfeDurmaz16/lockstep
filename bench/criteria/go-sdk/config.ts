@@ -17,7 +17,7 @@ const DEADLINE_MS = 200;
 export const c1 = defineCriterion({
   id: "go-sdk/C1",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -66,7 +66,7 @@ export const c1 = defineCriterion({
       describe: "requests are built with context.Background(), so the caller's deadline never applies",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/client.go", "http.NewRequestWithContext(attemptCtx, r.method, target, reader)", "http.NewRequestWithContext(context.Background(), r.method, target, reader)", "drop the caller's context"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/client.go", "http.NewRequestWithContext(attemptCtx, strings.ToUpper(op.Method), p.url.String(), body)", "http.NewRequestWithContext(context.Background(), strings.ToUpper(op.Method), p.url.String(), body)", "drop the caller's context"));
       },
     },
   ],
@@ -148,7 +148,7 @@ export const c4 = defineCriterion({
 export const c2 = defineCriterion({
   id: "go-sdk/C2",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -202,7 +202,11 @@ export const c2 = defineCriterion({
       describe: "WithHeader is accepted and does nothing, at client level and per call",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/client.go", "\tfor name, values := range cfg.header {\n\t\theader[http.CanonicalHeaderKey(name)] = append([]string(nil), values...)\n\t}\n", "", "never apply configured headers"));
+        return fx.mutate(
+          base,
+          replaceInFile("go/internal/runtime/request.go", "\tapplyEdits(header, clientEdits)\n", "\t_ = clientEdits\n", "never apply configured headers"),
+          replaceInFile("go/internal/runtime/client.go", "\t\tapplyEdits(req.Header, p.callEdits)\n", "", "never apply per-call headers"),
+        );
       },
     },
   ],
@@ -221,7 +225,7 @@ export const c2 = defineCriterion({
 export const c3 = defineCriterion({
   id: "go-sdk/C3",
   area: "go-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -274,7 +278,7 @@ export const c3 = defineCriterion({
         return fx.mutate(
           base,
           replaceInFile("go/client.go", "func (c *Client) Do(ctx context.Context, method, path string, body, out any, opts ...Option) error {", "func (c *Client) do(ctx context.Context, method, path string, body, out any, opts ...Option) error {", "unexport Do"),
-          replaceInFiles(["go/client.go"], /\t\t\tif cfg\.responseInto != nil \{\n\t\t\t\t\*cfg\.responseInto = res\n\t\t\t\}\n/g, "", "never fill the raw response"),
+          replaceInFiles(["go/internal/runtime/client.go"], "\tif cfg.responseInto != nil {\n\t\t*cfg.responseInto = res\n\t}\n", "", "never fill the raw response"),
         );
       },
     },

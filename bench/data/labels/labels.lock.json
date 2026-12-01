@@ -1,8 +1,12 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "cab0223c088fb120af5af8f9eb5a64ce652cafda7e2edfc422e554091c540f9d",
+  "corpusHash": "ff87413aa03c5d3932bcdfb2d0a1c6493060ef7c78c072ed6a115feaf0e6e6d6",
   "files": {
-    "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
+    "surface/change-impact/callers/compile.sh": "b343968d4e4c6ee4716ddafae09460c573602ce197f0a1201005b04b0e7c4899",
+    "surface/change-impact/callers/go/main.go": "d517a13959d8a96852ae54f30f522189457d96925f79ab04907221ff07249b11",
+    "surface/change-impact/callers/py/caller.py": "5d6c39c6cde37d47abf977bc0f328b1bca628e6bfc884c2ec4b3f1fc4075534e",
+    "surface/change-impact/callers/ts/caller.ts": "67c14fe7f7b31cf3e09e5f7e1a9cca88adbe4e127a43aa063a5ec4901959f5dd",
+    "surface/change-impact/compile-breaks.json": "2273e29a9654efb420dfb73dd383fc216920c17696495138a3c572181312b551",
     "wire/blame/cases.json": "a2dade1403436777a99b8f5a741b03eff5d5e6e026a3cbfe9e790dd154c73904",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
     "wire/change-impact/real-pairs.json": "f66bf0378e1b96ab6b9aa6d5a710230cc23e4bb01c87b887c4c0b7c73105927e",

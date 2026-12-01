@@ -54,7 +54,7 @@ function envReads(ready: GoReady): { credential?: string; baseUrl?: string } {
 export const a1 = defineCriterion({
   id: "go-sdk/A1",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -120,7 +120,7 @@ export const a1 = defineCriterion({
       describe: "NewClient never reads the credential env var",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/client.go", "os.Getenv(EnvAPIKey)", 'os.Getenv("BENCH_UNREAD_KEY")', "read an env var nobody sets"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/client.go", "\tfor _, name := range names {\n\t\tif name != \"\" {\n", "\tfor _, name := range names {\n\t\tif name == constants.CredentialEnv {\n\t\t\tenv[name] = os.Getenv(\"BENCH_UNREAD_KEY\")\n\t\t\tcontinue\n\t\t}\n\t\tif name != \"\" {\n", "read an env var nobody sets"));
       },
     },
   ],
@@ -206,7 +206,7 @@ async function oneCredential(ctx: RunContext, schemes: Record<string, ApiAuthSch
 export const a2 = defineCriterion({
   id: "go-sdk/A2",
   area: "go-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -284,7 +284,7 @@ export const a2 = defineCriterion({
       describe: "the bearer scheme is sent in a header the spec never named",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/client.go", 'req.Header.Set("Authorization", "Bearer "+value)', 'req.Header.Set("X-Bench-Auth", "Bearer "+value)', "send the bearer token in X-Bench-Auth"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/auth.go", 'req.Header.Set("Authorization", "Bearer "+value)', 'req.Header.Set("X-Bench-Auth", "Bearer "+value)', "send the bearer token in X-Bench-Auth"));
       },
     },
   ],
@@ -293,7 +293,7 @@ export const a2 = defineCriterion({
 export const a3 = defineCriterion({
   id: "go-sdk/A3",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -334,9 +334,12 @@ export const a3 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("go/client.go", "\t\tauthCfg := &cfg\n\t\tif cfg.apiKeyFunc != nil {", "\t\tauthCfg := &cfg\n\t\tif cfg.apiKeyFunc != nil && attempt > 0 {\n\t\t\tauthCfg = &first\n\t\t} else if cfg.apiKeyFunc != nil {", "reuse the first attempt's credential"),
-          replaceInFile("go/client.go", "\t\t\tattemptCfg := cfg\n\t\t\tattemptCfg.apiKey = key\n\t\t\tauthCfg = &attemptCfg\n", "\t\t\tattemptCfg := cfg\n\t\t\tattemptCfg.apiKey = key\n\t\t\tauthCfg = &attemptCfg\n\t\t\tfirst = attemptCfg\n", "remember it"),
-          replaceInFile("go/client.go", "\tfor attempt := 0; ; attempt++ {\n\t\ttarget, err := c.requestURL(&cfg, r)", "\tvar first config\n\tfor attempt := 0; ; attempt++ {\n\t\ttarget, err := c.requestURL(&cfg, r)", "declare it"),
+          replaceInFile(
+            "go/internal/runtime/auth.go",
+            "func (c *Client) primary(ctx context.Context, cfg *config) (string, error) {\n\tif cfg.apiKeyFunc != nil {\n\t\treturn cfg.apiKeyFunc(ctx)\n\t}",
+            "var benchFirstKey string\n\nfunc (c *Client) primary(ctx context.Context, cfg *config) (string, error) {\n\tif cfg.apiKeyFunc != nil {\n\t\tif benchFirstKey == \"\" {\n\t\t\tkey, err := cfg.apiKeyFunc(ctx)\n\t\t\tif err != nil {\n\t\t\t\treturn \"\", err\n\t\t\t}\n\t\t\tbenchFirstKey = key\n\t\t}\n\t\treturn benchFirstKey, nil\n\t}",
+            "reuse the first attempt's credential",
+          ),
         );
       },
     },
