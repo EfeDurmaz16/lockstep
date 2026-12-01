@@ -1,0 +1,26 @@
+[
+ {
+  "id": "request-parameter-default-value-changed",
+  "text": "for the `query` request parameter `limit`, default value was changed from `20.00` to `50.00`",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 12,
+   "column": 5,
+   "endLine": 41,
+   "endColumn": 45
+  },
+  "revisionSource": {
+   "file": "T33.yaml",
+   "line": 12,
+   "column": 5,
+   "endLine": 41,
+   "endColumn": 45
+  },
+  "fingerprint": "b872c8d1f946"
+ }
+]

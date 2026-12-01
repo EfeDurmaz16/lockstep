@@ -1,0 +1,19 @@
+[
+ {
+  "id": "api-path-removed-without-deprecation",
+  "text": "API path removed without deprecation",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "exportLegacy",
+  "path": "/v1/legacy/export",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 179,
+   "column": 5,
+   "endLine": 188,
+   "endColumn": 62
+  },
+  "fingerprint": "b03ff69d40f2"
+ }
+]

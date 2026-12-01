@@ -1,0 +1,198 @@
+/**
+ * Which wire engine runs (design-pr8 3.2, cut X7). Order: the LOCKSTEP_OASDIFF override (it must
+ * report the pinned version), the cached binary (its sha256 rechecked on every start against the
+ * record written at download time), a pinned download (archive sha256 checked against the pin,
+ * unpacked by the runtime's tar reader), else the native graph differ with a reason the renderers
+ * turn into the reduced-coverage banner. There is no lookup on PATH: a binary of unknown version
+ * breaks the argument parse.
+ */
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
+import type { RuntimeContext } from "../../runtime/context.js";
+import { ArchiveRefused, untarGz } from "../../runtime/archive.js";
+import type { Dialect } from "../../source/document.js";
+import type { EngineInfo } from "../model.js";
+import { MODEL_VERSION } from "./model-table.js";
+import { OASDIFF_PIN, type OasdiffPin, type Platform } from "./pin.js";
+
+export interface EngineOptions {
+  /** "auto" (default): oasdiff when it can be had, else native with the banner. */
+  engine?: "auto" | "oasdiff" | "native";
+  /** Never download. */
+  offline?: boolean;
+  /** The dialect of the two documents. Anything but OpenAPI 3.x runs native with full coverage for that dialect. */
+  dialect?: Dialect;
+  /** Test seam: the platform to resolve for. Default: this process. */
+  platform?: Platform | "unsupported";
+}
+
+export type ResolvedEngine =
+  | { kind: "oasdiff"; path: string; info: Extract<EngineInfo, { name: "oasdiff" }> }
+  | { kind: "native"; info: Extract<EngineInfo, { name: "native" }> };
+
+export type EngineRefusedCode = "version" | "checksum" | "platform" | "download" | "unpack";
+
+export class EngineRefused extends Error {
+  readonly code: EngineRefusedCode;
+  constructor(code: EngineRefusedCode, message: string) {
+    super(message);
+    this.name = "EngineRefused";
+    this.code = code;
+  }
+}
+
+/** The env name that points at an oasdiff binary. Read through runtime.env, never process.env. */
+export const OASDIFF_ENV = "LOCKSTEP_OASDIFF";
+/** Hosts a release asset download may reach: the GitHub web root (from runtime.endpoints) plus these. */
+export const ASSET_HOSTS: readonly string[] = ["objects.githubusercontent.com", "release-assets.githubusercontent.com"];
+export const DOWNLOAD_CAP_BYTES = 64 * 1024 * 1024;
+const DOWNLOAD_TIMEOUT_MS = 120_000;
+const VERSION_TIMEOUT_MS = 15_000;
+
+export function currentPlatform(): Platform | "unsupported" {
+  const key = `${process.platform}-${process.arch}`;
+  return key === "darwin-arm64" || key === "darwin-x64" || key === "linux-x64" || key === "linux-arm64" ? key : "unsupported";
+}
+
+/** <cache>/tools/oasdiff/<version>/<platform>/oasdiff, and the sha256 record beside it. */
+export function cachedBinaryPath(runtime: RuntimeContext, platform: Platform, pin: OasdiffPin = OASDIFF_PIN): string {
+  return join(runtime.workspace.root, "tools", "oasdiff", pin.version, platform, "oasdiff");
+}
+
+/** The release asset URL under the GitHub web root the runtime names (a test passes a loopback root). */
+export function assetUrl(runtime: RuntimeContext, platform: Platform, pin: OasdiffPin = OASDIFF_PIN): string {
+  const path = pin.urlTemplate.replaceAll("{version}", pin.version).replaceAll("{asset}", pin.assets[platform]);
+  return `${runtime.endpoints.githubWeb.replace(/\/+$/, "")}${path}`;
+}
+
+function sha256Hex(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+function fileSha256(path: string): string {
+  return sha256Hex(readFileSync(path));
+}
+
+function native(why: "no-binary" | "dialect" | "requested", detail: string): ResolvedEngine {
+  return { kind: "native", info: { name: "native", why, coverage: why === "dialect" ? "full-for-dialect" : "reduced", detail } };
+}
+
+function oasdiff(path: string, sha256: string, from: "cache" | "download" | "env", pin: OasdiffPin): ResolvedEngine {
+  return { kind: "oasdiff", path, info: { name: "oasdiff", version: pin.version, sha256, from, table: MODEL_VERSION } };
+}
+
+async function fromEnv(runtime: RuntimeContext, path: string, pin: OasdiffPin): Promise<ResolvedEngine> {
+  if (!isAbsolute(path)) throw new EngineRefused("version", `${OASDIFF_ENV} must be an absolute path to an oasdiff binary, got ${JSON.stringify(path)}`);
+  let result;
+  try {
+    result = await runtime.spawn.run(path, ["--version"], { cwd: runtime.cwd, timeoutMs: VERSION_TIMEOUT_MS, outputCapBytes: 64 * 1024 });
+  } catch (error) {
+    throw new EngineRefused("version", `${OASDIFF_ENV}=${path} could not be run: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const said = `${result.stdout}${result.stderr}`.trim();
+  const version = /version\s+v?(\d+\.\d+\.\d+\S*)/.exec(said)?.[1];
+  if (result.exit !== 0 || version !== pin.version) {
+    throw new EngineRefused(
+      "version",
+      `${OASDIFF_ENV}=${path} reports ${version ? `oasdiff ${version}` : JSON.stringify(said.slice(0, 120) || `exit ${String(result.exit)}`)}; Lockstep reads oasdiff ${pin.version} only (its argument table is generated from that version)`,
+    );
+  }
+  return oasdiff(path, fileSha256(path), "env", pin);
+}
+
+/** The cached binary when it is there and its sha256 equals the record. A mismatch removes both (a later step downloads again). */
+function fromCache(bin: string, pin: OasdiffPin): ResolvedEngine | undefined {
+  const record = `${bin}.sha256`;
+  if (!existsSync(bin) || !existsSync(record)) return undefined;
+  const want = readFileSync(record, "utf8").trim();
+  if (!lstatSync(bin).isFile()) return undefined;
+  const got = fileSha256(bin);
+  if (got === want) return oasdiff(bin, got, "cache", pin);
+  rmSync(bin, { force: true });
+  rmSync(record, { force: true });
+  return undefined;
+}
+
+async function download(runtime: RuntimeContext, platform: Platform, bin: string, pin: OasdiffPin): Promise<ResolvedEngine> {
+  const url = assetUrl(runtime, platform, pin);
+  const allowHosts = [new URL(runtime.endpoints.githubWeb).hostname, ...ASSET_HOSTS];
+  let response;
+  try {
+    response = await runtime.http(url, { policy: { allowHosts, redirects: "public", maxBodyBytes: DOWNLOAD_CAP_BYTES, timeoutMs: DOWNLOAD_TIMEOUT_MS } });
+  } catch (error) {
+    throw new EngineRefused("download", `download of ${url} failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (response.status < 200 || response.status > 299) throw new EngineRefused("download", `download of ${url} answered HTTP ${response.status}`);
+  const got = sha256Hex(response.body);
+  const want = pin.archiveSha256[platform];
+  if (got !== want) throw new EngineRefused("checksum", `the oasdiff ${pin.version} archive for ${platform} has sha256 ${got}, not the pinned ${want}; nothing was unpacked`);
+
+  const home = dirname(bin);
+  mkdirSync(home, { recursive: true });
+  const tmp = mkdtempSync(join(home, ".tmp-"));
+  try {
+    const archive = join(tmp, "archive.tar.gz");
+    writeFileSync(archive, response.body);
+    const into = join(tmp, "unpacked");
+    mkdirSync(into);
+    try {
+      await untarGz(archive, into, { maxBytes: 256 * 1024 * 1024, maxFiles: 64, maxFileBytes: 200 * 1024 * 1024, maxPathLength: 1024 });
+    } catch (error) {
+      if (error instanceof ArchiveRefused) throw new EngineRefused("unpack", `the oasdiff archive could not be unpacked: ${error.message}`);
+      throw error;
+    }
+    const found = join(into, "oasdiff");
+    if (!existsSync(found) || !statSync(found).isFile()) throw new EngineRefused("unpack", `the oasdiff ${pin.version} archive holds no file named oasdiff at its root`);
+    chmodSync(found, 0o755);
+    const sha = fileSha256(found);
+    renameSync(found, bin);
+    writeFileSync(`${bin}.sha256`, `${sha}\n`);
+    return oasdiff(bin, sha, "download", pin);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/**
+ * engine "oasdiff" turns a miss into a thrown EngineRefused (exit 2). engine "native" skips the search.
+ * A wrong checksum or a wrong override version always throws: those are not misses.
+ */
+export async function resolveEngine(runtime: RuntimeContext, options: EngineOptions = {}, pin: OasdiffPin = OASDIFF_PIN): Promise<ResolvedEngine> {
+  const want = options.engine ?? "auto";
+  if (want === "native") return native("requested", "--engine native");
+  const dialect = options.dialect;
+  if (dialect && dialect !== "openapi3.0" && dialect !== "openapi3.1" && dialect !== "openapi3.2") {
+    if (want === "oasdiff") throw new EngineRefused("platform", `oasdiff ${pin.version} reads OpenAPI 3 only; this document is ${dialect}`);
+    return native("dialect", `oasdiff ${pin.version} reads OpenAPI 3 only; ${dialect} runs on the native differ`);
+  }
+  const override = runtime.env.get(OASDIFF_ENV);
+  if (override) return fromEnv(runtime, override, pin);
+
+  const platform = options.platform ?? currentPlatform();
+  if (platform === "unsupported") {
+    const detail = `no oasdiff ${pin.version} release for ${process.platform}-${process.arch}`;
+    if (want === "oasdiff") throw new EngineRefused("platform", detail);
+    return native("no-binary", detail);
+  }
+  const bin = cachedBinaryPath(runtime, platform, pin);
+  const cached = fromCache(bin, pin);
+  if (cached) return cached;
+  if (options.offline) {
+    const detail = `offline and oasdiff ${pin.version} is not in ${dirname(bin)}`;
+    if (want === "oasdiff") throw new EngineRefused("download", detail);
+    return native("no-binary", detail);
+  }
+  try {
+    return await download(runtime, platform, bin, pin);
+  } catch (error) {
+    if (error instanceof EngineRefused && error.code === "download" && want === "auto") return native("no-binary", error.message);
+    throw error;
+  }
+}
+
+/** The banner's first line when the engine is native with reduced coverage (design-pr8 3.2). */
+export function reducedCoverageBanner(info: Extract<EngineInfo, { name: "native" }>, families: number, pin: OasdiffPin = OASDIFF_PIN): string | undefined {
+  if (info.why !== "no-binary") return undefined;
+  return `REDUCED WIRE COVERAGE: oasdiff ${pin.version} was not available (${info.detail}); ${families} rule families were not checked`;
+}

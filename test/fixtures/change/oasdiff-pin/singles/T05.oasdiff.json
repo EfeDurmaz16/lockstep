@@ -1,0 +1,19 @@
+[
+ {
+  "id": "new-required-request-parameter",
+  "text": "added the new required `query` request parameter `region`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "revisionSource": {
+   "file": "T05.yaml",
+   "line": 32,
+   "column": 11,
+   "endLine": 35,
+   "endColumn": 35
+  },
+  "fingerprint": "e933876af950"
+ }
+]

@@ -1,0 +1,959 @@
+[
+ {
+  "id": "api-path-removed-without-deprecation",
+  "text": "API path removed without deprecation",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "exportLegacy",
+  "path": "/v1/legacy/export",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 179,
+   "column": 5,
+   "endLine": 188,
+   "endColumn": 62
+  },
+  "fingerprint": "b03ff69d40f2"
+ },
+ {
+  "id": "request-body-media-type-removed",
+  "text": "removed the media type `application/json` from the request body",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createNote",
+  "path": "/v1/notes",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 170,
+   "column": 11,
+   "endLine": 171,
+   "endColumn": 61
+  },
+  "fingerprint": "9b1f39bf1d35"
+ },
+ {
+  "id": "request-property-max-decreased",
+  "text": "the `amount` request property's max was decreased to `10000.00`",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createPayment",
+  "path": "/v1/payments",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 120,
+   "column": 5,
+   "endLine": 134,
+   "endColumn": 63
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 130,
+   "column": 5,
+   "endLine": 144,
+   "endColumn": 63
+  },
+  "fingerprint": "c1873aa02544"
+ },
+ {
+  "id": "request-property-one-of-removed",
+  "text": "removed `#/components/schemas/Bank` from the `method` request property `oneOf` list",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createPayment",
+  "path": "/v1/payments",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 120,
+   "column": 5,
+   "endLine": 134,
+   "endColumn": 63
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 130,
+   "column": 5,
+   "endLine": 144,
+   "endColumn": 63
+  },
+  "fingerprint": "802884676140"
+ },
+ {
+  "id": "response-property-type-changed",
+  "text": "the `amount` response's property `format` changed from `int32` to `int64` for status `201`",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createPayment",
+  "path": "/v1/payments",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 120,
+   "column": 5,
+   "endLine": 134,
+   "endColumn": 63
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 130,
+   "column": 5,
+   "endLine": 144,
+   "endColumn": 63
+  },
+  "fingerprint": "49e880150d42"
+ },
+ {
+  "id": "api-path-removed-without-deprecation",
+  "text": "API path removed without deprecation",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "getReport",
+  "path": "/v1/reports",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 152,
+   "column": 5,
+   "endLine": 161,
+   "endColumn": 62
+  },
+  "fingerprint": "ab9da81a920f"
+ },
+ {
+  "id": "api-security-removed",
+  "text": "the endpoint scheme security `bearer` was removed from the API",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "getUser",
+  "path": "/v1/users/{user_id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 136,
+   "column": 5,
+   "endLine": 150,
+   "endColumn": 60
+  },
+  "fingerprint": "670033c56ca0"
+ },
+ {
+  "id": "new-required-request-parameter",
+  "text": "added the new required `query` request parameter `region`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 34,
+   "column": 11,
+   "endLine": 37,
+   "endColumn": 35
+  },
+  "fingerprint": "e933876af950"
+ },
+ {
+  "id": "request-parameter-enum-value-removed",
+  "text": "removed the enum value `archived` from the `query` request parameter `status`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "a7f428234e68"
+ },
+ {
+  "id": "response-property-became-nullable",
+  "text": "the response property `data/items/description` became nullable for the status `200`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 12,
+   "column": 5,
+   "endLine": 41,
+   "endColumn": 45
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 12,
+   "column": 5,
+   "endLine": 45,
+   "endColumn": 45
+  },
+  "fingerprint": "e06cbd1f87aa"
+ },
+ {
+  "id": "response-property-became-optional",
+  "text": "the response property `data/items/created_at` became optional for the status `200`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "34dd50a4a01a"
+ },
+ {
+  "id": "response-property-enum-value-added",
+  "text": "added the new `paused` enum value to the `data/items/state` response property for the response status `200`",
+  "comment": "The server may now return a value the previous contract excluded, so a client written against it may not handle the response. If the value set is meant to grow, declare it with x-extensible-enum.",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "e80aa03af298"
+ },
+ {
+  "id": "response-property-type-changed",
+  "text": "the `data/items/price` response's property `type` changed from `integer` to `string` for status `200`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 12,
+   "column": 5,
+   "endLine": 41,
+   "endColumn": 45
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 12,
+   "column": 5,
+   "endLine": 45,
+   "endColumn": 45
+  },
+  "fingerprint": "e04bee21efca"
+ },
+ {
+  "id": "new-required-request-property",
+  "text": "added the new required request property `owner_id`",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "5bd0be45e1a3"
+ },
+ {
+  "id": "request-property-enum-value-removed",
+  "text": "removed the enum value `green` of the request property `color`",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "08f9f3a4e668"
+ },
+ {
+  "id": "request-property-max-length-decreased",
+  "text": "the `description` request property's maxLength was decreased to `100`",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 42,
+   "column": 5,
+   "endLine": 57,
+   "endColumn": 40
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 46,
+   "column": 5,
+   "endLine": 62,
+   "endColumn": 40
+  },
+  "fingerprint": "6836f2db3b7c"
+ },
+ {
+  "id": "request-property-type-changed",
+  "text": "the `tags/items` request property `type` changed from `string` to `integer`",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 42,
+   "column": 5,
+   "endLine": 57,
+   "endColumn": 40
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 46,
+   "column": 5,
+   "endLine": 62,
+   "endColumn": 40
+  },
+  "fingerprint": "34990b1ee2e1"
+ },
+ {
+  "id": "response-success-status-removed",
+  "text": "removed the success response with the status `201`",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 52,
+   "column": 9,
+   "endLine": 56,
+   "endColumn": 62
+  },
+  "fingerprint": "19e2f4848f44"
+ },
+ {
+  "id": "request-parameter-became-required",
+  "text": "the `header` request parameter `x-request-id` became required",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 71,
+   "column": 11
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 77,
+   "column": 11
+  },
+  "fingerprint": "55ea0fb38741"
+ },
+ {
+  "id": "response-property-became-nullable",
+  "text": "the response property `description` became nullable for the status `200`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 64,
+   "column": 5,
+   "endLine": 79,
+   "endColumn": 42
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 69,
+   "column": 5,
+   "endLine": 85,
+   "endColumn": 26
+  },
+  "fingerprint": "76d3e78d053f"
+ },
+ {
+  "id": "response-property-became-optional",
+  "text": "the response property `created_at` became optional for the status `200`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "1563a5a82ddc"
+ },
+ {
+  "id": "response-property-enum-value-added",
+  "text": "added the new `paused` enum value to the `state` response property for the response status `200`",
+  "comment": "The server may now return a value the previous contract excluded, so a client written against it may not handle the response. If the value set is meant to grow, declare it with x-extensible-enum.",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "60ffa7df3667"
+ },
+ {
+  "id": "response-property-type-changed",
+  "text": "the `price` response's property `type` changed from `integer` to `string` for status `200`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 64,
+   "column": 5,
+   "endLine": 79,
+   "endColumn": 42
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 69,
+   "column": 5,
+   "endLine": 85,
+   "endColumn": 26
+  },
+  "fingerprint": "26ceee121f9c"
+ },
+ {
+  "id": "request-body-became-required",
+  "text": "request body became required",
+  "level": 3,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 85,
+   "column": 9
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 92,
+   "column": 9
+  },
+  "fingerprint": "eb6dc3cf998e"
+ },
+ {
+  "id": "response-property-became-nullable",
+  "text": "the response property `description` became nullable for the status `200`",
+  "level": 3,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 80,
+   "column": 5,
+   "endLine": 94,
+   "endColumn": 62
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 86,
+   "column": 5,
+   "endLine": 101,
+   "endColumn": 62
+  },
+  "fingerprint": "acfac3211c11"
+ },
+ {
+  "id": "response-property-became-optional",
+  "text": "the response property `created_at` became optional for the status `200`",
+  "level": 3,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "695abe14baad"
+ },
+ {
+  "id": "response-property-enum-value-added",
+  "text": "added the new `paused` enum value to the `state` response property for the response status `200`",
+  "comment": "The server may now return a value the previous contract excluded, so a client written against it may not handle the response. If the value set is meant to grow, declare it with x-extensible-enum.",
+  "level": 3,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "bc4db8c28c24"
+ },
+ {
+  "id": "response-property-type-changed",
+  "text": "the `price` response's property `type` changed from `integer` to `string` for status `200`",
+  "level": 3,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 80,
+   "column": 5,
+   "endLine": 94,
+   "endColumn": 62
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 86,
+   "column": 5,
+   "endLine": 101,
+   "endColumn": 62
+  },
+  "fingerprint": "176acda02cbe"
+ },
+ {
+  "id": "response-property-one-of-added",
+  "text": "added `#/components/schemas/UpdatedEvent` to the `items` response property `oneOf` list for the response status `200`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "listEventsForWidget",
+  "path": "/v1/widgets/{id}/events",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 107,
+   "column": 5,
+   "endLine": 118,
+   "endColumn": 62
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 116,
+   "column": 5,
+   "endLine": 128,
+   "endColumn": 62
+  },
+  "fingerprint": "9b600910cf58"
+ },
+ {
+  "id": "request-parameter-removed",
+  "text": "deleted the `query` request parameter `q`",
+  "comment": "This is a warning because some clients may return an error when receiving an unexpected parameter. It is recommended to deprecate the parameter first.",
+  "level": 2,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 23,
+   "column": 11,
+   "endLine": 25,
+   "endColumn": 35
+  },
+  "fingerprint": "21610e9812ce"
+ },
+ {
+  "id": "request-property-removed",
+  "text": "removed the request property `size`",
+  "level": 2,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "b4aa2f1348bf"
+ },
+ {
+  "id": "api-version-changed",
+  "text": "the API version changed from `1.0.0` to `2.0.0`",
+  "level": 1,
+  "section": "info",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 4,
+   "column": 3
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 4,
+   "column": 3
+  },
+  "fingerprint": "bcefc6cd3337"
+ },
+ {
+  "id": "endpoint-added",
+  "text": "endpoint added",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "getReport",
+  "path": "/v1/analytics/reports",
+  "section": "paths",
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 167,
+   "column": 5,
+   "endLine": 176,
+   "endColumn": 62
+  },
+  "fingerprint": "06c319012712"
+ },
+ {
+  "id": "request-body-media-type-added",
+  "text": "added the media type `application/x-www-form-urlencoded` to the request body",
+  "level": 1,
+  "operation": "POST",
+  "operationId": "createNote",
+  "path": "/v1/notes",
+  "section": "paths",
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 186,
+   "column": 11,
+   "endLine": 187,
+   "endColumn": 61
+  },
+  "fingerprint": "db5c8784a511"
+ },
+ {
+  "id": "endpoint-added",
+  "text": "endpoint added",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "listTeams",
+  "path": "/v1/teams",
+  "section": "paths",
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 197,
+   "column": 5,
+   "endLine": 208,
+   "endColumn": 61
+  },
+  "fingerprint": "2e569a8861db"
+ },
+ {
+  "id": "api-security-added",
+  "text": "the endpoint scheme security `apiKey` was added to the API",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "getUser",
+  "path": "/v1/users/{user_id}",
+  "section": "paths",
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 152,
+   "column": 7
+  },
+  "fingerprint": "00e932bb9a42"
+ },
+ {
+  "id": "response-optional-property-removed",
+  "text": "removed the optional property `legacy_code` from the response with the `200` status",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "getUser",
+  "path": "/v1/users/{user_id}",
+  "section": "paths",
+  "fingerprint": "04992c1ec559"
+ },
+ {
+  "id": "optional-response-header-removed",
+  "text": "the optional response header `x-ratelimit-remaining` removed for the status `200`",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 36,
+   "column": 13,
+   "endLine": 37,
+   "endColumn": 40
+  },
+  "fingerprint": "392675394adb"
+ },
+ {
+  "id": "request-parameter-default-value-changed",
+  "text": "for the `query` request parameter `limit`, default value was changed from `20.00` to `50.00`",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 12,
+   "column": 5,
+   "endLine": 41,
+   "endColumn": 45
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 12,
+   "column": 5,
+   "endLine": 45,
+   "endColumn": 45
+  },
+  "fingerprint": "b872c8d1f946"
+ },
+ {
+  "id": "request-parameter-type-generalized",
+  "text": "for the `query` request parameter `offset`, the `type` was widened from `integer` to `string`",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 12,
+   "column": 5,
+   "endLine": 41,
+   "endColumn": 45
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 12,
+   "column": 5,
+   "endLine": 45,
+   "endColumn": 45
+  },
+  "fingerprint": "b5c46ba96c16"
+ },
+ {
+  "id": "response-optional-property-added",
+  "text": "added the optional property `data/items/updated_at` to the response with the `200` status",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "ed0612ab5db8"
+ },
+ {
+  "id": "response-optional-property-added",
+  "text": "added the optional property `next_page_token` to the response with the `200` status",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "4b26a0f7b3a5"
+ },
+ {
+  "id": "response-optional-property-removed",
+  "text": "removed the optional property `data/items/legacy_code` from the response with the `200` status",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "96b40f6fd30b"
+ },
+ {
+  "id": "response-optional-property-removed",
+  "text": "removed the optional property `next_cursor` from the response with the `200` status",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "fb89750f0e6a"
+ },
+ {
+  "id": "response-property-became-required",
+  "text": "the response property `data/items/color` became required for the status `200`",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "bc8043f43d9b"
+ },
+ {
+  "id": "response-property-enum-value-removed",
+  "text": "removed the `deleted` enum value from the `data/items/state` response property for the response status `200`",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "9e2003ca13aa"
+ },
+ {
+  "id": "request-property-became-optional",
+  "text": "the request property `name` became optional",
+  "level": 1,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "20a84a63cab1"
+ },
+ {
+  "id": "request-property-enum-value-added",
+  "text": "added the new `yellow` enum value to the request property `color`",
+  "level": 1,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "eaeed6eff658"
+ },
+ {
+  "id": "response-success-status-added",
+  "text": "added the success response with the status `200`",
+  "level": 1,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 57,
+   "column": 9,
+   "endLine": 61,
+   "endColumn": 62
+  },
+  "fingerprint": "03cec202b59f"
+ },
+ {
+  "id": "endpoint-deprecated",
+  "text": "endpoint deprecated",
+  "level": 1,
+  "operation": "DELETE",
+  "operationId": "deleteWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 107,
+   "column": 7
+  },
+  "fingerprint": "f10c57d5396e"
+ },
+ {
+  "id": "response-non-success-status-removed",
+  "text": "removed the non-success response with the status `404`",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 79,
+   "column": 9,
+   "endLine": 79,
+   "endColumn": 42
+  },
+  "fingerprint": "4d0e5515d832"
+ },
+ {
+  "id": "response-optional-property-added",
+  "text": "added the optional property `updated_at` to the response with the `200` status",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "79fb1f48246c"
+ },
+ {
+  "id": "response-optional-property-removed",
+  "text": "removed the optional property `legacy_code` from the response with the `200` status",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "9d0565cc0721"
+ },
+ {
+  "id": "response-property-became-required",
+  "text": "the response property `color` became required for the status `200`",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "1c37b664fc5b"
+ },
+ {
+  "id": "response-property-enum-value-removed",
+  "text": "removed the `deleted` enum value from the `state` response property for the response status `200`",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "8cddcb79f8b5"
+ },
+ {
+  "id": "request-property-became-nullable",
+  "text": "the request property `description` became nullable",
+  "level": 1,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 80,
+   "column": 5,
+   "endLine": 94,
+   "endColumn": 62
+  },
+  "revisionSource": {
+   "file": "acme-v2.yaml",
+   "line": 86,
+   "column": 5,
+   "endLine": 101,
+   "endColumn": 62
+  },
+  "fingerprint": "568df719ac89"
+ },
+ {
+  "id": "response-optional-property-added",
+  "text": "added the optional property `updated_at` to the response with the `200` status",
+  "level": 1,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "199c05a77401"
+ },
+ {
+  "id": "response-optional-property-removed",
+  "text": "removed the optional property `legacy_code` from the response with the `200` status",
+  "level": 1,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "091ef3983be5"
+ },
+ {
+  "id": "response-property-became-required",
+  "text": "the response property `color` became required for the status `200`",
+  "level": 1,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "905eab33b5ec"
+ },
+ {
+  "id": "response-property-enum-value-removed",
+  "text": "removed the `deleted` enum value from the `state` response property for the response status `200`",
+  "level": 1,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "505be5dff6a5"
+ },
+ {
+  "id": "api-operation-id-removed",
+  "text": "API operation id `listWidgetEvents` removed and replaced with `listEventsForWidget`",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "listWidgetEvents",
+  "path": "/v1/widgets/{id}/events",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 108,
+   "column": 7
+  },
+  "fingerprint": "90ce190d98dd"
+ }
+]

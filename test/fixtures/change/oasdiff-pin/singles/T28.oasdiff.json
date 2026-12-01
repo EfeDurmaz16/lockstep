@@ -1,0 +1,17 @@
+[
+ {
+  "id": "endpoint-deprecated",
+  "text": "endpoint deprecated",
+  "level": 1,
+  "operation": "DELETE",
+  "operationId": "deleteWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "revisionSource": {
+   "file": "T28.yaml",
+   "line": 99,
+   "column": 7
+  },
+  "fingerprint": "f10c57d5396e"
+ }
+]
