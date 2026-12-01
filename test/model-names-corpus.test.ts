@@ -3,6 +3,7 @@
  * corpus spec that crashed a pack or wrote a kit that does not compile:
  *
  *   Version     polar, jira, lex-models: a schema named Version took the Go name the client's SDK version owns
+ *   forbidden   box: an error code `forbidden` was spelled ForbiddenError, the runtime's own error class
  *
  * The planner owns every name (decision 0.3): the name fixes are in src/client, and each pack declares the names
  * as given.
@@ -12,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { planClient } from "../src/client/plan.js";
+import { GENERATED_ERROR_TYPES, GENERATED_TS_RUNTIME_TYPES } from "../src/client/targets/registry.js";
 import { emitContextOf, packOf } from "../src/emit/registry.js";
 import { indexGraph } from "../src/graph/index.js";
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
@@ -29,6 +31,21 @@ paths:
     get:
       operationId: listVersions
       responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Version" } } } } } }
+`;
+
+const FORBIDDEN = `openapi: 3.1.0
+info: { title: Boxed, version: "1" }
+components:
+  schemas:
+    ClientError: { type: object, properties: { code: { type: string, enum: [forbidden, not_found, item_name_invalid] }, message: { type: string } } }
+paths:
+  /files/{file_id}:
+    get:
+      operationId: getFile
+      parameters: [{ name: file_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } }
+        "403": { description: no, content: { application/json: { schema: { $ref: "#/components/schemas/ClientError" } } } }
 `;
 
 function load(name: string, text: string) {
@@ -49,6 +66,17 @@ describe("corpus shapes every pack can declare", () => {
     const version = [...model.types.values()].find((symbol) => symbol.names.ts?.name === "Version")!;
     expect(version.names.go?.name).not.toBe("Version");
     expect(version.names.go?.name).not.toBe("NewClient");
+    for (const target of ["ts", "python", "go"] as const) expect(() => emit(target), target).not.toThrow();
+  });
+
+  test("an error code the runtime has a class for takes a name of its own (box `forbidden`)", () => {
+    const { model, emit } = load("box.yaml", FORBIDDEN);
+    const names = model.transport.errorCodes.map((plan) => plan.names.ts?.name);
+    expect(names).toHaveLength(3);
+    for (const name of names) expect([...GENERATED_ERROR_TYPES, ...GENERATED_TS_RUNTIME_TYPES]).not.toContain(name);
+    expect(new Set(names).size).toBe(3);
+    const typeNames = new Set([...model.types.values()].map((symbol) => symbol.names.ts?.name));
+    for (const name of names) expect(typeNames.has(name)).toBe(false);
     for (const target of ["ts", "python", "go"] as const) expect(() => emit(target), target).not.toThrow();
   });
 });

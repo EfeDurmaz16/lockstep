@@ -16,7 +16,7 @@ import type { StreamDialect } from "../emit/contract.js";
 import type { KitIdentity, PartialSymbols, TargetSymbol } from "./model.js";
 import type { ClientConfig } from "./plan.js";
 import { words } from "./names/words.js";
-import { PROFILES, type TargetId } from "./targets/registry.js";
+import { GENERATED_ERROR_TYPES, GENERATED_PY_RUNTIME_TYPES, GENERATED_TS_RUNTIME_TYPES, GO_PACKAGE_OWN_NAMES, PROFILES, type TargetId } from "./targets/registry.js";
 
 export interface WebhookPlan {
   readonly scheme: "standard-webhooks" | "hmac-sha256" | "hmac-sha512";
@@ -198,14 +198,39 @@ function enumAt(graph: ApiGraph, body: Use, path: ValuePath): readonly string[] 
   return decl.shape.values.filter((value): value is string => typeof value === "string");
 }
 
-function codeSymbol(code: string, target: (typeof CODE_TARGETS)[number]): TargetSymbol | undefined {
-  const list = [...words(code), "error"];
-  if (list.length < 2) return undefined;
-  const name = PROFILES[target].spell(list, "type");
-  return { name, path: [name], rule: "path", pinned: false };
+type CodeTarget = (typeof CODE_TARGETS)[number];
+
+/**
+ * Names an error code class may not take beside the kit's own types: the runtimes' error classes (the base an
+ * errors.ts class extends is imported into that module, and the kit entry re-exports the runtime surface), their
+ * transport types, and on Go the names the client file and option.go declare (box's `forbidden` was ForbiddenError).
+ */
+const RUNTIME_ERROR_CLASSES = ["MissingCredentialError", "RedirectRefusedError", "StreamError", "WebhookVerificationError"];
+const CODE_RESERVED: Readonly<Record<CodeTarget, ReadonlySet<string>>> = {
+  ts: new Set([...GENERATED_ERROR_TYPES, ...RUNTIME_ERROR_CLASSES, ...GENERATED_TS_RUNTIME_TYPES]),
+  python: new Set([...GENERATED_ERROR_TYPES, ...RUNTIME_ERROR_CLASSES, ...GENERATED_PY_RUNTIME_TYPES]),
+  go: new Set([...GO_PACKAGE_OWN_NAMES, "Client", "APIError", "MissingCredentialError"]),
+};
+
+/** Names an error code may not take on each target: the kit's type and class names, which the planner settles first. */
+export type CodeNamesTaken = Partial<Record<CodeTarget, ReadonlySet<string>>>;
+
+/**
+ * The code's words and `error`; a name that is taken adds `code` (ForbiddenCodeError), then a counter. Unique per
+ * target across the codes, so two codes that spell alike (`not_found`, `NotFound`) get two classes.
+ */
+function codeSymbol(code: string, target: CodeTarget, used: Set<string>): TargetSymbol | undefined {
+  const stem = words(code);
+  if (!stem.length) return undefined;
+  const plain = PROFILES[target].spell([...stem, "error"], "type");
+  let name = used.has(plain) ? PROFILES[target].spell([...stem, "code", "error"], "type") : plain;
+  for (let n = 2; used.has(name); n += 1) name = `${PROFILES[target].spell([...stem, "code", "error"], "type")}${n}`;
+  used.add(name);
+  return { name, path: [name], rule: name === plain ? "path" : "collision", pinned: false };
 }
 
-function errorCodesOf(graph: ApiGraph): ErrorCodePlan[] {
+function errorCodesOf(graph: ApiGraph, taken: CodeNamesTaken, clientClass: string): ErrorCodePlan[] {
+  const used = Object.fromEntries(CODE_TARGETS.map((target) => [target, new Set([...CODE_RESERVED[target], ...(taken[target] ?? []), clientClass])])) as Record<CodeTarget, Set<string>>;
   const statusesOf = new Map<ErrorTypeId, StatusKey[]>();
   for (const node of graph.operations.values()) {
     for (const error of node.errors) {
@@ -226,7 +251,7 @@ function errorCodesOf(graph: ApiGraph): ErrorCodePlan[] {
       seen.add(code);
       const names: Partial<Record<TargetId, TargetSymbol>> = {};
       for (const target of CODE_TARGETS) {
-        const symbol = codeSymbol(code, target);
+        const symbol = codeSymbol(code, target, used[target]);
         if (symbol) names[target] = symbol;
       }
       out.push({ code, statuses: [...(statusesOf.get(decl.id) ?? [])], errorType: decl.id, names });
@@ -255,7 +280,7 @@ function streamEventFields(graph: ApiGraph): Set<string> {
 }
 
 /** Pure. Rules in design-pr6 section 5.12. */
-export function transportPlan(graph: ApiGraph, config: ClientConfig, identity: KitIdentity): TransportPlan {
+export function transportPlan(graph: ApiGraph, config: ClientConfig, identity: KitIdentity, taken: CodeNamesTaken = {}): TransportPlan {
   const apiVersion = apiVersionOf(graph, config);
   const webhooks = webhooksOf(graph, identity);
   const oauth = oauthOf(graph, identity);
@@ -269,7 +294,7 @@ export function transportPlan(graph: ApiGraph, config: ClientConfig, identity: K
     ...(config.sdk?.streamDialect === undefined && streamEventFields(graph).has("error") ? { eventFieldsShadowingErrors: ["error"] } : {}),
     ...(webhooks ? { webhooks } : {}),
     ...(oauth ? { oauth } : {}),
-    errorCodes: errorCodesOf(graph),
+    errorCodes: errorCodesOf(graph, taken, identity.clientClass.ts),
     ...(errorDocUrl ? { errorDocUrl } : {}),
     logEnv: `${identity.envPrefix}${LOG_ENV_SUFFIX}`,
     defaultAuth: defaultAuthOf(graph),

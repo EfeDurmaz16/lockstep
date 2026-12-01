@@ -839,6 +839,19 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     });
   }
   for (const [id, inputNames] of spellInputTypes(graph, types, PROFILES)) types.set(id, { ...types.get(id)!, inputNames });
+  // Error code classes share the kit's export namespace with the types and resource classes, so they are named
+  // after them and keep clear of every name they took.
+  const takenByCodes = (target: "ts" | "python" | "go"): Set<string> => {
+    const out = new Set<string>(resourceClasses(target));
+    for (const symbol of types.values()) {
+      const name = symbol.names[target]?.name;
+      if (name) out.add(name);
+      const input = symbol.inputNames?.[target]?.name;
+      if (input) out.add(input);
+    }
+    return out;
+  };
+  const transport = transportPlan(graph, config, identity, { ts: takenByCodes("ts"), python: takenByCodes("python"), go: takenByCodes("go") });
 
   const model = deepFreeze<ClientModel>({
     format: CLIENT_FORMAT,
@@ -850,7 +863,7 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     goldenPath: goldenPath(operations, resources),
     ledger,
     style: { nesting: canonical.style.nesting, maxDepth: canonical.style.maxDepth, mcpMode: config.mcpMode },
-    transport: transportPlan(graph, config, identity),
+    transport,
   });
   return { model, canonical };
 }
