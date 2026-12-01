@@ -19,6 +19,9 @@ export default defineConfig({
     testTimeout: 20_000,
     maxWorkers: 1,
     fileParallelism: false,
+    // One event-loop turn before each test keeps the worker's RPC answered when a file's tests are all
+    // synchronous; see the file for the onTaskUpdate timeout it prevents.
+    setupFiles: ["test/helpers/yield-between-tests.ts"],
     projects: [
       {
         extends: true,
