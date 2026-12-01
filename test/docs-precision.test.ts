@@ -25,6 +25,10 @@ describe("docs-check precision on recorded docs sites", () => {
       expect(ran.refused).toEqual([]);
       const score = scoreSite(site, ran.report.findings, readLabels(dir));
       console.log(formatScore(score));
+      // Causes group the findings and drop none.
+      const causes = ran.report.causes ?? [];
+      console.log(`${site}: ${ran.report.findings.length} findings from ${causes.length} distinct causes`);
+      expect(causes.reduce((sum, cause) => sum + cause.count, 0)).toBe(ran.report.findings.length);
       if (manifest.expectExit !== undefined) expect([site, ran.status]).toEqual([site, manifest.expectExit]);
       expect(score.unlabeled).toEqual([]);
       expect(score.falseShare).toBeLessThanOrEqual(MAX_FALSE_SHARE);

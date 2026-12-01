@@ -137,6 +137,18 @@ judged at and the fingerprints of its findings. `findings` are Lockstep
 findings with a code (`LS-DOCS-UNKNOWN-FIELD`), a blame, a severity and
 evidence. The same docs give byte-identical JSON on every run.
 
+One mistake often shows up as many findings: a curl tab that drops a field the
+other tabs send is one finding per tab and per page. `causes` groups them, and
+the text summary says how many distinct causes the findings come from. Each
+cause has a `key`, the `code`, a `count` and the fingerprint of one `example`
+finding; every finding is still in `findings`. Two findings share a cause when
+they have the same code and the same found and expected values once the page,
+an operation written inside a value, the tab language of a tab mismatch and
+the order of a twin's language list are taken out. The operation is not part
+of the cause: the same wrong value on two operations is one template or
+generator mistake. A finding with neither value keys on its code, operation
+and kind.
+
 | Exit | Meaning |
 | --- | --- |
 | 0 | Everything judged matched. |

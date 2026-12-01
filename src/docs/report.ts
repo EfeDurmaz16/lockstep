@@ -9,6 +9,7 @@ import type { AgentDocsFacts } from "./judge/agent-docs.js";
 import type { NotJudgedReason, RunTier } from "./judge/types.js";
 import type { BlockKind, HostClass, SiteManifest } from "./types.js";
 import { isError } from "./findings.js";
+import { docsCauses, type DocsCause } from "./causes.js";
 
 export type OutputFormat = "text" | "json" | "markdown" | "github";
 
@@ -66,6 +67,8 @@ export interface DocsReport {
   examples: ExampleRow[];
   /** Kernel findings, after the baseline. */
   findings: Finding[];
+  /** The findings grouped by root cause (docs/causes.ts): every finding counted once, none dropped. */
+  causes?: DocsCause[];
   suppressed: number;
   disagreements: Disagreement[];
   agentDocs?: AgentDocsFacts;
@@ -138,6 +141,10 @@ export function formatDocsText(report: DocsReport): string {
   out.push(`${c.pages} pages, ${c.examples} code blocks: ${c.checked} checked (${c.ok} ok, ${c.drift} drift), ${c.skipped} skipped. ${c.paramDocs} parameter rows checked.`);
   out.push(`${c.apiRelevant} API examples, ${c.judged} judged (${percent(c.judgedShare)}).`);
   out.push(`${c.errors} errors, ${c.warnings} warnings${report.suppressed ? `, ${report.suppressed} suppressed by the baseline` : ""}.`);
+  if (report.findings.length) {
+    const causes = (report.causes ?? docsCauses(report.findings)).length;
+    out.push(`${report.findings.length} ${report.findings.length === 1 ? "finding" : "findings"} from ${causes} distinct ${causes === 1 ? "cause" : "causes"}.`);
+  }
   for (const example of report.examples.filter((item) => item.status === "drift")) {
     out.push("");
     out.push(`DRIFT ${where(example.file, example.line)} ${example.language}${example.title ? ` (${example.title})` : ""}${example.operations.length ? ` ${example.operations.join(", ")}` : ""}`);

@@ -43,6 +43,7 @@ import { createPageFetcher, crawlBudget, type PageFetcher } from "./site/fetcher
 import { localPages, localSiteManifest } from "./site/local.js";
 import type { CrawlBudget, DocBlock, DocsModel, SiteManifest, WireCall } from "./types.js";
 import { NOTES } from "./wording.js";
+import { docsCauses } from "./causes.js";
 
 /* ------------------------------------------------------------------------------------------------ inputs */
 
@@ -703,6 +704,7 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
     counts,
     examples,
     findings,
+    causes: docsCauses(findings),
     suppressed,
     disagreements,
     ...(judgedRun.agentDocs ? { agentDocs: judgedRun.agentDocs } : {}),
