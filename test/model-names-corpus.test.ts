@@ -8,6 +8,7 @@
  *   zoomrooms   zoom: one route segment spelled two ways (zoomrooms, zoomRooms) gave two sibling resources whose
  *               TypeScript files differ only in case
  *   sentry      a model module that imports its parent module wrote `from "./.ts"`
+ *   sentry      a client class named ApiClient met the MCP server's own `type ApiClient` alias
  *
  * The planner owns every name (decision 0.3): the name fixes are in src/client, and each pack declares the names
  * as given.
@@ -26,6 +27,7 @@ import { emitContextOf, packOf } from "../src/emit/registry.js";
 import { indexGraph } from "../src/graph/index.js";
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
 import { inputsOf } from "../src/kit/inputs.js";
+import { buildMcpServerPlan, generateMcpServer } from "../src/mcp-server.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const OK = '{ "200": { description: OK, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }';
@@ -145,5 +147,14 @@ describe("corpus shapes every pack can declare", () => {
     const text = file.render();
     expect(text).toContain('import type { Organization } from "../organizations.ts";');
     expect(text).not.toContain('"./.ts"');
+  });
+
+  test("the MCP server types its calls by the client class, whatever the class is called (sentry `ApiClient`)", () => {
+    const spec = join(mkdtempSync(join(tmpdir(), "lockstep-corpus-mcp-")), "api.yaml");
+    writeFileSync(spec, VERSION);
+    const plan = buildMcpServerPlan(legacyApi(spec, { text: VERSION }), [], { version: "1", authSchemes: [] });
+    const text = generateMcpServer(plan, "ApiClient");
+    expect(text).not.toMatch(/type ApiClient = ApiClient;/);
+    expect(text).toContain("(client: ApiClient, a: Args, o: RequestOptions)");
   });
 });

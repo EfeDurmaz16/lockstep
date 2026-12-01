@@ -776,7 +776,6 @@ import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { ${className}, type RequestOptions } from "./sdk.ts";
 
-type ApiClient = ${className};
 type ClientSettings = { baseUrl: string; headers: Record<string, string>; token?: string; auth?: Record<string, unknown> };
 
 ${nativeNewClient(className, "ClientSettings")}
@@ -793,7 +792,7 @@ withSchemaDefs(OPERATIONS, SCHEMA_DEFS);
 
 export const GROUPS = JSON.parse(${JSON.stringify(JSON.stringify(plan.groups))}) as GroupRow[];
 
-const INVOKE: Record<string, (client: ApiClient, a: Args, o: RequestOptions) => Promise<unknown>> = {
+const INVOKE: Record<string, (client: ${className}, a: Args, o: RequestOptions) => Promise<unknown>> = {
 ${invoke}
 };
 ${MCP_SERVER_RUNTIME}`;
