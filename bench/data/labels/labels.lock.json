@@ -1,8 +1,10 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "23ab3d42499bb7d576b7a9182f49b1226a11489e651c2e9ecb63490e6826845d",
+  "corpusHash": "4febcf43e2f5d7e47c3e748a64ff207403c9cd6c7baa85169853b8bf764296de",
   "files": {
+    "surface/change-impact/cli-flags.json": "652a09da9efe82500b8f4ee51c263a1b128b9dd35c098a7831c7736ea6390b49",
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
+    "surface/custom-code/plan.json": "c7569aaab9c2a4b595e71c0bb288d346938510939f43ddc8d9011696e21401e6",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
     "wire/change-impact/real-pairs.json": "f66bf0378e1b96ab6b9aa6d5a710230cc23e4bb01c87b887c4c0b7c73105927e",
     "wire/change-impact/recorded/T01.diff.json": "59b457e7f159643f17cb487cabde5a7b91a8c81c34945094e9e04e865a9ef2fd",
@@ -274,6 +276,7 @@
     "wire/reader/handwritten/well-known/salesforcepy.json": "a381af0f1fc00b36c8a863b5878e482cf6a25f12dc2e9d39b1ee0173511a46c4",
     "wire/reader/handwritten/well-known/selection.json": "5af45052548acc643dd1a915539a6c1ee5e7c9a43d10761701a560871d201067",
     "wire/reader/missing.json": "580f9efd0f0d8aeca956dc1af76add0c02f2dc6a2e039c1f8d58831e0892ac28",
-    "wire/reader/phantoms.json": "57235bca8742f1708541af0f3c443e04c394dc8e1b4236577baf297f8f2ab321"
+    "wire/reader/phantoms.json": "57235bca8742f1708541af0f3c443e04c394dc8e1b4236577baf297f8f2ab321",
+    "wire/train/fleets.json": "445c219e17e103e930af8b0d97c41203b907b21e1e3dbbca8a1a14a44ce0b3db"
   }
 }
