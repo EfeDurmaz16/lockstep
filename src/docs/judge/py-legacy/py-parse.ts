@@ -4,7 +4,7 @@
  * values, each with its source span.
  */
 
-import { splitUrl, type HttpCall } from "../curl.js";
+import { splitUrl, type HttpCall } from "../../lower/curl.js";
 
 export type PyTokenType = "name" | "number" | "string" | "op" | "newline";
 

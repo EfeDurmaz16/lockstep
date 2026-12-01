@@ -13,7 +13,7 @@ import type { ArtifactClaim } from "../../triangulate/claims.js";
 import type { DocsModel } from "../types.js";
 import type { DocsTarget } from "./target.js";
 
-export type JudgeId = "tabs" | "spec" | "sdk" | "sdk-ts" | "cli" | "run" | "live" | "agent-docs";
+export type JudgeId = "tabs" | "spec" | "sdk" | "sdk-ts" | "sdk-py" | "cli" | "run" | "live" | "agent-docs";
 
 export type NotJudgedReason =
   | "not-api" // install, app-code, other: outside the denominator

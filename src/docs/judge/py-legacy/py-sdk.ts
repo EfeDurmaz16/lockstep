@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
-import type { CallIssue, TextEdit } from "../../judge/sdk-ts.js";
+import type { CallIssue, TextEdit } from "../sdk-ts.js";
 import { dictSpans, PY_UNKNOWN, readPythonScript, type PyArg, type PyCall, type PyScript } from "./py-parse.js";
 import { isValuePlaceholder, nearestName } from "../../names.js";
 

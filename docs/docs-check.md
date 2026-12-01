@@ -175,8 +175,9 @@ no finding.
 
 - Java, PHP, Ruby and C# SDK calls are read statically only; a language whose
   SDK method graph is empty gives no SDK finding.
-- Python keys inside a TypedDict argument and Python return types are not read
-  yet.
+- Python keys inside a TypedDict argument and keys read from a TypedDict result
+  are checked by the v1 Python checker (a static index of the SDK you pass by
+  local path), until the SDK method graph carries them.
 - A snippet runs only under `--run`, only against SDKs you passed, and only
   from a local docs folder: a snippet read from a docs URL is never run. A run
   executes the snippet's code on your machine. Node snippets run under Node's

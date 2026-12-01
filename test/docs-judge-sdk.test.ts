@@ -12,8 +12,8 @@ import type { DocsModel } from "../src/docs/types.js";
 import { readSdk, type ReadResult } from "../src/read/index.js";
 import type { SdkModel } from "../src/read/model.js";
 import { createRuntimeContext } from "../src/runtime/context.js";
-import { checkPythonSdkCalls, indexPythonSdk, parsePythonModule, type PySdkIndex } from "../src/docs/lower/py-legacy/py-sdk.js";
-import { pythonHttpCalls, readPythonScript } from "../src/docs/lower/py-legacy/py-parse.js";
+import { checkPythonSdkCalls, indexPythonSdk, parsePythonModule, type PySdkIndex } from "../src/docs/judge/py-legacy/py-sdk.js";
+import { pythonHttpCalls, readPythonScript } from "../src/docs/judge/py-legacy/py-parse.js";
 import { E1_DIR, expandModel, loadModel } from "./fixtures/docs/models/e1/model.js";
 
 const ctx = createRuntimeContext();
@@ -259,8 +259,9 @@ describe("the compile tier as a judge", () => {
 
 const pySdk = indexPythonSdk(join(import.meta.dirname, "fixtures", "docs-check", "sdk-py"));
 
-// The v1 Python checker, moved unchanged to src/docs/lower/py-legacy (design PR 9 section 5: PR 4's method graph
+// The v1 Python checker, moved unchanged to src/docs/judge/py-legacy (design PR 9 section 5: PR 4's method graph
 // does not carry TypedDict keys or return types, so the two TypedDict assertions below cannot run on judge/sdk.ts).
+// Since fix-review it is wired into docs-check as judge/sdk-py.ts (tested at the end of this file).
 // Assertions unchanged from test/docs-check-sdk.test.ts.
 describe("Python SDK examples, checked against a static index of the package (py-legacy)", () => {
   function py(code: string, sdks: PySdkIndex[] = [pySdk]) {
@@ -326,3 +327,18 @@ describe("Python SDK examples, checked against a static index of the package (py
   });
 });
 
+
+describe("the py-legacy checker as a docs-check judge (fix-review: it was tested but not wired)", () => {
+  it("reports TypedDict response keys and dict keys, and leaves keyword arguments to the graph judge", async () => {
+    const { sdkPyJudge } = await import("../src/docs/judge/sdk-py.js");
+    const model: DocsModel = expandModel({
+      blocks: [
+        { id: "py-result", lang: "python", language: "python", syntax: "code", code: `from parcel import Parcel\nclient = Parcel()\nmessage = client.messages.get("m_1")\nprint(message["state"])`, lowered: [] },
+        { id: "py-kwarg", lang: "python", language: "python", syntax: "code", code: `from parcel import Parcel\nclient = Parcel()\nclient.messages.send(to="a", subjet="b")`, lowered: [{ kind: "sdk", language: "python", package: "parcel", chain: ["messages", "send"], args: [], named: { to: { t: "lit", v: "a" }, subjet: { t: "lit", v: "b" } }, span: { start: 0, end: 1 } }] },
+      ],
+    });
+    const observation = await sdkPyJudge.run({ model, sdks: [{ artifact: "sdk:parcel", language: "python", root: join(docsCheckFixtures, "sdk-py") }], ctx, set: {} });
+    expect(observation.issues.map((issue) => [issue.blocks[0], issue.kind, issue.found, issue.expected])).toEqual([["py-result", "unknown-response-field", "state", "status"]]);
+    expect(observation.judged).toEqual(["py-result", "py-kwarg"]);
+  });
+});

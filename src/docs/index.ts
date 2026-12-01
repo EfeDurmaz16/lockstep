@@ -34,6 +34,7 @@ import { judgeLive } from "./judge/live.js";
 import { judgeRun, networkSandbox, planRuns, type RunOptions } from "./judge/run.js";
 import { sdkJudge } from "./judge/sdk.js";
 import { sdkTsJudge } from "./judge/sdk-ts.js";
+import { sdkPyJudge } from "./judge/sdk-py.js";
 import { specJudge } from "./judge/spec.js";
 import { tabsJudge } from "./judge/tabs.js";
 import { openDocsTarget, type DocsTarget } from "./judge/target.js";
@@ -79,7 +80,7 @@ export class DocsInputError extends Error {
 
 /** The judges in the order of design 4.8. run and live and agent-docs need inputs JudgeInput does not carry, so
  *  checkDocs calls them with their options; their Judge objects stay in their modules. */
-export const JUDGES: readonly Judge[] = [tabsJudge, specJudge, sdkJudge, sdkTsJudge, cliJudge];
+export const JUDGES: readonly Judge[] = [tabsJudge, specJudge, sdkJudge, sdkTsJudge, sdkPyJudge, cliJudge];
 
 const URL_SOURCE = /^https?:\/\//i;
 
@@ -309,7 +310,7 @@ async function runJudges(input: JudgeInput, options: CheckDocsOptions, extra: { 
   const observations: Observation[] = [];
   for (const judge of JUDGES) {
     if (judge.id === "cli" && !input.cli) continue;
-    if ((judge.id === "sdk" || judge.id === "sdk-ts") && !input.sdks.length) continue;
+    if ((judge.id === "sdk" || judge.id === "sdk-ts" || judge.id === "sdk-py") && !input.sdks.length) continue;
     observations.push(await judge.run(input));
   }
   const tiers = new Map<string, RunTier>();
