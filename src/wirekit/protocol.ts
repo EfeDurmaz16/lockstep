@@ -151,7 +151,20 @@ export type ProtocolErrorCode = "bad-message" | "not-loaded" | "unknown-op" | "u
 
 /** Host to runner, one JSON object per line on stdout; stderr is free text for diagnostics. */
 export type HostReply =
-  | { v: 1; id: number; type: "ready"; language: HostLanguage; runtime: string; host: string; modes: CallMode[] }
+  | {
+      v: 1;
+      id: number;
+      type: "ready";
+      language: HostLanguage;
+      runtime: string;
+      host: string;
+      modes: CallMode[];
+      /**
+       * The host writes `STDERR_MARK` + "<reply id>" as its own stderr line before each reply, so the runner can
+       * hand a reply over only once the stderr the call produced has arrived (stdout and stderr are two pipes).
+       */
+      stderrMarks?: boolean;
+    }
   /** missing: opKeys whose binding did not resolve. */
   | { v: 1; id: number; type: "loaded"; operations: number; missing: string[] }
   | { v: 1; id: number; type: "result"; callId: string; outcome: Outcome; ms: number }
@@ -243,6 +256,9 @@ function isOutcome(value: unknown): boolean {
   return false;
 }
 
+/** The prefix of a host's stderr mark line (see the ready reply's stderrMarks). Never shown in stderr(). */
+export const STDERR_MARK = "\u001fwirekit-mark:";
+
 export function decodeReply(line: string): HostReply | { error: string } {
   const head = envelope(line);
   if (!head.ok) return { error: head.error };
@@ -252,6 +268,7 @@ export function decodeReply(line: string): HostReply | { error: string } {
       if (!LANGUAGES.includes(message.language as HostLanguage)) return { error: "ready.language is not a host language" };
       if (typeof message.runtime !== "string" || typeof message.host !== "string") return { error: "ready.runtime and ready.host must be strings" };
       if (!Array.isArray(message.modes) || !message.modes.every((mode) => MODES.includes(mode as CallMode))) return { error: "ready.modes must list call modes" };
+      if (message.stderrMarks !== undefined && typeof message.stderrMarks !== "boolean") return { error: "ready.stderrMarks must be a boolean" };
       return message as unknown as HostReply;
     case "loaded":
       if (typeof message.operations !== "number") return { error: "loaded.operations must be a number" };
