@@ -313,7 +313,9 @@ export abstract class BaseClient {
   private buildUrl(op: OperationDescriptor, prepared: Prepared, options: RequestOptions): URL {
     if (prepared.url !== undefined) return new URL(prepared.url);
     const url = joinUrl(this.baseUrl, prepared.rawPath ?? fillPath(op.path, prepared.pathValues));
-    let params: Array<[string, string]> = [...url.searchParams];
+    // forEach, not the iterator: the runtime compiles under a consumer lib without DOM.Iterable.
+    let params: Array<[string, string]> = [];
+    url.searchParams.forEach((value, name) => params.push([name, value]));
     const set = (pairs: Array<[string, string]>, replace: boolean): void => {
       if (replace) {
         const names = new Set(pairs.map(([key]) => key));
