@@ -10,8 +10,8 @@ import type { Finding } from "../../../src/findings/index.js";
 export interface SurfaceReportShape {
   audited: boolean;
   notAudited?: { code: string; detail: string };
-  findings: ReadonlyArray<Pick<Finding, "code" | "kind">>;
-  facts: ReadonlyArray<Pick<Finding, "code" | "kind">>;
+  findings: ReadonlyArray<Pick<Finding, "code" | "kind"> & Partial<Pick<Finding, "anchors" | "blame" | "claim" | "operationKey">>>;
+  facts: ReadonlyArray<Pick<Finding, "code" | "kind"> & Partial<Pick<Finding, "anchors" | "blame" | "claim" | "operationKey">>>;
 }
 
 export const HANDBUILT_LOCK = "corpus/handbuilt.lock.json";
@@ -40,7 +40,31 @@ export interface KnownItem {
   id: string;
   surface?: PinnedSurface | { kind: "cli" | "mcp"; label: string; repo: string; sha: string; dir?: string };
   surfaces?: Array<{ kind: "cli" | "mcp"; label: string; repo: string; sha: string; dir?: string }>;
-  expect: { code: string; kind: string };
+  /**
+   * code or kind must match. When given: entries (names) must each be anchors[1] of a matching row, or (a count)
+   * the claim must read "<entries> of <referenceOperations>"; blame must equal; host must be an anchor; operation
+   * must equal operationKey after its template names are blanked.
+   */
+  expect: { code: string; kind: string; entries?: string[] | number; referenceOperations?: number; blame?: string; host?: string; operation?: string };
+}
+
+const blankTemplate = (key: string): string => key.replace(/\{[^}]*\}/g, "{}");
+
+type ReportRow = SurfaceReportShape["findings"][number];
+
+/** Every condition the item names, on the rows of one report. */
+function meets(item: KnownItem, rows: readonly ReportRow[]): boolean {
+  const { expect } = item;
+  const matching = rows.filter((row) => row.kind === expect.kind || row.code === expect.code);
+  const fits = (row: ReportRow): boolean =>
+    (expect.blame === undefined || row.blame === expect.blame) &&
+    (expect.host === undefined || (row.anchors ?? []).includes(expect.host)) &&
+    (expect.operation === undefined || (row.operationKey !== undefined && blankTemplate(row.operationKey) === blankTemplate(expect.operation))) &&
+    (typeof expect.entries !== "number" || (row.claim ?? "").includes(`${expect.entries} of ${expect.referenceOperations ?? ""}`));
+  const fitting = matching.filter(fits);
+  if (!fitting.length) return false;
+  if (Array.isArray(expect.entries)) return expect.entries.every((entry) => fitting.some((row) => row.anchors?.[1] === entry));
+  return true;
 }
 
 function readJson<T>(path: string): T | undefined {
@@ -78,14 +102,15 @@ export function scoreAudited(sources: readonly PinnedSurface[], reports: Reports
   return { sources: sources.length, audited, notAudited };
 }
 
-/** G9-03: an item is met when every one of its surfaces reports a finding or fact of the expected kind. */
+/** G9-03: an item is met when every one of its surfaces reports a finding or fact that meets the label (see KnownItem). */
 export function scoreKnown(items: readonly KnownItem[], reports: Reports): { items: number; met: number; missed: string[] } {
   const missed: string[] = [];
   for (const item of items) {
     const surfaces = item.surfaces ?? (item.surface ? [item.surface] : []);
+    // Every surface of the item meets every condition the label names, not just "a row of this kind somewhere".
     const ok = surfaces.length > 0 && surfaces.every((surface) => {
       const report = reports.get(surfaceKey(surface));
-      return [...(report?.findings ?? []), ...(report?.facts ?? [])].some((finding) => finding.kind === item.expect.kind || finding.code === item.expect.code);
+      return meets(item, [...(report?.findings ?? []), ...(report?.facts ?? [])]);
     });
     if (!ok) missed.push(item.id);
   }
