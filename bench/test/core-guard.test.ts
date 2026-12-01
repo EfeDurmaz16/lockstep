@@ -166,6 +166,56 @@ describe("bench guard", () => {
     commit("pay the debt but keep the entry");
     expect(guard(base).reasons.some((reason) => reason.startsWith("G8:") && reason.includes("stale"))).toBe(true);
   });
+
+  // Founder decision 2026-12-01: a kernel-debt entry leaves with the product change that removes its symbol.
+  const debt = (entries: Array<Record<string, unknown>>, pr1Count = 1) => `${JSON.stringify({ schema: "bench.kernel-debt/v1", pr1Count, entries })}\n`;
+  const fleetEntry = { symbol: "Finding", file: "src/routes/fleet.ts", ownerPr: 10, why: "t" };
+  const g1 = (base: string) => guard(base).reasons.filter((reason) => reason.startsWith("G1:") && reason.includes("kernel-debt.json"));
+
+  it("G1: a kernel-debt change that only removes entries may ride with the product change that pays them", () => {
+    const base = setup();
+    write("src/routes/fleet.ts", "export const moved = 1;\n");
+    write("bench/data/kernel-debt.json", debt([]));
+    commit("pay the debt and drop the entry");
+    expect(guard(base)).toEqual({ ok: true, reasons: [] });
+  });
+
+  it("G1: an added kernel-debt entry with a product change is still G1", () => {
+    const base = setup();
+    write("src/thing.ts", "export const thing = 2;\n");
+    write("bench/data/kernel-debt.json", debt([fleetEntry, { symbol: "thing", file: "src/thing.ts", ownerPr: 5, why: "t" }]));
+    commit("add debt with the product");
+    expect(g1(base)).toHaveLength(1);
+  });
+
+  it("G1: an edited kernel-debt entry with a product change is still G1", () => {
+    const base = setup();
+    write("src/thing.ts", "export const thing = 2;\n");
+    write("bench/data/kernel-debt.json", debt([{ ...fleetEntry, ownerPr: 9 }]));
+    commit("edit debt with the product");
+    expect(g1(base)).toHaveLength(1);
+  });
+
+  it("G1: a removal mixed with an addition, or with another key changed, is still G1", () => {
+    const base = setup();
+    write("src/routes/fleet.ts", "export const moved = 1;\n");
+    write("bench/data/kernel-debt.json", debt([{ symbol: "thing", file: "src/thing.ts", ownerPr: 5, why: "t" }]));
+    commit("swap one entry for another");
+    expect(g1(base)).toHaveLength(1);
+    write("bench/data/kernel-debt.json", debt([], 2));
+    commit("remove and change the count");
+    expect(g1(base)).toHaveLength(1);
+  });
+
+  it("G1: removing two entries while adding one (a shorter list) is still G1", () => {
+    setup();
+    write("bench/data/kernel-debt.json", debt([fleetEntry, { symbol: "other", file: "src/routes/fleet.ts", ownerPr: 10, why: "t" }]));
+    const base = commit("two entries");
+    write("src/routes/fleet.ts", "export const moved = 1;\n");
+    write("bench/data/kernel-debt.json", debt([{ symbol: "thing", file: "src/thing.ts", ownerPr: 5, why: "t" }]));
+    commit("drop both, add one");
+    expect(g1(base)).toHaveLength(1);
+  });
 });
 
 // The holes the F1 instrument review found (its guardtest.sh scenarios s1 to s6) and the rules that close them.

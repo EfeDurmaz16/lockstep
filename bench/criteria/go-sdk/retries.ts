@@ -64,7 +64,7 @@ async function callRole(ctx: RunContext, ready: GoReady, responds: Respond[], op
 export const r1 = defineCriterion({
   id: "go-sdk/R1",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -108,7 +108,7 @@ export const r1 = defineCriterion({
       describe: "the client retries nothing unless told to",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/client.go", "defaultMaxRetries = 2", "defaultMaxRetries = 0", "default to zero retries"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/constants.go", "\t\t\tMaxRetries:      2,\n", "\t\t\tMaxRetries:      0,\n", "default to zero retries"));
       },
     },
   ],
@@ -117,7 +117,7 @@ export const r1 = defineCriterion({
 export const r2 = defineCriterion({
   id: "go-sdk/R2",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -178,8 +178,8 @@ export const r2 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("go/errors.go", "func retryAfter(header http.Header) time.Duration {\n", "func retryAfter(header http.Header) time.Duration {\n\tif header != nil {\n\t\treturn 0\n\t}\n", "never read Retry-After"),
-          replaceInFile("go/client.go", '!strings.EqualFold(res.Header.Get("X-Should-Retry"), "false")', "true", "never read x-should-retry"),
+          replaceInFile("go/internal/runtime/retry.go", "\tif raw := strings.TrimSpace(header.Get(rc.Headers.RetryAfterMs)); raw != \"\" {", "\tif header != nil {\n\t\treturn backoff(rc, attempt, random)\n\t}\n\tif raw := strings.TrimSpace(header.Get(rc.Headers.RetryAfterMs)); raw != \"\" {", "never read Retry-After"),
+          replaceInFile("go/internal/runtime/retry.go", "\tswitch strings.ToLower(res.Header.Get(contract.Retry.Headers.ShouldRetry)) {\n\tcase \"false\":\n\t\treturn false\n\tcase \"true\":\n\t\treturn true\n\t}\n\treturn statusRetryable(contract, res.StatusCode)", "\treturn statusRetryable(contract, res.StatusCode)", "never read x-should-retry"),
         );
       },
     },
@@ -194,7 +194,7 @@ export const r2 = defineCriterion({
 export const r3 = defineCriterion({
   id: "go-sdk/R3",
   area: "go-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -254,7 +254,7 @@ export const r3 = defineCriterion({
       describe: "an unsafe POST with no key is retried after a 503",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/client.go", "\tif unsafe && !r.idempotent && key == \"\" {\n\t\tretries = 0\n\t}\n", "", "retry unkeyed writes"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/client.go", "\tallowed := class == \"safe\" || class == \"idempotent\" || p.key != \"\"\n", "\tallowed := class != \"\" || p.key != \"\"\n", "retry unkeyed writes"));
       },
     },
   ],
@@ -263,7 +263,7 @@ export const r3 = defineCriterion({
 export const r4 = defineCriterion({
   id: "go-sdk/R4",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -339,8 +339,8 @@ export const r4 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("go/client.go", "\tcase <-ctx.Done():\n\t\treturn ctx.Err()\n\tcase <-timer.C:", "\tcase <-timer.C:", "sleep through a cancel"),
-          replaceInFile("go/client.go", "\tif retries < 0 {\n\t\tretries = defaultMaxRetries\n\t}\n", "\tif retries <= 0 {\n\t\tretries = defaultMaxRetries\n\t}\n", "zero means the default"),
+          replaceInFile("go/internal/runtime/retry.go", "\tselect {\n\tcase <-ctx.Done():\n\t\treturn ctx.Err()\n\tcase <-timer.C:\n\t\treturn nil\n\t}", "\t<-timer.C\n\treturn nil", "sleep through a cancel"),
+          replaceInFile("go/internal/runtime/client.go", "\tif maxRetries < 0 {\n\t\tmaxRetries = rc.MaxRetries\n\t}\n", "\tif maxRetries <= 0 {\n\t\tmaxRetries = rc.MaxRetries\n\t}\n", "zero means the default"),
         );
       },
     },

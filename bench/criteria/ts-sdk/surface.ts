@@ -22,7 +22,8 @@ const firstWord = (name: string) => /^[a-z]+/.exec(name)?.[0] ?? name;
 export const n2 = defineCriterion({
   id: "ts-sdk/N2",
   area: "ts-sdk",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -76,7 +77,7 @@ export const n2 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("dist/sdk/resources/orders.mjs", "    get(id, opts) {", "    orders(id, opts) { return this.get(id, opts); }\n    get(id, opts) {", "add orders.orders"),
+          replaceInFile("dist/sdk/resources/orders.mjs", "    get(id, options) {", "    orders(id, options) { return this.get(id, options); }\n    get(id, options) {", "add orders.orders"),
           editJson(
             "surface-manifest.v2.json",
             (value) => {
@@ -403,7 +404,8 @@ export const t2 = defineCriterion({
 export const t3 = defineCriterion({
   id: "ts-sdk/T3",
   area: "ts-sdk",
-  version: 3,
+  // v4: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -466,7 +468,12 @@ export const t3 = defineCriterion({
       describe: "responses keep only their first two fields",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", "                            return finish(okData);", "                            return finish(okData && typeof okData === \"object\" && !Array.isArray(okData) ? Object.fromEntries(Object.entries(okData).slice(0, 2)) : okData);", "drop every field after the second"));
+        return fx.mutate(base, replaceInFile(
+            "dist/sdk/core/client.mjs",
+            "return (op.graphql ? this.graphqlData(op, op.graphql.field, value, sent) : value);",
+            'return (op.graphql ? this.graphqlData(op, op.graphql.field, value, sent) : value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).slice(0, 2)) : value);',
+            "drop every field after the second",
+          ));
       },
     },
   ],

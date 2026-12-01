@@ -93,7 +93,7 @@ export const t1 = defineCriterion({
 export const t2 = defineCriterion({
   id: "go-sdk/T2",
   area: "go-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -179,7 +179,7 @@ export const t2 = defineCriterion({
       describe: "the list params struct keeps a filter field but never puts it on the wire",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/orders.go", '\t\tr.query.Add("status", string(*p.Status))\n', "\t\t_ = p.Status\n", "drop the status filter from the query"));
+        return fx.mutate(base, replaceInFile("go/orders.go", /(\tStatus\s+\*StatusParam\s+)`json:"status,omitempty"`/, '$1`json:"-"`', "drop the status filter from the query"));
       },
     },
   ],
@@ -193,7 +193,7 @@ export const t2 = defineCriterion({
 export const t3 = defineCriterion({
   id: "go-sdk/T3",
   area: "go-sdk",
-  version: 4,
+  version: 5,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -253,7 +253,7 @@ export const t3 = defineCriterion({
       describe: "an explicit null marshals the same as an absent field",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/types.go", "func (n Nullable[T]) IsZero() bool { return n.state == nullableAbsent }", "func (n Nullable[T]) IsZero() bool { return n.state != nullableSet }", "null counts as absent"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/opt.go", "func (o Opt[T]) IsZero() bool { return o.state == optAbsent }", "func (o Opt[T]) IsZero() bool { return o.state != optSet }", "null counts as absent"));
       },
     },
   ],
@@ -312,7 +312,7 @@ function nullableTarget(ctx: ApplyContext): { role: RoleBinding; field: string }
 export const t4 = defineCriterion({
   id: "go-sdk/T4",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -359,7 +359,7 @@ export const t4 = defineCriterion({
       describe: "the model decoder rejects members the description does not declare",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/types.go", "\t\tif extra == nil {\n\t\t\textra = map[string]json.RawMessage{}\n\t\t}\n\t\textra[name] = raw\n", '\t\treturn nil, errors.New("unknown member " + name)\n', "reject unknown members"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/decode.go", "\tdec.UseNumber()\n\tif err := dec.Decode(out); err != nil {", "\tdec.UseNumber()\n\tdec.DisallowUnknownFields()\n\tif err := dec.Decode(out); err != nil {", "reject unknown members"));
       },
     },
   ],
@@ -379,7 +379,7 @@ const BIG = "9007199254740993";
 export const t5 = defineCriterion({
   id: "go-sdk/T5",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -455,7 +455,7 @@ export const t5 = defineCriterion({
       describe: "an integer amount field is a float64",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/models.go", /Total(\s+)int64/, "Total$1float64", "Order.Total becomes float64"));
+        return fx.mutate(base, replaceInFile("go/models_orders.go", /Total(\s+)int64/, "Total$1float64", "Order.Total becomes float64"));
       },
     },
   ],
@@ -464,7 +464,7 @@ export const t5 = defineCriterion({
 export const t7 = defineCriterion({
   id: "go-sdk/T7",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -516,7 +516,7 @@ export const t7 = defineCriterion({
       describe: "path values are pasted into the URL unescaped",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/client.go", "func escapePathParam(value string) string {\n", "func escapePathParam(value string) string {\n\tif value != \"\" {\n\t\treturn value\n\t}\n", "no escaping"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/path.go", "func escapeComponent(value string) string {\n", "func escapeComponent(value string) string {\n\tif value != \"\" {\n\t\treturn value\n\t}\n", "no escaping"));
       },
     },
   ],
@@ -529,7 +529,7 @@ export const t7 = defineCriterion({
 export const t6 = defineCriterion({
   id: "go-sdk/T6",
   area: "go-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -592,7 +592,7 @@ export const t6 = defineCriterion({
       describe: "enum fields are plain strings",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFiles(["go/models.go"], /^(\t\w+\s+)(\*?)(?:Nullable\[)?(\w+Status)\]?(\s+`json)/gm, "$1$2string$4", "enum fields become string"));
+        return fx.mutate(base, replaceInFiles(["go/models_*.go"], /^(\t\w+\s+)(\*?)(?:Opt\[)?(\w+Param)\]?(\s+`json)/gm, "$1$2string$4", "enum fields become string"));
       },
     },
   ],

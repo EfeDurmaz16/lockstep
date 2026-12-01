@@ -103,7 +103,8 @@ const CALLABLE_FORMS: Array<{ option: string; shape: "str" | "credential" }> = [
 export const a2 = defineCriterion({
   id: "ts-sdk/A2",
   area: "ts-sdk",
-  version: 4,
+  // v5: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 5,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -234,7 +235,7 @@ export const a2 = defineCriterion({
       describe: "a function credential is resolved once and cached forever",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", "const pending = Promise.resolve(provider(context));", "const pending = Promise.resolve((this.benchCachedCredential ??= provider(context)));", "resolve a function credential once"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/auth.mjs", 'value = typeof source.value === "function" ? await source.value() : source.value;', 'value = typeof source.value === "function" ? await (source.benchCachedCredential ??= source.value()) : source.value;', "resolve a function credential once"));
       },
     },
   ],
@@ -338,7 +339,8 @@ function deliveries(): Record<string, { body: string; headers: Record<string, st
 export const a3 = defineCriterion({
   id: "ts-sdk/A3",
   area: "ts-sdk",
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -381,7 +383,11 @@ export const a3 = defineCriterion({
       describe: "the webhooks module exports no verifier",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "resend" });
-        return fx.mutate(base, writeFile("dist/webhooks.mjs", "export {};\n// bench red fixture: no verifier\n", "no verifier in the webhooks module"));
+        return fx.mutate(
+          base,
+          writeFile("dist/webhooks.mjs", "export {};\n// bench red fixture: no verifier\n", "no verifier in the webhooks module"),
+          replaceInFile("dist/sdk/index.mjs", "verifyWebhook, WebhookVerificationError, ", "", "no verifier re-exported from the package entry"),
+        );
       },
     },
   ],
@@ -392,7 +398,8 @@ const SECRET = "bench-secret-a4-9d2e";
 export const a4 = defineCriterion({
   id: "ts-sdk/A4",
   area: "ts-sdk",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -456,7 +463,7 @@ export const a4 = defineCriterion({
       describe: "the dot-segment guard is gone, so .. climbs out of the route",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", 'if (plain === "." || plain === "..")', "if (false)", "no dot-segment guard"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/request.mjs", 'if (plain === "" || plain === "." || plain === "..")', "if (false)", "no dot-segment guard"));
       },
     },
   ],

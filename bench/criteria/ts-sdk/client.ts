@@ -68,7 +68,8 @@ export const c1 = defineCriterion({
   area: "ts-sdk",
   // v2: constructs as the subject is built (constructPrelude) and tries an invalid value of the SDK's own
   // retry-count option (optionDialect), not new Client({ baseUrl, maxRetries: -1 }) on every SDK.
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -113,9 +114,8 @@ export const c1 = defineCriterion({
         return fx.mutate(
           base,
           replaceInFile("dist/sdk/core/client.mjs", "    withOptions(options) {", "    benchHiddenWithOptions(options) {", "no withOptions"),
-          replaceInFile("dist/sdk/core/client.mjs", "if (opts?.headers) {", "if (false) {", "per-request headers ignored"),
-          replaceInFile("dist/sdk/core/client.mjs", "this.options.defaultQuery || opts?.query ? { ...this.options.defaultQuery, ...query, ...opts?.query } : query", "query", "per-request query ignored"),
-          replaceInFile("dist/sdk/core/client.mjs", 'throw new TypeError("maxRetries must be a non-negative integer");\n        if (options.timeout', 'void 0;\n        if (options.timeout', "maxRetries not validated"),
+          replaceInFile("dist/sdk/core/client.mjs", "            setHeaders(headers, options.headers);\n", "", "per-request headers ignored"),
+          replaceInFile("dist/sdk/core/client.mjs", "for (const [name, value] of Object.entries(options.query ?? {}))\n            extra.push(", "for (const [name, value] of Object.entries({}))\n            extra.push(", "per-request query ignored"),
         );
       },
     },
@@ -150,7 +150,8 @@ export const c2 = defineCriterion({
   area: "ts-sdk",
   // v2: also tries rawRequest(method, path, params), the name stripe-node documents for the escape hatch
   // (the gold control caught v1 looking for its own method names only), and constructs as the subject is built.
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -183,10 +184,10 @@ export const c2 = defineCriterion({
   redFixtures: [
     {
       id: "no-escape-hatch",
-      describe: "the generic call() method is gone",
+      describe: "the generic request() method is gone",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", "    call(method, path, params = {}) {", "    benchHiddenCall(method, path, params = {}) {", "remove call()"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", "    request(method, path, input = {}, options = {}) {", "    benchHiddenRequest(method, path, input = {}, options = {}) {", "remove request()"));
       },
     },
   ],
@@ -283,7 +284,8 @@ export const o1 = defineCriterion({
   area: "ts-sdk",
   // v2: counts platform data sent as keys of one JSON header (the gold control caught v1 reading only
   // x-*-lang style header names, which stripe-node's X-Stripe-Client-User-Agent does not use).
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -332,7 +334,7 @@ export const o1 = defineCriterion({
       describe: "the user agent names neither the package nor its version",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/options.mjs", /export const USER_AGENT = "[^"]*";/, 'export const USER_AGENT = "sdk";', "an anonymous user agent"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/constants.mjs", /userAgent: "[^"]*",/, 'userAgent: "sdk",', "an anonymous user agent"));
       },
     },
   ],
@@ -373,7 +375,8 @@ export const o5 = defineCriterion({
   area: "ts-sdk",
   // v2: constructs as the subject is built, and reads the id from response metadata on the result
   // object (stripe-node's result.lastResponse.requestId), which the rule's exemplar names.
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -413,7 +416,7 @@ export const o5 = defineCriterion({
       describe: "successful results lose their request id",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", "const requestId = requestIdFrom(response.headers);", "const requestId = undefined;", "no request id is read"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", "requestId: requestIdOf(this.constants, outcome.response.headers)", "requestId: null", "no request id is read"));
       },
     },
   ],

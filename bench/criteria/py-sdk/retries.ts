@@ -31,7 +31,7 @@ const JITTER_SAMPLES = 8;
 export const r1 = defineCriterion({
   id: "py-sdk/R1",
   area: "py-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -114,7 +114,7 @@ export const r1 = defineCriterion({
       describe: "the default retry budget is 0",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("src/harbor/_base_client.py", "(2 if (retry or (unsafe and _IDEMPOTENCY_HEADER in headers)) else 0)", "0", "no retries by default"));
+        return fx.mutate(base, replaceInFile("src/harbor/_runtime/_constants.py", '"maxRetries": 2,', '"maxRetries": 0,', "no retries by default"));
       },
     },
   ],
@@ -125,7 +125,7 @@ const KEY_HEADERS = ["idempotency-key", "x-idempotency-key"];
 export const r2 = defineCriterion({
   id: "py-sdk/R2",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -174,8 +174,7 @@ export const r2 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("src/harbor/_base_client.py", "retries = 0 if (unsafe and not retry and _IDEMPOTENCY_HEADER not in headers) else requested", "retries = 2", "retry every call twice"),
-          replaceInFile("src/harbor/_base_client.py", "replayable = retry or not unsafe or _IDEMPOTENCY_HEADER in headers", "replayable = True", "treat every call as safe to replay"),
+          replaceInFile("src/harbor/_runtime/_retry.py", '    return retry_class in ("safe", "idempotent") or keyed\n', "    return True\n", "treat every call as safe to replay"),
         );
       },
     },
@@ -185,7 +184,7 @@ export const r2 = defineCriterion({
 export const r3 = defineCriterion({
   id: "py-sdk/R3",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -239,7 +238,8 @@ export const r3 = defineCriterion({
       describe: "a Retry-After of any size is slept through",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("src/harbor/_constants.py", "_MAX_RETRY_AFTER_SECONDS = 60.0", "_MAX_RETRY_AFTER_SECONDS = 1e9", "no cap on Retry-After"));
+        return fx.mutate(base, replaceInFile("src/harbor/_runtime/_constants.py", '"retryAfterCapMs": 60000,', '"retryAfterCapMs": 1000000000,', "no cap on Retry-After"),
+          replaceInFile("src/harbor/_runtime/_constants.py", '"maxTotalDelayMs": 120000,', '"maxTotalDelayMs": 1000000000,', "no cap on the total wait"));
       },
     },
   ],
