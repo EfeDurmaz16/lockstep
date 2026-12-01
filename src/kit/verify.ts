@@ -191,9 +191,13 @@ export function findParentProject(kitDir: string): ProjectConfig | undefined {
 
 type Committed = { kind: "file"; text: string; sha: string } | { kind: "absent" } | { kind: "unreadable"; reason: string };
 
-function committedOf(tree: KitTree, kit: string, path: string): Committed {
+/**
+ * The committed file. `known` is a fresh generation's bytes for the path with the sha256 its record already
+ * computed: committed bytes equal to them take that digest instead of hashing the file again.
+ */
+function committedOf(tree: KitTree, kit: string, path: string, known?: { text: string; sha: string }): Committed {
   const text = tree.read(path);
-  if (text !== undefined) return { kind: "file", text, sha: sha256(text) };
+  if (text !== undefined) return { kind: "file", text, sha: known && known.text === text ? known.sha : sha256(text) };
   try {
     const stat = lstatSync(join(kit, path));
     return { kind: "unreadable", reason: stat.isSymbolicLink() ? "is a symlink" : "is not a regular file" };
@@ -222,6 +226,18 @@ function viewOf(inputs: GenerationInputs, specOverride: string | undefined) {
 }
 
 /** Layer B: the kit these inputs generate now, in memory. */
+/** path to sha256 from a fresh generation's own artifact-manifest.json (empty without one, or when it does not parse). */
+function freshDigests(fresh: Record<string, string> | undefined): Map<string, string> {
+  const text = fresh?.[ARTIFACT_MANIFEST_FILE];
+  if (text === undefined) return new Map();
+  try {
+    const record = JSON.parse(text) as { files?: { path?: unknown; sha256?: unknown }[] };
+    return new Map((record.files ?? []).flatMap((file) => (typeof file.path === "string" && typeof file.sha256 === "string" ? [[file.path, file.sha256] as const] : [])));
+  } catch {
+    return new Map();
+  }
+}
+
 function freshKit(inputs: GenerationInputs, specOverride: string | undefined): Record<string, string> {
   const view = viewOf(inputs, specOverride);
   return kitFiles(generateKit(graphOfView(view), inputs, { view }));
@@ -309,6 +325,9 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
   const forged = Boolean(manifest.generator.tree && running.tree && manifest.generator.tree === running.tree && manifest.generator.contract !== running.contract);
   const same = forged || sameOutput(manifest.generator, running);
   const fresh = same ? freshKit(inputs, options.specOverride) : undefined;
+  const freshSha = freshDigests(fresh);
+  /** The sha256 of what a fresh generation writes at a path: from its record, hashed only when the record lacks it. */
+  const wantSha = (path: string, want: string): string => freshSha.get(path) ?? sha256(want);
   const generatorDiffers = !sameGenerator(manifest.generator, running);
   const staleWhy = inputsChanged.length
     ? changedText(inputsChanged)
@@ -338,8 +357,9 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
   const listed = new Set(manifest.files.map((file) => file.path));
   for (const entry of manifest.files) {
     const path = entry.path;
-    const committed = committedOf(tree, kit, path);
     const want = fresh?.[path];
+    const knownSha = want !== undefined ? freshSha.get(path) : undefined;
+    const committed = committedOf(tree, kit, path, want !== undefined && knownSha !== undefined ? { text: want, sha: knownSha } : undefined);
     const push = (state: FileState, detail: string): void => {
       if (state === "clean") counts.clean += 1;
       else if (state === "custom" || state === "custom-deleted") {
@@ -379,7 +399,7 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
         continue;
       }
       if (fresh && want === undefined) push("orphaned", `an earlier generation wrote it; generation no longer does: git rm ${quote(path)}`);
-      else if (want !== undefined && sha256(want) !== entry.sha256) push("stale", staleWhy);
+      else if (want !== undefined && wantSha(path, want) !== entry.sha256) push("stale", staleWhy);
       else push("clean", "");
       continue;
     }
@@ -413,7 +433,7 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
         continue;
       }
     }
-    if (want !== undefined && sha256(want) === committed.sha) {
+    if (want !== undefined && wantSha(path, want) === committed.sha) {
       // What a fresh generation writes: an input moved and the record is behind.
       push("stale", path === PROJECT_FILE ? `${PROJECT_FILE} changed since generation; it is your file, and ${generate} records it` : staleWhy);
       continue;

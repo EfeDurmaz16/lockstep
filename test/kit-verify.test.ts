@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GENERATOR_CONTRACT, type GeneratorRef } from "../src/generator-identity.js";
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
-import { generateKit, writeKit } from "../src/kit/generate.js";
+import { generateKit, kitFiles, writeKit } from "../src/kit/generate.js";
 import { resolveInputs } from "../src/kit/inputs.js";
 import { formatRelease, RELEASE_FILE, RELEASE_SCHEMA } from "../src/kit/release.js";
 import { formatVerify, formatVerifyMarkdown, verifyExitCode, verifyKit, type SealView, type VerifyReportV2 } from "../src/kit/verify.js";
@@ -39,6 +39,18 @@ beforeAll(() => {
   cpSync(HARBOR, join(clean, "openapi.yaml"));
   generateIn(clean);
 }, 120_000);
+
+// verify takes a fresh file's sha256 from the fresh generation's own record instead of hashing it again, so
+// that record must name the sha256 of exactly the bytes generation writes, for every file.
+it("a fresh generation's record names the sha256 of every file it writes", () => {
+  const inputs = resolveInputs(clean, { cwd: clean, project: null, specOverride: join(clean, "openapi.yaml"), sanitizeIds: true });
+  const view = legacyApi(join(clean, "openapi.yaml"), { text: inputs.spec.text });
+  const files = kitFiles(generateKit(graphOfView(view), inputs, { view }));
+  const record = JSON.parse(files["artifact-manifest.json"]!) as { files: { path: string; sha256: string }[] };
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+  expect(record.files.map((file) => file.path).sort()).toEqual(Object.keys(files).filter((path) => path !== "artifact-manifest.json").sort());
+  for (const file of record.files) expect(file.sha256, file.path).toBe(sha(files[file.path]!));
+});
 
 function copyOfClean(name: string): string {
   const kit = dir(name);
