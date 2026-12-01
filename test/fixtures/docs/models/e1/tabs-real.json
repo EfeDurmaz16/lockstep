@@ -1,5 +1,5 @@
 {
-  "_source": "Shapes of real docs pages that gave false tab-mismatch findings on 2026-12-01: resend.com/docs/api-reference/api-keys/delete-api-key, resend.com/docs/api-reference/automations/cancel-automation-run, a list call with a numeric limit, a Python dict passed as params, docs.cohere.com/v2/reference/chat (several Python and TypeScript variants in one Fern example), and an unbound group. Values trimmed. Cohere embed-jobs pages: percent-encoded :id placeholders in the reader tabs, and a Go sample whose first request downloads an image from cohere.com.",
+  "_source": "Shapes of real docs pages that gave false tab-mismatch findings on 2026-12-01: resend.com/docs/api-reference/api-keys/delete-api-key, resend.com/docs/api-reference/automations/cancel-automation-run, a list call with a numeric limit, a Python dict passed as params, docs.cohere.com/v2/reference/chat (several Python and TypeScript variants in one Fern example), and an unbound group. Values trimmed. Cohere embed-jobs pages: percent-encoded :id placeholders in the reader tabs, and a Go sample whose first request downloads an image from cohere.com. A Python SDK argument sent as a header (Cohere chat-v1: accepts= is the Accepts header the curl tab writes).",
   "blocks": [
     {
       "id": "del-curl",
@@ -412,6 +412,68 @@
           "host": "cohere.com"
         }
       ]
+    },
+    {
+      "id": "stream-curl",
+      "tab": {
+        "group": "stream",
+        "label": "curl"
+      },
+      "lang": "curl",
+      "syntax": "curl",
+      "code": "curl -X POST https://api.cohere.com/v1/chat -H \"Accepts: text/event-stream\" -d '{\"message\": \"hi\"}'",
+      "lowered": [
+        {
+          "wire": "POST /v1/chat",
+          "host": "api.cohere.com",
+          "headers": {
+            "Accepts": "text/event-stream"
+          },
+          "json": {
+            "message": "hi"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stream-python",
+      "tab": {
+        "group": "stream",
+        "label": "python"
+      },
+      "lang": "python",
+      "language": "python",
+      "syntax": "code",
+      "code": "client.chat_stream(accepts=\"text/event-stream\", message=\"hi\", streamm=\"x\")",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "cohere",
+          "chain": [
+            "chat_stream"
+          ],
+          "args": [],
+          "named": {
+            "accepts": {
+              "t": "lit",
+              "v": "text/event-stream"
+            },
+            "message": {
+              "t": "lit",
+              "v": "hi"
+            },
+            "streamm": {
+              "t": "lit",
+              "v": "x"
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
     }
   ],
   "groups": [
@@ -465,6 +527,13 @@
         "job-go",
         "job-ruby",
         "job-image"
+      ]
+    },
+    {
+      "id": "g-stream",
+      "requests": [
+        "stream-curl",
+        "stream-python"
       ]
     }
   ]

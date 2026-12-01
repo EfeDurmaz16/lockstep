@@ -1,6 +1,6 @@
 // Tab consistency (design PR 9 section 4.5, stage E1): one planted group with one disagreeing tab per rule.
 import { describe, expect, it } from "vitest";
-import { lexicalKeys, tabsJudge } from "../src/docs/judge/tabs.js";
+import { lexicalKeys, pathsAgree, tabsJudge } from "../src/docs/judge/tabs.js";
 import { createRuntimeContext } from "../src/runtime/context.js";
 import { loadModel } from "./fixtures/docs/models/e1/model.js";
 
@@ -76,6 +76,10 @@ describe("tab consistency on real page shapes (fix-review regressions)", async (
     expect(byTab("job-image")).toEqual([]);
   });
 
+  it("an SDK argument the curl tab sends as a header is in the request; another extra argument is still found (Cohere)", () => {
+    expect(byTab("stream-python")).toEqual([["python: argument streamm", "low"]]);
+  });
+
   it("an unbound group gives low only", () => {
     expect(byTab("loose-go")).toEqual([["Go: method PUT", "low"]]);
   });
@@ -84,5 +88,20 @@ describe("tab consistency on real page shapes (fix-review regressions)", async (
 describe("lexical key scan", () => {
   it("reads quoted keys before :, => and =, not comparisons", () => {
     expect(lexicalKeys(`m = %{"to" => 1}; let x = json!({"from": 2}); h["subject"] = 3; if a == "b" {}`)).toEqual(["to", "from"]);
+  });
+});
+
+describe("paths with holes (precision harness: Cohere batches pages, 2026-12-01)", () => {
+  it("a hole on either side stands for the value the other side writes, the rest of the segment compared", () => {
+    expect(pathsAgree("/v2/batches/<batch_job_id>:cancel", "/v2/batches/id:cancel")).toBe(true);
+    expect(pathsAgree("/v2/batches/<batch_job_id>", "/v2/batches/id")).toBe(true);
+    expect(pathsAgree("/v2/batches/{id}", "/v2/batches/:id")).toBe(true);
+  });
+
+  it("a different route still differs: another literal, another custom method, another length", () => {
+    expect(pathsAgree("/v2/batches/<id>", "/v2/batches/v2/batches")).toBe(false);
+    expect(pathsAgree("/v1/embed-jobs/:id", "/v1/embed-jobs/%3Aid:cancel")).toBe(false);
+    expect(pathsAgree("/v1/embed-jobs/:id", "/v1/embed-jobs/id:cancel")).toBe(false);
+    expect(pathsAgree("/v1/embed-jobs/<id>:cancel", "/v1/embed-jobs/<id>:pause")).toBe(false);
   });
 });
