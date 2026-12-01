@@ -41,10 +41,11 @@ describe("readSdkIsolated", () => {
     process.env.PATH = `${bin}${delimiter}${path ?? ""}`;
     try {
       const started = Date.now();
-      // A heap size no other test uses: a fresh worker, started with this PATH.
-      const read = await readSdkIsolated(sdk, { deadlineMs: 1500, maxHeapMb: 384, label: "slow" });
+      // A heap size no other test uses: a fresh worker, started with this PATH. The deadline leaves a cold worker
+      // on a slow CI runner time to start python3 (at 1.5 s it sometimes had not, and no child was left to kill).
+      const read = await readSdkIsolated(sdk, { deadlineMs: 4000, maxHeapMb: 384, label: "slow" });
       expect(Date.now() - started).toBeLessThan(10_000);
-      expect(read.model.abstain).toMatchObject({ code: "timeout", detail: "the read did not finish within 2 s" });
+      expect(read.model.abstain).toMatchObject({ code: "timeout", detail: "the read did not finish within 4 s" });
       expect(read.model).toMatchObject({ label: "slow", requests: [], graphShare: 0 });
       expect(read.witness.size).toBe(0);
       // OLD (cdcb7d67): the python3 child outlived the ended worker, its timeout timer gone with it. NEW: it is
