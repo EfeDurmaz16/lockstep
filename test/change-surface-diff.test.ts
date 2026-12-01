@@ -117,7 +117,7 @@ const CLI_PKG: PackageRef = { key: "cli:acme", target: "cli", name: "acme", vers
 const TS_PKG: PackageRef = { key: "ts:@acme/sdk", target: "ts", name: "@acme/sdk", version: "1.0.0" };
 
 function command(owner: string, operation: OperationKey = OP): SurfaceSymbol {
-  return { id: symbolId("cli", { owner }), name: `acme ${owner}`, kind: "command", variance: "in", origin: [{ operation }] };
+  return { id: symbolId("cli", { owner }), name: owner, kind: "command", variance: "in", origin: [{ operation }] };
 }
 function flag(owner: string, name: string, field: string, extra: Partial<SurfaceSymbol> = {}, operation: OperationKey = OP): SurfaceSymbol {
   return {

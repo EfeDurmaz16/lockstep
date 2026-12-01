@@ -57,7 +57,7 @@ describe("cliSnapshot and mcpSnapshot on the Acme spec", () => {
     expect(cli.basis).toBe("model");
     expect(cli.unlabeled).toBe(0);
     const byId = new Map(cli.symbols.map((s) => [s.id, s]));
-    expect(byId.get("cli:widgets list")).toMatchObject({ kind: "command", name: "acme widgets list", origin: [{ operation: "GET /v1/widgets" }] });
+    expect(byId.get("cli:widgets list")).toMatchObject({ kind: "command", name: "widgets list", origin: [{ operation: "GET /v1/widgets" }] });
     expect(byId.get("cli:widgets list --page-size")).toMatchObject({ kind: "flag", parent: "cli:widgets list", origin: [{ field: "query:limit" }] });
     expect(byId.get("cli:widgets list --status")?.type).toMatchObject({ t: "literal" });
     expect(byId.get("cli:users get <1>")).toMatchObject({ kind: "positional", name: "<user-id>", param: { kind: "argument", required: true, position: 0 } });

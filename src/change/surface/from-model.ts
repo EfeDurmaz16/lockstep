@@ -2,7 +2,7 @@
  * CLI and MCP snapshots from the ClientModel (design-pr8 2.4, 3.5; cut X1 in section 9). These two surfaces are
  * data the model already holds, so they are built from it and never read back from emitted code (basis "model").
  *
- * CLI. One command per operation the CLI exposes ("acme widgets list": bin, cli.group, cli.command). One flag per
+ * CLI. One command per operation the CLI exposes ("widgets list": cli.group, cli.command; sentences print the bin). One flag per
  * field in cli.flags ("--region", the field's cli spelling) and one positional per field in cli.subject, keyed by
  * position ("<1>") because a positional is passed by place, not by name. Type from the graph; enum choices are a
  * literal TypeRef; required from the field. Env names and exit codes only when surface-contract.json carries
@@ -34,7 +34,8 @@ export function cliSnapshot(model: ClientModel, index: GraphIndex, contract?: Su
     const command = symbolId("cli", { owner });
     symbols.push({
       id: command,
-      name: `${bin} ${owner}`,
+      // The command as the kit's surface manifest names it (cli.argv). Sentences print it after the bin.
+      name: owner,
       kind: "command",
       variance: "in",
       origin: [{ operation: op.key }],

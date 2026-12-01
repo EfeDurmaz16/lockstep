@@ -309,10 +309,14 @@ function surfaceChange(
   }) ?? unclassifiedRule(target);
   const requires = levelOf(rule, options);
   const owner = h ? ownerName(h, head) : ownerName(b!, base);
+  // A CLI command symbol is named as the kit's manifest names it ("widgets list"); a sentence prints what
+  // the user types, so the bin goes first ("acme widgets list").
+  const typed = (symbol: SurfaceSymbol | undefined, name: string): string => (target === "cli" && symbol?.kind === "command" ? `${after.package.name} ${name}` : name);
+  const ownerSymbol = (h ? (h.parent !== undefined ? head.get(h.parent) : undefined) : b!.parent !== undefined ? base.get(b!.parent) : undefined);
   const values: Record<string, string> = {
-    name: subject.name,
-    owner: owner ?? after.package.name,
-    old: b?.name ?? subject.name,
+    name: typed(subject, subject.name),
+    owner: owner !== undefined ? typed(ownerSymbol, owner) : after.package.name,
+    old: typed(b ?? subject, b?.name ?? subject.name),
     member: found.member ?? "",
     from: b?.type ? typeLabel(b.type) : "nothing",
     to: h?.type ? typeLabel(h.type) : "nothing",
