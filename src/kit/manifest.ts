@@ -61,7 +61,8 @@ const DIGEST = /^sha256:[a-f0-9]{64}$/;
 /** The format 1 reading of an input digest nobody recorded. */
 const UNRECORDED: Digest = "sha256:";
 
-function sha256(bytes: Buffer): string {
+/** sha256 hex of a file's bytes; a string is read as UTF-8. The one hash the record, the seal and verify use. */
+export function sha256Hex(bytes: Buffer | string): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
@@ -77,7 +78,7 @@ function byPath(left: string, right: string): number {
 /** One file row of the record. */
 export function manifestFile(path: string, text: string): ManifestFile {
   const bytes = Buffer.from(text, "utf8");
-  return { path, bytes: bytes.byteLength, sha256: sha256(bytes), gitBlob: gitBlobId(bytes) };
+  return { path, bytes: bytes.byteLength, sha256: sha256Hex(bytes), gitBlob: gitBlobId(bytes) };
 }
 
 /** The record of a generated kit. Pure: everything it states comes from the kit's files and the inputs. */
