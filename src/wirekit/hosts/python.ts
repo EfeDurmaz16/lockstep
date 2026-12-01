@@ -55,6 +55,9 @@ class HostArgError(Exception):
 
 
 def send(message):
+    # The stderr mark first (ready.stderrMarks): whatever the call wrote to stderr is ahead of it in the pipe.
+    sys.__stderr__.write("\n\x1fwirekit-mark:%s\n" % message.get("id"))
+    sys.__stderr__.flush()
     _PROTO.write(json.dumps(message, separators=(",", ":")) + "\n")
     _PROTO.flush()
 
@@ -484,7 +487,7 @@ def handle(line):
     kind = message.get("type")
     if kind == "hello":
         runtime = platform.python_implementation().lower() + " " + platform.python_version()
-        reply(id_, "ready", language="python", runtime=runtime, host="wirekit-python/1", modes=["call", "iterate", "stream", "raw"])
+        reply(id_, "ready", language="python", runtime=runtime, host="wirekit-python/1", modes=["call", "iterate", "stream", "raw"], stderrMarks=True)
         return True
     if kind == "load":
         try:
