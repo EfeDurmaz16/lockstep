@@ -1564,17 +1564,22 @@ function syntaxErrors(p: Program, states: readonly FileState[]): void {
     fileExists: (fileName) => byName.has(fileName),
     readFile: () => undefined,
   };
-  let program: TS.Program;
-  try {
-    program = ts.createProgram({ rootNames: [...byName.keys()], options: { noLib: true, noResolve: true, allowJs: true, noEmit: true, types: [] }, host });
-  } catch (error) {
-    p.errors.push({ file: states[0]?.rel ?? "", line: 0, reason: `parse diagnostics failed: ${(error as Error).message}` });
-    return;
+  // A TypeScript file's syntactic diagnostics are its parse diagnostics; only a JavaScript file has more (the
+  // TypeScript-only syntax checks), and those need a program. Without a JavaScript file no program is built.
+  const isJs = (sf: TS.SourceFile): boolean => (sf.flags & ts.NodeFlags.JavaScriptFile) !== 0;
+  let program: TS.Program | undefined;
+  if (states.some((state) => isJs(state.sf))) {
+    try {
+      program = ts.createProgram({ rootNames: [...byName.keys()], options: { noLib: true, noResolve: true, allowJs: true, noEmit: true, types: [] }, host });
+    } catch (error) {
+      p.errors.push({ file: states[0]?.rel ?? "", line: 0, reason: `parse diagnostics failed: ${(error as Error).message}` });
+      return;
+    }
   }
   for (const state of states) {
     let diagnostics: readonly TS.Diagnostic[];
     try {
-      diagnostics = program.getSyntacticDiagnostics(state.sf);
+      diagnostics = program ? program.getSyntacticDiagnostics(state.sf) : ((state.sf as unknown as { parseDiagnostics?: readonly TS.Diagnostic[] }).parseDiagnostics ?? []);
     } catch (error) {
       p.errors.push({ file: state.rel, line: 0, reason: `parse diagnostics failed: ${(error as Error).message}` });
       continue;
