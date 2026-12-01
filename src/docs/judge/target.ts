@@ -12,7 +12,6 @@ import type { BuiltMap, CaseInput } from "../../cases/types.js";
 import { openContract } from "../../contract/doc.js";
 import { placementsOf } from "../../contract/security.js";
 import type { Contract, ContractOperation, WirePlacement } from "../../contract/types.js";
-import { LOOPBACK_RPS } from "../../engine/plan.js";
 import type { Finding, Tool } from "../../findings/types.js";
 import type { ApiGraph } from "../../graph/types.js";
 import { judge, type JudgeContext } from "../../judge/index.js";
@@ -22,10 +21,7 @@ import { isLoopbackHost } from "../../runtime/credentials.js";
 import type { FetchResult } from "../../runtime/net.js";
 import type { JsonValue } from "../../source/json.js";
 import type { SubjectSpec } from "../../subjects/types.js";
-import { forwardHeaders, liveTarget } from "../../targets/live.js";
 import { READ_ONLY_POLICY, refusedReason } from "../../targets/policy.js";
-import { makePlaceholders, startProxy } from "../../targets/proxy.js";
-import { standInTarget } from "../../targets/standin.js";
 import type { BudgetState, Ledger, LedgerEntry, PlaceholderMap, ProxySession, SafetyPolicy, Target } from "../../targets/types.js";
 import type { Exchange, WireRequest } from "../../wirekit/exchange.js";
 import { docValueToJson, type DocValue, type Hole, type WireCall } from "../types.js";
@@ -236,6 +232,13 @@ function exchangeOf(request: WireRequest, result: FetchResult, startedMs: number
 }
 
 export async function openDocsTarget(ctx: RuntimeContext, options: OpenDocsTargetOptions): Promise<DocsTarget> {
+  // The target modules load when a target opens: the spec judge imports this file for its contract helpers, and a
+  // static docs-check never sends anything (fix-review, the speed rule).
+  const [{ forwardHeaders, liveTarget }, { makePlaceholders, startProxy }, { standInTarget }] = await Promise.all([
+    import("../../targets/live.js"),
+    import("../../targets/proxy.js"),
+    import("../../targets/standin.js"),
+  ]);
   const live = typeof options.mode === "object" ? options.mode.live : undefined;
   const contract = options.contract ?? (options.spec !== undefined ? openContract(options.spec) : undefined);
   if (!live && !contract) throw new Error("a stand-in docs target needs the spec (options.spec or options.contract)");
@@ -254,7 +257,9 @@ export async function openDocsTarget(ctx: RuntimeContext, options: OpenDocsTarge
     let placeholder: PlaceholderMap = new Map();
     let policy: SafetyPolicy | undefined;
     if (liveBase) {
-      const rps = options.rps ?? (isLoopbackHost(liveBase.hostname) ? LOOPBACK_RPS : READ_ONLY_POLICY.budget.maxRps);
+      // engine/plan.js is imported here, not at the top: it pulls the kit generator in, which a static docs-check
+      // never needs (about 250 modules on the v1 fixture).
+      const rps = options.rps ?? (isLoopbackHost(liveBase.hostname) ? (await import("../../engine/plan.js")).LOOPBACK_RPS : READ_ONLY_POLICY.budget.maxRps);
       policy = { ...READ_ONLY_POLICY, runTag: `lockstep-docs-${token.slice(5, 13)}`, budget: { ...READ_ONLY_POLICY.budget, maxRps: rps } };
       const refs = credentialName ? [...contract.graph.auth.schemes.keys()].map((scheme) => ({ scheme, env: credentialName })) : [];
       target = liveTarget({ kind: "live", baseUrl: live!, policy, credentials: refs }, ctx);

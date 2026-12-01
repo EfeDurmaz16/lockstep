@@ -10,7 +10,8 @@ import { localRepoView } from "../org/repo-view.js";
 import type { GeneratorFingerprint } from "../read/dialects/fingerprint.js";
 import { dottedText } from "../read/eval/program.js";
 import type { Expr, FnIR, ProgramFacts } from "../read/facts.js";
-import { programFactsOf, readSdkIsolated, requestsReachedBy, sendsOfFunction, type ReadResult } from "../read/index.js";
+import { programFactsOf, requestsReachedBy, sendsOfFunction, type ReadResult } from "../read/index.js";
+import { readSdkSized } from "../read/sized.js";
 import type { GeneratorInfo } from "../read/inputs.js";
 import { embeddedSpecReader } from "../read/manifests/embedded-spec.js";
 import { requestId, segmentsOf, type RequestFact, type SdkModel, type SourceRef } from "../read/model.js";
@@ -39,7 +40,7 @@ export interface InventoryInput {
 export async function buildInventory(input: InventoryInput): Promise<{ inventory: SurfaceInventory; read: ReadResult }> {
   const [programs, read] = await Promise.all([
     programFactsOf(input.root),
-    readSdkIsolated(input.root, {
+    readSdkSized(input.root, {
       kind: input.kind,
       label: input.label,
       ...(input.siblings ? { siblings: input.siblings } : {}),

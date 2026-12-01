@@ -13,14 +13,13 @@ import { openApi } from "../graph/lower.js";
 import type { LanguageId } from "../lang.js";
 import { claimsFor } from "../read/claims/claim.js";
 import type { ReadResult } from "../read/index.js";
-import { readSdkIsolated, warmReader } from "../read/isolate.js";
+import { readSdkSized, warmReaderFor } from "../read/sized.js";
 import { referenceFromSpec } from "../read/reference.js";
 import { specView, type SpecView } from "../read/spec-view.js";
 import type { RuntimeContext } from "../runtime/context.js";
 import type { FactStore } from "../org/store.js";
 import { memoryFactStore } from "../org/store.js";
 import { applyBaseline, loadBaseline } from "../suppress/baseline.js";
-import { buildInventory } from "../surface-audit/static.js";
 import type { SurfaceInventory } from "../surface-audit/types.js";
 import { triangulate, type Disagreement } from "../triangulate/blame.js";
 import { claimKeyOf, claimsFromSpec, claimsFromSurface, type ArtifactClaim, type ClaimKey, type LineageFacts } from "../triangulate/claims.js";
@@ -28,10 +27,9 @@ import { disagreementToFinding } from "../triangulate/findings.js";
 import { adapterFor } from "./adapters/index.js";
 import type { FetchedPage } from "./adapters/types.js";
 import { capSeverity, groupOfBlock, isError, issueToFinding } from "./findings.js";
-import { auditAgentDocs, type AgentDocsFacts } from "./judge/agent-docs.js";
+import type { AgentDocsFacts } from "./judge/agent-docs.js";
 import { cliJudge } from "./judge/cli.js";
-import { judgeLive } from "./judge/live.js";
-import { judgeRun, networkSandbox, planRuns, type RunOptions } from "./judge/run.js";
+import type { RunOptions } from "./judge/run.js";
 import { sdkJudge } from "./judge/sdk.js";
 import { sdkTsJudge } from "./judge/sdk-ts.js";
 import { sdkPyJudge } from "./judge/sdk-py.js";
@@ -216,10 +214,10 @@ async function readSdks(refs: readonly string[], spec: LoadedSpec | undefined): 
     labels.add(label);
     planned.push({ root, language, label });
   }
-  // The reads run in the reader's worker pool at the same time; the result keeps the --sdk order.
+  // The reads run at the same time (small ones in process, others in the reader's worker pool); the result keeps the --sdk order.
   return Promise.all(
     planned.map(async ({ root, language, label }) => {
-      const read = await readSdkIsolated(root, { label, languages: [language], ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
+      const read = await readSdkSized(root, { label, languages: [language], ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
       const names = [...new Set([read.model.package?.name, basename(root), label].filter((name): name is string => Boolean(name)))];
       return { artifact: `sdk:${label}`, language, root, read, names };
     }),
@@ -314,15 +312,19 @@ async function runJudges(input: JudgeInput, options: CheckDocsOptions, extra: { 
     observations.push(await judge.run(input));
   }
   const tiers = new Map<string, RunTier>();
+  // The run, live, agent-docs and CLI-inventory modules load only when a run needs them: a static docs-check on a
+  // local folder never does, and loading them doubled the command's start (fix-review, the speed rule).
   if (input.target || options.run) {
+    const { judgeRun, networkSandbox, planRuns } = await import("./judge/run.js");
     const sandbox = options.run ? networkSandbox(input.ctx) : undefined;
     const runOptions: RunOptions = { run: options.run, runnable: extra.sdks.map((sdk) => sdk.artifact), scratch: join(extra.scratch, "run"), ...(sandbox ? { sandbox } : {}) };
     for (const plan of planRuns(input, runOptions)) tiers.set(plan.block, plan.tier);
     observations.push(await judgeRun(input, runOptions));
   }
-  if (input.target?.kind === "live") observations.push(await judgeLive(input));
+  if (input.target?.kind === "live") observations.push(await (await import("./judge/live.js")).judgeLive(input));
   let agentDocs: AgentDocsFacts | undefined;
   if (options.agentDocs && extra.fetcher) {
+    const { auditAgentDocs } = await import("./judge/agent-docs.js");
     const audit = await auditAgentDocs(input.model, extra.fetcher, extra.facts, { ...(extra.spec ? { specOperations: extra.spec.view.operations.length } : {}) });
     agentDocs = audit.facts;
     observations.push({ judge: "agent-docs", judged: [], notJudged: [], issues: audit.issues, claims: [] });
@@ -411,7 +413,8 @@ export async function checkDocsWithModel(options: CheckDocsOptions, ctx: Runtime
 async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, scratch: string): Promise<{ report: DocsReport; model: DocsModel }> {
   // The user's specs are loaded by loadSpecs, not by the site probe: a local path is not a site URL.
   // Start a reader worker now, while the site and the spec load (the CLI warms one only for readsSource rows).
-  if (options.sdks.length || options.cli?.source) warmReader();
+  // Small local sources are read in process (read/sized.ts), so a worker is warmed only for a large one.
+  if (options.sdks.length || options.cli?.source) warmReaderFor([...options.sdks.map((raw) => ({ root: resolve(parseSdkRef(raw).path) })), ...(options.cli?.source ? [{ root: resolve(options.cli.source) }] : [])]);
   const opened = await openSite(options.source, ctx, options.budget ? { budget: options.budget } : {});
   const site = opened.site;
   if (options.siteOut) writeFileSync(options.siteOut, `${JSON.stringify(site, null, 2)}\n`);
@@ -429,6 +432,7 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
       if (!cliSource) return undefined;
       const root = resolve(cliSource);
       if (!existsSync(root)) throw new DocsInputError(`--cli-source ${cliSource}: ${root} not found`);
+      const { buildInventory } = await import("../surface-audit/static.js");
       const built = await buildInventory({ kind: "cli", label: cliName, root, ...(spec ? { reference: referenceFromSpec(spec.view) } : {}) });
       if (!built.inventory.entries.length) throw new DocsInputError(`--cli-source ${cliSource}: no command declarations found (cobra, urfave/cli, commander, oclif, click or typer)`);
       return built.inventory;
