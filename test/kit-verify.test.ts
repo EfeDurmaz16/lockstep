@@ -8,6 +8,7 @@ import { GENERATOR_CONTRACT, type GeneratorRef } from "../src/generator-identity
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
 import { generateKit, writeKit } from "../src/kit/generate.js";
 import { resolveInputs } from "../src/kit/inputs.js";
+import { formatRelease, RELEASE_FILE, RELEASE_SCHEMA } from "../src/kit/release.js";
 import { formatVerify, formatVerifyMarkdown, verifyExitCode, verifyKit, type SealView, type VerifyReportV2 } from "../src/kit/verify.js";
 import { fromVerifyJson } from "../src/findings/legacy/verify.js";
 
@@ -116,6 +117,23 @@ describe("verify v2", () => {
       }
     }
   }, 120_000);
+
+  // Ported from the deleted test/github-bump.test.ts: the bumped changelog survives regeneration and the proof; a hand edit does not.
+  it("passes a kit whose CHANGELOG.md renders a bump from release.json, and calls a hand edit to it edited", () => {
+    const kit = copyOfClean("bumped");
+    mkdirSync(join(kit, ".lockstep"), { recursive: true });
+    writeFileSync(join(kit, RELEASE_FILE), formatRelease({ schema: RELEASE_SCHEMA, version: "0.2.0", entries: [
+      { version: "0.2.0", date: "2026-12-01", level: "minor", notes: "### Breaking\n\n- `Order.status` no longer accepts `cancelled`." },
+      { version: "0.1.0", level: "initial", notes: "" },
+    ] }));
+    generateIn(kit);
+    expect(readFileSync(join(kit, "CHANGELOG.md"), "utf8")).toContain("## [0.2.0]");
+    expect(check(kit)).toMatchObject({ ok: true, state: "clean" });
+    edit(kit, "CHANGELOG.md", "no longer accepts", "still accepts");
+    const report = check(kit);
+    expect(verifyExitCode(report, false)).toBe(1);
+    expect(report.rows).toEqual([expect.objectContaining({ path: "CHANGELOG.md", state: "edited" })]);
+  });
 
   it("calls a deleted generated file missing, with a hand-delete message, never another Lockstep version", () => {
     const kit = copyOfClean("deleted");
