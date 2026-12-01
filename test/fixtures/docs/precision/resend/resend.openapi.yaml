@@ -1,0 +1,1262 @@
+# lockstep fixture: site resend, the operations the recorded pages bind, cut from
+# https://github.com/resend/resend-openapi resend.yaml at 52ced564cb6dd04c1783294da6da7e60d3ad5e50 (MIT), recorded 2026-12-01.
+openapi: 3.1.2
+info:
+  title: Resend
+  version: 1.5.1
+  description: Resend is the email platform for developers.
+servers:
+  - url: https://api.resend.com
+security:
+  - bearerAuth: []
+tags:
+  - name: Emails
+    description: Start sending emails through the Resend API.
+  - name: Domains
+    description: Create and manage domains through the Resend API.
+  - name: API Keys
+    description: Create and manage API Keys through the Resend API.
+  - name: Audiences
+    description: "Deprecated: Use Segments instead. Create and manage Audiences through the Resend API."
+  - name: Contacts
+    description: Create and manage Contacts through the Resend API.
+  - name: Receiving Emails
+    description: Retrieve and manage received emails and attachments through the Resend API.
+  - name: Webhooks
+    description: Create and manage Webhooks through the Resend API.
+  - name: Webhook Events
+    description: Real-time event notifications delivered to your registered webhook endpoint. Each delivery is signed using Svix headers (`svix-id`, `svix-timestamp`, `svix-signature`); verify them before acting on the payload.
+  - name: Templates
+    description: Create and manage Templates through the Resend API.
+  - name: Broadcasts
+    description: Create and manage Broadcasts through the Resend API.
+  - name: Segments
+    description: Create and manage Segments through the Resend API.
+  - name: Topics
+    description: Create and manage Topics through the Resend API.
+  - name: Contact Properties
+    description: Create and manage Contact Properties through the Resend API.
+  - name: Suppressions
+    description: Create and manage Suppressions through the Resend API.
+  - name: Logs
+    description: Retrieve API request logs through the Resend API.
+  - name: Automations
+    description: Create and manage Automations through the Resend API.
+  - name: Events
+    description: Create and manage Events through the Resend API.
+  - name: OAuth
+    description: List and manage OAuth grants through the Resend API.
+  - name: Usage
+    description: Retrieve your account usage and plan limits through the Resend API.
+  - name: Inboxes
+    description: "Create and manage Inboxes through the Resend API. A sending access key can call only these Inboxes endpoints: `POST /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/reply`, `POST /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/forward`, `POST /inboxes/{inbox_id}/drafts` and `POST /inboxes/{inbox_id}/drafts/{draft_id}/send`. When the key is limited to one domain, the inbox address must be on that domain, or the request returns a 403. Every other Inboxes endpoint needs a full access API key, and a sending access key returns a 401 `restricted_api_key`."
+paths:
+  /api-keys:
+    post:
+      operationId: api-keys/create
+      tags:
+        - API Keys
+      summary: Create a new API key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateApiKeyRequest"
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateApiKeyResponse"
+  /api-keys/{api_key_id}:
+    delete:
+      operationId: api-keys/remove
+      tags:
+        - API Keys
+      summary: Remove an existing API key
+      parameters:
+        - name: api_key_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The API key ID.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteApiKeyResponse"
+  /automations/{automation_id}/runs/{run_id}/cancel:
+    post:
+      operationId: automations/cancel-run
+      tags:
+        - Automations
+      summary: Cancel an automation run
+      description: Stops a running automation run. Steps that have not started yet are skipped. Returns 422 if the run has already finished.
+      parameters:
+        - name: automation_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The ID of the automation.
+        - name: run_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The ID of the automation run.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancelAutomationRunResponse"
+  /automations/{automation_id}:
+    patch:
+      operationId: automations/update
+      tags:
+        - Automations
+      summary: Update an automation
+      parameters:
+        - name: automation_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The ID of the automation.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchAutomationRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatchAutomationResponse"
+  /broadcasts/{id}:
+    get:
+      operationId: broadcasts/get
+      tags:
+        - Broadcasts
+      summary: Retrieve a single broadcast
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The Broadcast ID.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetBroadcastResponseSuccess"
+    patch:
+      operationId: broadcasts/update
+      tags:
+        - Broadcasts
+      summary: Update an existing broadcast
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The Broadcast ID.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBroadcastOptions"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateBroadcastResponseSuccess"
+  /broadcasts/{id}/send:
+    post:
+      operationId: broadcasts/send
+      tags:
+        - Broadcasts
+      summary: Send or schedule a broadcast
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The Broadcast ID.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendBroadcastOptions"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendBroadcastResponseSuccess"
+  /contacts/{contact_id}/segments/{segment_id}:
+    post:
+      operationId: contacts/add-segment
+      tags:
+        - Contacts
+      summary: Add a contact to a segment
+      parameters:
+        - name: contact_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The Contact ID or email address.
+        - name: segment_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The Segment ID.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddContactToSegmentResponseSuccess"
+    delete:
+      operationId: contacts/remove-segment
+      tags:
+        - Contacts
+      summary: Remove a contact from a segment
+      parameters:
+        - name: contact_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The Contact ID or email address.
+        - name: segment_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The Segment ID.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemoveContactFromSegmentResponseSuccess"
+  /contacts/imports:
+    post:
+      operationId: contacts/create-import
+      tags:
+        - Contacts
+      summary: Create a contact import
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CreateContactImportOptions"
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateContactImportResponseSuccess"
+  /contacts/{id}:
+    delete:
+      operationId: contacts/remove
+      tags:
+        - Contacts
+      summary: Remove an existing contact by ID or email
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The Contact ID or email address.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemoveContactResponseSuccess"
+  /contacts/{contact_id}/topics:
+    patch:
+      operationId: contacts/update-topics
+      tags:
+        - Contacts
+      summary: Update topics for a contact
+      parameters:
+        - name: contact_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The Contact ID or email address.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateContactTopicsOptions"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateContactTopicsResponseSuccess"
+  /domains/{domain_id}/forge:
+    post:
+      operationId: domains/enable-forge
+      tags:
+        - Domains
+      summary: Enable Forge for a domain
+      description: "Put a domain's sending on Resend Forge. The domain must be a sending domain: receive-only domains, domains on a dedicated IP, and domains with legacy DKIM get a `forge_unavailable` error. The response includes the DNS record Forge needs. Add it to your DNS and call the verify domain endpoint with `scope: [\"forge\"]`, then poll the retrieve domain endpoint until the Forge record's `status` is `verified`. The domain keeps sending through its current records while the Forge record verifies, so there is no interruption. Calling this endpoint again just returns the current state."
+      parameters:
+        - name: domain_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The ID of the domain.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnableForgeRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Domain"
+  /domains/{domain_id}/verify:
+    post:
+      operationId: domains/verify
+      tags:
+        - Domains
+      summary: Verify an existing domain
+      description: Triggers verification of the domain's DNS records including DKIM, SPF, and the tracking CNAME (if a tracking subdomain is configured). Pass `scope` to limit the check to specific records.
+      parameters:
+        - name: domain_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The ID of the domain.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyDomainOptions"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyDomainResponse"
+  /emails/{email_id}/cancel:
+    post:
+      operationId: emails/cancel
+      tags:
+        - Emails
+      summary: Cancel the schedule of the e-mail.
+      parameters:
+        - name: email_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The ID of the email.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Email"
+  /emails:
+    get:
+      operationId: emails/list
+      tags:
+        - Emails
+      summary: Retrieve a list of emails
+      parameters:
+        - $ref: "#/components/parameters/PaginationLimit"
+        - $ref: "#/components/parameters/PaginationAfter"
+        - $ref: "#/components/parameters/PaginationBefore"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListEmailsResponse"
+  /emails/receiving:
+    get:
+      operationId: emails/list-receiving
+      tags:
+        - Receiving Emails
+      summary: Retrieve a list of received emails
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Maximum number of received emails to return.
+        - name: after
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Pagination cursor to fetch results after this email ID. Cannot be used with 'before'.
+        - name: before
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Pagination cursor to fetch results before this email ID. Cannot be used with 'after'.
+        - name: to
+          in: query
+          required: false
+          style: form
+          explode: false
+          schema:
+            type: array
+            maxItems: 20
+            items:
+              type: string
+          description: Comma-separated recipient addresses. Each value must exactly match the envelope recipient, with case. Returns emails that match any of them. Up to 20 values. Repeating the parameter returns a 422 validation_error.
+          example:
+            - support@example.com
+            - billing@example.com
+        - name: start_date
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Matches emails received on or after this date. Accepts a date like `2026-09-01` or an ISO 8601 timestamp, in UTC unless the timestamp has an offset.
+          example: 2026-09-01
+        - name: end_date
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Matches emails received on or before this date. Same formats as `start_date`. A date covers that whole day, so `start_date=2026-09-01&end_date=2026-09-30` covers all of September. A timestamp is used as given. An `end_date` before `start_date` returns a 422 validation_error. A range entirely outside your data retention also returns a 422.
+          example: 2026-09-30
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListReceivedEmailsResponse"
+  /emails/{email_id}:
+    get:
+      operationId: emails/get
+      tags:
+        - Emails
+      summary: Retrieve a single email
+      parameters:
+        - name: email_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The ID of the email.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Email"
+components:
+  schemas:
+    CreateApiKeyRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: The API key name.
+        permission:
+          type: string
+          enum:
+            - full_access
+            - sending_access
+          description: The API key can have full access to Resend’s API or be only restricted to send emails. * full_access - Can create, delete, get, and update any resource. * sending_access - Can only send emails.
+        domain_id:
+          type: string
+          description: Restrict an API key to send emails only from a specific domain. Only used when the permission is sending_access.
+    CreateApiKeyResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The ID of the API key.
+        token:
+          type: string
+          description: The token of the API key.
+    DeleteApiKeyResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          description: The type of object.
+          example: api_key
+        id:
+          type: string
+          description: The ID of the API key.
+        deleted:
+          type: boolean
+          description: Indicates whether the API key was successfully deleted.
+          example: true
+    CancelAutomationRunResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          description: Type of the response object.
+          example: automation_run
+        id:
+          type: string
+          description: The ID of the cancelled automation run.
+        status:
+          type: string
+          description: The status of the automation run after cancelling.
+          example: cancelled
+    PatchAutomationRequest:
+      type: object
+      description: |
+        At least one of `name`, `status`, or `steps` and `connections` must be provided. When updating the workflow graph, both `steps` and `connections` must be provided together.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: The name of the automation.
+        status:
+          type: string
+          enum:
+            - enabled
+            - disabled
+          description: The status of the automation.
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 150
+          description: The steps that compose the automation workflow. Must be provided together with `connections`.
+          items:
+            $ref: "#/components/schemas/AutomationStep"
+        connections:
+          type: array
+          description: The connections between steps in the automation graph. Must be provided together with `steps`.
+          items:
+            $ref: "#/components/schemas/AutomationConnection"
+    AutomationStep:
+      type: object
+      description: A step in an automation workflow. The `config` object varies based on the step `type`.
+      required:
+        - key
+        - type
+        - config
+      properties:
+        key:
+          type: string
+          description: A unique key for this step within the automation graph.
+        type:
+          type: string
+          enum:
+            - trigger
+            - send_email
+            - delay
+            - wait_for_event
+            - condition
+            - contact_update
+            - contact_delete
+            - add_to_segment
+          description: The type of automation step.
+        config:
+          type: object
+          description: |
+            Configuration for the step. Shape depends on `type`: - **trigger**: `{ event_name: string }` - **send_email**: `{ template: { id: string, variables?: object }, subject?: string, from?: string, reply_to?: string, topic_id?: string }` - **delay**: `{ duration: string }` — a human-readable duration (e.g. `"30 minutes"`) - **wait_for_event**: `{ event_name: string, timeout?: string, filter_rule?: object }` — `timeout` is a human-readable duration (e.g. `"1 hour"`) - **condition**: A rule tree with `type` (`rule`, `and`, `or`), `field`, `operator`, and `value` - **contact_update**: `{ first_name?: string|object, last_name?: string|object, unsubscribed?: boolean|object, properties?: object }` - **contact_delete**: `{}` - **add_to_segment**: `{ segment_id: string }`
+    AutomationConnection:
+      type: object
+      description: A connection between two steps in the automation graph.
+      required:
+        - from
+        - to
+      properties:
+        from:
+          type: string
+          description: The `key` of the source step.
+        to:
+          type: string
+          description: The `key` of the target step.
+        type:
+          type: string
+          enum:
+            - default
+            - condition_met
+            - condition_not_met
+            - timeout
+            - event_received
+          default: default
+          description: The type of connection. Defaults to `default`.
+    PatchAutomationResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          description: Type of the response object.
+          example: automation
+        id:
+          type: string
+          description: The ID of the updated automation.
+    GetBroadcastResponseSuccess:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier for the broadcast.
+          example: e169aa45-1ecf-4183-9955-b1499d5701d3
+        name:
+          type: string
+          description: Name of the broadcast.
+          example: November announcements
+        audience_id:
+          type:
+            - string
+            - "null"
+          description: "Deprecated: use `segment_id` instead. Unique identifier of the segment this broadcast will be sent to."
+          deprecated: true
+        segment_id:
+          type:
+            - string
+            - "null"
+          description: Unique identifier of the segment this broadcast will be sent to.
+        from:
+          type: string
+          description: The email address of the sender.
+          example: Acme <onboarding@resend.dev>
+        subject:
+          type: string
+          description: The subject line of the email.
+          example: Hello World
+        reply_to:
+          type: array
+          items:
+            type: string
+          description: The email addresses to which replies should be sent.
+        preview_text:
+          type: string
+          description: The preview text of the email.
+          example: Here are our announcements
+        status:
+          type: string
+          description: The status of the broadcast.
+          example: draft
+        created_at:
+          type: string
+          description: Timestamp indicating when the broadcast was created.
+          example: 2023-10-06 22:59:55.977+00
+        scheduled_at:
+          type: string
+          description: Timestamp indicating when the broadcast is scheduled to be sent.
+          example: 2023-10-06 22:59:55.977+00
+        sent_at:
+          type: string
+          description: Timestamp indicating when the broadcast was sent.
+          example: 2023-10-06 22:59:55.977+00
+        text:
+          type:
+            - string
+            - "null"
+          description: The plain text version of the broadcast content.
+          example: Hello {{{FIRST_NAME|there}}}!
+        html:
+          type:
+            - string
+            - "null"
+          description: The HTML version of the broadcast content.
+          example: <p>Hello {{{FIRST_NAME|there}}}!</p>
+        topic_id:
+          type:
+            - string
+            - "null"
+          description: The topic ID that the broadcast is scoped to.
+          example: b6d24b8e-af0b-4c3c-be0c-359bbd97381e
+    UpdateBroadcastOptions:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Name of the broadcast.
+        audience_id:
+          type: string
+          description: Use `segment_id` instead. Unique identifier of the audience this broadcast will be sent to.
+          deprecated: true
+        segment_id:
+          type: string
+          description: Unique identifier of the segment this broadcast will be sent to.
+        from:
+          type: string
+          description: The email address of the sender.
+        subject:
+          type: string
+          description: The subject line of the email.
+        reply_to:
+          type: array
+          items:
+            type: string
+          description: The email addresses to which replies should be sent.
+        preview_text:
+          type: string
+          description: The preview text of the email.
+        html:
+          type: string
+          description: The HTML version of the message.
+        text:
+          type: string
+          description: The plain text version of the message.
+        topic_id:
+          type: string
+          description: The topic ID that the broadcast will be scoped to.
+    UpdateBroadcastResponseSuccess:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The ID of the broadcast.
+          example: 78261eea-8f8b-4381-83c6-79fa7120f1cf
+        object:
+          type: string
+          description: The object type of the response.
+          example: broadcast
+    SendBroadcastOptions:
+      type: object
+      properties:
+        scheduled_at:
+          type: string
+          description: Schedule email to be sent later. The date should be in ISO 8601 format.
+    SendBroadcastResponseSuccess:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The ID of the broadcast.
+          example: 78261eea-8f8b-4381-83c6-79fa7120f1cf
+    AddContactToSegmentResponseSuccess:
+      type: object
+      properties:
+        object:
+          type: string
+          description: The object type.
+          example: contact_segment
+        contact_id:
+          type: string
+          description: The ID of the contact.
+        segment_id:
+          type: string
+          description: The ID of the segment.
+    RemoveContactFromSegmentResponseSuccess:
+      type: object
+      properties:
+        object:
+          type: string
+          description: The object type.
+          example: contact_segment
+        contact_id:
+          type: string
+          description: The ID of the contact.
+        segment_id:
+          type: string
+          description: The ID of the segment.
+        deleted:
+          type: boolean
+          description: Indicates whether the contact was successfully removed from the segment.
+          example: true
+    CreateContactImportOptions:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: CSV file to import. Maximum size is 50MB.
+        column_map:
+          type: string
+          description: JSON-encoded object mapping contact fields and custom property keys to CSV column names. Supports `email`, `first_name`, `last_name`, `unsubscribed`, and `properties`. Custom property mappings can include `type` as `string`, `number`, or `boolean`; defaults to `string`.
+          example: '{"email":"Email","first_name":"First Name","last_name":"Last Name","unsubscribed":"Unsubscribed","properties":{"plan":{"column":"Plan","type":"string"}}}'
+        on_conflict:
+          type: string
+          enum:
+            - upsert
+            - skip
+          default: skip
+          description: Strategy to use when an imported contact already exists.
+          example: skip
+        segments:
+          type: string
+          description: JSON-encoded array of segments to add imported contacts to.
+          example: '[{"id":"78261eea-8f8b-4381-83c6-79fa7120f1cf"}]'
+        topics:
+          type: string
+          description: JSON-encoded array of topic subscriptions to apply to imported contacts. Each `subscription` must be `opt_in` or `opt_out`.
+          example: '[{"id":"b6d24b8e-af0b-4c3c-be0c-359bbd97381e","subscription":"opt_in"}]'
+    CreateContactImportResponseSuccess:
+      type: object
+      properties:
+        object:
+          type: string
+          description: Type of the response object.
+          example: contact_import
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier for the created contact import.
+          example: 479e3145-dd38-476b-932c-529ceb705947
+    RemoveContactResponseSuccess:
+      type: object
+      properties:
+        object:
+          type: string
+          description: Type of the response object.
+          example: contact
+        id:
+          type: string
+          description: Unique identifier for the removed contact.
+          example: 520784e2-887d-4c25-b53c-4ad46ad38100
+        deleted:
+          type: boolean
+          description: Indicates whether the contact was successfully deleted.
+          example: true
+    UpdateContactTopicsOptions:
+      type: object
+      required:
+        - topics
+      properties:
+        topics:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                description: The ID of the topic.
+              subscription:
+                type: string
+                enum:
+                  - opt_in
+                  - opt_out
+                description: The subscription status (opt_in or opt_out).
+    UpdateContactTopicsResponseSuccess:
+      type: object
+      properties:
+        object:
+          type: string
+          description: The object type.
+          example: contact_topics
+        contact_id:
+          type: string
+          description: The ID of the contact.
+        topics:
+          type: array
+          description: Array of updated topic subscriptions.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                description: The ID of the topic.
+              subscription:
+                type: string
+                enum:
+                  - opt_in
+                  - opt_out
+                description: The subscription status.
+    EnableForgeRequest:
+      type: object
+      properties:
+        custom_return_path:
+          type: string
+          minLength: 2
+          maxLength: 63
+          pattern: ^[a-zA-Z][a-zA-Z0-9-]*[a-zA-Z0-9]$
+          description: The subdomain for the Forge Return-Path address, for example `forge` on `example.com` produces a `CNAME` record for `forge.example.com`. It must start with a letter, end with a letter or digit, and contain only letters, digits, and hyphens, and is stored lowercased. When omitted, Resend picks a subdomain that is free in your DNS. It is set once, when Forge is enabled, and cannot be changed afterwards. It cannot equal the domain's return path on the legacy engine, and the chosen host must not already have DNS records.
+    Domain:
+      type: object
+      properties:
+        object:
+          type: string
+          description: The type of object.
+          example: domain
+        id:
+          type: string
+          description: The ID of the domain.
+          example: d91cd9bd-1176-453e-8fc1-35364d380206
+        name:
+          type: string
+          description: The name of the domain.
+          example: example.com
+        status:
+          type: string
+          enum:
+            - pending
+            - verified
+            - failed
+            - not_started
+            - partially_verified
+            - partially_failed
+          description: The status of the domain.
+          example: not_started
+        created_at:
+          type: string
+          description: The date and time the domain was created.
+          example: 2023-04-26 20:21:26.347412+00
+        region:
+          type: string
+          description: The region where the domain is hosted.
+          example: us-east-1
+        open_tracking:
+          type: boolean
+          description: Whether open tracking is enabled for this domain.
+        click_tracking:
+          type: boolean
+          description: Whether click tracking is enabled for this domain.
+        tracking_subdomain:
+          type: string
+          description: The subdomain used for click and open tracking.
+        capabilities:
+          $ref: "#/components/schemas/DomainCapabilities"
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/DomainRecord"
+    DomainCapabilities:
+      type: object
+      description: Configure the domain capabilities for sending and receiving emails. At least one capability must be enabled.
+      properties:
+        sending:
+          type: string
+          enum:
+            - enabled
+            - disabled
+          description: Enable or disable sending emails from this domain.
+        receiving:
+          type: string
+          enum:
+            - enabled
+            - disabled
+          description: Enable or disable receiving emails to this domain.
+    DomainRecord:
+      type: object
+      properties:
+        record:
+          type: string
+          enum:
+            - SPF
+            - DKIM
+            - Receiving
+            - Tracking
+            - TrackingCAA
+          description: The type of record (SPF for sending, DKIM for sending, Receiving for inbound emails, Tracking & TrackingCAA for click and open tracking).
+        name:
+          type: string
+          description: The name of the DNS record.
+        type:
+          type: string
+          enum:
+            - MX
+            - TXT
+            - CNAME
+            - CAA
+          description: The DNS record type.
+        ttl:
+          type: string
+          description: The time to live for the record.
+        status:
+          type: string
+          enum:
+            - pending
+            - verified
+            - failed
+            - temporary_failure
+            - not_started
+          description: The status of the record.
+        value:
+          type: string
+          description: The value of the record.
+        priority:
+          type: integer
+          description: The priority of the record (only applicable for MX records).
+    VerifyDomainOptions:
+      type: object
+      properties:
+        scope:
+          type: array
+          items:
+            type: string
+            enum:
+              - forge
+          description: "Limit the check to specific records. The only supported value is `forge`: only the Forge record is checked, and the other records keep their current status. Requires Forge to be enabled on the domain, otherwise the endpoint responds with a `forge_not_enabled` error. When omitted, all records are checked."
+    VerifyDomainResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          description: The type of object.
+          example: domain
+        id:
+          type: string
+          description: The ID of the domain.
+          example: d91cd9bd-1176-453e-8fc1-35364d380206
+    Email:
+      type: object
+      properties:
+        object:
+          type: string
+          description: The type of object.
+          example: email
+        id:
+          type: string
+          description: The ID of the email.
+          example: 4ef9a417-02e9-4d39-ad75-9611e0fcc33c
+        message_id:
+          type: string
+          description: The Message-ID header value of the email.
+          example: <202301010000.4ef9a417@email.example.com>
+        to:
+          type: array
+          items:
+            type: string
+            description: The email addresses of the recipients.
+          example:
+            - delivered@resend.dev
+        from:
+          type: string
+          description: The email address of the sender.
+          example: Acme <onboarding@resend.dev>
+        created_at:
+          type: string
+          description: The date and time the email was created.
+          example: 2023-04-03 22:13:42.674981+00
+        subject:
+          type: string
+          description: The subject line of the email.
+          example: Hello World
+        html:
+          type: string
+          description: The HTML body of the email.
+          example: Congrats on sending your <strong>first email</strong>!
+        text:
+          type: string
+          description: The plain text body of the email.
+        bcc:
+          type: array
+          items:
+            type: string
+          description: The email addresses of the blind carbon copy recipients.
+        cc:
+          type: array
+          items:
+            type: string
+          description: The email addresses of the carbon copy recipients.
+        reply_to:
+          type: array
+          items:
+            type: string
+          description: The email addresses to which replies should be sent.
+        last_event:
+          type: string
+          description: The status of the email.
+          enum:
+            - bounced
+            - canceled
+            - clicked
+            - complained
+            - delivered
+            - delivery_delayed
+            - failed
+            - opened
+            - queued
+            - scheduled
+            - sent
+            - suppressed
+          example: delivered
+    ListEmailsResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          description: Type of the response object.
+          example: list
+        has_more:
+          type: boolean
+          description: Indicates if there are more results available.
+          example: false
+        data:
+          type: array
+          description: Array containing email information.
+          items:
+            $ref: "#/components/schemas/Email"
+    ListReceivedEmailsResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          description: Type of the response object.
+          example: list
+        has_more:
+          type: boolean
+          description: Indicates if there are more results available.
+          example: false
+        data:
+          type: array
+          description: Array containing received email information.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+                description: The ID of the received email.
+                example: 550e8400-e29b-41d4-a716-446655440000
+              to:
+                type: array
+                items:
+                  type: string
+                description: The recipient email addresses.
+                example:
+                  - delivered@resend.dev
+              from:
+                type: string
+                description: The sender email address.
+                example: sender@example.com
+              subject:
+                type:
+                  - string
+                  - "null"
+                description: The email subject.
+                example: Hello World
+              message_id:
+                type: string
+                description: The unique message ID from the email headers.
+                example: <message-id@email.example.com>
+              bcc:
+                type:
+                  - array
+                  - "null"
+                items:
+                  type: string
+                description: The BCC recipients.
+              cc:
+                type:
+                  - array
+                  - "null"
+                items:
+                  type: string
+                description: The CC recipients.
+              reply_to:
+                type:
+                  - array
+                  - "null"
+                items:
+                  type: string
+                description: The reply-to addresses.
+              created_at:
+                type: string
+                format: date-time
+                description: Timestamp when the email was received.
+                example: 2023-10-06T23:47:56.678Z
+              attachments:
+                type: array
+                description: Array of attachments for this email.
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                      description: The ID of the attachment.
+                    filename:
+                      type:
+                        - string
+                        - "null"
+                      description: The filename of the attachment.
+                    content_type:
+                      type: string
+                      description: The MIME type of the attachment.
+                    content_id:
+                      type: string
+                      description: The content ID for inline attachments.
+                    content_disposition:
+                      type:
+                        - string
+                        - "null"
+                      enum:
+                        - inline
+                        - attachment
+                        - null
+                      description: How the attachment should be displayed.
+                    size:
+                      type: integer
+                      description: Size of the attachment in bytes.
+  parameters:
+    PaginationLimit:
+      in: query
+      name: limit
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+      description: Number of items to return.
+    PaginationAfter:
+      in: query
+      name: after
+      required: false
+      schema:
+        type: string
+      description: Return items after this cursor.
+    PaginationBefore:
+      in: query
+      name: before
+      required: false
+      schema:
+        type: string
+      description: Return items before this cursor.
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
