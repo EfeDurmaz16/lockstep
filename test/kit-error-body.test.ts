@@ -77,12 +77,15 @@ describe("a declared error body is typed and decoded in every language", () => {
   it("TypeScript: ApiError.isInstance narrows to the declared schema; the body is the decoded response", async () => {
     const dir = kitDir();
     writeFileSync(join(dir, "probe.ts"), [
-      'import { ApiError, type ShelfError } from "./sdk/index.ts";',
+      'import { ApiError, NotFoundError, type ShelfError } from "./sdk/index.ts";',
       "export function probe(error: unknown): string | undefined {",
+      "  if (NotFoundError.isInstance(error)) return error.body.error.message;",
       "  if (!ApiError.isInstance(error)) return undefined;",
       "  const body: ShelfError = error.body;",
       "  return body.error.message;",
       "}",
+      "// A status class is still an ApiError class.",
+      "export const taxonomy: typeof ApiError = NotFoundError;",
       "",
     ].join("\n"));
     writeFileSync(join(dir, "tsconfig.probe.json"), JSON.stringify({
@@ -101,6 +104,7 @@ describe("a declared error body is typed and decoded in every language", () => {
       const missing = await client.widgets.get("w_1").catch((error: unknown) => error);
       expect(ApiError.isInstance(missing)).toBe(true);
       expect(missing).toBeInstanceOf(mod.ApiError as abstract new (...args: never[]) => unknown);
+      expect(missing).toBeInstanceOf(mod.NotFoundError as abstract new (...args: never[]) => unknown);
       expect((missing as { body: unknown }).body).toEqual(NOT_FOUND);
       const gateway = await client.widgets.get("w_2").catch((error: unknown) => error);
       expect(ApiError.isInstance(gateway) && gateway.body).toBe(GATEWAY_PAGE);

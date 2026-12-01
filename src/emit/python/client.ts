@@ -14,6 +14,7 @@ import { pyString, pyWriter } from "../../codegen/writers/py.js";
 import { PROFILES, PY_RUNTIME_OWN_MEMBERS } from "../../client/targets/registry.js";
 import type { KitFile } from "../../kit/generate.js";
 import type { JsonValue } from "../../source/json.js";
+import type { ErrorKind } from "../contract.js";
 import type { EmitContext } from "../pack.js";
 import { kitErrorBody } from "../error-body.js";
 import { localImports, T, type PyLayout } from "./layout.js";
@@ -124,33 +125,51 @@ export function constantsText(ctx: EmitContext, layout: PyLayout): string {
 }
 
 /**
- * `_errors.py` when the API declares an error schema (src/emit/error-body.ts): ApiError as type checkers see it, the
- * runtime's class with `body` typed as that model. At run time the name is the runtime's class itself, so every
- * error the runtime raises is an instance; the client decodes each error body as the model (_error_body_type).
+ * The error classes a kit with a declared error body types with it (the Python names): ApiError and the class of every
+ * kind an error status maps to (the contract's byStatus kinds and "server"). The others carry no error response.
  */
-function errorsFile(layout: PyLayout, body: Sym): SourceFile {
+function typedErrorNames(ctx: EmitContext): string[] {
+  const kinds = new Set<ErrorKind>(["api", "server", ...Object.values(ctx.contract.errors.byStatus)]);
+  return [...kinds].flatMap((kind) => {
+    const python = (ctx.contract.errors.names[kind] as { python?: string }).python;
+    return python ? [python] : [];
+  });
+}
+
+/**
+ * `_errors.py` when the API declares an error schema (src/emit/error-body.ts): ApiError and the status classes as type
+ * checkers see them, the runtime's classes with `body` typed as that model. At run time each name is the runtime's
+ * class itself, so every error the runtime raises is an instance; the client decodes each error body as the model
+ * (_error_body_type).
+ */
+function errorsFile(layout: PyLayout, body: Sym, names: readonly string[]): SourceFile {
   const module = `${layout.pkg}/_errors`;
   const file = new SourceFile({ path: `src/${module}.py`, module, writer: pyWriter });
-  // The runtime's class is imported under another name: this module declares ApiError itself.
+  const property = ["", "@property", `def body(self) -> ${body.name}: ...`];
+  const views = names.filter((name) => name !== "ApiError").map((name) => lines([
+    "",
+    `class ${name}(_runtime.${name}, ApiError):`,
+    indent(lines([`"""The runtime's ${name}, with \`body\` typed as ${body.name}."""`, ...property])),
+  ]));
+  // The runtime's classes are reached through the module: this one declares the same names.
   file.add(lines([
     "from typing import TYPE_CHECKING",
     "",
-    "from ._runtime import ApiError as _RuntimeApiError",
+    "from . import _runtime",
     "",
     "if TYPE_CHECKING:",
     indent(lines([
       ...localImports(pyWriter, module, [body]),
       "",
-      "class ApiError(_RuntimeApiError):",
+      "class ApiError(_runtime.ApiError):",
       indent(lines([
         `"""Base class of every error a call raises. \`body\` is the API's ${body.name}, decoded leniently from the error response; \`raw_body\` keeps the body as received."""`,
-        "",
-        "@property",
-        `def body(self) -> ${body.name}: ...`,
+        ...property,
       ])),
+      ...views,
     ])),
     "else:",
-    indent("ApiError = _RuntimeApiError"),
+    indent(lines(names.map((name) => `${name} = _runtime.${name}`))),
   ]));
   return file;
 }
@@ -279,8 +298,9 @@ export function emitClient(ctx: EmitContext, layout: PyLayout, resources: PyReso
   // The package __init__.py: clients, errors and version eager; types lazy.
   const initModule = `${layout.pkg}/__init__`;
   const initFile = new SourceFile({ path: `src/${initModule}.py`, module: initModule, writer: pyWriter });
-  const errors = errorNames(ctx).map((name) => (name === "ApiError" && errorBody ? sym(`${layout.pkg}/_errors`, name, "both") : layout.rt(name, "both")));
-  if (errorBody) files.push(kitFile(errorsFile(layout, errorBody)));
+  const typed = new Set(errorBody ? typedErrorNames(ctx) : []);
+  const errors = errorNames(ctx).map((name) => (typed.has(name) ? sym(`${layout.pkg}/_errors`, name, "both") : layout.rt(name, "both")));
+  if (errorBody) files.push(kitFile(errorsFile(layout, errorBody, [...typed])));
   const eager: Sym[] = [sync, asyncCls, ...errors, layout.rt("NOT_GIVEN"), layout.rt("NotGiven", "type"), layout.rt("JSON_NULL"), layout.rt("JsonNull", "type"), layout.rt("BaseModel", "type"),
     layout.rt("SyncPage", "type"), layout.rt("AsyncPage", "type"), layout.rt("SyncPaginator", "type"), layout.rt("AsyncPaginator", "type"),
     layout.rt("Stream", "type"), layout.rt("AsyncStream", "type"), layout.rt("Upload", "type"), layout.rt("verify_webhook")];

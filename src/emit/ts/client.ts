@@ -60,28 +60,49 @@ function errorBodyOf(ctx: EmitContext): ReturnType<typeof typeSym> {
   return ref ? typeSym(ctx, ref.id, "output") : undefined;
 }
 
+/**
+ * The error classes a kit with a declared error body types with it: ApiError and the class of every kind an error
+ * status maps to (the contract's byStatus kinds and "server"). Transport failures, LogicalError (a 2xx body) and the
+ * other kinds carry no error response, so they keep the runtime's untyped body.
+ */
+export function typedErrorNames(ctx: EmitContext): string[] {
+  const kinds = new Set<ErrorKind>(["api", "server", ...Object.values(ctx.contract.errors.byStatus)]);
+  return [...kinds].map((kind) => ctx.contract.errors.names[kind].ts);
+}
+
 function errorCodesFile(ctx: EmitContext, exports: Scope): SourceFile | undefined {
   const codes = ctx.model.transport.errorCodes.filter((plan) => plan.names.ts);
   const body = errorBodyOf(ctx);
   if (!codes.length && !body) return undefined;
   const file = new SourceFile({ path: tsPath(ERRORS_MODULE), module: ERRORS_MODULE, writer });
+  const renamed = ctx.inputs.options.errorNames ?? {};
+  /** The class a per-code class extends, by its kind's contract name: the typed one of this file, else the runtime's. */
+  const bases = new Map<string, Part>();
   if (body) {
-    // ApiError typed with the declared body: the runtime's class (instanceof and isInstance unchanged), seen as ApiError<Body>.
-    const name = exports.declare(ctx.inputs.options.errorNames?.ApiError ?? "ApiError", ERRORS_MODULE, "both", "the API error class").name;
-    const doc = writer.doc({ summary: `Every failed call. \`body\` is the API's \`${body.name}\`, the error response decoded like a success body.` });
-    file.declare(sym(ERRORS_MODULE, name, "both"), lines([
-      doc,
-      code`export const ${name}: ${sym(`${CORE_ROOT}/index`, "ApiErrorClassOf", "type")}<${body}> = ${coreValue("typedApiError")}<${body}>();`,
-      code`export type ${name} = InstanceType<typeof ${name}>;`,
-      "",
-      "",
-    ]));
+    // The runtime's classes under a namespace: this module declares the same names, typed with the declared body
+    // (the runtime's class objects, so instanceof and isInstance are unchanged).
+    file.add(lines(["import * as core from \"./core/index.ts\";", "", ""]));
+    for (const runtimeName of typedErrorNames(ctx)) {
+      const wanted = renamed[runtimeName];
+      const name = exports.declare(wanted && isIdentifier(wanted) ? wanted : runtimeName, ERRORS_MODULE, "both", `the ${runtimeName} class`).name;
+      const instance = runtimeName === "ApiError" ? code`core.ApiError<${body}>` : code`core.${runtimeName}<${body}>`;
+      const doc = writer.doc({ summary: `${runtimeName === "ApiError" ? "Every failed call" : `The runtime's ${runtimeName}`}: \`body\` is the API's \`${body.name}\`, the error response decoded like a success body.` });
+      file.declare(sym(ERRORS_MODULE, name, "both"), lines([
+        doc,
+        code`export const ${name}: core.ApiErrorClassOf<${body}, ${instance}> = core.typedApiError<${body}, ${instance}>(core.${runtimeName});`,
+        code`export type ${name} = ${instance};`,
+        "",
+        "",
+      ]));
+      bases.set(runtimeName, name);
+    }
   }
   for (const plan of codes) {
     const name = exports.declare(plan.names.ts!.name, ERRORS_MODULE, "value", `error code ${plan.code}`).name;
     const status = plan.statuses.find((status): status is number => typeof status === "number");
     const kind: ErrorKind = (status !== undefined ? ctx.contract.errors.byStatus[String(status)] : undefined) ?? "api";
-    const base = coreValue(ctx.contract.errors.names[kind].ts);
+    const runtimeName = ctx.contract.errors.names[kind].ts;
+    const base = bases.get(runtimeName) ?? coreValue(runtimeName);
     const doc = writer.doc({ summary: `The API's \`${plan.code}\` error.` });
     file.declare(sym(ERRORS_MODULE, name, "value"), lines([doc, code`export class ${name} extends ${base} {}`, "", ""]));
   }
@@ -164,9 +185,10 @@ function indexFile(ctx: EmitContext, resourceModules: readonly string[], errors:
   // under the user's name (the class itself keeps its contract name, so sdk/core and the runtime agree).
   const renamed = ctx.inputs.options.errorNames ?? {};
   // LogicalError (DECISIONS.md S5) is an ApiError of kind "api" with a class of its own, outside the contract's kinds.
-  const typedError = errors && errorBodyOf(ctx) !== undefined;
+  // The classes sdk/errors.ts declares typed with the API's error body leave the runtime's list.
+  const typed = new Set(errors && errorBodyOf(ctx) !== undefined ? typedErrorNames(ctx) : []);
   const errorNames = [...new Set([...Object.values(ctx.contract.errors.names).map((names) => names.ts), "LogicalError"])].sort()
-    .filter((name) => !(typedError && name === "ApiError"))
+    .filter((name) => !typed.has(name))
     .map((name) => {
       const to = renamed[name];
       return to && to !== name && isIdentifier(to) ? `${name} as ${to}` : name;

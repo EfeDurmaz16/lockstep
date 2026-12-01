@@ -274,7 +274,8 @@ describe("generated TypeScript client behavior", () => {
     // Native method docs are one line (summary and route) and end with the pack's example call (LanguagePack.example).
     expect(source).toMatch(/^  \/\*\* .* @example const result = await client\.customers\.get\("[^"]+"\); \*\/\n  get\(id: string/m);
     expect(source).toMatch(/@example for await \(const item of client\.\w+\.list\([^\n]*\)\) console\.log\(item\);/);
-    expect(files["sdk/core/errors.ts"]).toMatch(/export class AuthenticationError extends ApiError/);
+    // The status classes carry the error body type parameter a kit with a declared error schema fills.
+    expect(files["sdk/core/errors.ts"]).toMatch(/export class AuthenticationError<Body = unknown> extends ApiError<Body>/);
   });
 
   it("scores Harbor TS-02 through TS-06, TS-10, and TS-14 through TS-18 pass", () => {
