@@ -9,6 +9,7 @@ import httpx
 
 from ._descriptor import DescriptorErrorPaths, KitConstants, OperationDescriptor
 from ._errors import ERROR_CLASSES, ApiError, LogicalError, ResponseDecodeError, error_code_of, error_message_of, status_message
+from ._models import construct_type
 from ._redact import Redactor, scrub
 
 
@@ -132,8 +133,10 @@ def error_for_status(
     redactor: Redactor,
     secrets: Iterable[str],
     by_code: Mapping[str, type[ApiError]],
+    body_type: object = object,
 ) -> ApiError:
-    """The error a failure status raises: the class by code, else by kind."""
+    """The error a failure status raises: the class by code, else by kind. Its body is decoded as body_type, the kit's
+    declared error model, with the lenient decoder of success bodies; raw_body keeps the body as received."""
     status = response.status_code
     body = error_body(response, content)
     paths: DescriptorErrorPaths = op.get("errorPaths", {}) if op is not None else {}
@@ -144,4 +147,5 @@ def error_for_status(
     cls = by_code.get(code, ERROR_CLASSES[kind]) if code is not None else ERROR_CLASSES[kind]
     doc_url = constants.error_doc_url.replace("{code}", code) if constants.error_doc_url and code else None
     message = scrub(status_message(status, code, detail, request_id, doc_url), secrets)
-    return cls(message, status=status, code=code, request_id=request_id, retryable=retryable, body=redactor.body(body), headers=redactor.headers(dict(response.headers.items())), doc_url=doc_url, response=response)
+    raw = redactor.body(body)
+    return cls(message, status=status, code=code, request_id=request_id, retryable=retryable, body=construct_type(raw, body_type), headers=redactor.headers(dict(response.headers.items())), doc_url=doc_url, response=response, raw_body=raw)

@@ -47,6 +47,7 @@ export const SLOW_SUITE: readonly string[] = [
   "test/emit-py.test.ts", // 2026-11-25 PR 6: Python kits through pyright and pytest, about 60
   "test/emit-ts.test.ts", // 2026-11-25 PR 6: TypeScript kits through strict tsc and node --test, about 27
   "test/envelope.test.ts", // 8.0
+  "test/kit-error-body.test.ts", // 2 warm; a kit's typed error body in TypeScript (strict tsc), Python and Go (go run)
   "test/commands-replay.test.ts", // replay of a planted finding through real workers (needs dist, go and uv)
   "test/commands-check.test.ts", // 13; the built CLI in a child process, three runs with real workers
   "test/engine-evolve.test.ts", // check --evolve on a strict SDK (needs dist)

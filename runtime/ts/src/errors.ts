@@ -21,12 +21,16 @@ export interface ApiErrorInit {
   readonly cause?: unknown;
 }
 
-export class ApiError extends Error {
+/**
+ * Body is the error body's type: unknown in the runtime, the API's declared error schema in a kit that declares one
+ * (ApiErrorClassOf). The body is the response decoded like a success body (JSON, else text), redacted.
+ */
+export class ApiError<Body = unknown> extends Error {
   readonly status: number | undefined;
   readonly code: string | undefined;
   readonly requestId: string | null;
   readonly retryable: boolean;
-  readonly body: unknown;
+  readonly body: Body;
   readonly headers: Headers | undefined;
   readonly docUrl: string | undefined;
   /** The kind of this class; a subclass sets it. */
@@ -40,7 +44,7 @@ export class ApiError extends Error {
     this.code = init.code;
     this.requestId = init.requestId ?? null;
     this.retryable = init.retryable ?? false;
-    this.body = init.body;
+    this.body = init.body as Body;
     this.headers = init.headers;
     this.docUrl = init.docUrl;
     const lineage: string[] = [];
@@ -58,14 +62,14 @@ export class ApiError extends Error {
   }
 }
 
-export class BadRequestError extends ApiError { override get kind(): ErrorKind { return "bad-request"; } }
-export class AuthenticationError extends ApiError { override get kind(): ErrorKind { return "authentication"; } }
-export class ForbiddenError extends ApiError { override get kind(): ErrorKind { return "permission-denied"; } }
-export class NotFoundError extends ApiError { override get kind(): ErrorKind { return "not-found"; } }
-export class ConflictError extends ApiError { override get kind(): ErrorKind { return "conflict"; } }
-export class UnprocessableEntityError extends ApiError { override get kind(): ErrorKind { return "unprocessable"; } }
-export class RateLimitError extends ApiError { override get kind(): ErrorKind { return "rate-limit"; } }
-export class InternalServerError extends ApiError { override get kind(): ErrorKind { return "server"; } }
+export class BadRequestError<Body = unknown> extends ApiError<Body> { override get kind(): ErrorKind { return "bad-request"; } }
+export class AuthenticationError<Body = unknown> extends ApiError<Body> { override get kind(): ErrorKind { return "authentication"; } }
+export class ForbiddenError<Body = unknown> extends ApiError<Body> { override get kind(): ErrorKind { return "permission-denied"; } }
+export class NotFoundError<Body = unknown> extends ApiError<Body> { override get kind(): ErrorKind { return "not-found"; } }
+export class ConflictError<Body = unknown> extends ApiError<Body> { override get kind(): ErrorKind { return "conflict"; } }
+export class UnprocessableEntityError<Body = unknown> extends ApiError<Body> { override get kind(): ErrorKind { return "unprocessable"; } }
+export class RateLimitError<Body = unknown> extends ApiError<Body> { override get kind(): ErrorKind { return "rate-limit"; } }
+export class InternalServerError<Body = unknown> extends ApiError<Body> { override get kind(): ErrorKind { return "server"; } }
 export class ApiConnectionError extends ApiError { override get kind(): ErrorKind { return "connection"; } }
 export class TimeoutError extends ApiConnectionError { override get kind(): ErrorKind { return "timeout"; } }
 export class RequestAbortedError extends ApiError { override get kind(): ErrorKind { return "aborted"; } }
@@ -81,6 +85,22 @@ export class StreamError extends ApiError { override get kind(): ErrorKind { ret
 export class LogicalError extends ApiError {}
 
 export type ApiErrorClass = new (init: ApiErrorInit) => ApiError;
+
+/**
+ * An error class as a kit with a declared error schema exports it: the runtime's own class, so instanceof and
+ * isInstance behave as before, typed so that narrowing gives Instance (ApiError<Body> or a status class of it) and
+ * `body` reads as the declared schema.
+ */
+export interface ApiErrorClassOf<Body, Instance extends ApiError<Body> = ApiError<Body>> {
+  new (init: ApiErrorInit): Instance;
+  readonly prototype: Instance;
+  isInstance(value: unknown): value is Instance;
+}
+
+/** A runtime error class (ApiError by default) typed with a kit's declared error body; generated code calls it. */
+export function typedApiError<Body, Instance extends ApiError<Body> = ApiError<Body>>(cls: ApiErrorClass = ApiError): ApiErrorClassOf<Body, Instance> {
+  return cls as unknown as ApiErrorClassOf<Body, Instance>;
+}
 
 /** The class of each kind (the contract's errors.names[kind].ts; a test holds the two together). */
 export const KIND_CLASSES: Readonly<Record<ErrorKind, ApiErrorClass>> = {

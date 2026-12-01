@@ -20,7 +20,8 @@ import { ERROR_KINDS, type ErrorKind } from "../contract.js";
 import { PROFILES } from "../../client/targets/registry.js";
 import { words } from "../../client/names/words.js";
 import { GO_ROOT, rootModule, rt, STD, type GoKit } from "./kit.js";
-import type { GoModels } from "./models.js";
+import { kitErrorBody } from "../error-body.js";
+import type { GoModels, GoType } from "./models.js";
 import { plainProse } from "./prose.js";
 
 const OPTION = rootModule("option");
@@ -55,6 +56,11 @@ export interface GoRoot {
   readonly openStream: Sym;
   readonly compact: Sym;
   readonly hookOptions: Sym;
+  /**
+   * The API's declared error body (src/emit/error-body.ts) when the kit has its own APIError: a struct over the
+   * runtime's error whose Body is this type, filled by errors.As through runtime.WithErrorAs and `errorAs`.
+   */
+  readonly errorBody?: { readonly type: GoType; readonly errorAs: Sym };
 }
 
 interface Alias { readonly name: string; readonly generic?: string; readonly doc: string }
@@ -113,11 +119,18 @@ const KIND_CONSTANTS: Readonly<Record<ErrorKind, string>> = {
 /** Declares the root names in the package scope (after the model types, so a model name wins and the alias is skipped). */
 export function declareRoot(kit: GoKit, models: GoModels): GoRoot {
   const scope = kit.scope;
+  const errorRef = kitErrorBody(kit.ctx.model, kit.ctx.graph);
+  const errorType = errorRef ? models.typeOf(errorRef, "output") : undefined;
+  const typedError = errorType?.kind === "struct" ? errorType : undefined;
   const aliases = new Map<string, Sym>();
   for (const alias of TYPE_ALIASES) {
-    const symbol = scope.tryDeclare(alias.name, OPTION, "type", "runtime alias");
+    const own = alias.name === "APIError" && typedError !== undefined;
+    const symbol = scope.tryDeclare(alias.name, own ? ERRORS : OPTION, "type", own ? "the API error type" : "runtime alias");
     if (symbol) aliases.set(alias.name, symbol);
   }
+  const errorBody = typedError && aliases.get("APIError")?.module === ERRORS
+    ? { type: typedError, errorAs: scope.declare("errorAs", ERRORS, "value", "errors.As hook") }
+    : undefined;
   for (const fn of aliases.has("Opt") ? ["Some", "Null", "Ptr"] : ["Ptr"]) {
     const symbol = scope.tryDeclare(fn, OPTION, "value", "runtime alias");
     if (symbol) aliases.set(fn, symbol);
@@ -136,6 +149,7 @@ export function declareRoot(kit: GoKit, models: GoModels): GoRoot {
     openStream: scope.declare("openOperationStream", CLIENT, "value", "client helper"),
     compact: scope.declare("presentValues", CLIENT, "value", "client helper"),
     hookOptions: scope.declare("hookOptions", HOOKS, "value", "hooks.go"),
+    ...(errorBody ? { errorBody } : {}),
   };
 }
 
@@ -179,6 +193,34 @@ export function emitErrors(kit: GoKit, root: GoRoot): SourceFile {
     return kit.scope.tryDeclare(constant, ERRORS, "value", "error kind") ? [{ name: constant, value: code`${rt(constant, "value")}` }] : [];
   });
   const parts: Part[] = [];
+  if (root.errorBody) {
+    const { type, errorAs } = root.errorBody;
+    const apiError = root.name("APIError").name;
+    parts.push(lines([
+      `// ${apiError} is every failure of a call except a missing credential. Read it`,
+      `// with errors.As. Body is the API's ${type.text}, decoded from the error response`,
+      "// like a success body; it is zero when no response arrived or the body is not",
+      `// one. The embedded runtime error keeps the raw bytes in ${apiError}.${apiError}.Body.`,
+      code`type ${apiError} struct {
+	*${rt("APIError", "type")}
+	// Body is the error response decoded as ${type.text}.
+	Body ${type.expr}
+}`,
+    ]));
+    parts.push(code`// ${errorAs.name} lets errors.As fill an *${apiError} from the runtime's error.
+func ${errorAs.name}(err *${rt("APIError", "type")}, target any) bool {
+	out, ok := target.(**${apiError})
+	if !ok {
+		return false
+	}
+	typed := &${apiError}{APIError: err}
+	if err.StatusCode > 0 {
+		_ = err.DecodeBody(&typed.Body)
+	}
+	*out = typed
+	return true
+}`);
+  }
   if (kinds.length) {
     const kindType = kind.module === ERRORS || kind.module === OPTION ? kind.name : `runtime.${kind.name}`;
     parts.push(code`// The error kinds a failed call reports in APIError.Kind.\n${goConstBlock(kindType, kinds)}`);
@@ -254,7 +296,7 @@ export function emitClient(kit: GoKit, root: GoRoot, services: readonly GoServic
       "// it is safe for concurrent use, and its configuration never changes.",
       goStruct(client, [{ name: "runtime", type: code`*${runtimeClient}` }, { name: "err", type: "error" }, ...fields]),
     ]),
-    code`// NewClient returns a client. It reads ${env || "the kit's environment variables"} once, here;\n// options win over them. The options of hooks.go come first.\nfunc NewClient(opts ...${option}) *${client} {\n\tclient, err := ${rt("New", "value")}(${rt("KitConstants", "value")}, append(${root.hookOptions}(), opts...)...)\n\treturn (&${client}{runtime: client, err: err}).services()\n}`,
+    code`// NewClient returns a client. It reads ${env || "the kit's environment variables"} once, here;\n// options win over them. The options of hooks.go come first.\nfunc NewClient(opts ...${option}) *${client} {\n\tclient, err := ${rt("New", "value")}(${rt("KitConstants", "value")}, ${root.errorBody ? code`append(append(${root.hookOptions}(), opts...), ${rt("WithErrorAs", "value")}(${root.errorBody.errorAs}))...` : code`append(${root.hookOptions}(), opts...)...`})\n\treturn (&${client}{runtime: client, err: err}).services()\n}`,
     code`// WithOptions returns a client with opts applied on top of this one's. The\n// original is unchanged; the two share the retry budget and the OAuth token.\nfunc (c *${client}) WithOptions(opts ...${option}) *${client} {\n\tif c.err != nil {\n\t\treturn c\n\t}\n\treturn (&${client}{runtime: c.runtime.WithOptions(opts...)}).services()\n}`,
     code`// Err returns the error NewClient met, such as a missing credential. Every\n// call returns it too.\nfunc (c *${client}) Err() error {\n\treturn c.err\n}`,
     code`// Do sends a request the API description does not declare, with the\n// client's credentials, headers and retry rules. path is joined to the base\n// URL as given; out receives the decoded JSON.\nfunc (c *${client}) Do(ctx ${STD.context}, method, path string, body, out any, opts ...${option}) error {\n\tif c.err != nil {\n\t\treturn c.err\n\t}\n\treturn c.runtime.Do(ctx, method, path, ${input}{Body: body}, out, opts...)\n}`,

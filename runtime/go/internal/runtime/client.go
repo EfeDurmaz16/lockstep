@@ -485,7 +485,7 @@ func (c *Client) transportKind(ctx, attemptCtx context.Context, err error) Error
 }
 
 func (c *Client) transportFailure(op *Operation, kind ErrorKind, cause error) *APIError {
-	e := &APIError{Kind: kind, Err: cause, slug: c.constants.Slug}
+	e := &APIError{Kind: kind, Err: cause, slug: c.constants.Slug, as: c.cfg.errorAs}
 	if cause != nil {
 		e.Message = withoutURL(cause).Error()
 	}
@@ -508,6 +508,7 @@ func (c *Client) statusError(op *Operation, res *http.Response, raw []byte, secr
 		Header:     res.Header,
 		RetryAfter: retryDelayHeader(contract.Retry, res.Header),
 		slug:       c.constants.Slug,
+		as:         c.cfg.errorAs,
 	}
 	switch strings.ToLower(res.Header.Get(contract.Retry.Headers.ShouldRetry)) {
 	case "true":

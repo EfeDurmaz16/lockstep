@@ -21,6 +21,10 @@ _MESSAGE_PATHS = (
 )
 
 
+# The default of ApiError(raw_body=...): the raw body is the body.
+_SAME: Any = object()
+
+
 class ApiError(Exception):
     """Base class of every error a call can raise.
 
@@ -31,7 +35,9 @@ class ApiError(Exception):
         message: the text of `str(error)`.
         request_id: the request id header of the response, when the server sent one.
         retryable: whether the client would retry this failure.
-        body: the decoded error body, redacted.
+        body: the error body, redacted: the API's declared error model when the kit declares one and the body
+            decodes as it (leniently, like a success body), else the body as received.
+        raw_body: the error body as received (parsed JSON, else text), redacted.
         headers: the response headers, redacted.
         doc_url: a documentation link for the code, when the kit has one.
         response: the httpx response, when one arrived.
@@ -39,17 +45,23 @@ class ApiError(Exception):
 
     kind: ClassVar[str] = "api"
 
-    def __init__(self, message: str, *, status: Optional[int] = None, code: Optional[str] = None, request_id: Optional[str] = None, retryable: bool = False, body: object = None, headers: Optional[Mapping[str, str]] = None, doc_url: Optional[str] = None, response: Optional[httpx.Response] = None) -> None:
+    def __init__(self, message: str, *, status: Optional[int] = None, code: Optional[str] = None, request_id: Optional[str] = None, retryable: bool = False, body: object = None, headers: Optional[Mapping[str, str]] = None, doc_url: Optional[str] = None, response: Optional[httpx.Response] = None, raw_body: object = _SAME) -> None:
         super().__init__(message)
         self.message: str = message
         self.status: Optional[int] = status
         self.code: Optional[str] = code
         self.request_id: Optional[str] = request_id
         self.retryable: bool = retryable
-        self.body: object = body
+        self._body: object = body
+        self.raw_body: object = body if raw_body is _SAME else raw_body
         self.headers: dict[str, str] = dict(headers or {})
         self.doc_url: Optional[str] = doc_url
         self.response: Optional[httpx.Response] = response
+
+    @property
+    def body(self) -> object:
+        """The error body; a kit with a declared error schema narrows this type to its model."""
+        return self._body
 
     @property
     def status_code(self) -> Optional[int]:

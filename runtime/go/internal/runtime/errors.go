@@ -4,7 +4,6 @@ package runtime
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -90,6 +89,8 @@ type APIError struct {
 	slug string
 	// logical marks a 2xx whose declared success field is false.
 	logical bool
+	// as is the kit's [WithErrorAs] hook, for [APIError.As].
+	as func(*APIError, any) bool
 }
 
 // Error implements error.
@@ -155,8 +156,15 @@ func (e *APIError) LogValue() slog.Value {
 // Unwrap returns the transport cause.
 func (e *APIError) Unwrap() error { return e.Err }
 
-// DecodeBody decodes the raw error body into v.
-func (e *APIError) DecodeBody(v any) error { return json.Unmarshal(e.Body, v) }
+// DecodeBody decodes the raw error body into v the way a success body is
+// decoded: numbers keep every digit, and the members a struct does not
+// declare go to its ExtraFields.
+func (e *APIError) DecodeBody(v any) error { return decodeInto(e.Body, v) }
+
+// As lets [errors.As] fill a kit's own error type, through the hook the kit
+// set with [WithErrorAs]: a kit whose API declares an error schema has an
+// APIError with that schema as its Body.
+func (e *APIError) As(target any) bool { return e.as != nil && e.as(e, target) }
 
 // MissingCredentialError reports a credential the client could not resolve,
 // from an option or the environment. [New] returns it when every operation
