@@ -1,0 +1,7 @@
+{
+  "schema": "lockstep.recordings/1",
+  "graph": "fake",
+  "entries": {
+    "widgets.get#minimal": { "example": "widgets.get#minimal", "contract": "fake", "request": { "method": "GET", "path": "/widgets/wid_123", "query": "" }, "status": 200, "result": { "id": "wid_123", "name": "Bolt" } }
+  }
+}

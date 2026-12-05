@@ -1,0 +1,6 @@
+{
+  "widgets.list#minimal": { "tool": "fakeco_widgets_list", "arguments": { "per_page": 25 } },
+  "widgets.get#minimal": { "tool": "fakeco_widgets_get", "arguments": { "id": "wid_123" } },
+  "widgets.refund#minimal": { "tool": "fakeco_widgets_refund", "arguments": { "id": "wid_123", "amount": 250 } },
+  "widgets.delete#minimal": { "tool": "fakeco_widgets_delete", "arguments": { "id": "wid_123" } }
+}
