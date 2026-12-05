@@ -130,7 +130,7 @@ export interface PlanOptions {
   frozen?: ReadonlyMap<string, FrozenName>;
   /**
    * Nesting when `names.nesting` is not set. Rows default to "nested" (design-pr3 decision 4); an ApiIR input
-   * defaults to "flat", today's behavior. test/helpers/compat.ts passes "flat".
+   * defaults to "flat", today's behavior. generationClientConfig (src/client/plan.ts) passes "flat".
    */
   defaultNesting?: "flat" | "nested";
   /** Read owner hints from the rows. Default true (design-pr3 decision 2). An ApiIR input carries none. */

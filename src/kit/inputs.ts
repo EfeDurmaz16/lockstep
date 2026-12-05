@@ -102,10 +102,9 @@ export interface GenerationInputs {
   /**
    * The kit runtime bundle (src/kit/agent-runtime.ts), asked for only when a CLI or MCP contract renderer runs, so
    * a generation with the legacy renderers never reads or compiles it. It reads Lockstep's own package files, the
-   * same bytes on every call. Optional only so the test compat inputs (test/helpers/compat.ts) still type; every
-   * resolveInputs result has it.
+   * same bytes on every call.
    */
-  readonly agentRuntime?: () => KitRuntimeBundle;
+  readonly agentRuntime: () => KitRuntimeBundle;
   /** The kit's examples/recordings.json, when it has one (design-pr7 4.3). */
   readonly recordings?: RecordingFile;
   /** The kit's .lockstep/contracts.json, when it has one: output-contract evidence per operation (design-pr7 4.7). */
@@ -260,7 +259,7 @@ export function viewInputs(
 /**
  * A kit's lock as a generation reads it (design-pr3 decisions 1 and 4): the client config takes the style the
  * lock implies, and a format 1 lock is migrated against `graph()` with its notes. The one place the lock rules
- * apply, for resolveInputs, viewInputs and the test compat inputs.
+ * apply, for resolveInputs, viewInputs and the test kits (test/helpers/kit-gen.ts).
  */
 export function readHeldLock(config: ClientConfig, held: LockV2 | LockfileV1 | undefined, graph: () => ApiGraph): { client: ClientConfig; lock?: LockV2; notes: string[] } {
   const client = lockedClientConfig(config, held);

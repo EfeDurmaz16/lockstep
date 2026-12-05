@@ -252,7 +252,6 @@ function rendererFiles(surface: SurfaceId, renderer: SurfaceRenderer, ctx: Surfa
 
 /** agent/runtime/**: the kit runtime bundle's files byte for byte, and the stamp naming the bundle. */
 function agentRuntimeFiles(inputs: GenerationInputs): Record<string, string> {
-  if (!inputs.agentRuntime) throw new Error("generateKit: a contract CLI or MCP renderer needs the kit runtime bundle, and these generation inputs carry none (resolve them with resolveInputs)");
   const bundle = inputs.agentRuntime();
   const out: Record<string, string> = {};
   for (const [path, text] of Object.entries(bundle.files)) out[`${LAYOUT.agent.runtime}/${path}`] = text;

@@ -90,7 +90,7 @@ export interface ClientConfig {
   pagination?: Record<string, PaginationFact>;
   /** Default true (decision 2). */
   readOwnerHints?: boolean;
-  /** Default "nested" (decision 4). test/helpers/compat.ts passes "flat". */
+  /** Default "nested" (decision 4). generationClientConfig passes "flat" (the test kits of test/helpers/kit-gen.ts plan with it). */
   defaultNesting?: "flat" | "nested";
   /** The MCP server's name from the project's `mcp:` block: every tool name starts with it. Default: the API title. */
   mcpServerName?: string;
