@@ -3,7 +3,7 @@
  * model alone. Ids come from the one id rule (src/examples/types.ts exampleIdOf), so they are stable across
  * regenerations and the kit table lists the same ids. Values are the model's ExampleValues, never recomputed. A
  * language has no example of an entry only for a reason the model states: the ledger omits the operation on that
- * target, or a CLI stream.
+ * target, or a CLI stream; or, for curl, a reason the generation states (CatalogOptions.curlSkip).
  *
  * Every example of one docs page and language is a region of one program file (cut C3), at the path this file
  * names. Pure.
@@ -104,7 +104,15 @@ function kept(contract: OperationContract): boolean {
   return (["ts", "python", "go", "cli", "mcp"] as const).some((target) => contract.names[target] !== undefined);
 }
 
-export function buildCatalog(model: ClientModel): ExampleCatalog {
+export interface CatalogOptions {
+  /**
+   * Why no entry has a curl example: the curl line is printed from the document's expected request, which a GraphQL
+   * document does not have and a generation without the spec text cannot read.
+   */
+  readonly curlSkip?: string;
+}
+
+export function buildCatalog(model: ClientModel, options: CatalogOptions = {}): ExampleCatalog {
   const omitted = new Map<string, LedgerRow>();
   for (const row of model.ledger) if (row.status === "omitted") omitted.set(`${row.subject}\u0000${row.target}`, row);
   const pages = examplePages(model);
@@ -121,6 +129,7 @@ export function buildCatalog(model: ClientModel): ExampleCatalog {
         const target = TARGET_OF[lang];
         if (target && contract.names[target] === undefined) skip[lang] = omission(omitted, contract.key, target);
         else if (lang === "cli" && mode === "stream") skip[lang] = CLI_STREAM_SKIP;
+        else if (lang === "curl" && options.curlSkip !== undefined) skip[lang] = options.curlSkip;
         else files[lang] = { path: programPath(lang, page), tag: id };
       }
       entries.push({ id, operation: contract.key, purpose, values: valuesOf(contract, purpose), mode, files, skip });

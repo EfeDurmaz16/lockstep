@@ -279,7 +279,12 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   let context: SurfaceContext | undefined;
   // The example catalog, and the programs the language packs print while each SDK group's EmitContext is alive
   // (design-pr7 S6-5): the docs, CLI.md, cli-surface.json and leaf help include tested examples.
-  const catalog = buildCatalog(planned.model);
+  // curl is printed from the document's expected request: a GraphQL document has none, and an in-memory
+  // regeneration without the spec text (viewInputs) cannot read it.
+  const curlSkip = build.graph.source.dialect === "graphql"
+    ? "a GraphQL document has no expected HTTP request to print as curl"
+    : !build.inputs.spec.text ? "this generation has no spec text to read the expected request from" : undefined;
+  const catalog = buildCatalog(planned.model, curlSkip !== undefined ? { curlSkip } : {});
   const examples: { catalog: ExampleCatalog; programs: PackPrograms } = { catalog, programs: packPrograms(planned.model, catalog) };
   const surfaceContext = (): SurfaceContext => {
     if (context) return context;
