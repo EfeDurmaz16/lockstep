@@ -198,11 +198,13 @@ describe("the install plan (decision D9)", () => {
     expect(plan.command).toEqual(["npx", "-y", "-p", npm, published.model.identity.bins.mcp]);
     expect(plan.packages).toEqual([`npm install ${npm}`, `pip install ${pypi}`]);
     const readme = filesOf(published).get("README.md")!;
-    // The package lines, the MCP start line and the Claude Code line, each from the plan.
-    const allowed = installLines(plan, clientConfigs(published.model.identity, plan));
+    // The package lines and the MCP start line, each from the plan; the Claude Code line is a list item, not a fence.
+    const allowed = installLines(plan);
     const installs = fencesOf(readme).filter((fence) => fence.marker === "<!-- static: install -->");
-    expect(installs.length).toBe(3);
-    expect(readme).toContain(`claude mcp add --transport stdio --env ${published.model.identity.credentialEnv}=`);
+    expect(installs.length).toBe(2);
+    const claude = clientConfigs(published.model.identity, plan).claudeCode;
+    expect(claude).toContain(`claude mcp add --transport stdio --env ${published.model.identity.credentialEnv}=`);
+    expect(readme).toContain(`- Claude Code: \`${claude}\``);
     for (const fence of installs) for (const line of fence.body.split("\n")) expect(allowed.has(line), line).toBe(true);
   });
 });

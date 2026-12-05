@@ -13,7 +13,7 @@ import { planClient } from "../src/client/plan.js";
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
 import { inputsOf } from "../src/kit/inputs.js";
 import { loadProjectFile } from "../src/project.js";
-import { clientConfigs, installLines, installPlan, serverJson, SERVER_SCHEMA_URL, type ClientConfigs, type InstallPlan } from "../src/surfaces/mcp/install.js";
+import { clientConfigs, clientLines, installLines, installPlan, serverJson, SERVER_SCHEMA_URL, type ClientConfigs, type InstallPlan } from "../src/surfaces/mcp/install.js";
 
 const ROOT = resolve(".");
 const SCHEMA_FILE = join(ROOT, "test/fixtures/kit-mcp-auth/server.schema.2025-12-11.json");
@@ -110,7 +110,7 @@ describe("no install line or client config names a package the project did not s
           expect(manifest).toBeUndefined();
           expect(clients.cursorDeeplink).toBeUndefined();
           expect(clients.vscodeDeeplink).toBeUndefined();
-          const text = [...installLines(plan, clients), clients.generic].join("\n");
+          const text = [...installLines(plan), clients.claudeCode, clients.codex, clients.vscodeCommand, clients.generic].join("\n");
           expect(text).not.toMatch(/\bnpx\b|npm install \S|pip install/);
         } else {
           expect(named).toContain(`@acme-labs/${id}`);
@@ -160,9 +160,9 @@ describe("client configuration blocks", () => {
       args: [`/path/to/kit/bin/${identity.bins.mcp}.mjs`],
       env: { [identity.credentialEnv]: `<your ${identity.credentialEnv}>` },
     });
-    // The docs lint accepts the one-line commands in an install fence once the client blocks are passed.
-    expect(installLines(plan, clients).has(clients.claudeCode)).toBe(true);
+    // The one-line commands are list items, never install lines: the docs lint refuses them in an install fence.
     expect(installLines(plan).has(clients.claudeCode)).toBe(false);
+    expect(clientLines(clients)).toEqual([`- Claude Code: \`${clients.claudeCode}\``, `- Codex: \`${clients.codex}\``, `- VS Code: \`${clients.vscodeCommand}\``]);
   });
 
   it("published: the deeplinks carry the npx -p command and the credential by reference", () => {

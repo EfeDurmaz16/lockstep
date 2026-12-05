@@ -45,16 +45,18 @@ export function installPlan(identity: PlanIdentity, registries: GenerationInputs
 }
 
 /**
- * Every line the plan allows in a static install fence. With the client blocks, the one-line client commands
- * (Claude Code, Codex, VS Code) are allowed too.
+ * Every line the plan allows in a static install fence (design-pr7 5.11): the registry command, the from-source
+ * lines and the package lines. The client commands are not install lines; the documents print them as list items
+ * (`clientLines`), outside any fence.
  */
-export function installLines(plan: InstallPlan, clients?: ClientConfigs): ReadonlySet<string> {
-  return new Set([
-    ...(plan.command.length ? [plan.command.join(" ")] : []),
-    ...plan.fromSource,
-    ...plan.packages,
-    ...(clients ? [clients.claudeCode, clients.codex, clients.vscodeCommand] : []),
-  ]);
+export function installLines(plan: InstallPlan): ReadonlySet<string> {
+  return new Set([...(plan.command.length ? [plan.command.join(" ")] : []), ...plan.fromSource, ...plan.packages]);
+}
+
+/** The one-line client commands as Markdown list items, each in a code span. `only` picks clients by name. */
+export function clientLines(clients: ClientConfigs, only: readonly ("Claude Code" | "Codex" | "VS Code")[] = ["Claude Code", "Codex", "VS Code"]): string[] {
+  const lines = { "Claude Code": clients.claudeCode, Codex: clients.codex, "VS Code": clients.vscodeCommand } as const;
+  return only.map((client) => `- ${client}: \`${lines[client]}\``);
 }
 
 export interface ClientConfigs {

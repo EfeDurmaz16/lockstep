@@ -123,7 +123,7 @@ function problemOf(fence: Fence, facts: LintFacts): { problem: FenceProblemKind;
   const lines = fence.body.split("\n").map((line) => line.trim().replace(/^\$\s+/, "")).filter((line) => line && !line.startsWith("#"));
   switch (kind as StaticKind) {
     case "install": {
-      const allowed = installLines(facts.install, facts.clients);
+      const allowed = installLines(facts.install);
       const wrong = lines.filter((line) => !allowed.has(line));
       if (!lines.length || wrong.length) return { problem: "install-not-planned", detail: lines.length ? `not in the install plan: ${wrong.join("; ")}` : "an empty install fence" };
       return undefined;

@@ -4,6 +4,7 @@
  * api.md. MAINTAINING.md is for the team that owns the kit. Commands sit in code spans; the only fence is the
  * checked install block.
  */
+import { clientLines } from "../mcp/install.js";
 import { staticFence } from "./include.js";
 import { cell, contractOf, referenceLink, type DocsInput } from "./pages.js";
 
@@ -37,7 +38,7 @@ export function agentsText(input: DocsInput): string {
     "",
     "Register the server with Claude Code or Codex from this folder:",
     "",
-    staticFence("install", "bash", [input.clients.claudeCode, input.clients.codex].join("\n")),
+    ...clientLines(input.clients, ["Claude Code", "Codex"]),
     "",
     `\`npm test\` runs the TypeScript SDK's tests. \`lockstep parity\` runs every example in \`examples/\` on every surface against the stand-in server and compares what each one sent and returned.`,
     "",

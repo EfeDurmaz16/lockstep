@@ -27,7 +27,7 @@ import { launcherOf } from "../launcher.js";
 import type { SurfaceContext, SurfaceRenderer } from "../registry.js";
 import { mcpContract } from "./contract.js";
 import { mcpDocText } from "./doc.js";
-import { serverJson, type ClientConfigs, type InstallPlan } from "./install.js";
+import { clientLines, serverJson, type ClientConfigs, type InstallPlan } from "./install.js";
 import { mcpNotice, mcpPlan, type McpPlan } from "./plan.js";
 import { snapshotFile, snapshotText } from "./snapshot.js";
 import { vendoredMcpServer } from "./vendor.js";
@@ -102,7 +102,7 @@ export function installSection(plan: InstallPlan, clients: ClientConfigs): strin
     "",
     `### Claude Code, Codex and VS Code\n\nEach line adds the server to one client; the credential is read from your environment when the line runs.${where}`,
     "",
-    staticFence("install", "bash", [clients.claudeCode, clients.codex, clients.vscodeCommand].join("\n")),
+    ...clientLines(clients),
     "",
     ...(links.length ? ["### Install links", "", ...links, ""] : []),
     "### Other clients",

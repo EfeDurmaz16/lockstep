@@ -5,6 +5,7 @@
  */
 import type { AuthPlan, CredentialPlacement, OperationContract } from "../../client/model.js";
 import { exampleIdOf } from "../../examples/types.js";
+import { clientLines } from "../mcp/install.js";
 import { exampleFence, outputFence, quotedProse, staticFence } from "./include.js";
 import { goldenExamples, minimalId, type DocsInput } from "./pages.js";
 
@@ -137,7 +138,7 @@ function agents(input: DocsInput): string[] {
     "",
     `Add it to Claude Code${input.install.publishable && input.install.command.length ? "" : ", in this folder"}:`,
     "",
-    staticFence("install", "bash", input.clients.claudeCode),
+    ...clientLines(input.clients, ["Claude Code"]),
     "",
     "[MCP.md](MCP.md) has the lines for Codex, VS Code and Cursor, the block other clients read, the toolsets and the approval rules. [AGENTS.md](AGENTS.md) tells a coding agent how this folder is built.",
   ];
