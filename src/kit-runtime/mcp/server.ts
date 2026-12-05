@@ -191,7 +191,7 @@ export const LEGACY_SESSION_IDLE_MS = 30 * 60_000;
 class BodyTooLarge extends Error {}
 
 /** The tool name and arguments of a JSON-RPC tools/call body, or undefined for any other body. */
-function toolCallOf(body: Uint8Array | undefined): { name: string; args: unknown } | undefined {
+function toolCallOf(body: Uint8Array<ArrayBuffer> | undefined): { name: string; args: unknown } | undefined {
   if (!body?.length) return undefined;
   let message: unknown;
   try {
@@ -216,7 +216,7 @@ function refusal(auth: HttpAuth, failure: TokenFailure | undefined): Response {
 }
 
 /** The token check of one request: undefined when it may go on, else the response that refuses it. */
-async function authorize(auth: HttpAuth, request: Request, body: Uint8Array | undefined): Promise<Response | undefined> {
+async function authorize(auth: HttpAuth, request: Request, body: Uint8Array<ArrayBuffer> | undefined): Promise<Response | undefined> {
   const header = request.headers.get("authorization");
   const token = bearerOf(header ?? undefined);
   if (token === undefined) return refusal(auth, header === null ? undefined : { status: 401, error: "invalid_token", description: "the Authorization header is not one bearer token" });
@@ -228,7 +228,7 @@ async function authorize(auth: HttpAuth, request: Request, body: Uint8Array | un
   return isTokenFailure(scoped) ? refusal(auth, scoped) : undefined;
 }
 
-async function readBody(incoming: IncomingMessage): Promise<Uint8Array | undefined> {
+async function readBody(incoming: IncomingMessage): Promise<Uint8Array<ArrayBuffer> | undefined> {
   const method = incoming.method ?? "GET";
   if (method === "GET" || method === "HEAD") return undefined;
   const chunks: Buffer[] = [];
@@ -241,7 +241,7 @@ async function readBody(incoming: IncomingMessage): Promise<Uint8Array | undefin
   return new Uint8Array(Buffer.concat(chunks));
 }
 
-function toRequest(incoming: IncomingMessage, origin: string, signal: AbortSignal, body: Uint8Array | undefined): Request {
+function toRequest(incoming: IncomingMessage, origin: string, signal: AbortSignal, body: Uint8Array<ArrayBuffer> | undefined): Request {
   const headers = new Headers();
   for (const [name, value] of Object.entries(incoming.headers)) {
     if (value === undefined) continue;
