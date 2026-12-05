@@ -10,7 +10,8 @@
  * `source` names the weakest evidence any value of the set rests on.
  *
  * Required inputs only, plus the body when the operation has one. Headers a
- * client sends on its own (the credential, the idempotency key) get no value.
+ * client sends on its own (the credential, the idempotency key) get no value. A
+ * secret-named input or field never shows the spec's value: it gets `your-<name>`.
  *
  * Pure and deterministic: no clock, no randomness, no file or environment read.
  */
@@ -203,6 +204,38 @@ function paramValue(param: ParamDecl, synth: Synth, index: GraphIndex): JsonValu
   return synth.value(param.type, param.wire, 0, new Set(), true);
 }
 
+/**
+ * A name a credential goes by: password, access_token, webhook_secret, api_key, X-Api-Key, private_key. The last
+ * word decides, so a name about a secret is not one (token_type and signature_method are enums, token_id names a
+ * token). The words v1's synthesis held secret (src/example-synth.ts).
+ */
+const SECRET_WORDS = new Set(["password", "passwd", "passphrase", "secret", "token", "credential", "credentials", "otp", "pin", "signature"]);
+const KEY_WORDS = new Set(["api", "access", "private", "secret", "signing"]);
+
+function isSecretName(name: string): boolean {
+  const list = words(name);
+  const last = list.at(-1);
+  if (last === undefined) return false;
+  if (SECRET_WORDS.has(last)) return true;
+  if (last === "key") return list.slice(0, -1).some((word) => KEY_WORDS.has(word));
+  return last === "apikey" || last === "accesskey";
+}
+
+/**
+ * `value` with every string under a secret-named key replaced by `your-<name>`, at any depth. A spec that ships
+ * `api_key: "sk_live_..."` as its example would otherwise put a key-shaped value in every doc, example program and
+ * help text the kit prints. `key` names the value itself (a parameter, or the field that holds it).
+ */
+function scrubbed(value: JsonValue, tracker: Tracker, key?: string): JsonValue {
+  if (key !== undefined && typeof value === "string" && isSecretName(key)) {
+    tracker.note("synth");
+    return `your-${words(key).join("-")}`;
+  }
+  if (Array.isArray(value)) return value.map((item) => scrubbed(item, tracker, key));
+  if (value !== null && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, scrubbed(item, tracker, name)]));
+  return value;
+}
+
 /** Header names a client sends on its own: the declared credential headers and the idempotency key. */
 function clientOwnedHeaders(index: GraphIndex): Set<string> {
   const out = new Set(["authorization", IDEMPOTENCY_HEADER]);
@@ -219,14 +252,15 @@ export function exampleValues(node: OperationNode, index: GraphIndex): ExampleVa
   const path: Record<string, string | number | boolean> = {};
   const query: Record<string, JsonValue> = {};
   const headers: Record<string, string> = {};
+  const valueOf = (param: ParamDecl): JsonValue => scrubbed(paramValue(param, synth, index), tracker, param.wire);
   for (const param of node.params) {
     if (param.in === "path") {
-      const value = paramValue(param, synth, index);
+      const value = valueOf(param);
       path[param.wire] = isPathScalar(value) ? value : JSON.stringify(value);
     } else if (param.in === "query" && param.required) {
-      query[param.wire] = paramValue(param, synth, index);
+      query[param.wire] = valueOf(param);
     } else if (param.in === "header" && param.required && !owned.has(param.wire.toLowerCase())) {
-      const value = paramValue(param, synth, index);
+      const value = valueOf(param);
       headers[param.wire] = isPathScalar(value) ? String(value) : JSON.stringify(value);
     }
   }
@@ -235,12 +269,13 @@ export function exampleValues(node: OperationNode, index: GraphIndex): ExampleVa
   if (chosen) {
     if (chosen.examples?.length) body = chosen.examples[0]!;
     else body = synth.value(chosen.type, "body", 0, new Set(), true);
+    body = scrubbed(body, tracker);
   }
   let response: JsonValue | undefined;
   if (node.success && !node.success.empty) {
     const decl = index.response(node.success.response);
     const media = decl.content.find((entry) => entry.mediaType === node.success?.mediaType) ?? decl.content.find((entry) => entry.kind === "json") ?? decl.content[0];
-    if (media?.examples?.length) response = media.examples[0]!;
+    if (media?.examples?.length) response = scrubbed(media.examples[0]!, tracker);
   }
   return deepFreeze({
     source: tracker.weakest,
