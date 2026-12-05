@@ -529,8 +529,11 @@ function goLadder(plan: CanonicalPlan, pins: ReadonlyMap<OperationKey, readonly 
  * --------------------------------------------------------------------- */
 
 function cliLadder(plan: CanonicalPlan, pins: ReadonlyMap<OperationKey, readonly string[]>, context: SpellContext): Map<OperationKey, TargetSymbol> {
-  const flat = flatCliLadder(plan, pins, context);
-  return context.cliTree === "standard" ? standardCliLadder(plan, pins, context, flat) : flat;
+  if (context.cliTree !== "standard") return flatCliLadder(plan, pins, context);
+  // Under the standard tree the lockfile pins tree paths (`orders items create`), not `<group> <command>`. The
+  // flat spelling the tree keeps as an alias is read from the TypeScript names alone, so a second generate
+  // does not take a pinned tree verb for the flat command; a pinned path keeps its own slot in the tree.
+  return standardCliLadder(plan, pins, context, flatCliLadder(plan, new Map(), context));
 }
 
 /** The NameRule a standard-tree verb rule is recorded as. */
