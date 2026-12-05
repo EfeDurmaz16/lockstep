@@ -414,8 +414,8 @@ async function runOperation(s: Session, row: OperationRow, rest: readonly string
         warnings = [];
         const answer = await confirmRequest({ stdin: s.io.stdin, stderr: s.io.stderr, stdoutIsTty: s.stdoutIsTty }, request);
         if (!answer.yes) {
-          err(s, "Not sent.\n");
-          return EXIT.usage;
+          err(s, answer.interrupted ? "\nInterrupted. Not sent.\n" : "Not sent.\n");
+          return answer.interrupted ? EXIT.interrupted : EXIT.usage;
         }
         result = await invoke(row, raw, { ...ctx, consent: consentOf({ ...globals, yes: true }, true, answer.typed), warnings: ctx.warnings ?? PROCESS_WARNINGS });
         warnings = [...result.meta.warnings];
