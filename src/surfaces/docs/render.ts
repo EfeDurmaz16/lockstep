@@ -35,7 +35,11 @@ function kitFile(path: string, text: string): KitFile {
 export function renderDocs(ctx: SurfaceContext): { files: KitFile[]; written: EmittedSymbol[] } {
   const { model, table, examples } = ctx;
   const facts = lintFactsOf(ctx);
-  const input = docsInput(model, table, examples, facts.install, facts.clients!, ctx.description, { node: NODE_FLOOR, python: ctx.inputs.options.pythonFloor, go: GO_FLOOR }, ctx.migration === true);
+  const input = docsInput(model, table, examples, facts.install, facts.clients!, ctx.description, { node: NODE_FLOOR, python: ctx.inputs.options.pythonFloor, go: GO_FLOOR }, {
+    ...(ctx.migration ? { migration: true } : {}),
+    ...(ctx.notCovered ? { notCovered: ctx.notCovered } : {}),
+    ...(ctx.specCopy ? { specCopy: ctx.specCopy } : {}),
+  });
   const docs = new Map<string, string>();
   const written: EmittedSymbol[] = [];
   const readme = readmeText(input);

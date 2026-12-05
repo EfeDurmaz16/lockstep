@@ -9,6 +9,7 @@ import { exampleIdOf } from "../../examples/types.js";
 import type { KitTable, OperationRow, TypeRow, UseRow } from "../../kit-runtime/core/row.js";
 import type { OperationKey } from "../../match/key.js";
 import type { ClientConfigs, InstallPlan } from "../mcp/install.js";
+import type { NotCovered } from "../registry.js";
 
 export interface DocsPage {
   /** The file slug: reference/<slug>.md, examples/<lang>/<slug>.*. */
@@ -38,6 +39,10 @@ export interface DocsInput {
   readonly requirements: Requirements;
   /** A MIGRATION.md is written beside the docs. */
   readonly migration: boolean;
+  /** What the kit does not carry in full; the README lists it. */
+  readonly notCovered?: NotCovered;
+  /** The kit's copy of its spec, when it holds one. */
+  readonly specCopy?: string;
 }
 
 export interface Requirements {
@@ -62,7 +67,7 @@ export function docsPages(model: ClientModel, table: KitTable): DocsPage[] {
   return [...pages.values()];
 }
 
-export function docsInput(model: ClientModel, table: KitTable, examples: ExampleSet, install: InstallPlan, clients: ClientConfigs, description: string | undefined, requirements: Requirements, migration = false): DocsInput {
+export function docsInput(model: ClientModel, table: KitTable, examples: ExampleSet, install: InstallPlan, clients: ClientConfigs, description: string | undefined, requirements: Requirements, release: { migration?: boolean; notCovered?: NotCovered; specCopy?: string } = {}): DocsInput {
   const pages = docsPages(model, table);
   return {
     model,
@@ -71,7 +76,9 @@ export function docsInput(model: ClientModel, table: KitTable, examples: Example
     install,
     clients,
     requirements,
-    migration,
+    migration: release.migration === true,
+    ...(release.notCovered ? { notCovered: release.notCovered } : {}),
+    ...(release.specCopy ? { specCopy: release.specCopy } : {}),
     pages,
     pageOf: new Map(pages.flatMap((page) => page.operations.map((row) => [row.key, page.slug] as const))),
     ...(description?.trim() ? { description } : {}),

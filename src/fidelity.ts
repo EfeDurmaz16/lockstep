@@ -69,7 +69,7 @@ export function fidelityReadme(ir: Pick<ApiIR, "degraded">): string[] {
   const summary = fidelitySummary(ir);
   if (!summary) return [];
   return [
-    `- Reduced fidelity: ${summary.degraded} construct${summary.degraded === 1 ? "" : "s"} the kit keeps with less fidelity than the spec states (each one, with a JSON pointer, is a \`degraded\` row in \`ir.json\`)`,
+    `- Reduced fidelity: ${summary.degraded} construct${summary.degraded === 1 ? "" : "s"} the kit keeps with less fidelity than the spec states`,
     ...(summary.reach.length
       ? ["", "These affect who the kit authenticates as, or where it sends requests:", "", ...summary.reach.map((row) => `- ${rowLine(row)}`)]
       : []),

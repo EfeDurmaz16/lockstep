@@ -33,6 +33,20 @@ export interface SurfaceContext {
   readonly description?: string;
   /** A MIGRATION.md is written beside the docs (src/kit-changelog.ts, a breaking `--previous`): the README and llms.txt link it. */
   readonly migration?: boolean;
+  /** What the spec declares that the kit does not carry in full; the README lists it. */
+  readonly notCovered?: NotCovered;
+  /** The kit's copy of its spec (openapi.yaml or schema.graphql), when it holds one: AGENTS.md and MAINTAINING.md name it. */
+  readonly specCopy?: string;
+}
+
+/** The README's "Not in this kit" section, as lines a reader can act on. */
+export interface NotCovered {
+  /** Operations no surface carries: method, path and the reason. */
+  readonly omitted: readonly string[];
+  /** Operations only the SDKs send (a raw request body), as method and path. */
+  readonly sdkOnly: readonly string[];
+  /** The constructs kept with less fidelity than the spec states (src/fidelity.ts fidelityReadme). */
+  readonly reduced: readonly string[];
 }
 export interface SurfaceRenderer {
   files(ctx: SurfaceContext): Iterable<KitFile>;

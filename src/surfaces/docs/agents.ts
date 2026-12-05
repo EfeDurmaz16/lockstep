@@ -25,10 +25,11 @@ export function agentsText(input: DocsInput): string {
   }
   const shown = rows.slice(0, SURFACE_MAP_LINES);
   const start = input.install.publishable && input.install.command.length ? [input.install.command.join(" ")] : input.install.fromSource;
+  const spec = specName(input);
   return `${[
     `# ${identity.product} kit: notes for coding agents`,
     "",
-    "Lockstep generated this folder from the spec and `lockstep.yaml`. Every file is generated except `lockstep.yaml` and the hooks files under `sdk/lib/`, `go/hooks.go` and the Python package's `lib/`, which are yours. To change a generated file, change the spec or `lockstep.yaml` and run `lockstep generate`; `lockstep verify` fails when a generated file was edited by hand.",
+    `Lockstep generated this folder from ${spec} and \`lockstep.yaml\`. Every file is generated except \`lockstep.yaml\` and the hooks files under \`sdk/lib/\`, \`go/hooks.go\` and the Python package's \`lib/\`, which are yours. To change a generated file, change ${spec} or \`lockstep.yaml\` and run \`lockstep generate\`; \`lockstep verify\` fails when a generated file was edited by hand.`,
     "",
     "## In a fresh clone",
     "",
@@ -55,6 +56,11 @@ export function agentsText(input: DocsInput): string {
   ].join("\n").trimEnd()}\n`;
 }
 
+/** The spec as the kit holds it: its copy by file name, or "the spec" when the kit holds none. */
+function specName(input: DocsInput): string {
+  return input.specCopy ? `\`${input.specCopy}\`` : "the spec";
+}
+
 export function maintainingText(input: DocsInput): string {
   const { identity } = input.model;
   const npm = input.install.publishable ? `The npm name is \`${identity.packages.npm}\`.` : `The npm name is not declared yet, so \`package.json\` says \`"private": true\` and the docs print install lines that build from this folder. Set \`publish.npm.name\` in \`lockstep.yaml\` to publish under your own name.`;
@@ -69,7 +75,7 @@ export function maintainingText(input: DocsInput): string {
     "",
     "## Regenerate",
     "",
-    "Keep the spec copy and `lockstep.yaml` in this folder. `lockstep generate` rewrites the generated files in place; review the diff. `lockstep generate --previous <old spec>` also writes a changelog entry and a migration guide.",
+    `Keep ${input.specCopy ? `\`${input.specCopy}\`, the copy of the spec this kit was generated from,` : "the spec"} and \`lockstep.yaml\` in this folder. \`lockstep generate\` rewrites the generated files in place; review the diff. \`lockstep generate --previous <old spec>\` also writes a changelog entry and a migration guide.`,
     "",
     "## Examples and their outputs",
     "",

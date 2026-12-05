@@ -17,7 +17,9 @@
  * It imports src/legacy-emit/plan.ts for types only.
  */
 import { collectGarbage } from "../memory.js";
-import { generateAdapterPy, generateAdapterTs } from "../adapter.js";
+import { generateAdapterPy, generateAdapterTs, omissionLine } from "../adapter.js";
+import { fidelityReadme } from "../fidelity.js";
+import { rawBodyMedia } from "../graph/resolve.js";
 import { parsePythonFloor, pythonRequires } from "../python-floor.js";
 import { parseLockstepActionPin, renderReleaseWorkflow } from "../ci-workflow.js";
 import type { GeneratorIdentity } from "../generator-identity.js";
@@ -55,7 +57,7 @@ import { tableKitFiles } from "../kit-table/write.js";
 import type { KitTable } from "../kit-runtime/core/row.js";
 import { LAYOUT } from "../surfaces/layout.js";
 import { installPlan } from "../surfaces/mcp/install.js";
-import { SURFACES, type SurfaceContext, type SurfaceId, type SurfaceRenderer } from "../surfaces/registry.js";
+import { SURFACES, type NotCovered, type SurfaceContext, type SurfaceId, type SurfaceRenderer } from "../surfaces/registry.js";
 
 /** Everything one kit is rendered from. Built by generateKit (src/kit/generate.ts) from the generation inputs. */
 export interface KitBuild {
@@ -97,6 +99,23 @@ export interface KitGroups {
   readonly groups: readonly KitGroup[];
   /** The operator notices of this generation (the MCP renderer's: its mode and token count). */
   notices(): readonly string[];
+}
+
+/**
+ * What the README lists under "Not in this kit": the operations the spec declares and no surface carries, the ones
+ * only the SDKs send (a raw request body the CLI and the MCP server refuse, src/graph/legacy.ts rawBodyRefusal), and
+ * the constructs kept with less fidelity than the spec states (#80). Nothing to say: no field.
+ */
+function notCoveredOf(build: Pick<KitBuild, "view" | "graph">): { notCovered?: NotCovered } {
+  const raw = new Set([...build.graph.operations.values()].filter((node) => rawBodyMedia(node.body) !== undefined).map((node) => node.pointer as string));
+  const rows = build.view.omitted ?? [];
+  const sdkOnly = (pointer: string | undefined): boolean => pointer !== undefined && raw.has(pointer);
+  const gaps: NotCovered = {
+    omitted: rows.filter((row) => !sdkOnly(row.pointer)).map(omissionLine),
+    sdkOnly: rows.filter((row) => sdkOnly(row.pointer)).map((row) => `${row.method ? `${row.method.toUpperCase()} ` : ""}${row.path}`),
+    reduced: fidelityReadme(build.view),
+  };
+  return gaps.omitted.length || gaps.sdkOnly.length || gaps.reduced.length ? { notCovered: gaps } : {};
 }
 
 /** Round trips the declared scheme so a regenerate from the kit keeps the verifier. */
@@ -299,6 +318,8 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       examples: exampleSet(planned.model, kitTable, catalog, deps, build.inputs.recordings),
       ...(build.graph.api.description !== undefined ? { description: build.graph.api.description } : {}),
       ...("MIGRATION.md" in releaseNotes() ? { migration: true } : {}),
+      ...notCoveredOf(build),
+      ...(options.specText !== undefined ? { specCopy: kitSourceName(api) } : {}),
     });
   };
   // One renderer per surface for the generation; its account of what it wrote joins the collectors for bind, and its

@@ -115,7 +115,8 @@ function usage(input: DocsInput, golden: readonly OperationContract[]): string[]
   const lines = [
     "## Usage",
     "",
-    `Create one client and reuse it: \`new ${identity.clientClass.ts}()\` in TypeScript, \`${identity.clientClass.python}()\` or \`${identity.clientClass.pythonAsync}()\` in Python, \`${identity.packages.goPackage}.NewClient()\` in Go. Each reads \`${identity.credentialEnv}\`, and \`${identity.baseUrlEnv}\` when it is set.`,
+    // The import is the setup a quickstart call needs: the package names are the kit's own, never a Node builtin's.
+    `Create one client and reuse it. In TypeScript, \`import { ${identity.clientClass.ts} } from ${JSON.stringify(identity.packages.npm)}\` and \`new ${identity.clientClass.ts}()\`; in Python, \`from ${identity.packages.pyImport} import ${identity.clientClass.python}, ${identity.clientClass.pythonAsync}\` and \`${identity.clientClass.python}()\` or \`${identity.clientClass.pythonAsync}()\`; in Go, import \`${identity.packages.goModule}\` and call \`${identity.packages.goPackage}.NewClient()\`. Each reads \`${identity.credentialEnv}\`, and \`${identity.baseUrlEnv}\` when it is set.`,
   ];
   if (pager && paged) {
     const calls = [
@@ -169,6 +170,25 @@ function agents(input: DocsInput): string[] {
   ];
 }
 
+/**
+ * What the spec declares and the kit does not carry in full, so a buyer reads it before they hit it: the refused
+ * operations with the reason, the ones only the SDKs send, and the constructs kept with less fidelity.
+ */
+function notCovered(input: DocsInput): string[] {
+  const gaps = input.notCovered;
+  if (!gaps) return [];
+  const { omitted, sdkOnly, reduced } = gaps;
+  return [
+    "## Not in this kit",
+    "",
+    ...(omitted.length ? [`The spec declares ${omitted.length} operation${omitted.length === 1 ? "" : "s"} this package does not cover yet:`, "", ...omitted.map((line) => `- ${line}`), ""] : []),
+    ...(sdkOnly.length
+      ? [`The SDKs send ${sdkOnly.length === 1 ? "this operation's" : "these operations'"} raw request body; the CLI and the MCP server do not cover ${sdkOnly.length === 1 ? "it" : "them"} yet:`, "", ...sdkOnly.map((line) => `- ${line}`), ""]
+      : []),
+    ...reduced,
+  ];
+}
+
 export function readmeText(input: DocsInput): string {
   const { identity } = input.model;
   const golden = goldenExamples(input);
@@ -189,6 +209,8 @@ export function readmeText(input: DocsInput): string {
     ...cli(input, golden),
     "",
     ...agents(input),
+    "",
+    ...notCovered(input),
     "",
     "## Overview",
     "",
