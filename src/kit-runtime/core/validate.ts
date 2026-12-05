@@ -7,7 +7,7 @@
 import type { DriftNote, FieldError } from "./result.js";
 import type { FieldId, InputRow, OperationRow, TableSource, TypeRow, UseRow } from "./row.js";
 import type { SdkCallInput } from "./sdk-bridge.js";
-import { isPlainObject, kindOf, refsOfShape, refsOfUse, resolveUse, typeLookup, validateValue, type TypeLookup, type Violation } from "./shapes.js";
+import { isPlainObject, kindOf, refsOfShape, resolveUse, rowRefs, typeLookup, validateValue, type TypeLookup, type Violation } from "./shapes.js";
 
 export interface RawArgs { values: Record<FieldId, unknown>; body?: unknown }
 export type Surface = "cli" | "mcp";
@@ -220,12 +220,7 @@ export function stripUndocumented(value: unknown, use: UseRow, types: TypeLookup
  */
 export async function typesOf(table: Pick<TableSource, "type">, row: OperationRow): Promise<TypeLookup> {
   const found = new Map<string, TypeRow>();
-  const stack: string[] = [];
-  for (const input of row.inputs) refsOfUse(input.type, stack);
-  refsOfUse(row.body?.type, stack);
-  refsOfUse(row.response.type, stack);
-  refsOfUse(row.response.item, stack);
-  refsOfUse(row.response.event, stack);
+  const stack = rowRefs(row);
   while (stack.length) {
     const id = stack.pop()!;
     if (found.has(id)) continue;

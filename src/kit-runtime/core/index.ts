@@ -8,7 +8,7 @@
 export * from "./row.js";
 export type * from "./sdk-bridge.js";
 export type * from "./result.js";
-export { canonicalJson, coerceText, describeUse, isPlainObject, kindOf, refsOfShape, refsOfUse, resolveUse, typeLookup, validateValue } from "./shapes.js";
+export { canonicalJson, coerceText, describeUse, isPlainObject, kindOf, refsOfShape, refsOfUse, resolveUse, rowRefs, typeLookup, validateValue } from "./shapes.js";
 export type { Coerced, Direction, Resolved, TypeLookup, ValidateOptions, Violation } from "./shapes.js";
 export { inputLabel, stripUndocumented, typesOf, validateInput, validateOutput } from "./validate.js";
 export type { RawArgs, Surface } from "./validate.js";

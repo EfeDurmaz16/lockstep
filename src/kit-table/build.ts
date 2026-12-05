@@ -24,7 +24,8 @@ import {
   type SdkDescriptorRow,
   type TypeKey,
 } from "../kit-runtime/core/row.js";
-import { refsOfShape, refsOfUse, scalarRow, shapeRows, useRow } from "./shapes.js";
+import { rowRefs } from "../kit-runtime/core/shapes.js";
+import { refsOfShape, scalarRow, shapeRows, useRow } from "./shapes.js";
 
 /**
  * How much consent an operation needs before a front sends it (design-pr7 5.3): none for reads and writes, the
@@ -283,16 +284,8 @@ function operationRow(
   };
 }
 
-/** Every type a row names, so the table's types are closed under reference. */
-export function rowRefs(row: OperationRow): TypeKey[] {
-  const out: TypeKey[] = [];
-  for (const input of row.inputs) refsOfUse(input.type, out);
-  refsOfUse(row.body?.type, out);
-  refsOfUse(row.response.type, out);
-  refsOfUse(row.response.event, out);
-  refsOfUse(row.response.item, out);
-  return out;
-}
+/** Every type a row names, so the table's types are closed under reference (the kit runtime's rule). */
+export { rowRefs };
 
 /** The kit table of one model. `graph` and `index` are the ones the model was planned from. */
 export function buildKitTable(graph: ApiGraph, index: GraphIndex, model: ClientModel): KitTable {

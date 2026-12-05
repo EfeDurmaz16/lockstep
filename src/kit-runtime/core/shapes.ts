@@ -17,7 +17,7 @@
  *
  * Runs inside the customer's process: no import from the rest of src.
  */
-import type { ScalarRow, ShapeRow, TypeKey, TypeRow, UseRow } from "./row.js";
+import type { OperationRow, ScalarRow, ShapeRow, TypeKey, TypeRow, UseRow } from "./row.js";
 
 export interface Violation { instancePath: string; schemaPath: string; message: string; expected: string; got: string }
 export interface TypeLookup { (id: TypeKey): TypeRow }
@@ -142,7 +142,7 @@ export function resolveUse(use: UseRow, types: TypeLookup): Resolved {
   return { shape: type.shape, nullable, type };
 }
 
-/** The type a use names, appended to `out`. The same rule as src/kit-table/shapes.ts, which the generator uses. */
+/** The type a use names, appended to `out`. The one copy: the generator (src/kit-table) uses it too. */
 export function refsOfUse(use: UseRow | undefined, out: TypeKey[] = []): TypeKey[] {
   if (use && "ref" in use) out.push(use.ref);
   return out;
@@ -173,6 +173,17 @@ export function refsOfShape(shape: ShapeRow, out: TypeKey[] = []): TypeKey[] {
     case "scalar":
       return out;
   }
+}
+
+/** Every type a row names directly: its inputs', its body's and its response's. */
+export function rowRefs(row: OperationRow): TypeKey[] {
+  const out: TypeKey[] = [];
+  for (const input of row.inputs) refsOfUse(input.type, out);
+  refsOfUse(row.body?.type, out);
+  refsOfUse(row.response.type, out);
+  refsOfUse(row.response.event, out);
+  refsOfUse(row.response.item, out);
+  return out;
 }
 
 /** A lookup over the given rows; it throws on an id it does not hold. */

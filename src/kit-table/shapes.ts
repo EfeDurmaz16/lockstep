@@ -9,7 +9,8 @@
  * Pure: no file read, no environment.
  */
 import { isTypeRef, type GraphIndex, type Scalar, type Shape, type TagMapping, type TypeId, type Use } from "../graph/types.js";
-import type { FieldShapeRow, ScalarRow, ShapeRow, TagRow, TypeKey, TypeRow, UseRow } from "../kit-runtime/core/row.js";
+import type { FieldShapeRow, ScalarRow, ShapeRow, TagRow, TypeRow, UseRow } from "../kit-runtime/core/row.js";
+import { refsOfShape, refsOfUse } from "../kit-runtime/core/shapes.js";
 
 type ShapeOf<K extends Shape["kind"]> = Extract<Shape, { kind: K }>;
 type RowOf<K extends ShapeRow["k"]> = Extract<ShapeRow, { k: K }>;
@@ -172,35 +173,8 @@ export function shapeRow(shape: Shape): ShapeRow {
   }
 }
 
-/** Every reference a use, a shape or a type row holds, in order. */
-export function refsOfUse(use: UseRow | undefined, out: TypeKey[] = []): TypeKey[] {
-  if (use && "ref" in use) out.push(use.ref);
-  return out;
-}
-export function refsOfShape(shape: ShapeRow, out: TypeKey[] = []): TypeKey[] {
-  switch (shape.k) {
-    case "object":
-      for (const field of shape.fields) refsOfUse(field.type, out);
-      if (typeof shape.extra === "object") refsOfUse(shape.extra.values, out);
-      if (shape.discriminator) out.push(...Object.values(shape.discriminator.mapping));
-      return out;
-    case "map": return refsOfUse(shape.values, out);
-    case "array": return refsOfUse(shape.items, out);
-    case "tuple":
-      for (const use of shape.prefix) refsOfUse(use, out);
-      return refsOfUse(shape.rest, out);
-    case "union":
-      for (const use of shape.variants) refsOfUse(use, out);
-      if (shape.discriminator) out.push(...Object.values(shape.discriminator.mapping));
-      return out;
-    case "alias": return refsOfUse(shape.target, out);
-    case "enum":
-    case "scalar":
-      return out;
-    default:
-      return assertNever(shape, "shape row");
-  }
-}
+/** The reference walkers are the kit runtime's (src/kit-runtime/core/shapes.ts): one rule for generator and kit. */
+export { refsOfShape, refsOfUse };
 
 /**
  * The type rows of `roots` and everything they reach, each once, in the graph's type order. `nameOf` gives a
