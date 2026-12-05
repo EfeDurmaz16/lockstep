@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkCliInvocation, indexCommanderCli, parseOptionFlags } from "../src/docs-check/cli-source.js";
 import { applyEdits, runDocsCheck } from "../src/docs-check/index.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { pythonHttpCalls, readPythonScript } from "../src/docs-check/py-parse.js";
 import { checkPythonSdkCalls, indexPythonSdk, parsePythonModule, type PySdkIndex } from "../src/docs-check/py-sdk.js";
 import { parseCliInvocations } from "../src/docs-check/shell.js";
@@ -210,7 +210,7 @@ describe("CLI examples, checked against a commander source", () => {
 describe("calls a check could not follow are skipped, not passed", () => {
   const specPath = join(root, "openapi.yaml");
   async function single(lang: string, code: string) {
-    const ir = parseOpenApi(specPath, readFileSync(specPath, "utf8"));
+    const ir = specView(specPath, readFileSync(specPath, "utf8"));
     const report = await runDocsCheck({ source: "docs", pages: [{ file: "a.md", format: "markdown", text: `\`\`\`${lang}\n${code}\n\`\`\`` }], spec: { path: specPath, ir }, pySdks: [pySdk] });
     const [example] = report.examples;
     return [example!.status, example!.reason];

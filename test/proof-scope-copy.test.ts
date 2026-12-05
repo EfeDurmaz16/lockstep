@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { parseGraphql } from "../src/graphql.js";
 
 const USER_DOCS = [
@@ -83,8 +83,8 @@ describe("generated-kit proof scope copy", () => {
       "                items: { type: string }",
       "",
     ].join("\n");
-    const ir = parseOpenApi("sample", spec);
-    const readme = generateSurfaces(ir, { specText: spec }).files["MAINTAINING.md"] ?? "";
+    const ir = specView("sample", spec);
+    const readme = viewKit(ir, { specText: spec }).files["MAINTAINING.md"] ?? "";
 
     expect(readme).toContain("four sampled checks");
     expect(readme).toContain("sampled evidence about a fresh temporary regeneration, not the exact files in this folder");
@@ -97,7 +97,7 @@ describe("generated-kit proof scope copy", () => {
   it("emits a GraphQL project that regenerates from the preserved SDL", () => {
     const sdl = "type Query { ping: String! }\n";
     const ir = parseGraphql("schema.graphql", sdl);
-    const files = generateSurfaces(ir, { specText: sdl }).files;
+    const files = viewKit(ir, { specText: sdl }).files;
     const readme = files["MAINTAINING.md"] ?? "";
     const agents = files["AGENTS.md"] ?? "";
     const project = files["lockstep.yaml"] ?? "";
@@ -121,8 +121,8 @@ describe("generated-kit proof scope copy", () => {
 
   it("describes classic MCP as one dispatch branch per modeled operation", () => {
     const spec = "openapi: 3.0.3\ninfo: { title: Classic, version: '1' }\npaths: {}\n";
-    const ir = parseOpenApi("classic", spec);
-    const files = generateSurfaces(ir, { mcpMode: "classic" }).files;
+    const ir = specView("classic", spec);
+    const files = viewKit(ir, { mcpMode: "classic" }).files;
 
     expect(files["AGENTS.md"]).toContain("one tool definition and dispatch branch per modeled operation");
     expect(files["AGENTS.md"]).toContain("through shared `callTool`");

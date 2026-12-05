@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { spawnPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -45,7 +45,7 @@ paths:
                   replayed: { type: boolean }
 `;
 
-const ir = parseOpenApi("bank", BANK_SPEC);
+const ir = specView("bank", BANK_SPEC);
 
 interface Created {
   id: string;
@@ -114,7 +114,7 @@ async function startBank(): Promise<Bank> {
 
 function generateKit(): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-idem-"));
-  writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+  writeGenerated(dir, viewKit(ir, { sanitizeIds: true }).files);
   return dir;
 }
 
@@ -308,7 +308,7 @@ print(json.dumps(out))`,
   }, 120_000);
 
   it("never mints a key in either language, and documents the call that carries one", () => {
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     // design-pr6 6.8: "never mints" is wire behavior, proven by the vectors idempotency/unkeyed-post-sent-once and
     // idempotency/undeclared-post-never-minted (a); the old JSDoc @example is gone with one-line method docs (b),
     // so the README is the example a caller copies, and it carries the key the native way (b).
@@ -321,7 +321,7 @@ print(json.dumps(out))`,
   });
 
   it("executes the generated Python idempotency example", async () => {
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     const readme = files["README.md"] ?? "";
     const section = readme.slice(readme.indexOf("## Idempotency"));
     const setup = readme.match(/<!-- setup -->\n```python\n([\s\S]*?)```/)?.[1];

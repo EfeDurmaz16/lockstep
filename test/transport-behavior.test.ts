@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -108,8 +108,8 @@ describe("declared scheme named kind", () => {
         },
       },
     });
-    const ir = parseOpenApi("kind.json", spec);
-    const files = generateSurfaces(ir).files;
+    const ir = specView("kind.json", spec);
+    const files = viewKit(ir).files;
     // Every declared scheme is in the kit constants the runtimes redact from, not only the legacy projection.
     expect(files["sdk/core/constants.ts"]).toContain('{ id: "kind", placement: { header: "X-Kind" }, env: "KIND_API_KEY" }');
     expect(files["sdk/core/constants.ts"]).toContain('{ id: "other", placement: { header: "X-Other" }, env: "KIND_OTHER" }');
@@ -125,7 +125,7 @@ describe("declared scheme named kind", () => {
         get: { operationId: `listRes${index}`, tags: [`res${index}`], responses: { "200": { description: "ok" } } },
       };
     }
-    const wideFiles = generateSurfaces(parseOpenApi("kind-wide.json", JSON.stringify(wideSpec))).files;
+    const wideFiles = viewKit(specView("kind-wide.json", JSON.stringify(wideSpec))).files;
     const skill = wideFiles["skills/kind-code-mode/SKILL.md"] ?? "";
     expect(skill).toContain("environment variables named in the `AUTH_SCHEMES` table in `mcp.ts`");
     expect(skill).not.toContain("LOCKSTEP_TOKEN");

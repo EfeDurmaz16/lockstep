@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { formatInspect } from "../src/adapter.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 
 function irForResponses(responses: Record<string, unknown>) {
-  return parseOpenApi("success-responses.json", JSON.stringify({
+  return specView("success-responses.json", JSON.stringify({
     openapi: "3.1.0",
     info: { title: "Success responses", version: "1.0.0" },
     paths: {
@@ -98,7 +98,7 @@ describe("OpenAPI success responses", () => {
       expect(ir.resources.flatMap((resource) => resource.operations)).toEqual([]);
       expect(ir.omitted).toMatchObject([{ method: "post", path: "/jobs", reason }]);
       expect(formatInspect(ir)).toContain(`POST /jobs - ${reason}`);
-      expect(generateSurfaces(ir).files["README.md"]).toContain(`POST /jobs - ${reason}`);
+      expect(viewKit(ir).files["README.md"]).toContain(`POST /jobs - ${reason}`);
     }
   });
 

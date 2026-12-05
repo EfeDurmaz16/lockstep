@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { formatInspect, generateAdapterPy, invoke, routesFromIr } from "../src/adapter.js";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
 
 describe("published client adapter", () => {
-  const ir = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
+  const ir = specView("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
 
   it("maps colon operation ids onto resource.method", () => {
     const list = routesFromIr(ir).find((route) => route.operationId === "customers:list");
@@ -16,7 +16,7 @@ describe("published client adapter", () => {
   });
 
   it("uses the same semantic resource and method names as generated clients", () => {
-    const grain = parseOpenApi(
+    const grain = specView(
       "grain",
       readFileSync(resolve("test/fixtures/grain-commerce.openapi.json"), "utf8"),
     );
@@ -32,7 +32,7 @@ describe("published client adapter", () => {
   });
 
   it("disambiguates generated methods when operation ids collide", () => {
-    const duplicate = parseOpenApi(
+    const duplicate = specView(
       "duplicate",
       `openapi: 3.0.3
 info: { title: Duplicate, version: "1" }
@@ -97,7 +97,7 @@ paths:
   });
 
   it("writes adapter.ts and a CLI help catalog", () => {
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     expect(files["adapter.ts"]).toContain("customers:list");
     expect(files["adapter.py"]).toContain("customers:get");
     const spec = readCliSpec(files["cli.ts"] ?? "");
@@ -107,7 +107,7 @@ paths:
   });
 
   it("inspects Harbor as a table", () => {
-    const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const harbor = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const text = formatInspect(harbor);
     expect(text).toContain("Harbor 2026-08");
     expect(text).toContain("listOrders");
@@ -119,7 +119,7 @@ describe("adapter.py", () => {
   // G6-09: on Cloudflare the pretty-printed map was 91,930 lines; it also spelled JSON's false, true and null,
   // which are not Python names, so the module raised NameError on import.
   it("is one line per route and a Python literal that evaluates to the same routes", () => {
-    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const ir = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const routes = routesFromIr(ir);
     const text = generateAdapterPy(ir);
     expect(text.split("\n").length).toBeLessThanOrEqual(routes.length + 10);

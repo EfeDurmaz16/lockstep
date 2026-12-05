@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildSpecIndex, routeDocPath as docsMatchRoute } from "../src/docs-check/spec.js";
 import { compileRoutes, matchAll, matchRoute, pathShape, routeShape, templatePattern } from "../src/match/route.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 
 const table = compileRoutes([
   { method: "GET", path: "/orders", value: "list" },
@@ -197,7 +197,7 @@ paths:
   /reports:
     get: { operationId: reports, responses: { "200": { description: ok } } }
 `;
-  const ir = parseOpenApi("diff.yaml", spec);
+  const ir = specView("diff.yaml", spec);
   const index = buildSpecIndex(ir);
   const ops = ir.resources.flatMap((resource) => resource.operations);
   const kernel = compileRoutes(

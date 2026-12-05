@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { operationsOf } from "../src/ir.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { fetchRemoteRefs } from "../src/remote-refs.js";
 
 const text = readFileSync(new URL("./fixtures/parse-fidelity/remote-ref.yaml", import.meta.url), "utf8");
@@ -40,7 +40,7 @@ function fakeFetch(seen: string[]): typeof fetch {
 
 describe("remote $ref", () => {
   it("names a path item and a schema behind an unfetched URL instead of dropping them", () => {
-    const ir = parseOpenApi("remote-ref.yaml", text);
+    const ir = specView("remote-ref.yaml", text);
     expect(operationsOf(ir).map((op) => op.id)).toEqual(["getB"]);
     expect(ir.omitted).toMatchObject([{
       path: "/a",
@@ -64,7 +64,7 @@ describe("remote $ref", () => {
     expect(result.failures).toEqual([]);
     expect(seen.sort()).toEqual(["https://specs.example.test/paths/a.yaml", "https://specs.example.test/schemas.yaml"]);
 
-    const ir = parseOpenApi("remote-ref.yaml", text, undefined, undefined, { remoteDocs: result.docs });
+    const ir = specView("remote-ref.yaml", text, { remoteDocs: result.docs });
     expect(ir.omitted).toBeUndefined();
     expect(ir.degraded).toBeUndefined();
     const byId = new Map(operationsOf(ir).map((op) => [op.id, op]));
@@ -82,7 +82,7 @@ describe("remote $ref", () => {
     const result = await fetchRemoteRefs(doc, { fetchImpl: fakeFetch([]), lookupImpl: publicLookup });
     expect(result.docs).toEqual({});
     expect(result.failures).toEqual([{ url: "https://specs.example.test/gone.yaml", reason: "HTTP 404" }]);
-    const ir = parseOpenApi("gone.json", JSON.stringify(doc), undefined, undefined, { remoteDocs: result.docs });
+    const ir = specView("gone.json", JSON.stringify(doc), { remoteDocs: result.docs });
     expect(ir.omitted).toMatchObject([{ path: "/gone", construct: "ref.remote" }]);
   });
 
@@ -209,10 +209,7 @@ describe("remote $ref", () => {
     expect(result.failures).toEqual([]);
     expect(seen).toEqual(["https://specs.example.test/latest/a.yaml", "https://cdn.example.test/v2/a.yaml", "https://cdn.example.test/v2/b.yaml"]);
     expect(result.redirects).toEqual({ "https://specs.example.test/latest/a.yaml": "https://cdn.example.test/v2/a.yaml" });
-    const ir = parseOpenApi("redirected.json", JSON.stringify(spec), undefined, undefined, {
-      remoteDocs: result.docs,
-      remoteRedirects: result.redirects,
-    });
+    const ir = specView("redirected.json", JSON.stringify(spec), { remoteDocs: result.docs, remoteRedirects: result.redirects });
     expect(ir.degraded).toBeUndefined();
     expect(operationsOf(ir)[0]?.success).toMatchObject({ kind: "object", required: ["v2"] });
   });

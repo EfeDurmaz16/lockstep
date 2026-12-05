@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 import { engineCheck } from "./helpers/engine-check.js";
 import { loadProjectFile } from "../src/project.js";
@@ -16,8 +16,8 @@ const sow = readFileSync(resolve("docs/gtm/sow.md"), "utf8");
 
 describe("kit deliverable", () => {
   it("writes a self-owned folder from a cold spec and a stranger can regenerate", async () => {
-    const ir = parseOpenApi(specPath, specText);
-    const first = generateSurfaces(ir, { specText }).files;
+    const ir = specView(specPath, specText);
+    const first = viewKit(ir, { specText }).files;
     expect(first["openapi.yaml"]).toContain("Cold Notes");
     expect(first["lockstep.yaml"]).toContain("spec: ./openapi.yaml");
     expect(first["lockstep.yaml"]).toContain("out: .");
@@ -53,7 +53,7 @@ describe("kit deliverable", () => {
     expect(project.generateOut).toBe(dir);
 
     const copied = readFileSync(join(dir, "openapi.yaml"), "utf8");
-    const again = generateSurfaces(parseOpenApi(join(dir, "openapi.yaml"), copied), { specText: copied }).files;
+    const again = viewKit(specView(join(dir, "openapi.yaml"), copied), { specText: copied }).files;
     expect(methodsOf(again, "getNote")).toEqual({ ts: 2, python: 2 });
     expect(again["ci/lockstep.yml"]).toBe(first["ci/lockstep.yml"]);
 
@@ -64,8 +64,8 @@ describe("kit deliverable", () => {
   it("keeps a correct Harbor kit green after the kit files are added", async () => {
     const harborPath = resolve("examples/harbor/openapi.yaml");
     const harborText = readFileSync(harborPath, "utf8");
-    const harbor = parseOpenApi(harborPath, harborText);
-    const files = generateSurfaces(harbor).files;
+    const harbor = specView(harborPath, harborText);
+    const files = viewKit(harbor).files;
     expect(files["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(harbor), version: "0.1.0", auth: true, credentialEnv: "HARBOR_API_KEY", baseUrlEnv: "HARBOR_BASE_URL" }));
     expect(files["openapi.yaml"]).toBeUndefined();
     expect(files["MAINTAINING.md"]).toContain("You own this folder");

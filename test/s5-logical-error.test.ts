@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { pyKit, recorder, tsKit } from "./helpers/kit-wire.js";
 
 // A 200 response whose schema is the Slack-style ok/error envelope: required boolean `ok`.
@@ -32,7 +32,7 @@ const SPEC = JSON.stringify({
 
 describe("S5: a 200 logical-error envelope throws instead of returning", () => {
   it("returns the body on ok:true and throws on ok:false", async () => {
-    const files = generateSurfaces(parseOpenApi("chat.json", SPEC)).files;
+    const files = viewKit(specView("chat.json", SPEC)).files;
     let reply = '{"ok":true,"channel":"c1"}';
     const server = await recorder(() => ({ type: "application/json", body: reply }));
     try {

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { seededIds } from "./helpers/reference.js";
 import { exampleValue, seedRecord, shapeSuccess } from "../src/legacy-emit/reference-values.js";
 import { startReferenceServer } from "../src/serve.js";
@@ -9,7 +9,7 @@ import { specWireFindings } from "../src/spec-wire.js";
 
 describe("reference server", () => {
   it("serves Harbor list, create, get, and 401 without a token", async () => {
-    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const ir = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const server = await startReferenceServer(ir);
     try {
       const denied = await fetch(`${server.url}/v1/customers`);
@@ -40,7 +40,7 @@ describe("reference server", () => {
   });
 
   it("accepts an apiKey header when the spec declares one", async () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "apikey",
       readFileSync(resolve("experiments/generation/fixtures/apikey-header.yaml"), "utf8"),
     );
@@ -58,7 +58,7 @@ describe("reference server", () => {
   });
 
   it("does not apply a query api key as a list filter", async () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "query-apikey",
       `openapi: 3.0.3
 info: { title: Query API Key, version: "1" }
@@ -98,7 +98,7 @@ paths:
   });
 
   it("keeps a required non-null nested cursor schema-valid on the last page", async () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "required-nested-cursor",
       `openapi: 3.0.3
 info: { title: Required Nested Cursor, version: "1" }
@@ -186,7 +186,7 @@ paths:
   });
 
   it("uses the id side of expandable string|object unions", () => {
-    const ir = parseOpenApi("expandable", readFileSync(resolve("test/fixtures/expandable.yaml"), "utf8"));
+    const ir = specView("expandable", readFileSync(resolve("test/fixtures/expandable.yaml"), "utf8"));
     const customer = ir.schemas.Customer;
     expect(customer).toBeTruthy();
     const value = exampleValue(customer!, "customer", 1, ir.schemas);
@@ -230,7 +230,7 @@ paths:
   });
 
   it("uses a list array before a sibling metadata envelope", async () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "records-with-metadata",
       `openapi: 3.0.3
 info: { title: Records With Metadata, version: "1" }
@@ -275,7 +275,7 @@ paths:
   });
 
   it("does not treat a $id resource object as an envelope", async () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "dollar-id",
       `openapi: 3.1.0
 info: { title: Dollar Id, version: "1" }
@@ -332,7 +332,7 @@ paths:
   });
 
   it("seeds PokeAPI pokemon ids as integers", () => {
-    const ir = parseOpenApi("pokeapi-slice", readFileSync(resolve("test/fixtures/pokeapi-slice.yaml"), "utf8"));
+    const ir = specView("pokeapi-slice", readFileSync(resolve("test/fixtures/pokeapi-slice.yaml"), "utf8"));
     const pokemon = ir.resources.find((row) => row.name === "pokemon");
     expect(pokemon).toBeTruthy();
     const rec = seedRecord(pokemon!, 1, ir.schemas);
@@ -342,7 +342,7 @@ paths:
   });
 
   it("lists string items as strings, not seed objects", async () => {
-    const ir = parseOpenApi("list-scalars", readFileSync(resolve("test/fixtures/list-scalars.yaml"), "utf8"));
+    const ir = specView("list-scalars", readFileSync(resolve("test/fixtures/list-scalars.yaml"), "utf8"));
     const server = await startReferenceServer(ir);
     try {
       const tokens = (await fetch(`${server.url}/tokens`).then((r) => r.json())) as { ApiTokens: unknown[] };
@@ -356,7 +356,7 @@ paths:
   });
 
   it("does not treat 402 as not-found when the spec lists payment required", async () => {
-    const ir = parseOpenApi("quote-symbol", readFileSync(resolve("test/fixtures/quote-symbol.yaml"), "utf8"));
+    const ir = specView("quote-symbol", readFileSync(resolve("test/fixtures/quote-symbol.yaml"), "utf8"));
     const server = await startReferenceServer(ir);
     try {
       const missing = await fetch(`${server.url}/quote/MISSING`);
@@ -368,7 +368,7 @@ paths:
   });
 
   it("returns 404 for a missing id even when 400 or 401 are listed first", async () => {
-    const ir = parseOpenApi("missing-4xx", readFileSync(resolve("test/fixtures/missing-4xx.yaml"), "utf8"));
+    const ir = specView("missing-4xx", readFileSync(resolve("test/fixtures/missing-4xx.yaml"), "utf8"));
     const server = await startReferenceServer(ir);
     try {
       const user = await fetch(`${server.url}/users/missing`);
@@ -381,7 +381,7 @@ paths:
   });
 
   it("returns 409 and hangs when those probes are armed", async () => {
-    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const ir = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const server = await startReferenceServer(ir);
     try {
       const headers = { authorization: `Bearer ${server.token}` };
@@ -402,7 +402,7 @@ paths:
   });
 
   it("seeds the get path field so a title lookup hits the store", () => {
-    const ir = parseOpenApi("from-list-title", readFileSync(resolve("test/fixtures/from-list-title.yaml"), "utf8"));
+    const ir = specView("from-list-title", readFileSync(resolve("test/fixtures/from-list-title.yaml"), "utf8"));
     const pages = ir.resources.find((row) => row.name === "pages");
     expect(pages).toBeTruthy();
     const rec = seedRecord(pages!, 1, ir.schemas);
@@ -459,7 +459,7 @@ components:
 describe("a guarded example still satisfies required", () => {
   it("carries required objects and arrays past the depth cap and around a cycle", () => {
     for (const source of [DEEP_SPEC, CYCLE_SPEC]) {
-      const ir = parseOpenApi("guard", source);
+      const ir = specView("guard", source);
       const op = ir.resources.flatMap((r) => r.operations)[0]!;
       const value = shapeSuccess(op.success, ir.schemas, { index: 1 });
       expect(specWireFindings(op.success, value, ir.schemas)).toEqual([]);
@@ -499,7 +499,7 @@ paths:
 
 describe("a served cursor honours its declared type", () => {
   it("builds the declared object shape instead of writing the bare token", async () => {
-    const ir = parseOpenApi("feeds", OBJECT_CURSOR_SPEC);
+    const ir = specView("feeds", OBJECT_CURSOR_SPEC);
     const op = ir.resources.flatMap((r) => r.operations).find((item) => item.id === "listFeeds")!;
     const server = await startReferenceServer(ir);
     try {
@@ -514,7 +514,7 @@ describe("a served cursor honours its declared type", () => {
 });
 
 describe("a Polar-shaped update", () => {
-  const ir = () => parseOpenApi("shop", readFileSync(resolve("test/fixtures/polar-product-update.yaml"), "utf8"));
+  const ir = () => specView("shop", readFileSync(resolve("test/fixtures/polar-product-update.yaml"), "utf8"));
 
   it("answers with the merged body, not the seed", async () => {
     const api = ir();

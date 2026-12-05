@@ -7,7 +7,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { carriesIdentity, listItemsPath } from "../src/schema.js";
 import type { Schema } from "../src/ir.js";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { spawnPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
@@ -209,9 +209,9 @@ describe("pagination walk", () => {
     } finally {
       await kit.close();
     }
-    const ir = parseOpenApi("harbor", harbor);
+    const ir = specView("harbor", harbor);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-pagewalk-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     const server = await startReferenceServer(ir);
     try {
       // design-pr6 6.8: listAll is gone; a native list collects with a required bound, toArray({ limit }) (b).
@@ -279,9 +279,9 @@ describe("paginator query shape", () => {
   // design-pr6 6.8: these read the old sdk text for paginateThings and "limit": limit; they now walk the kit over
   // a socket and read the query each client sent (b).
   async function walkQueries(spec: string, name: string, tsParams: string, pyArgs: string): Promise<string[]> {
-    const ir = parseOpenApi(name, spec);
+    const ir = specView(name, spec);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-limit-shape-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     const queries: string[] = [];
     const server = await serve((url, res) => {
       queries.push(url.search);
@@ -362,9 +362,9 @@ print(json.dumps([row.id for row in sdk.${clientClassName(ir)}(base_url=${JSON.s
         "/stuck-things": pageOperation("listStuckThings", "nextPage"),
       },
     });
-    const ir = parseOpenApi("page-pagination.json", spec);
+    const ir = specView("page-pagination.json", spec);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-no-limit-page-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     strictCompile(join(dir, "sdk.ts"));
 
     const calls: string[] = [];
@@ -602,7 +602,7 @@ describe("cursor zero and repeated cursor termination", () => {
   }, 120_000);
 
   it("keeps numeric zero and stops a repeated cursor in TypeScript and both Python clients", async () => {
-    const ir = parseOpenApi("zero-cursor.json", JSON.stringify({
+    const ir = specView("zero-cursor.json", JSON.stringify({
       openapi: "3.1.0",
       info: { title: "Zero cursor", version: "1.0.0" },
       paths: {
@@ -640,7 +640,7 @@ describe("cursor zero and repeated cursor termination", () => {
     const op = ir.resources.flatMap((resource) => resource.operations).find((candidate) => candidate.id === "listThings");
     if (!op?.pagination) throw new Error("listThings pagination missing");
     const dir = mkdtempSync(join(tmpdir(), "lockstep-zero-cursor-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     strictCompile(join(dir, "sdk.ts"));
     const calls: string[] = [];
     const server = await serve((url, res) => {
@@ -715,7 +715,7 @@ describe("cursor field names", () => {
         nextPageToken: second ? null : "tok",
       }));
     });
-    const ir = parseOpenApi("cursor-contract.json", JSON.stringify({
+    const ir = specView("cursor-contract.json", JSON.stringify({
       openapi: "3.1.0",
       info: { title: "Cursor Contract", version: "1.0.0" },
       servers: [{ url: "https://cursor-contract.example" }],
@@ -755,7 +755,7 @@ describe("cursor field names", () => {
       },
     }));
     const dir = mkdtempSync(join(tmpdir(), "lockstep-cursor-contract-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     try {
       const className = clientClassName(ir);
       const mod = await import(pathToFileURL(transpile(dir)).href) as Record<
@@ -785,10 +785,10 @@ describe("cursor field names", () => {
 
 describe("declared items path", () => {
   it("yields the rows PokeAPI declares under $.results", async () => {
-    const ir = parseOpenApi("pokeapi-slice", readFileSync(resolve("test/fixtures/pokeapi-slice.yaml"), "utf8"));
+    const ir = specView("pokeapi-slice", readFileSync(resolve("test/fixtures/pokeapi-slice.yaml"), "utf8"));
     expect(ir.resources[0]?.operations[0]?.pagination?.itemsPath).toBe("$.results");
     const dir = mkdtempSync(join(tmpdir(), "lockstep-items-path-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     // One complete page: PokeAPI ends a walk with next null, and the generated client
     // does not read a top-level next as a cursor. This pins the row read, not the advance.
     const server = await serve((_url, res) => {
@@ -839,7 +839,7 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
   }, 60_000);
 
   it("walks a nested items path in TypeScript and Python", async () => {
-    const ir = parseOpenApi("nested-items.json", JSON.stringify({
+    const ir = specView("nested-items.json", JSON.stringify({
       openapi: "3.1.0",
       info: { title: "Nested Items", version: "1.0.0" },
       paths: {
@@ -885,7 +885,7 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
     const listEntries = ir.resources.flatMap((resource) => resource.operations).find((op) => op.id === "listEntries");
     if (!listEntries?.pagination) throw new Error("listEntries is not paginated");
     const dir = mkdtempSync(join(tmpdir(), "lockstep-nested-items-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     strictCompile(join(dir, "sdk.ts"));
     const server = await serve((url, res) => {
       const second = url.searchParams.get("cursor") === "tok";
@@ -1015,23 +1015,23 @@ describe("meta envelope cursor", () => {
     });
 
   it("names the declared meta envelope cursor on the IR", () => {
-    const ir = parseOpenApi("meta-envelope.json", spec);
+    const ir = specView("meta-envelope.json", spec);
     const ops = ir.resources.flatMap((resource) => resource.operations);
     expect(ops.find((op) => op.id === "listPayments")?.pagination?.cursorPath).toBe("$.meta.pagination.nextCursor");
     expect(ops.find((op) => op.id === "listRefunds")?.pagination?.cursorPath).toBeUndefined();
   });
 
   it("keeps the declared meta envelope read strict", () => {
-    const ir = parseOpenApi("meta-declared.json", specOf({ "/payments": listOperation("listPayments", true) }));
+    const ir = specView("meta-declared.json", specOf({ "/payments": listOperation("listPayments", true) }));
     const dir = mkdtempSync(join(tmpdir(), "lockstep-meta-strict-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     strictCompile(join(dir, "sdk.ts"));
   }, 30_000);
 
   it("walks every meta envelope page in TypeScript and both Python clients", async () => {
-    const ir = parseOpenApi("meta-envelope.json", spec);
+    const ir = specView("meta-envelope.json", spec);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-meta-envelope-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     const server = await metaServer();
     try {
       const className = clientClassName(ir);
@@ -1122,7 +1122,7 @@ describe("an identity-bearing page envelope", () => {
 // object-bodied page. They read LOOSE_ROW_KEYS, so one page counts the same on every SDK.
 describe("an undeclared items path", () => {
   it("reads the same rows in TypeScript and both Python clients", async () => {
-    const ir = parseOpenApi("loose-rows.json", JSON.stringify({
+    const ir = specView("loose-rows.json", JSON.stringify({
       openapi: "3.1.0",
       info: { title: "Loose Rows", version: "1.0.0" },
       paths: {
@@ -1143,7 +1143,7 @@ describe("an undeclared items path", () => {
     const listThings = ir.resources.flatMap((resource) => resource.operations).find((op) => op.id === "listThings");
     expect(listThings?.pagination?.itemsPath).toBe("$");
     const dir = mkdtempSync(join(tmpdir(), "lockstep-loose-rows-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     strictCompile(join(dir, "sdk.ts"));
     const pages = [
       { data: [{ id: "one" }], next_cursor: "tok" },
@@ -1253,7 +1253,7 @@ describe("continuation URL authority", () => {
 
 describe("generated pager progress", () => {
   it("fails closed when cursor, page, and offset servers replay a full page", async () => {
-    const ir = parseOpenApi("replayed-pages.json", JSON.stringify({
+    const ir = specView("replayed-pages.json", JSON.stringify({
       openapi: "3.1.0",
       info: { title: "Replay", version: "1.0.0" },
       paths: {
@@ -1339,7 +1339,7 @@ describe("generated pager progress", () => {
       },
     }));
     const dir = mkdtempSync(join(tmpdir(), "lockstep-replayed-pages-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     strictCompile(join(dir, "sdk.ts"));
 
     let calls: Record<string, number> = {};
@@ -1440,7 +1440,7 @@ describe("terminal empty page", () => {
         },
       },
     });
-    const ir = parseOpenApi("terminal-empty-page.json", JSON.stringify({
+    const ir = specView("terminal-empty-page.json", JSON.stringify({
       openapi: "3.1.0",
       info: { title: "Terminal", version: "1.0.0" },
       paths: {
@@ -1464,7 +1464,7 @@ describe("terminal empty page", () => {
       },
     }));
     const dir = mkdtempSync(join(tmpdir(), "lockstep-terminal-empty-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     strictCompile(join(dir, "sdk.ts"));
 
     let calls: string[] = [];
@@ -1541,9 +1541,6 @@ print(json.dumps({
 });
 
 // The name finally tells the truth: listAll collects what paginate streams.
-import { generateSurfaces as _gs } from "./helpers/compat.js";
-import { parseOpenApi as _po } from "./helpers/compat.js";
-
 describe("a bounded collect beside the streaming list", () => {
   it("collects a list into an array with a required bound in TypeScript and Python", async () => {
     // design-pr6 6.8: listAll() and list_all() are gone; the native page promise and paginator collect with a
@@ -1552,9 +1549,9 @@ describe("a bounded collect beside the streaming list", () => {
       openapi: "3.0.3", info: { title: "P", version: "1" }, servers: [{ url: "https://p.example" }],
       paths: { "/rows": { get: { operationId: "listRows", parameters: [{ name: "cursor", in: "query", schema: { type: "string" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { data: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } }, next_cursor: { type: "string" } } } } } } } } } },
     });
-    const ir = _po("p", spec);
+    const ir = specView("p", spec);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-bounded-collect-"));
-    writeGenerated(dir, _gs(ir, { sanitizeIds: true }).files);
+    writeGenerated(dir, viewKit(ir, { sanitizeIds: true }).files);
     const server = await serve((url, res) => {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(url.searchParams.get("cursor") === "c2" ? { data: [{ id: "b" }, { id: "c" }] } : { data: [{ id: "a" }], next_cursor: "c2" }));
@@ -1598,11 +1595,11 @@ describe("has_more pagination with no declared cursor", () => {
   });
 
   it("walks page two on every SDK, judged with no finding, and stops on has_more: false", async () => {
-    const ir = parseOpenApi("mail", spec);
+    const ir = specView("mail", spec);
     const op = ir.resources.flatMap((resource) => resource.operations).find((row) => row.id === "listDomains");
     expect(op?.pagination?.cursorPath).toBeUndefined();
     const dir = mkdtempSync(join(tmpdir(), "lockstep-has-more-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     strictCompile(join(dir, "sdk.ts"));
     const ids = ["d_1", "d_2", "d_3", "d_4", "d_5"];
     const calls: string[] = [];

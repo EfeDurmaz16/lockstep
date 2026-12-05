@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { indexCommanderCli } from "../src/docs-check/cli-source.js";
 import { runDocsCheck } from "../src/docs-check/index.js";
 import { indexPythonSdk } from "../src/docs-check/py-sdk.js";
@@ -14,7 +14,7 @@ const specPath = join(root, "openapi.yaml");
 function fixtureOptions() {
   return {
     source: join(root, "docs"),
-    spec: { path: specPath, ir: parseOpenApi(specPath, readFileSync(specPath, "utf8")) },
+    spec: { path: specPath, ir: specView(specPath, readFileSync(specPath, "utf8")) },
     tsSdks: [resolveTsSdk(join(root, "sdk-ts"))],
     pySdks: [indexPythonSdk(join(root, "sdk-py"))],
     cli: { name: "parcel", index: indexCommanderCli(join(root, "cli"), "parcel") },

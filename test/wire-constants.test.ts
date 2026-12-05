@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 
@@ -63,7 +63,7 @@ const AMBIGUOUS = JSON.stringify({
 
 describe("wire constants", () => {
   it("keeps a required one-value enum out of the caller's inputs and sends it anyway", async () => {
-    const ir = parseOpenApi("query-protocol", QUERY_PROTOCOL);
+    const ir = specView("query-protocol", QUERY_PROTOCOL);
     const ops = ir.resources.flatMap((resource) => resource.operations);
     expect(ops).toHaveLength(2);
     const attach = ops.find((op) => op.id === "attachInstances")!;
@@ -72,7 +72,7 @@ describe("wire constants", () => {
     expect(attach.headerParams.map((param) => param.name)).toEqual([]);
     expect(attach.dispatch).toEqual({ query: { Action: "AttachInstances" }, headers: { "X-Target": "Scaling.Attach" } });
 
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     // The caller's inputs on every surface are GroupName alone: the constants are not fields of either operation.
     const contract = JSON.parse(files["surface-contract.json"] ?? "{}") as { operations: { operationId: string; names: { ts: { path: string[] } }; fields: { id: string }[] }[] };
     const byId = new Map(contract.operations.map((op) => [op.operationId, op]));
@@ -111,7 +111,7 @@ describe("wire constants", () => {
   });
 
   it("refuses two operations that send the same request", () => {
-    const ir = parseOpenApi("ambiguous", AMBIGUOUS);
+    const ir = specView("ambiguous", AMBIGUOUS);
     expect(ir.resources.flatMap((resource) => resource.operations)).toEqual([]);
     expect(ir.omitted?.map((row) => row.reason)).toEqual([
       "operation is not addressable: it sends the same request as readTwo, and no parameter distinguishes them",
@@ -123,7 +123,7 @@ describe("wire constants", () => {
     const doc = JSON.parse(AMBIGUOUS) as { paths: Record<string, unknown> };
     doc.paths["/others#two"] = doc.paths["/things#two"];
     delete doc.paths["/things#two"];
-    const ir = parseOpenApi("distinct", JSON.stringify(doc));
+    const ir = specView("distinct", JSON.stringify(doc));
     expect(ir.resources.flatMap((resource) => resource.operations)).toHaveLength(2);
     expect(ir.omitted ?? []).toEqual([]);
   });

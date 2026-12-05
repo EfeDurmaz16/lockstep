@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { overlayFromUnknown, splitWaivedOmissions } from "../src/overlay.js";
 import { loadProjectFile } from "../src/project.js";
 import { loadAuditConfig } from "../src/audit.js";
@@ -71,11 +71,11 @@ describe("spec overlay", () => {
   });
 
   it("inlines n8n-class path $ref trees and applies overlay after bundle", () => {
-    const ir = parseOpenApi(split, readFileSync(split, "utf8"), {
+    const ir = specView(split, readFileSync(split, "utf8"), { overlay: {
       auth: { kind: "apiKey", in: "header", name: "X-API-Key" },
       servers: ["https://api.split.test"],
       operationIds: { "POST /audit": "runAudit" },
-    });
+    } });
     expect(ir.source.operationCount).toBe(2);
     expect(ir.auth).toBe("apiKey");
     expect(ir.authScheme).toEqual({ kind: "apiKey", in: "header", name: "X-API-Key" });
@@ -87,7 +87,7 @@ describe("spec overlay", () => {
     if (audit?.success.kind !== "object") throw new Error("audit schema missing");
     expect(audit.success.required).toEqual(["ok"]);
     expect(audit.errorStatuses).toContain(401);
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     // Native methods are named by the model (nested); the operation id the kit keeps is in its surface manifest.
     expect(files["surface-manifest.v2.json"]).toContain('"operationId": "runAudit"');
     // The scheme's header is kit data: the constants module the runtime reads (design-pr6 4.1).
@@ -95,11 +95,11 @@ describe("spec overlay", () => {
   });
 
   it("remaps Mailchimp-class remote $refs onto local files and leaves leftover remotes unresolved", () => {
-    const ir = parseOpenApi(remap, readFileSync(remap, "utf8"), {
+    const ir = specView(remap, readFileSync(remap, "utf8"), { overlay: {
       refs: { "https://us22.example.test/schema/3.0/": "./schema/" },
       auth: { kind: "basic" },
       servers: ["https://us22.api.mailchimp.com"],
-    });
+    } });
     expect(ir.source.operationCount).toBe(1);
     expect(ir.auth).toBe("basic");
     expect(ir.baseUrl).toBe("https://us22.api.mailchimp.com");
@@ -109,7 +109,7 @@ describe("spec overlay", () => {
     if (ping?.success.kind !== "object") throw new Error("ping schema missing");
     expect(ping.success.properties.health_status?.kind).toBe("string");
     expect(ping.errorStatuses).toContain(500);
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     // Native methods are named by the model (nested); the operation id the kit keeps is in its surface manifest.
     expect(files["surface-manifest.v2.json"]).toContain('"operationId": "getPing"');
     expect(ir.resources.some((resource) => resource.operations.some((op) => op.id === "getSecret"))).toBe(false);
@@ -134,16 +134,16 @@ describe("spec overlay", () => {
       `    $ref: ${url}`,
       "",
     ].join("\n");
-    const ir = parseOpenApi("remote.yaml", text);
+    const ir = specView("remote.yaml", text);
     server.close();
     expect(hits).toBe(0);
     expect(ir.source.operationCount).toBe(0);
   });
 
   it("refuses overlay refs that leave the spec directory", () => {
-    const ir = parseOpenApi(split, readFileSync(split, "utf8"), {
+    const ir = specView(split, readFileSync(split, "utf8"), { overlay: {
       refs: { "./handlers/audit.yml": "../../package.json" },
-    });
+    } });
     const audit = ir.resources.flatMap((resource) => resource.operations).find((op) => op.path === "/audit");
     expect(audit).toBeUndefined();
     expect(ir.source.operationCount).toBe(1);

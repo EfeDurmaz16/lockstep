@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { buildDocCall } from "../src/doc-calls.js";
 import {
   EXAMPLE_TIMESTAMP,
@@ -23,7 +23,7 @@ function identityOf(title: string) {
 const envPrefixFor = (title: string): string => identityOf(title).envPrefix;
 const productNameFor = (title: string): string => identityOf(title).product;
 
-const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+const harbor = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
 
 describe("example synthesizer", () => {
   const schemas = harbor.schemas;
@@ -96,7 +96,7 @@ components:
         stability: { type: number, example: "high" }
         labels: { type: array, items: { type: string, example: "calm" } }
 `;
-    const api = parseOpenApi("hinted", text);
+    const api = specView("hinted", text);
     const op = api.resources[0]!.operations[0]!;
     const body = synthesizeBody(op, { schemas: api.schemas, hints: viewExampleHints(api, text) });
     // `stability: "high"` contradicts its own number schema, so the synthesizer ignores it.

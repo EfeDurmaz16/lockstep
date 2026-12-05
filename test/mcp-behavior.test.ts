@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { seededIds } from "./helpers/reference.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
@@ -14,7 +14,7 @@ import { fatIr, measureMcpBudget, writeMcpTokenReport } from "../src/mcp-budget.
 import { packageRoot } from "../src/project.js";
 
 const spec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
-const ir = parseOpenApi("harbor", spec);
+const ir = specView("harbor", spec);
 
 interface ToolResult {
   content: { type: string; text: string }[];
@@ -23,7 +23,7 @@ interface ToolResult {
 
 function writeHarborMcp(): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-mcpb-"));
-  writeGenerated(dir, generateSurfaces(ir).files);
+  writeGenerated(dir, viewKit(ir).files);
   for (const name of ["sdk.ts", "mcp.ts"] as const) {
     const js = ts.transpileModule(readFileSync(join(dir, name), "utf8"), {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -36,7 +36,7 @@ function writeHarborMcp(): string {
 
 describe("generated MCP behavior", () => {
   it("writes AGENTS.md with check and generate (MCP-06)", () => {
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     expect(files["AGENTS.md"]).toContain("lockstep check");
     expect(files["AGENTS.md"]).toContain("lockstep generate");
     const dir = mkdtempSync(join(tmpdir(), "lockstep-agents-"));
@@ -118,7 +118,7 @@ describe("generated MCP behavior", () => {
     const path = writeMcpTokenReport(packageRoot(), [harbor, fat]);
     expect(readFileSync(path, "utf8")).toContain("fat-2000");
     const dir = mkdtempSync(join(tmpdir(), "lockstep-mcp08-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     const report = scoreDirectory(dir);
     expect(report.results.find((row) => row.id === "MCP-08")?.status).toBe("pass");
     expect(report.results.find((row) => row.id === "MCP-02")?.status).toBe("pass");

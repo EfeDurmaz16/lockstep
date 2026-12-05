@@ -11,7 +11,7 @@ import { writeGenerated } from "../src/write.js";
 import { runAsync } from "./helpers/run-async.js";
 
 const hasUv = spawnSync("uv", ["--version"]).status === 0;
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 
 // A schema that references itself through oneOf. Before the cycle guard in asObject,
 // expanding this union recursed forever and generation died with a stack overflow.
@@ -48,8 +48,8 @@ const SELF_REF_SPEC = JSON.stringify({
 
 describe("self-referential union generation (S4)", () => {
   it("terminates and produces SDK output instead of recursing forever", async () => {
-    const ir = parseOpenApi("self-ref", SELF_REF_SPEC);
-    const result = generateSurfaces(ir);
+    const ir = specView("self-ref", SELF_REF_SPEC);
+    const result = viewKit(ir);
     // The operation is on the surface contract in every language, and the TypeScript kit loads with it.
     const operations = (JSON.parse(result.files["surface-contract.json"] ?? "{}") as { operations?: Array<{ operationId: string; names: Record<string, { path: string[] }> }> }).operations ?? [];
     const create = operations.find((op) => op.operationId === "createNode");
@@ -65,7 +65,7 @@ describe("self-referential union generation (S4)", () => {
   // Terminating is not enough: the recursive union must be a type each language accepts. Red until the
   // types emitter stops writing `type Node = Node | NodeComponent` (TS2456) and its Python twin.
   it("writes a recursive union that strict tsc and pyright accept", async () => {
-    const result = generateSurfaces(parseOpenApi("self-ref", SELF_REF_SPEC));
+    const result = viewKit(specView("self-ref", SELF_REF_SPEC));
     const dir = mkdtempSync(join(tmpdir(), "lockstep-s4-types-"));
     writeGenerated(dir, result.files);
     expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);

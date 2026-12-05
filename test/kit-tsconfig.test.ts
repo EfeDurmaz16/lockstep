@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 
 const SPEC = JSON.stringify({
   openapi: "3.0.3", info: { title: "K", version: "1" }, servers: [{ url: "https://k.example" }],
@@ -8,7 +8,7 @@ const SPEC = JSON.stringify({
 
 describe("the kit ships a tsconfig that lets it typecheck as-is", () => {
   it("includes tsconfig.json with allowImportingTsExtensions and node types", () => {
-    const files = generateSurfaces(parseOpenApi("k", SPEC), { sanitizeIds: true }).files;
+    const files = viewKit(specView("k", SPEC), { sanitizeIds: true }).files;
     const tsconfig = files["tsconfig.json"];
     expect(tsconfig).toBeDefined();
     const parsed = JSON.parse(tsconfig!) as { compilerOptions: { allowImportingTsExtensions?: boolean; types?: string[] } };

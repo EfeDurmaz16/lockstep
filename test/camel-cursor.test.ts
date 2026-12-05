@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { importTsKit, listen, runPythonProbe, sendJson, writeNativeKit } from "./helpers/native-kit.js";
 
 const spec = JSON.stringify({
@@ -37,7 +37,7 @@ const spec = JSON.stringify({
 });
 
 describe("camelCase cursor envelopes", () => {
-  const ir = parseOpenApi("camel.json", spec);
+  const ir = specView("camel.json", spec);
   const list = ir.resources[0]?.operations.find((op) => op.id === "listThings");
 
   it("records the camelCase cursor field in the IR", () => {

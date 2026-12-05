@@ -10,7 +10,7 @@ import {
   surfaceLag,
   type AdaptRegistry,
 } from "../src/adapt.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { createRuntimeContext } from "../src/runtime/context.js";
 import { quietRun } from "./fixtures/audit-engine/support.js";
 
@@ -85,7 +85,7 @@ describe("audit surface lag", () => {
       "        '200': { description: ok }",
       "",
     ].join("\n");
-    const ir = parseOpenApi("widgets", spec);
+    const ir = specView("widgets", spec);
     const mapping = {
       operationId: "widgets:list",
       method: "get",
@@ -152,7 +152,7 @@ describe("audit surface lag", () => {
 
   it("names an unversioned reviewed mapping as the reason it is unavailable", () => {
     const spec = "openapi: 3.0.3\ninfo: { title: T, version: '1' }\npaths: {}\n";
-    const ir = parseOpenApi("empty", spec);
+    const ir = specView("empty", spec);
     const rows = configuredAuditSurfaceLag(ir, [{
       id: "sdk",
       label: "SDK",
@@ -175,7 +175,7 @@ describe("audit surface lag", () => {
 
   it("reports unavailable instead of borrowing a mapping from another version", () => {
     const spec = "openapi: 3.0.3\ninfo: { title: T, version: '1' }\npaths: {}\n";
-    const ir = parseOpenApi("empty", spec);
+    const ir = specView("empty", spec);
     const registry: AdaptRegistry = {
       version: 1,
       updated: "2026-08-30",
@@ -227,7 +227,7 @@ describe("audit surface lag", () => {
       "        '200': { description: ok }",
       "",
     ].join("\n");
-    const ir = parseOpenApi("widgets", spec);
+    const ir = specView("widgets", spec);
     const registry: AdaptRegistry = {
       version: 1,
       updated: "2026-08-30",
@@ -280,7 +280,7 @@ describe("audit surface lag", () => {
 
   it("does not let a missing-package label suppress a valid package", () => {
     const spec = "openapi: 3.0.3\ninfo: { title: T, version: '1' }\npaths: {}\n";
-    const ir = parseOpenApi("empty", spec);
+    const ir = specView("empty", spec);
     const base = {
       language: "ts" as const,
       className: "Sdk",
@@ -306,7 +306,7 @@ describe("audit surface lag", () => {
 
   it("fails closed when a registry entry declares a different package than the key", () => {
     const spec = "openapi: 3.0.3\ninfo: { title: T, version: '1' }\npaths: {}\n";
-    const ir = parseOpenApi("empty", spec);
+    const ir = specView("empty", spec);
     const rows = configuredAuditSurfaceLag(ir, [{
       id: "expected",
       label: "Expected SDK",
@@ -350,7 +350,7 @@ describe("audit surface lag", () => {
       "        '200': { description: ok }",
       "",
     ].join("\n");
-    const ir = parseOpenApi("widgets", spec);
+    const ir = specView("widgets", spec);
     const mapping = {
       operationId: "widgets:list",
       method: "get",
@@ -384,7 +384,7 @@ describe("audit surface lag", () => {
 
   it("writes published-client coverage into the audit folder", () => {
     const spec = readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8");
-    const ir = parseOpenApi("polar-slice", spec);
+    const ir = specView("polar-slice", spec);
     const entry = matchingRegistryPackages(ir, loadRegistry(defaultRegistryPath()))[0];
     if (!entry) throw new Error("polar registry missing");
     const lag = surfaceLag(ir, entry.mappings, entry.package, entry.language);

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { spawnPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
@@ -84,10 +84,10 @@ let close: () => Promise<void> = async () => {};
 const kits: string[] = [];
 
 function kit(spec: string): { dir: string; className: string } {
-  const ir = parseOpenApi("resend.json", spec);
+  const ir = specView("resend.json", spec);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-has-more-"));
   kits.push(dir);
-  writeGenerated(dir, generateSurfaces(ir).files);
+  writeGenerated(dir, viewKit(ir).files);
   return { dir, className: clientClassName(ir) };
 }
 

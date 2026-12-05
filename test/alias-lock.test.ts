@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { parseLock } from "../src/lock/v2.js";
 
 // Review F4: "established aliases never move" was an invariant the candidate
@@ -15,8 +15,8 @@ function methodsOf(files: Record<string, string>, resource: string): string[] {
 
 describe("alias pinning through the lockfile", () => {
   it("keeps a locked alias across a regenerate that would rename it", () => {
-    const ir = parseOpenApi("collision-widgets", readFileSync(resolve("test/fixtures/collision-widgets.yaml"), "utf8"));
-    const first = generateSurfaces(ir, { sanitizeIds: true });
+    const ir = specView("collision-widgets", readFileSync(resolve("test/fixtures/collision-widgets.yaml"), "utf8"));
+    const first = viewKit(ir, { sanitizeIds: true });
     const lock = parseLock(JSON.parse(first.files["lockstep.lock"] ?? "{}"));
     const patched = Object.values(lock.units).find((unit) => unit.key.includes("patchWidget"));
     // A fresh kit names the PATCH update (the PUT beside it is replace).
@@ -29,7 +29,7 @@ describe("alias pinning through the lockfile", () => {
       ts: { name: "patch", path: [...ts.path.slice(0, -1), "patch"] },
       python: { name: "patch", path: [...py.path.slice(0, -1), "patch"] },
     };
-    const again = generateSurfaces(ir, { sanitizeIds: true, lockfile: lock });
+    const again = viewKit(ir, { sanitizeIds: true, lockfile: lock });
     const widgets = methodsOf(again.files, "widgets");
     expect(widgets).toContain("patch");
     expect(widgets).not.toContain("update");

@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { editKit, engineCheck, kitFilesEnding, type EngineCheck } from "./helpers/engine-check.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { goCandidates, goLegacyExported, type SpellRow } from "../src/client/names/collisions.js";
 import { kitIdentity } from "../src/client/identity.js";
 import { runKitGates, type GateOutcome } from "../src/emit/gates.js";
@@ -560,7 +560,7 @@ describe("check runs the Go SDK against HTTP", () => {
 
   it("passes on an API at 2.x, whose module path ends in /v2 (review blocker: go.mod required v0.0.0)", async () => {
     const text = readFileSync(HARBOR, "utf8").replace(/^ {2}version: .*$/m, '  version: "2.0.0"');
-    expect(parseOpenApi(HARBOR, text).version).toBe("2.0.0");
+    expect(specView(HARBOR, text).version).toBe("2.0.0");
     const report = await engineCheck(text, go);
     expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 180_000);

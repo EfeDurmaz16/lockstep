@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { checkHttpCall } from "../src/docs-check/check-http.js";
 import { applyEdits, runDocsCheck } from "../src/docs-check/index.js";
 import { docsCheckExitCode, formatDocsCheck } from "../src/docs-check/report.js";
@@ -57,7 +57,7 @@ paths:
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Metrics' } } } } }
 `;
 
-const ir = parseOpenApi("shop.yaml", SPEC);
+const ir = specView("shop.yaml", SPEC);
 const index = buildSpecIndex(ir);
 
 function check(code: string) {
@@ -146,7 +146,7 @@ describe("each failure kind against the spec", () => {
   });
 
   it("treats a schema with declared additionalProperties as a map, not a closed object", () => {
-    const local = parseOpenApi("shop.yaml", SPEC);
+    const local = specView("shop.yaml", SPEC);
     markDeclaredOpenObjects(local.schemas, SPEC);
     const code = "curl https://api.shop.test/v2/metrics | jq '.sent'";
     const [call] = parseCurlCalls(code);
@@ -211,7 +211,7 @@ describe("objects that declare additionalProperties inline or nested", () => {
     const report = await runDocsCheck({
       source: "events.md",
       pages: [{ file: "events.md", text: EVENTS_PAGE, format: "markdown" }],
-      spec: { path: "events.yaml", ir: parseOpenApi("events.yaml", EVENTS_SPEC), text: EVENTS_SPEC },
+      spec: { path: "events.yaml", ir: specView("events.yaml", EVENTS_SPEC), text: EVENTS_SPEC },
     });
     const findings = report.examples.flatMap((example) => example.findings.map((finding) => [finding.kind, finding.found]));
     expect(findings).toEqual([["unknown-field", "context.ipp"]]);
@@ -253,7 +253,7 @@ const WIDGET_PAGE = [
 
 async function widgets(servers: string) {
   const text = WIDGETS(servers);
-  return runDocsCheck({ source: "docs", pages: [{ file: "w.md", format: "markdown", text: WIDGET_PAGE }], spec: { path: "w.yaml", ir: parseOpenApi("w.yaml", text), text } });
+  return runDocsCheck({ source: "docs", pages: [{ file: "w.md", format: "markdown", text: WIDGET_PAGE }], spec: { path: "w.yaml", ir: specView("w.yaml", text), text } });
 }
 
 describe("spec servers that are templated or missing", () => {
@@ -303,7 +303,7 @@ paths:
 `;
 
 describe("a path parameter that swallows a route the spec lacks", () => {
-  const mail = buildSpecIndex(parseOpenApi("mail.yaml", MAIL));
+  const mail = buildSpecIndex(specView("mail.yaml", MAIL));
   const mailCheck = (code: string) => {
     const [call] = parseCurlCalls(code);
     return checkHttpCall(mail, call!, code).issues.map((issue) => [issue.kind, issue.severity, issue.message]);
@@ -322,7 +322,7 @@ describe("a path parameter that swallows a route the spec lacks", () => {
   });
 
   it("reports the same for an endpoint named in prose", async () => {
-    const report = await runDocsCheck({ source: "docs", pages: [{ file: "p.md", format: "markdown", text: "Legacy clients call POST /emails/sending instead." }], spec: { path: "mail.yaml", ir: parseOpenApi("mail.yaml", MAIL), text: MAIL } });
+    const report = await runDocsCheck({ source: "docs", pages: [{ file: "p.md", format: "markdown", text: "Legacy clients call POST /emails/sending instead." }], spec: { path: "mail.yaml", ir: specView("mail.yaml", MAIL), text: MAIL } });
     expect(report.prose.map((finding) => [finding.kind, finding.severity])).toEqual([["unknown-endpoint", "warning"]]);
   });
 });
@@ -344,7 +344,7 @@ paths:
 `;
 
 describe("query value types and required headers", () => {
-  const typed = buildSpecIndex(parseOpenApi("typed.yaml", TYPED));
+  const typed = buildSpecIndex(specView("typed.yaml", TYPED));
   const typedCheck = (code: string) => {
     const [call] = parseCurlCalls(code);
     return checkHttpCall(typed, call!, code).issues.map((issue) => [issue.kind, issue.severity, issue.found]);

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/typecheck.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 
 // A discriminated hierarchy where base and subtypes reference each other, the
@@ -61,7 +61,7 @@ const SPEC = JSON.stringify({
 });
 
 describe("s7: recursive discriminated hierarchies strict-compile", () => {
-  const surfaces = generateSurfaces(parseOpenApi("containers.json", SPEC));
+  const surfaces = viewKit(specView("containers.json", SPEC));
 
   it("merges allOf(base, own) instead of emitting a union cycle", () => {
     // Through the compiler: the subtype carries the base's own fields, its own fields and the stamped

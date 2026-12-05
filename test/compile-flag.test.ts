@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { startTsChecks } from "../src/emit/ts-check.js";
 import { createRuntimeContext } from "../src/runtime/index.js";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 
 function writeKit(files: Record<string, string>): string {
@@ -14,8 +14,8 @@ function writeKit(files: Record<string, string>): string {
 }
 
 function harborFiles(): Record<string, string> {
-  const ir = parseOpenApi("examples/harbor/openapi.yaml", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
-  return generateSurfaces(ir).files;
+  const ir = specView("examples/harbor/openapi.yaml", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+  return viewKit(ir).files;
 }
 
 /** generate's default TypeScript gate (src/emit/ts-check.ts) on a written kit. */

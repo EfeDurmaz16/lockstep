@@ -12,11 +12,11 @@ import { adapterCapabilities, emitPythonAdapter, emitTypescriptAdapter } from ".
 import { mapSurface } from "../src/adapt/map.js";
 import { readPySurface } from "../src/adapt/read-py.js";
 import type { OperationMapping, SdkSurface } from "../src/adapt/types.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { startReferenceServer } from "../src/serve.js";
 
 function loadOpenApi(path: string) {
-  return parseOpenApi(path, readFileSync(path, "utf8"));
+  return specView(path, readFileSync(path, "utf8"));
 }
 
 const FIX = resolve("test/fixtures/adapt-v2");

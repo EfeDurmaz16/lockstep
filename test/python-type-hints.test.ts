@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { writeGenerated } from "../src/write.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { runAsync } from "./helpers/run-async.js";
 
 const hasUv = spawnSync("uv", ["--version"]).status === 0;
@@ -54,7 +54,7 @@ const PROBE = [
 describe("Python type modules in an import cycle", () => {
   it("resolve every model's annotations with typing.get_type_hints at run time", async () => {
     if (!hasUv) return;
-    const files = generateSurfaces(parseOpenApi("cycle", CYCLE_SPEC)).files;
+    const files = viewKit(specView("cycle", CYCLE_SPEC)).files;
     const dir = mkdtempSync(join(tmpdir(), "lockstep-py-hints-"));
     writeGenerated(dir, files);
     const pkg = readdirSync(join(dir, "src")).find((name) => !name.startsWith("."))!;

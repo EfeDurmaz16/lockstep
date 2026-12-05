@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/typecheck.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 
 const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
@@ -81,7 +81,7 @@ const SPEC = JSON.stringify({
 
 function written(): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-s1-pager-"));
-  writeGenerated(dir, generateSurfaces(parseOpenApi("pager.json", SPEC), { sanitizeIds: true }).files);
+  writeGenerated(dir, viewKit(specView("pager.json", SPEC), { sanitizeIds: true }).files);
   return dir;
 }
 

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { readMcpCatalog } from "./helpers/kit-source.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { pythonArgv } from "../src/python-floor.js";
@@ -79,9 +79,9 @@ paths:
 `;
 
 function makeKit(spec: string) {
-  const ir = parseOpenApi("runtime", spec);
+  const ir = specView("runtime", spec);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-runtime-"));
-  const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+  const files = viewKit(ir, { sanitizeIds: true }).files;
   writeGenerated(dir, files);
   // The kit's compiled TypeScript entry (design-pr6 1.3); sdk.ts is a re-export of the module tree.
   return { ir, dir, files, jsPath: join(dir, "dist/sdk/index.mjs") };
@@ -202,7 +202,7 @@ except sdk.AuthenticationError as error:
       // A binary upload has no output claim 4 can predict, so both fences carry the label.
       expect(kit.files["README.md"]).toContain("```ts\n// unrunnable\n");
       expect(kit.files["README.md"]).toContain("```python\n# unrunnable\n");
-      const classicMcp = generateSurfaces(kit.ir, { sanitizeIds: true, mcpMode: "classic" }).files["mcp.ts"] ?? "";
+      const classicMcp = viewKit(kit.ir, { sanitizeIds: true, mcpMode: "classic" }).files["mcp.ts"] ?? "";
       expect(classicMcp).toContain("binary multipart uploads require the direct TypeScript or Python SDK");
       expect(classicMcp).toContain("throw new Error");
 

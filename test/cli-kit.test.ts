@@ -4,7 +4,7 @@ import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { seededIds, seededRows } from "./helpers/reference.js";
 import { kitCalls } from "../src/legacy-emit/docs.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
@@ -15,10 +15,10 @@ import { writeGenerated } from "../src/write.js";
 // The customer CLI, driven as a user and an agent drive it: the single-file bin,
 // a real reference server over HTTP, and a pty when the test is about terminals.
 
-const harborIr = parseOpenApi("examples/harbor/openapi.yaml", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
-const widgetIr = parseOpenApi("examples/widget/openapi.yaml", readFileSync(resolve("examples/widget/openapi.yaml"), "utf8"));
-const harborFiles = generateSurfaces(harborIr).files;
-const widgetFiles = generateSurfaces(widgetIr).files;
+const harborIr = specView("examples/harbor/openapi.yaml", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+const widgetIr = specView("examples/widget/openapi.yaml", readFileSync(resolve("examples/widget/openapi.yaml"), "utf8"));
+const harborFiles = viewKit(harborIr).files;
+const widgetFiles = viewKit(widgetIr).files;
 
 interface Run {
   status: number | null;
@@ -32,9 +32,9 @@ function kitDir(files: Record<string, string>): string {
   return dir;
 }
 
-function fixtureKit(path: string): { ir: ReturnType<typeof parseOpenApi>; files: Record<string, string>; bin: string; names: CliEnvNames } {
-  const ir = parseOpenApi(path, readFileSync(resolve(path), "utf8"));
-  const files = generateSurfaces(ir).files;
+function fixtureKit(path: string): { ir: ReturnType<typeof specView>; files: Record<string, string>; bin: string; names: CliEnvNames } {
+  const ir = specView(path, readFileSync(resolve(path), "utf8"));
+  const files = viewKit(ir).files;
   const name = Object.keys((JSON.parse(files["package.json"] ?? "{}") as { bin: Record<string, string> }).bin)[0] ?? "";
   return { ir, files, bin: join(kitDir(files), "bin", `${name}.mjs`), names: cliEnvOfFiles(files)! };
 }
@@ -641,8 +641,8 @@ describe("prompts on a terminal", () => {
 
 describe("event streams", () => {
   it("prints the first event of a stream that never ends, piped with no mode flag", async () => {
-    const sseIr = parseOpenApi("test/fixtures/sse.yaml", readFileSync(resolve("test/fixtures/sse.yaml"), "utf8"));
-    const files = generateSurfaces(sseIr).files;
+    const sseIr = specView("test/fixtures/sse.yaml", readFileSync(resolve("test/fixtures/sse.yaml"), "utf8"));
+    const files = viewKit(sseIr).files;
     const bin = join(kitDir(files), "bin", Object.keys((JSON.parse(files["package.json"] ?? "{}") as { bin: Record<string, string> }).bin)[0] + ".mjs");
     const open = createServer((_req, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
@@ -671,8 +671,8 @@ describe("event streams", () => {
   });
 
   it("prints one array for an explicit --json once a finite stream ends", async () => {
-    const sseIr = parseOpenApi("test/fixtures/sse.yaml", readFileSync(resolve("test/fixtures/sse.yaml"), "utf8"));
-    const files = generateSurfaces(sseIr).files;
+    const sseIr = specView("test/fixtures/sse.yaml", readFileSync(resolve("test/fixtures/sse.yaml"), "utf8"));
+    const files = viewKit(sseIr).files;
     const bin = join(kitDir(files), "bin", Object.keys((JSON.parse(files["package.json"] ?? "{}") as { bin: Record<string, string> }).bin)[0] + ".mjs");
     const finite = createServer((_req, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });
@@ -722,8 +722,8 @@ describe("credentials the SDK checks itself", () => {
 });
 
 describe("path arguments", () => {
-  const orderIr = parseOpenApi("test/fixtures/cli-path-order.yaml", readFileSync(resolve("test/fixtures/cli-path-order.yaml"), "utf8"));
-  const orderFiles = generateSurfaces(orderIr).files;
+  const orderIr = specView("test/fixtures/cli-path-order.yaml", readFileSync(resolve("test/fixtures/cli-path-order.yaml"), "utf8"));
+  const orderFiles = viewKit(orderIr).files;
   const orderBin = join(kitDir(orderFiles), "bin/path-order.mjs");
 
   it("takes ids in the order the path names them, whatever order the spec declares", async () => {

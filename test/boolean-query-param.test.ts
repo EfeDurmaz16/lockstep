@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { mkdtempSync } from "node:fs";
@@ -25,7 +25,7 @@ describe("boolean query params compile", () => {
   it("strict-compiles a GET whose query has a boolean param", () => {
     // sdk.ts re-exports the module tree; the whole kit is written so the compiler follows it.
     const dir = mkdtempSync(join(tmpdir(), "bq-"));
-    writeGenerated(dir, generateSurfaces(parseOpenApi("b", SPEC), { sanitizeIds: true }).files);
+    writeGenerated(dir, viewKit(specView("b", SPEC), { sanitizeIds: true }).files);
     expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
   });
 });

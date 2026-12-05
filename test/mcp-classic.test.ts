@@ -5,14 +5,14 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { seededIds } from "./helpers/reference.js";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
 import { fatIr } from "../src/mcp-budget.js";
 import { loadProjectFile } from "../src/project.js";
 
-const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+const ir = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
 
 interface Tool {
   name: string;
@@ -34,7 +34,7 @@ interface McpModule {
 
 function writeClassicKit(): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-mcpc-"));
-  writeGenerated(dir, generateSurfaces(ir, { mcpMode: "classic" }).files);
+  writeGenerated(dir, viewKit(ir, { mcpMode: "classic" }).files);
   for (const name of ["sdk.ts", "mcp.ts"] as const) {
     const js = ts.transpileModule(readFileSync(join(dir, name), "utf8"), {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -47,13 +47,13 @@ function writeClassicKit(): string {
 
 describe("classic MCP mode", () => {
   it("stays opt in: the default kit is code mode", () => {
-    const mcp = generateSurfaces(ir).files["mcp.ts"] ?? "";
+    const mcp = viewKit(ir).files["mcp.ts"] ?? "";
     expect(mcp).toContain("export async function execute");
     expect(mcp).toContain('"name": "search"');
   });
 
   it("emits one tool per operation with input schemas from the IR", () => {
-    const files = generateSurfaces(ir, { mcpMode: "classic" }).files;
+    const files = viewKit(ir, { mcpMode: "classic" }).files;
     const mcp = files["mcp.ts"] ?? "";
     expect(mcp).not.toContain("runInNewContext");
     const listed = mcp.match(/export const tools = (\[[\s\S]*?\]) as const;/)?.[1] ?? "";
@@ -130,25 +130,25 @@ describe("classic MCP mode", () => {
   }, 30_000);
 
   it("refuses classic mode above the 15 tool cap", () => {
-    expect(() => generateSurfaces(fatIr(40), { mcpMode: "classic" })).toThrow(
+    expect(() => viewKit(fatIr(40), { mcpMode: "classic" })).toThrow(
       /classic MCP mode refuses 40 operations.*cap is 15/i,
     );
-    expect(() => generateSurfaces(fatIr(40))).not.toThrow();
+    expect(() => viewKit(fatIr(40))).not.toThrow();
   });
 
   it("keeps code mode flat, caps its search results, and caps classic tool definitions", () => {
-    const code = generateSurfaces(fatIr(40)).files["mcp.ts"] ?? "";
+    const code = viewKit(fatIr(40)).files["mcp.ts"] ?? "";
     const codeCatalog = JSON.parse(code.match(/export const catalog = (\[[\s\S]*?\]) as const;/)?.[1] ?? "[]") as unknown[];
     const codeTools = JSON.parse(code.match(/export const tools = (\[[\s\S]*?\]) as const;/)?.[1] ?? "[]") as unknown[];
     expect(codeCatalog).toHaveLength(40);
     expect(codeTools).toHaveLength(2);
     expect(code).toContain("value.slice(0, 15)");
 
-    const classic = generateSurfaces(fatIr(15), { mcpMode: "classic" }).files["mcp.ts"] ?? "";
+    const classic = viewKit(fatIr(15), { mcpMode: "classic" }).files["mcp.ts"] ?? "";
     const classicTools = JSON.parse(classic.match(/export const tools = (\[[\s\S]*?\]) as const;/)?.[1] ?? "[]") as unknown[];
     expect(classicTools).toHaveLength(15);
     expect(classic.match(/export async function callTool/g)).toHaveLength(1);
-    expect(() => generateSurfaces(fatIr(16), { mcpMode: "classic" })).toThrow(/cap is 15/i);
+    expect(() => viewKit(fatIr(16), { mcpMode: "classic" })).toThrow(/cap is 15/i);
   });
 
   it("reads the mode from the project file", () => {
@@ -165,8 +165,8 @@ describe("classic MCP mode", () => {
   });
 
   it("records the mode in the kit project file so regenerate stays put", () => {
-    const files = generateSurfaces(ir, { mcpMode: "classic", specText: "openapi: 3.0.0\n" }).files;
+    const files = viewKit(ir, { mcpMode: "classic", specText: "openapi: 3.0.0\n" }).files;
     expect(files["lockstep.yaml"]).toContain("mcp: classic");
-    expect(generateSurfaces(ir, { specText: "openapi: 3.0.0\n" }).files["lockstep.yaml"]).not.toContain("mcp:");
+    expect(viewKit(ir, { specText: "openapi: 3.0.0\n" }).files["lockstep.yaml"]).not.toContain("mcp:");
   });
 });

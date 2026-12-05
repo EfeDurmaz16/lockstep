@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseLock } from "../src/lock/v2.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { tsProbe, writeKit } from "./helpers/kit-probe.js";
 
 type Names = Record<string, Partial<Record<"ts" | "python" | "go", string>>>;
@@ -21,8 +21,8 @@ function typeNames(files: Readonly<Record<string, string>>): Names {
 }
 
 function generate(lock?: unknown) {
-  const ir = parseOpenApi("inline-names", readFileSync(SPEC, "utf8"));
-  return generateSurfaces(ir, { sanitizeIds: true, ...(lock ? { lockfile: parseLock(lock) } : {}) }).files;
+  const ir = specView("inline-names", readFileSync(SPEC, "utf8"));
+  return viewKit(ir, { sanitizeIds: true, ...(lock ? { lockfile: parseLock(lock) } : {}) }).files;
 }
 
 describe("inline type names and the lock", () => {

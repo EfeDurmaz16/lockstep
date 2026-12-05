@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 import { mkdtempSync } from "node:fs";
 import { createServer } from "node:http";
@@ -41,9 +41,9 @@ async function sentAuth(dir: string, opts: object, call?: object): Promise<strin
 
 describe("auth header control", () => {
   it("sends a scheme-carrying token verbatim and lets constructor headers override", async () => {
-    const ir = parseOpenApi("h", SPEC);
+    const ir = specView("h", SPEC);
     const dir = mkdtempSync(join(tmpdir(), "auth-"));
-    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    writeGenerated(dir, viewKit(ir, { sanitizeIds: true }).files);
     expect(await sentAuth(dir, { apiKey: "plain_key" })).toBe("Bearer plain_key");
     expect(await sentAuth(dir, { apiKey: "Basic xyz" })).toBe("Basic xyz");
     expect(await sentAuth(dir, { apiKey: "oauth_x", defaultHeaders: { Authorization: "lin_api_raw" } })).toBe("lin_api_raw");
@@ -51,9 +51,9 @@ describe("auth header control", () => {
   }, 60000);
 
   it("applies the same rules in the Python client", async () => {
-    const ir = parseOpenApi("h", SPEC);
+    const ir = specView("h", SPEC);
     const dir = mkdtempSync(join(tmpdir(), "authpy-"));
-    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    writeGenerated(dir, viewKit(ir, { sanitizeIds: true }).files);
     const seen: Array<string | undefined> = [];
     const server = createServer((request, response) => {
       seen.push(request.headers.authorization);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { importTsKit, listen, runPythonProbe, sendJson, writeNativeKit } from "./helpers/native-kit.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
@@ -61,7 +61,7 @@ const SPEC = JSON.stringify({
 
 describe("opt-in response validation", () => {
   it("hands the server's value back untouched in TypeScript", async () => {
-    const ir = parseOpenApi("v", SPEC);
+    const ir = specView("v", SPEC);
     const { dir } = writeNativeKit(ir, "val-");
     const mod = await importTsKit(dir);
     const Client = mod.VClient as new (options: object) => { things: { get(id: string): Promise<unknown> } };
@@ -76,7 +76,7 @@ describe("opt-in response validation", () => {
   }, 60000);
 
   it("raises the kit's ValidationError from the Python client under strict_responses", async () => {
-    const ir = parseOpenApi("v", SPEC);
+    const ir = specView("v", SPEC);
     const { dir } = writeNativeKit(ir, "valpy-");
     const bodies = [{ id: "thing_1", count: "three" }, { id: "thing_1", count: "three" }, { id: "thing_1", count: "3" }, { count: 3 }];
     let served = 0;
@@ -125,7 +125,7 @@ const NULLABLE_REF = JSON.stringify({
 
 describe("nullable refs survive the allOf collapse", () => {
   it("types the field nullable and accepts a null under strict decoding", async () => {
-    const ir = parseOpenApi("n", NULLABLE_REF);
+    const ir = specView("n", NULLABLE_REF);
     const { dir } = writeNativeKit(ir, "nref-");
     expect(typecheck(dir, `import type { NClient } from "./sdk/index.ts";
 type Got = Awaited<ReturnType<NClient["items"]["get"]>>;
@@ -164,7 +164,7 @@ const ORDER_SPEC = (nullableFirst: boolean) => {
 describe("site nullability is independent of walk order", () => {
   for (const nullableFirst of [false, true]) {
     it(`holds when the ${nullableFirst ? "nullable" : "strict"} site is walked first`, async () => {
-      const ir = parseOpenApi("o", ORDER_SPEC(nullableFirst));
+      const ir = specView("o", ORDER_SPEC(nullableFirst));
       const { dir } = writeNativeKit(ir, "ord-");
       expect(typecheck(dir, `import type { OClient } from "./sdk/index.ts";
 export const loose: Awaited<ReturnType<OClient["loose"]["get"]>>["w"] = null;
@@ -196,8 +196,8 @@ print(json.dumps(out))
 
 describe("the validation table and the reference server", () => {
   it("resolve one site to one schema", async () => {
-    const ir = parseOpenApi("shop", readFileSync(resolve("test/fixtures/polar-product-update.yaml"), "utf8"));
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const ir = specView("shop", readFileSync(resolve("test/fixtures/polar-product-update.yaml"), "utf8"));
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     const dir = mkdtempSync(join(tmpdir(), "valconst-"));
     writeGenerated(dir, files);
     compileKit(dir, "sdk.ts");

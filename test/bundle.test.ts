@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { bundleExternalRefs, bundleWithTrace } from "../src/source/bundle.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 
 /** A spec folder on disk: `entry.yaml` plus the given files. */
 function specDir(files: Record<string, string>): string {
@@ -42,7 +42,7 @@ function doublingChain(levels: number): string {
 
 function parseEntry(dir: string) {
   const entry = join(dir, "entry.yaml");
-  return parseOpenApi(entry, readFileSync(entry, "utf8"));
+  return specView(entry, readFileSync(entry, "utf8"));
 }
 
 describe("bundleExternalRefs", () => {

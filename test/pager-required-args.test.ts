@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/typecheck.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { planClient } from "../src/client/plan.js";
@@ -146,7 +146,7 @@ const SPEC = JSON.stringify({
 
 function written(): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-pager-req-"));
-  writeGenerated(dir, generateSurfaces(parseOpenApi("pager.json", SPEC), { sanitizeIds: true }).files);
+  writeGenerated(dir, viewKit(specView("pager.json", SPEC), { sanitizeIds: true }).files);
   return dir;
 }
 
@@ -173,7 +173,7 @@ describe("pagers never break on required args", () => {
     expect(examples.some((example) => /things\.\w+\(\{ filter: "[^"]+" \}\)/.test(example))).toBe(true);
     expect(examples.some((example) => /connections\.\w+\(\{[^}]*workspace: "[^"]+"/.test(example))).toBe(true);
     expect(examples.some((example) => example.includes('"..."'))).toBe(false);
-    const name = clientClassName(parseOpenApi("pager.json", SPEC));
+    const name = clientClassName(specView("pager.json", SPEC));
     writeFileSync(join(dir, "pager-examples.ts"), `import { ${name} } from "./sdk.ts";\nconst client = new ${name}();\nasync function examples(): Promise<void> {\n${examples.map((example) => `  { ${example} }`).join("\n")}\n}\nvoid examples;\n`);
     expect(strictTypeErrors(dir, ["pager-examples.ts"])).toEqual([]);
   });

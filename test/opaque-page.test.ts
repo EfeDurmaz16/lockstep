@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 
 /** Sardis `GET /api/v2/ledger/entries`: offset and limit params beside a 200 body
  *  declared as a bare `type: object`. FastAPI writes this for every `-> dict`
@@ -28,7 +28,7 @@ function spec(success: Record<string, unknown>): string {
 }
 
 function listEntries(success: Record<string, unknown>) {
-  const ir = parseOpenApi("spec.json", spec(success));
+  const ir = specView("spec.json", spec(success));
   const op = ir.resources.flatMap((resource) => resource.operations).find((candidate) => candidate.id === "listEntries");
   if (!op) throw new Error("listEntries missing");
   return op;

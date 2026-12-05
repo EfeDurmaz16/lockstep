@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import ts from "typescript";
 import { scoreDirectory } from "../bench/lab/dx-score.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { kitIdentity } from "../src/client/identity.js";
 import { graphOfView } from "../src/graph/legacy.js";
@@ -18,8 +18,8 @@ import { verifyPythonWheel } from "../src/publish.js";
 const harborPath = resolve("examples/harbor/openapi.yaml");
 
 function harborFiles() {
-  const ir = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
-  return { ir, files: generateSurfaces(ir).files };
+  const ir = specView(harborPath, readFileSync(harborPath, "utf8"));
+  return { ir, files: viewKit(ir).files };
 }
 
 /** The import package the kit ships under src/, read from the emitted layout. */
@@ -246,11 +246,11 @@ describe("artifact delivery metadata", () => {
 
   it("honors independent Python identities so two generated SDKs coexist", () => {
     const text = readFileSync(harborPath, "utf8");
-    const a = parseOpenApi(harborPath, text);
-    const b = { ...parseOpenApi(harborPath, text), name: "Second Harbor" };
+    const a = specView(harborPath, text);
+    const b = { ...specView(harborPath, text), name: "Second Harbor" };
     const root = mkdtempSync(join(tmpdir(), "lockstep-py-coexist-"));
-    writeGenerated(root, generateSurfaces(a, { publish: { pypi: { distribution: "harbor-one", import: "harbor_one" } } }).files);
-    writeGenerated(root, generateSurfaces(b, { publish: { pypi: { distribution: "harbor-two", import: "harbor_two" } } }).files);
+    writeGenerated(root, viewKit(a, { publish: { pypi: { distribution: "harbor-one", import: "harbor_one" } } }).files);
+    writeGenerated(root, viewKit(b, { publish: { pypi: { distribution: "harbor-two", import: "harbor_two" } } }).files);
     mkdirSync(join(root, "consumer"));
     const python = pythonArgv();
     const result = spawnSync(python.command, [...python.args, "-c", `from harbor_one import ${clientClassName(a)}\nfrom harbor_two import ${clientClassName(b)}\nprint(${clientClassName(a)}.__name__ + ":" + ${clientClassName(b)}.__name__)`], {
@@ -271,7 +271,7 @@ describe("artifact delivery metadata", () => {
     };
     both.authRequirements = [{ schemes: [{ name: "Basic", scopes: [] }, { name: "Key", scopes: [] }] }];
     for (const resource of both.resources) for (const operation of resource.operations) operation.authRequirements = both.authRequirements;
-    const files = generateSurfaces(both).files;
+    const files = viewKit(both).files;
     // The native clients read every scheme from the kit's env names (design-pr6 5.3), so check mode puts fixed,
     // non-secret structural values there: the primary variable carries Basic as user:pass, the AND scheme its own.
     // The legacy quickstarts passed an auth table to the constructor instead.
@@ -292,7 +292,7 @@ describe("artifact delivery metadata", () => {
     delete legacy.authSchemes;
     delete legacy.authRequirements;
     for (const resource of legacy.resources) for (const operation of resource.operations) delete operation.authRequirements;
-    const files = generateSurfaces(legacy).files;
+    const files = viewKit(legacy).files;
     expect(files["quickstart.mjs"]).toContain('"lockstep-check"');
     expect(files["quickstart.py"]).toContain('"lockstep-check"');
     const result = runOwnedQuickstart(files);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { kitCalls } from "../src/legacy-emit/docs.js";
 import { engineCheck } from "./helpers/engine-check.js";
 import { manifestOps, pyKit, recorder, tsKit } from "./helpers/kit-wire.js";
@@ -45,7 +45,7 @@ const DISPATCH = JSON.stringify({
 
 describe("fragment-keyed dispatch specs", () => {
   it("strips fragments from wire paths and keeps operations distinct", () => {
-    const ir = parseOpenApi("d", DISPATCH);
+    const ir = specView("d", DISPATCH);
     for (const resource of ir.resources) {
       for (const op of resource.operations) {
         expect(op.path).not.toContain("#");
@@ -57,12 +57,12 @@ describe("fragment-keyed dispatch specs", () => {
   });
 
   it("routes by dispatch key and passes check", async () => {
-    const ir = parseOpenApi("d", DISPATCH);
+    const ir = specView("d", DISPATCH);
     const calls = kitCalls(ir);
     // The dispatch key is a wire constant, so it belongs in the transport and
     // not in the documented call: nothing the caller writes carries it.
     expect(JSON.stringify(calls)).not.toContain("Action");
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     // The SDKs send the dispatch constant themselves: a call with no input carries ?Action=<op> on the wire.
     const lists = manifestOps(files).filter((op) => op.key.startsWith("GET "));
     const server = await recorder(() => ({ type: "application/json", body: JSON.stringify({ widgets: [], gadgets: [] }) }));
@@ -106,7 +106,7 @@ const HEADER_DISPATCH_WITH_QUERY = JSON.stringify({
 
 describe("query slot holes render as undefined", () => {
   it("keeps the MCP execute expr syntactically valid", async () => {
-    const ir = parseOpenApi("q", HEADER_DISPATCH_WITH_QUERY);
+    const ir = specView("q", HEADER_DISPATCH_WITH_QUERY);
     const calls = kitCalls(ir);
     expect(calls[0]?.tsExpr).not.toMatch(/\(\s*,|,\s*,/);
     const report = await engineCheck(HEADER_DISPATCH_WITH_QUERY);

@@ -11,7 +11,7 @@ import { createRuntimeContext } from "../src/runtime/context.js";
 import { adapterSubject, classClientRef, type ClassClient } from "../src/subjects/adapter.js";
 import type { KitSubject, SubjectCall } from "../src/subjects/types.js";
 import type { Script } from "../src/wirekit/script.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { editKit, engineCheck, kitFilesEnding } from "./helpers/engine-check.js";
 import { judgeRun } from "./support/kit-calls.js";
 import { sessionDouble, type SessionDouble } from "./support/session-double.js";
@@ -53,7 +53,7 @@ const getCustomer: SubjectCall = {
 
 describe("conformance harness", () => {
   it("rejects a reference that is both an operation id and another route", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "reference-collision",
       `openapi: 3.0.3
 info: { title: Reference Collision, version: "1" }
@@ -74,7 +74,7 @@ paths:
   });
 
   it("round-trips canonical refs through an id-route collision cycle", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "reference-cycle",
       `openapi: 3.0.3
 info: { title: Reference Cycle, version: "1" }
@@ -114,7 +114,7 @@ paths:
         },
       ]),
     );
-    const ir = parseOpenApi(
+    const ir = specView(
       "many-operations",
       JSON.stringify({ openapi: "3.0.3", info: { title: "Many Operations", version: "1" }, paths }),
     );

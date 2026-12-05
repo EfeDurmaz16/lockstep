@@ -6,14 +6,14 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { seededIds } from "./helpers/reference.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
 
 const spec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
-const ir = parseOpenApi("harbor", spec);
+const ir = specView("harbor", spec);
 
 // A fake stand-in for the live bearer token. It is never a real credential and
 // never reaches a report. The test proves no escape route hands it back.
@@ -21,7 +21,7 @@ const SENTINEL = "lockstep-sandbox-sentinel-do-not-leak";
 
 function writeHarborMcp(): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-sandbox-"));
-  writeGenerated(dir, generateSurfaces(ir).files);
+  writeGenerated(dir, viewKit(ir).files);
   for (const name of ["sdk.ts", "mcp.ts"] as const) {
     const js = ts.transpileModule(readFileSync(join(dir, name), "utf8"), {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -171,9 +171,9 @@ describe("generated MCP operation auth bridge", () => {
         responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object" } } } } },
       },
     };
-    const authIr = parseOpenApi("auth-authority.openapi.json", JSON.stringify(document));
+    const authIr = specView("auth-authority.openapi.json", JSON.stringify(document));
     const authDir = mkdtempSync(join(tmpdir(), "lockstep-mcp-auth-"));
-    writeGenerated(authDir, generateSurfaces(authIr).files);
+    writeGenerated(authDir, viewKit(authIr).files);
     for (const name of ["sdk.ts", "mcp.ts"] as const) {
       const js = ts.transpileModule(readFileSync(join(authDir, name), "utf8"), {
         compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -309,9 +309,9 @@ describe("generated MCP worker fetch bridge", () => {
         },
       },
     });
-    const binaryIr = parseOpenApi("binary-bridge.json", spec);
+    const binaryIr = specView("binary-bridge.json", spec);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-mcp-binary-"));
-    writeGenerated(dir, generateSurfaces(binaryIr).files);
+    writeGenerated(dir, viewKit(binaryIr).files);
     for (const name of ["sdk.ts", "mcp.ts"] as const) {
       const js = ts.transpileModule(readFileSync(join(dir, name), "utf8"), {
         compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },

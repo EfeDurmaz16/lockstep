@@ -12,7 +12,7 @@ import { tsPack } from "../src/emit/ts/index.js";
 import { indexGraph } from "../src/graph/index.js";
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
 import { inputsOf } from "../src/kit/inputs.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 
 const HARBOR = "examples/harbor/openapi.yaml";
 
@@ -26,8 +26,8 @@ function harborTs(): { model: ClientModel; emitted: EmittedSymbols[] } {
 
 describe("bind over the emitters' accounts", () => {
   it("generateSurfaces binds every target on Harbor", () => {
-    const api = parseOpenApi(HARBOR, readFileSync(HARBOR, "utf8"));
-    expect(() => generateSurfaces(api)).not.toThrow();
+    const api = specView(HARBOR, readFileSync(HARBOR, "utf8"));
+    expect(() => viewKit(api)).not.toThrow();
   });
 
   it("the TypeScript pack's account matches the model", () => {

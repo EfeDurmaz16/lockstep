@@ -5,7 +5,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { editKit, engineCheck } from "./helpers/engine-check.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 
 const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
@@ -38,9 +38,9 @@ function plant(files: Record<string, string>): { poisoned: Record<string, string
   return { poisoned: { ...files, [module]: `${files[module] ?? ""}${PLANTED}` }, module };
 }
 
-function kit(id: string, path: string): { ir: ReturnType<typeof parseOpenApi>; files: Record<string, string> } {
-  const ir = parseOpenApi(id, readFileSync(resolve(path), "utf8"));
-  return { ir, files: generateSurfaces(ir, { sanitizeIds: true }).files };
+function kit(id: string, path: string): { ir: ReturnType<typeof specView>; files: Record<string, string> } {
+  const ir = specView(id, readFileSync(resolve(path), "utf8"));
+  return { ir, files: viewKit(ir, { sanitizeIds: true }).files };
 }
 
 function written(files: Record<string, string>): string {
@@ -122,7 +122,7 @@ describe("generated TypeScript is typechecked, not transpiled", () => {
     const red: string[] = [];
     const fixed: string[] = [];
     for (const spec of corpusSpecs()) {
-      const errors = strictTypeErrors(written(generateSurfaces(parseOpenApi(spec.id, readFileSync(spec.path, "utf8")), { sanitizeIds: true }).files), SURFACES);
+      const errors = strictTypeErrors(written(viewKit(specView(spec.id, readFileSync(spec.path, "utf8")), { sanitizeIds: true }).files), SURFACES);
       const known = KNOWN_STRICT_FAILURES[spec.id];
       if (errors?.length && !known) red.push(`${spec.id}: ${errors[0]?.file}:${errors[0]?.line} ${errors[0]?.message}`);
       if (!errors?.length && known) fixed.push(`${spec.id} now compiles, drop it from KNOWN_STRICT_FAILURES (${known})`);

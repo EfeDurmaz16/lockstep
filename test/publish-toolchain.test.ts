@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ArtifactCommandRunner } from "../src/artifact-proof.js";
-import { generateSurfaces } from "./helpers/compat.js";
+import { viewKit } from "./helpers/kit-gen.js";
 import { runPublish } from "../src/publish.js";
 import { writeGenerated } from "../src/write.js";
 import { API, materializationRunner } from "./helpers/artifact-proof-fixture.js";
@@ -13,7 +13,7 @@ const PROOF_SPEC = "openapi: 3.1.0\ninfo:\n  title: Proof Fixture\n  version: 1.
 
 function kit(): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-publish-toolchain-"));
-  writeGenerated(dir, generateSurfaces(API, { specText: PROOF_SPEC }).files);
+  writeGenerated(dir, viewKit(API, { specText: PROOF_SPEC }).files);
   return dir;
 }
 

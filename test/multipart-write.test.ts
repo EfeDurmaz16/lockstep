@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { kitCalls } from "../src/legacy-emit/docs.js";
 import { editKit, engineCheck } from "./helpers/engine-check.js";
 
@@ -32,7 +32,7 @@ const ENUM_VS_EXAMPLE = JSON.stringify({
 
 describe("multipart writes are comparable", () => {
   it("passes all four claims on a multipart-only spec", async () => {
-    const ir = parseOpenApi("m", MULTIPART_ONLY);
+    const ir = specView("m", MULTIPART_ONLY);
     expect(kitCalls(ir)).toHaveLength(1);
     const report = await engineCheck(MULTIPART_ONLY);
     expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
@@ -41,7 +41,7 @@ describe("multipart writes are comparable", () => {
 
 describe("enum beats an out-of-enum example", () => {
   it("passes all four claims with the first enum member everywhere", async () => {
-    const ir = parseOpenApi("r", ENUM_VS_EXAMPLE);
+    const ir = specView("r", ENUM_VS_EXAMPLE);
     expect(JSON.stringify(kitCalls(ir))).not.toContain("mars-north-1");
     const report = await engineCheck(ENUM_VS_EXAMPLE);
     expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
@@ -90,7 +90,7 @@ const MULTIPART_WITH_CT_PARAM = JSON.stringify({
 
 describe("transport-owned header parameters are ignored", () => {
   it("passes all four claims when the spec declares Content-Type beside a multipart body", async () => {
-    const ir = parseOpenApi("c", MULTIPART_WITH_CT_PARAM);
+    const ir = specView("c", MULTIPART_WITH_CT_PARAM);
     expect(ir.resources.flatMap((resource) => resource.operations).every((op) => op.headerParams.length === 0)).toBe(true);
     const report = await engineCheck(MULTIPART_WITH_CT_PARAM);
     expect(report.ok, report.failures.join("\n") || report.text).toBe(true);

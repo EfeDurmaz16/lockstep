@@ -7,7 +7,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { commandOnPath } from "../src/python-floor.js";
 import { surfaceManifestFromKit } from "../src/commands/surface-manifest.js";
 import {
@@ -24,8 +24,8 @@ import { writeGenerated } from "../src/write.js";
 
 function kitOf(spec: string): { dir: string; manifest: SurfaceManifestV2; operations: number; cleanup: () => void } {
   const text = readFileSync(resolve(spec), "utf8");
-  const ir = parseOpenApi(spec, text);
-  const files = generateSurfaces(ir, { sanitizeIds: true, specText: text }).files;
+  const ir = specView(spec, text);
+  const files = viewKit(ir, { sanitizeIds: true, specText: text }).files;
   const dir = mkdtempSync(join(tmpdir(), "surface-manifest-"));
   writeGenerated(dir, files);
   return { dir, manifest: surfaceManifestFromKit(ir, files, "code"), operations: ir.source.operationCount, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
@@ -75,7 +75,7 @@ for (const spec of ["examples/harbor/openapi.yaml", "examples/widget/openapi.yam
       // Python paginate(); the v1 plan describes the legacy call shapes, so an upgrade would bind calls the SDK does
       // not take. The kit's bindings come from the generator: regenerate instead.
       rmSync(join(kit.dir, SURFACE_MANIFEST_V2_FILE), { force: true });
-      writeFileSync(join(kit.dir, "ir.json"), JSON.stringify(parseOpenApi(spec, readFileSync(resolve(spec), "utf8")), null, 2));
+      writeFileSync(join(kit.dir, "ir.json"), JSON.stringify(specView(spec, readFileSync(resolve(spec), "utf8")), null, 2));
       try {
         expect(() => readSurfaceManifest(kit.dir)).toThrow(/native kit.*regenerate/);
       } finally {
@@ -91,7 +91,7 @@ for (const spec of ["examples/harbor/openapi.yaml", "examples/widget/openapi.yam
         cpSync(kit.dir, dir, { recursive: true });
         rmSync(join(dir, SURFACE_MANIFEST_V2_FILE), { force: true });
         rmSync(join(dir, ".lockstep", "runtime.json"), { force: true });
-        const ir = parseOpenApi(spec, readFileSync(resolve(spec), "utf8"));
+        const ir = specView(spec, readFileSync(resolve(spec), "utf8"));
         writeFileSync(join(dir, "ir.json"), JSON.stringify(ir, null, 2));
         const { manifest, source } = readSurfaceManifest(dir);
         expect(source).toBe("v1-upgraded");

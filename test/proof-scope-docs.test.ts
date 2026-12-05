@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces } from "./helpers/compat.js";
+import { viewKit } from "./helpers/kit-gen.js";
 import { parseGraphql } from "../src/graphql.js";
 import { formatHelp } from "../src/help.js";
 
@@ -60,7 +60,7 @@ describe("shipped proof-scope documentation", () => {
 
   it("keeps generated kit guidance and command help inside the implemented scope", () => {
     const source = shippedText("examples/linear/schema.graphql");
-    const generated = generateSurfaces(parseGraphql("examples/linear/schema.graphql", source), { specText: source }).files;
+    const generated = viewKit(parseGraphql("examples/linear/schema.graphql", source), { specText: source }).files;
     const generatedReadme = generated["MAINTAINING.md"] ?? "";
     const checkHelp = formatHelp("check");
     const generateHelp = formatHelp("generate");

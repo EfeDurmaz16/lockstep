@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -35,9 +35,9 @@ async function recordingServer(
 
 // Generate + transpile the TS SDK for a spec and hand back a live client factory.
 function buildClient(name: string, spec: object): { make: (baseUrl: string) => any; dir: string } {
-  const ir = parseOpenApi(name, JSON.stringify(spec));
+  const ir = specView(name, JSON.stringify(spec));
   const dir = mkdtempSync(join(tmpdir(), `lockstep-${name}-`));
-  writeGenerated(dir, generateSurfaces(ir).files);
+  writeGenerated(dir, viewKit(ir).files);
   const source = readFileSync(join(dir, "sdk.ts"), "utf8");
   const js = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },

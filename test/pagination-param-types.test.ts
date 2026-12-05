@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { mkdtempSync } from "node:fs";
@@ -45,10 +45,10 @@ const REQUIRED_LIMIT_SPEC = JSON.stringify({
 
 describe("pagination coerces the injected value to the query param type", () => {
   it("strict-compiles a page-style pager over a string page param", () => {
-    const ir = parseOpenApi("p", SPEC);
+    const ir = specView("p", SPEC);
     // sdk.ts re-exports the module tree; the whole kit is written so the compiler follows it.
     const dir = mkdtempSync(join(tmpdir(), "pag-"));
-    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    writeGenerated(dir, viewKit(ir, { sanitizeIds: true }).files);
     expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
   });
 
@@ -56,7 +56,7 @@ describe("pagination coerces the injected value to the query param type", () => 
   // the shared vectors pin: pagination/page-number-three-pages and pagination/page-size-kept.
   it("strict-compiles a page pager over a required string page size", () => {
     const dir = mkdtempSync(join(tmpdir(), "pag-required-limit-"));
-    writeGenerated(dir, generateSurfaces(parseOpenApi("required-limit", REQUIRED_LIMIT_SPEC), { sanitizeIds: true }).files);
+    writeGenerated(dir, viewKit(specView("required-limit", REQUIRED_LIMIT_SPEC), { sanitizeIds: true }).files);
     expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
   });
 });

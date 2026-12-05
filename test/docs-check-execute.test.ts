@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { executeCall, type ExecuteTarget } from "../src/docs-check/execute.js";
 import { runDocsCheck } from "../src/docs-check/index.js";
 import { reportJson } from "../src/docs-check/report.js";
@@ -12,7 +12,7 @@ import { buildSpecIndex, routeDocPath as matchRoute } from "../src/docs-check/sp
 
 const specPath = join(import.meta.dirname, "fixtures", "docs-check", "openapi.yaml");
 const specText = readFileSync(specPath, "utf8");
-const ir = parseOpenApi(specPath, specText);
+const ir = specView(specPath, specText);
 const index = buildSpecIndex(ir);
 
 function prepared(code: string) {

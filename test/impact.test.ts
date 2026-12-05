@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { loadScenarios } from "../src/audit.js";
 import {
   diffIr,
@@ -129,8 +129,8 @@ async function serveJson(
 
 describe("change impact", () => {
   it("names unwaived omissions in predicted and observed reports instead of refusing", async () => {
-    const before = parseOpenApi("incomplete-before", INCOMPLETE_BEFORE);
-    const after = parseOpenApi("incomplete-after", INCOMPLETE_AFTER);
+    const before = specView("incomplete-before", INCOMPLETE_BEFORE);
+    const after = specView("incomplete-after", INCOMPLETE_AFTER);
     const exact = "GET /jobs - success response range 2XX is not supported; exact success status required";
 
     const report = diffIr(before, after);
@@ -146,8 +146,8 @@ describe("change impact", () => {
   });
 
   it("runs when the overlay waives the omissions and names them in the report", async () => {
-    const before = parseOpenApi("incomplete-before", INCOMPLETE_BEFORE);
-    const after = parseOpenApi("incomplete-after", INCOMPLETE_AFTER);
+    const before = specView("incomplete-before", INCOMPLETE_BEFORE);
+    const after = specView("incomplete-after", INCOMPLETE_AFTER);
     const exact = "GET /jobs - success response range 2XX is not supported; exact success status required";
 
     const report = diffIr(before, after, [], { waiveOmissions: ["GET /jobs"] });
@@ -162,8 +162,8 @@ describe("change impact", () => {
   });
 
   it("keeps naming the omissions the overlay does not waive", () => {
-    const before = parseOpenApi("drift-before", DRIFT_BEFORE);
-    const after = parseOpenApi("drift-after", DRIFT_AFTER);
+    const before = specView("drift-before", DRIFT_BEFORE);
+    const after = specView("drift-after", DRIFT_AFTER);
     const report = diffIr(before, after, [], { waiveOmissions: ["GET /jobs"] });
     expect(report.omitted?.filter((row) => row.includes("GET /jobs"))).toEqual([]);
     expect(report.omitted?.filter((row) => row.includes("POST /jobs")).length).toBe(2);
@@ -189,8 +189,8 @@ ${paths}
       responses:
         "2XX": { description: x }
 `;
-    const before = parseOpenApi("dotted-before", spec(`  /a.json:\n${range}  /b.json:\n${range}`));
-    const after = parseOpenApi("dotted-after", spec(""));
+    const before = specView("dotted-before", spec(`  /a.json:\n${range}  /b.json:\n${range}`));
+    const after = specView("dotted-after", spec(""));
     const report = diffIr(before, after);
     const removed = report.changes.filter((change) => change.category === "omitted-removed").map((change) => change.path);
     expect(removed).toEqual(["GET /a.json", "GET /b.json"]);
@@ -198,7 +198,7 @@ ${paths}
   });
 
   it("treats an omitted fragment path that becomes modeled as fixed, not removed", () => {
-    const before = parseOpenApi("fragment-before", `openapi: 3.1.0
+    const before = specView("fragment-before", `openapi: 3.1.0
 info: { title: Fragment, version: "1" }
 paths:
   "/#Action=Create":
@@ -207,7 +207,7 @@ paths:
       responses:
         "2XX": { description: created }
 `);
-    const after = parseOpenApi("fragment-after", `openapi: 3.1.0
+    const after = specView("fragment-after", `openapi: 3.1.0
 info: { title: Fragment, version: "2" }
 paths:
   "/#Action=Create":
@@ -222,8 +222,8 @@ paths:
   });
 
   it("surfaces removed and changed omitted operations as predicted findings", () => {
-    const before = parseOpenApi("drift-before", DRIFT_BEFORE);
-    const after = parseOpenApi("drift-after", DRIFT_AFTER);
+    const before = specView("drift-before", DRIFT_BEFORE);
+    const after = specView("drift-after", DRIFT_AFTER);
     const waiveOmissions = ["GET /jobs", "POST /jobs", "GET /gadgets"];
     const report = diffIr(before, after, [], { waiveOmissions });
     const rows = report.changes.map((change) => `${change.kind} ${change.category} ${change.path}`);
@@ -239,8 +239,8 @@ paths:
   });
 
   it("maps Harbor v1 → v2 onto published-client surfaces", () => {
-    const before = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
-    const after = parseOpenApi("harbor-v2", readFileSync(resolve("examples/harbor/openapi-v2.yaml"), "utf8"));
+    const before = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const after = specView("harbor-v2", readFileSync(resolve("examples/harbor/openapi-v2.yaml"), "utf8"));
     const scenarios = loadScenarios(resolve("examples/harbor/scenarios/harbor.yaml")).scenarios;
     const report = diffIr(before, after, scenarios);
 
@@ -267,9 +267,9 @@ paths:
   });
 
   it("types Harbor list query params instead of a bag of strings", () => {
-    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const ir = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const dir = mkdtempSync(join(tmpdir(), "lockstep-impact-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     // A caller's file, compiled strictly against the kit: the list params are typed, the pager yields Orders.
     writeFileSync(join(dir, "caller.ts"), [
       'import { HarborClient, type Order } from "./sdk/index.ts";',
@@ -289,8 +289,8 @@ paths:
   });
 
   it("observes Harbor required country and cancelled enum against the v2 reference API", async () => {
-    const before = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
-    const after = parseOpenApi("harbor-v2", readFileSync(resolve("examples/harbor/openapi-v2.yaml"), "utf8"));
+    const before = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const after = specView("harbor-v2", readFileSync(resolve("examples/harbor/openapi-v2.yaml"), "utf8"));
     const scenarios = loadScenarios(resolve("examples/harbor/scenarios/harbor.yaml")).scenarios;
     const report = await observeDiff(before, after, scenarios);
     expect(report.mode).toBe("observed");
@@ -309,8 +309,8 @@ paths:
   });
 
   it("observes on the v2 stand-in a field the v1 spec requires and v2 no longer returns", async () => {
-    const before = parseOpenApi("rate-before", RATE_BEFORE);
-    const after = parseOpenApi("rate-after", RATE_AFTER);
+    const before = specView("rate-before", RATE_BEFORE);
+    const after = specView("rate-after", RATE_AFTER);
     const report = await observeDiff(before, after);
     expect(report.observeTarget).toBe("reference");
     const rate = report.changes.find((item) => item.category === "field-removed" && item.path.endsWith(".rate"));
@@ -340,8 +340,8 @@ paths:
   });
 
   it("marks a live field removal as observed when the wire dropped it", async () => {
-    const before = parseOpenApi("rate-before", RATE_BEFORE);
-    const after = parseOpenApi("rate-after", RATE_AFTER);
+    const before = specView("rate-before", RATE_BEFORE);
+    const after = specView("rate-after", RATE_AFTER);
     const predicted = diffIr(before, after);
     expect(predicted.changes.some((item) => item.category === "field-removed" && item.path.endsWith(".rate"))).toBe(true);
     const gone = await serveJson([{ id: "core", resources: { core: {} } }]);
@@ -363,7 +363,7 @@ paths:
   });
 
   it("does not probe a read it has no list to take an id from, and marks it neither gone nor present", async () => {
-    const before = parseOpenApi("item-before", `openapi: 3.0.3
+    const before = specView("item-before", `openapi: 3.0.3
 info: { title: Item, version: "1" }
 paths:
   /items/{id}:
@@ -381,7 +381,7 @@ paths:
                   extra: { type: string }
                   name: { type: string }
 `);
-    const after = parseOpenApi("item-after", `openapi: 3.0.3
+    const after = specView("item-after", `openapi: 3.0.3
 info: { title: Item, version: "2" }
 paths:
   /items/{id}:
@@ -417,7 +417,7 @@ paths:
   });
 
   it("keeps scenario impact and probe args when operation ids collide", () => {
-    const before = parseOpenApi(
+    const before = specView(
       "duplicate-before",
       `openapi: 3.0.3
 info: { title: Duplicate Before, version: "1" }
@@ -451,7 +451,7 @@ paths:
               schema: { type: object }
 `,
     );
-    const after = parseOpenApi(
+    const after = specView(
       "duplicate-after",
       `openapi: 3.0.3
 info: { title: Duplicate After, version: "2" }
@@ -498,7 +498,7 @@ paths:
 
   it("pairs unique operation ids before paths when routes move", () => {
     const make = (version: string, paths: Record<string, string>) =>
-      parseOpenApi(
+      specView(
         `route-swap-${version}`,
         JSON.stringify({
           openapi: "3.0.3",
@@ -522,8 +522,8 @@ paths:
   });
 
   it("marks a live field removal as spec-ahead when the wire still has it", async () => {
-    const before = parseOpenApi("rate-before", RATE_BEFORE);
-    const after = parseOpenApi("rate-after", RATE_AFTER);
+    const before = specView("rate-before", RATE_BEFORE);
+    const after = specView("rate-after", RATE_AFTER);
     const live = await serveJson([{ id: "core", rate: { limit: 60 }, resources: { core: {} } }]);
     try {
       const report = await observeDiff(before, after, [], { baseUrl: live.url });
@@ -540,7 +540,7 @@ paths:
   });
 
   it("marks a removed GET as observed when live returns 404", async () => {
-    const before = parseOpenApi("old-get", `openapi: 3.0.3
+    const before = specView("old-get", `openapi: 3.0.3
 info: { title: Old, version: "1" }
 paths:
   /legacy:
@@ -552,7 +552,7 @@ paths:
             application/json:
               schema: { type: array, items: { type: object, properties: { id: { type: string } } } }
 `);
-    const after = parseOpenApi("new-get", `openapi: 3.0.3
+    const after = specView("new-get", `openapi: 3.0.3
 info: { title: New, version: "2" }
 paths:
   /now:
@@ -596,8 +596,8 @@ paths:
                   properties:
                     id: { type: string }
 ${fields.map((field) => `                    ${field}: { type: integer }\n`).join("")}`;
-    const before = parseOpenApi("limits-before", rows("1", ["rate", "burst"]));
-    const after = parseOpenApi("limits-after", rows("2", []));
+    const before = specView("limits-before", rows("1", ["rate", "burst"]));
+    const after = specView("limits-after", rows("2", []));
     const live = await serveJson([{ id: "core", burst: 5 }]);
     try {
       const report = await observeDiff(before, after, [], { baseUrl: live.url });
@@ -625,8 +625,8 @@ paths:
             application/json:
               schema: { type: array, items: { type: object, properties: { id: { type: string } } } }
 `;
-    const before = parseOpenApi("old-list", list("1", "/legacy", "listLegacy"));
-    const after = parseOpenApi("new-list", list("2", "/now", "listNow"));
+    const before = specView("old-list", list("1", "/legacy", "listLegacy"));
+    const after = specView("new-list", list("2", "/now", "listNow"));
     const live = await serveJson([{ id: "a" }]);
     try {
       const report = await observeDiff(before, after, [], { baseUrl: live.url });

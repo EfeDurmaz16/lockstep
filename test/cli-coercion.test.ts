@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { kitCalls } from "../src/legacy-emit/docs.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
@@ -34,7 +34,7 @@ function specWith(kind: string): string {
 }
 
 function cli(kind: string): string {
-  return generateSurfaces(parseOpenApi(`${kind}.json`, specWith(kind))).files["cli.ts"] ?? "";
+  return viewKit(specView(`${kind}.json`, specWith(kind))).files["cli.ts"] ?? "";
 }
 
 /** The type the command table gives the `id` path argument; the runtime parses it before any SDK call. */
@@ -78,8 +78,8 @@ function runCli(
 }
 
 async function runKitCli(specName: string, spec: string, value?: string, argv?: string[]) {
-  const ir = parseOpenApi(specName, spec);
-  const files = generateSurfaces(ir).files;
+  const ir = specView(specName, spec);
+  const files = viewKit(ir).files;
   const call = kitCalls(ir)[0];
   if (!call) throw new Error("expected a generated kit call");
   const dir = writeCli(files);
@@ -182,19 +182,19 @@ describe("CLI argument edge cases", () => {
         },
       },
     });
-    const files = generateSurfaces(parseOpenApi("union.json", spec)).files;
+    const files = viewKit(specView("union.json", spec)).files;
     expect(idType(files["cli.ts"] ?? "")).toBe("number");
   });
 
   it("seeds a mixed nested path with a value per parameter type", () => {
-    const calls = kitCalls(parseOpenApi("nested.json", nestedSpec()));
+    const calls = kitCalls(specView("nested.json", nestedSpec()));
     const call = calls.find((row) => row.pathCount === 2);
     // The string parent must not receive the numeric identity seed.
     expect(call?.tsExpr).toMatch(/\("[^"]+", 1\)$/);
   });
 
   it("strict-compiles the generated README call for a mixed nested path", () => {
-    const files = generateSurfaces(parseOpenApi("nested.json", nestedSpec())).files;
+    const files = viewKit(specView("nested.json", nestedSpec())).files;
     const readme = files["README.md"] ?? "";
     const source = /```ts\n([\s\S]*?)```/.exec(readme)?.[1];
     expect(source).toBeTruthy();
@@ -224,7 +224,7 @@ describe("kit seeds match the declared parameter type", () => {
   });
 
   it("seeds a boolean path param as a boolean", () => {
-    const call = kitCalls(parseOpenApi("flagged.json", booleanSpec))[0];
+    const call = kitCalls(specView("flagged.json", booleanSpec))[0];
     expect(call?.tsExpr).toContain("(true)");
     expect(call?.cliArgs).toContain("true");
   });

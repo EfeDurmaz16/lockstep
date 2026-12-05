@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractHtml, extractMarkdown, parseInfo } from "../src/docs-check/extract.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { runDocsCheck } from "../src/docs-check/index.js";
 import { crawlDocs, llmsLinks, parseRobots, robotsAllows } from "../src/docs-check/source.js";
 import { docsCheckExitCode, formatDocsCheckGithub } from "../src/docs-check/report.js";
@@ -112,7 +112,7 @@ paths:
 `;
 
 describe("prose and parameter checks on a page", () => {
-  const spec = { path: "u.yaml", ir: parseOpenApi("u.yaml", USERS) };
+  const spec = { path: "u.yaml", ir: specView("u.yaml", USERS) };
 
   it("flags an undocumented field and a required mismatch, but not SDK-only, nested, or renamed path params", async () => {
     const text = [
@@ -235,7 +235,7 @@ describe("crawl scope and request budget", () => {
 
 describe("exit policy and annotations", () => {
   it("exits 2 when nothing could be checked, 1 on errors, 0 when clean", async () => {
-    const spec = { path: "u.yaml", ir: parseOpenApi("u.yaml", USERS) };
+    const spec = { path: "u.yaml", ir: specView("u.yaml", USERS) };
     const none = await runDocsCheck({ source: "docs", spec, pages: [{ file: "g.md", format: "markdown", text: "```go\nfmt.Println(1)\n```" }] });
     expect(docsCheckExitCode(none)).toBe(2);
     const empty = await runDocsCheck({ source: "docs", spec, pages: [] });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 
 function spec(title: string, paths: Record<string, unknown>): string {
   return JSON.stringify({
@@ -23,7 +23,7 @@ const LIST_RESPONSE = {
 
 describe("consumer quickstart safety", () => {
   it("skips reads whose required headers or cookies have no supplied value", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "required-transport",
       spec("Required Transport", {
         "/a-unsafe": {
@@ -39,7 +39,7 @@ describe("consumer quickstart safety", () => {
         "/z-safe": { get: { operationId: "listSafe", responses: LIST_RESPONSE } },
       }),
     );
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     const readme = files["README.md"] ?? "";
     expect(readme).toContain("client.zSafe.list()");
     expect(readme).not.toContain("client.aUnsafe.list()");
@@ -47,7 +47,7 @@ describe("consumer quickstart safety", () => {
   });
 
   it("supplies required path and query inputs in the runnable call", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "required-inputs",
       spec("Required Inputs", {
         "/a-path/{id}": {
@@ -67,13 +67,13 @@ describe("consumer quickstart safety", () => {
         "/z-safe": { get: { operationId: "listSafe", responses: LIST_RESPONSE } },
       }),
     );
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     expect(files["README.md"]).toMatch(/client\.aPath\.get\("[^"]+"\)/);
     expect(files["reference/b-query.md"]).toMatch(/client\.bQuery\.list\(\{ filter: "[^"]+" \}\)/);
   });
 
   it("does not seed a required query value the spec constrains by format", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "formatted-query",
       spec("Formatted Query", {
         "/a-items": {
@@ -86,13 +86,13 @@ describe("consumer quickstart safety", () => {
         "/z-safe": { get: { operationId: "listSafe", responses: LIST_RESPONSE } },
       }),
     );
-    const readme = generateSurfaces(ir).files["README.md"] ?? "";
+    const readme = viewKit(ir).files["README.md"] ?? "";
     expect(readme).toContain("client.zSafe.list()");
     expect(readme).not.toContain("client.aItems.list(");
   });
 
   it("labels the quickstart unrunnable when every call needs an undeclared input", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "unsafe-only",
       spec("Unsafe Only", {
         "/items": {
@@ -104,7 +104,7 @@ describe("consumer quickstart safety", () => {
         },
       }),
     );
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     const readme = files["README.md"] ?? "";
     // The install instructions are the point of the section, so they stay. The
     // call ships labeled unrunnable rather than as a quickstart that 4xxes.
@@ -116,7 +116,7 @@ describe("consumer quickstart safety", () => {
   });
 
   it("leads with the runnable write and still skips the unsafe read", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "ranked-fallback",
       spec("Ranked Fallback", {
         "/a-items": {
@@ -141,7 +141,7 @@ describe("consumer quickstart safety", () => {
         "/z-safe": { get: { operationId: "listSafe", responses: LIST_RESPONSE } },
       }),
     );
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     const readme = files["README.md"] ?? "";
     // The README leads with the write a reader came for; the read beside it is
     // the safe one, never the read that needs an undeclared header.
@@ -155,7 +155,7 @@ describe("consumer quickstart safety", () => {
     ["primitive", { type: "string" }],
     ["array", { type: "array", items: { type: "string" } }],
   ])("does not turn a %s request body into an object quickstart", (_name, bodySchema) => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "non-object-body",
       spec("Non Object Body", {
         "/messages": {
@@ -170,7 +170,7 @@ describe("consumer quickstart safety", () => {
         },
       }),
     );
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     const readme = files["README.md"] ?? "";
     expect(readme).toContain("```ts\n// unrunnable\n");
     // The native method takes the whole body as one `body` value in its params (design-pr6 4.12), so the call is
@@ -189,7 +189,7 @@ describe("consumer quickstart safety", () => {
   });
 
   it("uses declared required path and query values without inventing them", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "declared-inputs",
       spec("Declared Inputs", {
         "/flags/{active}": {
@@ -204,13 +204,13 @@ describe("consumer quickstart safety", () => {
         },
       }),
     );
-    const readme = generateSurfaces(ir).files["README.md"] ?? "";
+    const readme = viewKit(ir).files["README.md"] ?? "";
     expect(readme).toContain("client.flags.get(true, { limit: 1 })");
     expect(readme).toContain("client.flags.get(True, limit=1)");
   });
 
   it("supplies declared required headers and cookies in both runnable examples", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "declared-transport",
       spec("Declared Transport", {
         "/items": {
@@ -225,7 +225,7 @@ describe("consumer quickstart safety", () => {
         },
       }),
     );
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     const readme = files["README.md"] ?? "";
     // The native TypeScript method takes headers and cookies in its one params object, keyed by the names the
     // surface contract gives them (design-pr6 4.12); the legacy method took them as two positional bags.
@@ -237,7 +237,7 @@ describe("consumer quickstart safety", () => {
   });
 
   it("never offers a destructive DELETE as the runnable README or MCP example", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "delete-only",
       spec("Delete Only", {
         "/items/{id}": {
@@ -249,15 +249,15 @@ describe("consumer quickstart safety", () => {
         },
       }),
     );
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     expect(files["README.md"]).not.toContain("client.items.delete(");
     expect(files["mcp.ts"]).toContain("Example: async () => undefined");
     expect(files["mcp.ts"]).not.toMatch(/Example: async \(\) => client\.[^\n]*delete/);
   });
 
   it.each(["fs", "path", "http", "inspector"])("keeps the generated %s package distinct from Node builtins", (title) => {
-    const ir = parseOpenApi(title, spec(title, { "/items": { get: { operationId: "listItems", responses: LIST_RESPONSE } } }));
-    const files = generateSurfaces(ir).files;
+    const ir = specView(title, spec(title, { "/items": { get: { operationId: "listItems", responses: LIST_RESPONSE } } }));
+    const files = viewKit(ir).files;
     const pkg = JSON.parse(files["package.json"] ?? "{}") as { name?: string; engines?: { node?: string } };
     expect(pkg.name).toBe(`${title}-client`);
     expect(pkg.engines?.node).toBe(">=22.12");

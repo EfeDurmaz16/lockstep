@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { kitCalls } from "../src/legacy-emit/docs.js";
 import { engineCheck } from "./helpers/engine-check.js";
 
@@ -19,12 +19,12 @@ const POST_ONLY = JSON.stringify({
 
 describe("post-only specs stay verifiable", () => {
   it("falls back to a JSON write and passes check", async () => {
-    const ir = parseOpenApi("w", POST_ONLY);
+    const ir = specView("w", POST_ONLY);
     const calls = kitCalls(ir);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.body).toBeTruthy();
     expect(calls[0]?.cliArgs).toContain("--data");
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     expect(files["README.md"]).not.toContain("{ ... }");
     const report = await engineCheck(POST_ONLY);
     expect(report.ok, report.failures.join("\n") || report.text).toBe(true);

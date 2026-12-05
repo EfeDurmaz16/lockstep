@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { seededIds } from "./helpers/reference.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
@@ -14,11 +14,11 @@ import { startReferenceServer } from "../src/serve.js";
 import { cliProcessEnv } from "../src/cli-kit/model.js";
 
 const spec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
-const ir = parseOpenApi("harbor", spec);
+const ir = specView("harbor", spec);
 
 function writeHarborCli(): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-cli-"));
-  writeGenerated(dir, generateSurfaces(ir).files);
+  writeGenerated(dir, viewKit(ir).files);
   for (const name of ["sdk.ts", "cli.ts"] as const) {
     const js = ts.transpileModule(readFileSync(join(dir, name), "utf8"), {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -106,7 +106,7 @@ describe("generated CLI behavior", () => {
         customers: { get: (id: string) => Promise<unknown>; list: () => Promise<unknown> };
       };
       const client = new Client({ baseUrl: server.url, apiKey: server.token });
-      const env = cliProcessEnv(generateSurfaces(ir).files, server.url, server.token);
+      const env = cliProcessEnv(viewKit(ir).files, server.url, server.token);
       const [id] = await seededIds(server, "/v1/customers");
       const got = await client.customers.get(id!);
       const listed = await client.customers.list();
@@ -128,7 +128,7 @@ describe("generated CLI behavior", () => {
     const dir = writeHarborCli();
     const server = await startReferenceServer(ir);
     try {
-      const env = cliProcessEnv(generateSurfaces(ir).files, server.url, server.token);
+      const env = cliProcessEnv(viewKit(ir).files, server.url, server.token);
       const help = await runCli(dir, ["orders", "--help"]);
       expect(help.stdout).toContain("list-items");
       expect(help.stdout).not.toContain("listItems");
@@ -153,7 +153,7 @@ describe("generated CLI behavior", () => {
     const server = await startReferenceServer(ir);
     try {
       const [id] = await seededIds(server, "/v1/customers");
-      const result = await runCli(dir, ["customers", "get", id!, "--json"], cliProcessEnv(generateSurfaces(ir).files, server.url, "wrong"));
+      const result = await runCli(dir, ["customers", "get", id!, "--json"], cliProcessEnv(viewKit(ir).files, server.url, "wrong"));
       expect(result.status).toBe(4);
       expect(result.stdout).toBe("");
       expect(JSON.parse(result.stderr)).toMatchObject({ status: 401, reason: "unauthenticated", exit_code: 4 });
@@ -164,7 +164,7 @@ describe("generated CLI behavior", () => {
 
   it("scores Harbor CLI-05 pass", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-clidex-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     const report = scoreDirectory(dir);
     expect(report.results.find((row) => row.id === "CLI-05")?.status).toBe("pass");
     expect(report.surfaces.CLI?.fail).toEqual([]);

@@ -1,6 +1,6 @@
 import { contractTypeNames, pyProbe, tsMemberDoc, tsProbe, writeKit } from "./helpers/kit-probe.js";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 
 type Json = Record<string, unknown>;
 
@@ -64,7 +64,7 @@ function spec(options: { properties?: number; depth?: number; extraOp?: boolean;
 }
 
 function filesOf(text: string): Record<string, string> {
-  return generateSurfaces(parseOpenApi("named-types", text), { sanitizeIds: true }).files;
+  return viewKit(specView("named-types", text), { sanitizeIds: true }).files;
 }
 
 /** The kit's TypeScript type names (surface-contract.json), which bind checks against what the kit declares. */

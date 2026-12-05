@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawnPython } from "../src/python-floor.js";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -25,13 +25,13 @@ paths:
 
 describe("declared scheme fallback", () => {
   it("declared schemes without a security block still authenticate on the wire", async () => {
-    const ir = parseOpenApi("keyonly.yaml", SPEC);
+    const ir = specView("keyonly.yaml", SPEC);
     console.log("REPRO authRequirements =", JSON.stringify(ir.authRequirements));
     console.log("REPRO authScheme =", JSON.stringify(ir.authScheme));
     expect(ir.authRequirements).toEqual([{ schemes: [{ name: "key", scopes: [] }] }]);
 
     const dir = mkdtempSync(join(tmpdir(), "lockstep-repro-"));
-    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    writeGenerated(dir, viewKit(ir, { sanitizeIds: true }).files);
     const mod = await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href) as Record<string, unknown>;
     const Client = mod[clientClassName(ir)] as new (o: object) => { items: { list: () => Promise<unknown> } };
 

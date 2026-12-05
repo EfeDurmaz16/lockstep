@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { operationsOf } from "../src/ir.js";
 import { decodeFormText } from "../src/contract/params.js";
 import type { OperationKey } from "../src/match/key.js";
@@ -115,19 +115,19 @@ const answer = (path: string, json: Record<string, string>): Script => ({ steps:
 
 describe("form-urlencoded request bodies", () => {
   it("records the body encoding on the operation", () => {
-    const op = operationsOf(parseOpenApi("form", FORM_SPEC)).find((item) => item.id === "createWidget");
+    const op = operationsOf(specView("form", FORM_SPEC)).find((item) => item.id === "createWidget");
     expect(op?.bodyEncoding).toBe("form");
   });
 
   it("emits form and multipart bodies and still omits a truly unsupported content-type", () => {
-    const ir = parseOpenApi("unsupported", UNSUPPORTED_SPEC);
+    const ir = specView("unsupported", UNSUPPORTED_SPEC);
     const ops = operationsOf(ir);
     expect(ops.map((op) => op.id).sort()).toEqual(["createNested", "createUpload"]);
     expect(ops.find((op) => op.id === "createNested")?.bodyEncoding).toBe("form");
     expect(ops.find((op) => op.id === "createUpload")?.bodyEncoding).toBe("multipart");
     expect(ir.omitted ?? []).toEqual([]);
     // A content-type the emitters cannot marshal is still dropped, never sent as JSON.
-    const raw = parseOpenApi("raw", RAW_SPEC);
+    const raw = specView("raw", RAW_SPEC);
     expect(operationsOf(raw)).toHaveLength(0);
     expect(raw.omitted).toMatchObject([
       { method: "post", path: "/raw", reason: "request body content-type application/octet-stream is not supported" },

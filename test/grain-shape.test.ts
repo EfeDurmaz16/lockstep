@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { formatInspect } from "../src/adapter.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
 import { classify } from "../src/semantic-classify.js";
 import { nameOperation, scoreNamedPairs } from "../src/client/names/overlay.js";
@@ -35,8 +35,8 @@ paths:
 `;
 
 describe("C4 shape pass", () => {
-  const ir = parseOpenApi("grain", GRAIN);
-  const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+  const ir = specView("grain", GRAIN);
+  const files = viewKit(ir, { sanitizeIds: true }).files;
   // The TypeScript surface as the kit records it (surface-manifest.v2.json): client accessor, then method.
   const tsPaths = (kit: Record<string, string>): string[][] =>
     (JSON.parse(kit["surface-manifest.v2.json"] ?? "{}") as { operations: { ts?: { path: string[] } }[] }).operations.flatMap((row) => (row.ts ? [row.ts.path] : []));
@@ -144,8 +144,8 @@ describe("C4 shape pass", () => {
 
   it("puts the pager on the surface namespace, not on a resource named after the verb", () => {
     // The native kit's list method is its pager (a PagePromise); the JSDoc pager lines of the legacy emitter are gone.
-    const pager = parseOpenApi("pager-lock", PAGER_LOCK);
-    expect(tsPaths(generateSurfaces(pager).files)).toEqual([["catalog", "list"]]);
+    const pager = specView("pager-lock", PAGER_LOCK);
+    expect(tsPaths(viewKit(pager).files)).toEqual([["catalog", "list"]]);
   });
 
   it("names the pip slug and emits a collision-free branded import", () => {
@@ -179,7 +179,7 @@ describe("C4 shape pass", () => {
   });
 
   it("keeps Harbor customers.list and customers.get", () => {
-    const harbor = parseOpenApi("harbor", HARBOR);
+    const harbor = specView("harbor", HARBOR);
     const listed = nameOperation({ method: "get", path: "/v1/customers", kind: "list", id: "listCustomers" });
     const got = nameOperation({ method: "get", path: "/v1/customers/{id}", kind: "get", id: "getCustomer" });
     expect(listed).toEqual(expect.objectContaining({ resource: "customers", method: "list" }));

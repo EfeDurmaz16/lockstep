@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/typecheck.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 
 // Body properties and header params whose wire names differ only by a character
@@ -62,7 +62,7 @@ function probeErrors(dir: string, source: string): string[] {
 }
 
 describe("body and header wire names never collapse into a duplicate-property type", () => {
-  const files = generateSurfaces(parseOpenApi("collide.json", SPEC)).files;
+  const files = viewKit(specView("collide.json", SPEC)).files;
 
   // Body fields and header params share the one params object (design-pr6 6.6), keyed by wire name where the
   // wire name is the SDK name: each of the five merge-prone names is its own property, the required ones required.

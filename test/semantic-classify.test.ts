@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { classify, classifyApi, CLOSED_ROLES, formatClassify, TRAIN_ROLE_EVIDENCE } from "../src/semantic-classify.js";
 import { nameOperation, scoreNamedPairs } from "../src/client/names/overlay.js";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import type { SemanticPair } from "../src/semantic.js";
 
 describe("S2 role pass", () => {
@@ -48,7 +48,7 @@ describe("S2 role pass", () => {
   });
 
   it("prints a residual and names Harbor ops", () => {
-    const ir = parseOpenApi("harbor", readFileSync("examples/harbor/openapi.yaml", "utf8"));
+    const ir = specView("harbor", readFileSync("examples/harbor/openapi.yaml", "utf8"));
     const report = classifyApi(ir);
     expect(report.operations).toBeGreaterThan(0);
     expect(formatClassify(report)).toContain("residual");
@@ -98,20 +98,20 @@ describe("S3 naming policy", () => {
   it("omits operationId from method docs", () => {
     // The native kit's method docs are the summary and the route; the authored call examples live in the docs
     // group's README and api.md (test/kit-docs*.test.ts), not in JSDoc @example blocks.
-    const ir = parseOpenApi("harbor", readFileSync("examples/harbor/openapi.yaml", "utf8"));
-    const files = generateSurfaces(ir).files;
+    const ir = specView("harbor", readFileSync("examples/harbor/openapi.yaml", "utf8"));
+    const files = viewKit(ir).files;
     for (const [path, text] of Object.entries(files).filter(([name]) => name.startsWith("sdk/resources/") || name === "sdk/client.ts")) {
       expect(text, path).not.toMatch(/operationId:/);
     }
   });
 
   it("generates identical bytes twice and applies a naming overlay", () => {
-    const ir = parseOpenApi("harbor", readFileSync("examples/harbor/openapi.yaml", "utf8"));
-    const a = generateSurfaces(ir).files;
-    const b = generateSurfaces(ir).files;
+    const ir = specView("harbor", readFileSync("examples/harbor/openapi.yaml", "utf8"));
+    const a = viewKit(ir).files;
+    const b = viewKit(ir).files;
     expect(b).toEqual(a);
     // The overlay names Harbor's real route; the surface contract says where the method is in every language.
-    const over = generateSurfaces(ir, { naming: { methods: { "GET /v1/customers/{id}": "retrieve" } } }).files;
+    const over = viewKit(ir, { naming: { methods: { "GET /v1/customers/{id}": "retrieve" } } }).files;
     const tsPath = (files: Record<string, string>) =>
       (JSON.parse(files["surface-contract.json"] ?? "{}") as { operations: Array<{ key: string; names: Record<string, { path: string[] }> }> }).operations.find((op) => op.key === "GET /v1/customers/{id}")?.names;
     expect(tsPath(a)?.ts?.path).toEqual(["customers", "get"]);

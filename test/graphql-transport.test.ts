@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { generateSurfaces } from "./helpers/compat.js";
+import { viewKit } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import type { Contract } from "../src/contract/types.js";
 import { parseGraphql } from "../src/graphql.js";
@@ -45,7 +45,7 @@ async function loadRuntime(): Promise<GraphqlRuntime> {
   const schemaPath = resolve("examples/linear/schema.graphql");
   const ir = parseGraphql(schemaPath, readFileSync(schemaPath, "utf8"));
   const dir = mkdtempSync(join(tmpdir(), "lockstep-ts-graphql-transport-"));
-  writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+  writeGenerated(dir, viewKit(ir, { sanitizeIds: true }).files);
   const mod = await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href) as Record<string, unknown>;
   return {
     Client: mod[clientClassName(ir)] as GraphqlRuntime["Client"],
@@ -114,7 +114,7 @@ describe("every surface of the generated GraphQL kit, over HTTP", () => {
     const schemaPath = resolve("examples/linear/schema.graphql");
     const ir = parseGraphql(schemaPath, readFileSync(schemaPath, "utf8"));
     const kitDir = join(scratch, "kit");
-    writeGenerated(kitDir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    writeGenerated(kitDir, viewKit(ir, { sanitizeIds: true }).files);
     bench = await subjectsOnSessions(SUBJECTS, (deps) => kitSubjects(kitDir, "generated", SUBJECTS, deps), { contract: noContract, runtime, scratch, credential: "fixture-token" });
   }, 120_000);
 

@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { formatInspect } from "../src/adapter.js";
 import { operationsOf, type ApiIR, type Operation, type Schema } from "../src/ir.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { dispatchParams } from "../src/schema.js";
 
 const fixture = (name: string): string => readFileSync(new URL(`./fixtures/parse-fidelity/${name}`, import.meta.url), "utf8");
-const parseFixture = (name: string): ApiIR => parseOpenApi(name, fixture(name));
+const parseFixture = (name: string): ApiIR => specView(name, fixture(name));
 
 function op(ir: ApiIR, id: string): Operation {
   const found = operationsOf(ir).find((item) => item.id === id);
@@ -53,7 +53,7 @@ describe("GET with a request body", () => {
     expect(degradedOf(ir, "operation.getBody")).toEqual([]);
   });
 
-  const getWithBody = (requestBody: unknown): ApiIR => parseOpenApi("get-body.json", JSON.stringify({
+  const getWithBody = (requestBody: unknown): ApiIR => specView("get-body.json", JSON.stringify({
     openapi: "3.0.3",
     info: { title: "Get Body", version: "1" },
     paths: { "/search": { get: { operationId: "search", requestBody, responses: { "200": { description: "ok" } } } } },
@@ -134,7 +134,7 @@ describe("security the kit cannot send", () => {
   });
 
   it("does not read an operation whose security is unusable as public", () => {
-    const ir = parseOpenApi("mixed.json", JSON.stringify({
+    const ir = specView("mixed.json", JSON.stringify({
       openapi: "3.0.3",
       info: { title: "Mixed", version: "1" },
       components: { securitySchemes: { Key: { type: "apiKey", in: "header", name: "X-Key" } } },
@@ -184,7 +184,7 @@ describe("beta twins", () => {
 
   it("still refuses two operations nothing on the wire tells apart", () => {
     const same = { responses: { "200": { description: "ok" } } };
-    const ir = parseOpenApi("twins.json", JSON.stringify({
+    const ir = specView("twins.json", JSON.stringify({
       openapi: "3.0.3",
       info: { title: "Twins", version: "1" },
       paths: { "/jobs": { post: { operationId: "a", ...same } }, "/jobs#again": { post: { operationId: "b", ...same } } },
@@ -196,7 +196,7 @@ describe("beta twins", () => {
 
   it("names a variant after a constant that is not a flag", () => {
     const same = { responses: { "200": { description: "ok" } } };
-    const ir = parseOpenApi("versions.json", JSON.stringify({
+    const ir = specView("versions.json", JSON.stringify({
       openapi: "3.0.3",
       info: { title: "Versions", version: "1" },
       paths: { "/jobs": { get: { operationId: "list", ...same } }, "/jobs?api-version=2": { get: { operationId: "listV2", ...same } } },
@@ -353,7 +353,7 @@ describe("a query string written into the path key", () => {
   });
 
   it("reads a templated value as a required query parameter, not as the literal {query}", () => {
-    const ir = parseOpenApi("t.json", spec("/search?q={query}&limit={limit}", [
+    const ir = specView("t.json", spec("/search?q={query}&limit={limit}", [
       { name: "query", in: "path", required: true, schema: { type: "string" } },
       { name: "limit", in: "path", required: true, schema: { type: "integer" } },
     ]));
@@ -366,7 +366,7 @@ describe("a query string written into the path key", () => {
   });
 
   it("names a repeated key and a value that only partly templates", () => {
-    const ir = parseOpenApi("t.json", spec("/x?a=1&a=2&b=pre-{v}", []));
+    const ir = specView("t.json", spec("/x?a=1&a=2&b=pre-{v}", []));
     const [op] = operationsOf(ir);
     expect(op?.dispatch?.query).toEqual({ a: "2", b: "pre-{v}" });
     const rows = degradedOf(ir, "path.literalQuery");
@@ -389,7 +389,7 @@ describe("an operation whose own security cannot be sent", () => {
   });
 
   it("is marked, so a surface or check can leave it out of auth claims", () => {
-    const ir = parseOpenApi("a.json", spec([{ key: [] }]));
+    const ir = specView("a.json", spec([{ key: [] }]));
     const ops = Object.fromEntries(operationsOf(ir).map((op) => [op.id, op] as const));
     expect(ops.wipe?.authDegraded).toBe(true);
     expect(ops.ok?.authDegraded).toBeUndefined();
@@ -397,7 +397,7 @@ describe("an operation whose own security cannot be sent", () => {
   });
 
   it("says first declared scheme, not API default, when the spec has no root security", () => {
-    const ir = parseOpenApi("a.json", spec(undefined));
+    const ir = specView("a.json", spec(undefined));
     expect(degradedOf(ir, "auth.unusable")[0]?.reason).toContain("falls back to the first declared scheme (key)");
     expect(operationsOf(ir).find((op) => op.id === "wipe")?.authDegraded).toBe(true);
   });
