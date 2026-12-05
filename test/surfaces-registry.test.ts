@@ -233,7 +233,7 @@ describe("generation inputs", () => {
     expect(() => resolveInputs(kit, { cwd: kit, project: null, specOverride: HARBOR, specText: text })).toThrow(/is not a lockstep.contracts\/1 file/);
     rmSync(join(kit, LAYOUT.contracts));
     writeFileSync(join(kit, LAYOUT.docs.recordings), "{");
-    expect(() => resolveInputs(kit, { cwd: kit, project: null, specOverride: HARBOR, specText: text })).toThrow(/recordings.json is not JSON/);
+    expect(() => resolveInputs(kit, { cwd: kit, project: null, specOverride: HARBOR, specText: text })).toThrow(/recordings.json: not JSON/);
   });
 
   it("carry a --renderer choice into the options only when one is given", () => {

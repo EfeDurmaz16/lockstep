@@ -31,7 +31,9 @@ import { CHANGELOG_FILE, RELEASE_FILE, releaseOfTexts, type ReleaseState } from 
 import { loadRuntimePacks, type RuntimePacks } from "../emit/vendor.js";
 import { packageRoot } from "../package-root.js";
 import { loadKitRuntimeBundle, type KitRuntimeBundle } from "./agent-runtime.js";
+import { parseRecordings } from "../examples/recordings.js";
 import type { RecordingFile } from "../examples/types.js";
+import { LAYOUT } from "../surfaces/layout.js";
 import type { ContractEvidenceFile } from "../kit-runtime/core/row.js";
 import type { RendererOverrides } from "../surfaces/registry.js";
 import { isRecord } from "../source/json.js";
@@ -118,27 +120,11 @@ export const PROJECT_FILE = "lockstep.yaml";
  */
 const packageKitRuntime = (): KitRuntimeBundle => loadKitRuntimeBundle(packageRoot());
 
-/** Kit paths of the two evidence files a generation reads (src/surfaces/layout.ts names them for the renderers). */
-export const RECORDINGS_FILE = "examples/recordings.json";
-export const CONTRACTS_FILE = ".lockstep/contracts.json";
-
-/**
- * examples/recordings.json, read minimally: the schema and the entries. Stage d1 owns the full parser
- * (src/examples/recordings.ts). A file that is not a recordings file stops the generation and names itself.
- */
-export function readRecordingsText(text: string): RecordingFile {
-  const value = parseEvidence(text, RECORDINGS_FILE);
-  if (value.schema !== "lockstep.recordings/1" || typeof value.graph !== "string" || !isRecord(value.entries)) {
-    throw new Error(`${RECORDINGS_FILE} is not a lockstep.recordings/1 file. Delete it or record it again with lockstep parity --record.`);
-  }
-  return value as unknown as RecordingFile;
-}
-
 /** .lockstep/contracts.json, read minimally (design-pr7 4.7). */
 export function readContractsText(text: string): ContractEvidenceFile {
-  const value = parseEvidence(text, CONTRACTS_FILE);
+  const value = parseEvidence(text, LAYOUT.contracts);
   if (value.schema !== "lockstep.contracts/1" || typeof value.graph !== "string" || !isRecord(value.operations)) {
-    throw new Error(`${CONTRACTS_FILE} is not a lockstep.contracts/1 file. Delete it to generate without output-contract evidence.`);
+    throw new Error(`${LAYOUT.contracts} is not a lockstep.contracts/1 file. Delete it to generate without output-contract evidence.`);
   }
   return value as unknown as ContractEvidenceFile;
 }
@@ -202,8 +188,8 @@ export function readKitSources(kitDir: string): KitSources {
   const changelog = release === undefined && existsSync(changelogPath) ? readFileSync(changelogPath, "utf8") : undefined;
   const workflow = textIn(kit, join("ci", "lockstep.yml"));
   const projectFile = textIn(kit, PROJECT_FILE);
-  const recordings = textIn(kit, RECORDINGS_FILE);
-  const contracts = textIn(kit, CONTRACTS_FILE);
+  const recordings = textIn(kit, LAYOUT.docs.recordings);
+  const contracts = textIn(kit, LAYOUT.contracts);
   return {
     ...(recordings !== undefined ? { recordings } : {}),
     ...(contracts !== undefined ? { contracts } : {}),
@@ -341,7 +327,7 @@ export function inputsOf(sources: KitSources, invocation: Invocation): Generatio
     generator: generatorIdentity(lockstepAction),
     runtimes: loadRuntimePacks(packageRoot()),
     agentRuntime: packageKitRuntime,
-    ...(sources.recordings !== undefined ? { recordings: readRecordingsText(sources.recordings) } : {}),
+    ...(sources.recordings !== undefined ? { recordings: parseRecordings(sources.recordings) } : {}),
     ...(sources.contracts !== undefined ? { contracts: readContractsText(sources.contracts) } : {}),
   };
 }

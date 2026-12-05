@@ -6,6 +6,9 @@
  * subjects and the bench start those.
  */
 import type { KitIdentity } from "../client/model.js";
+import { CATALOG_FILE, EXAMPLES_DIR } from "../examples/catalog.js";
+import { OVERLAY_FILE } from "../examples/overlay.js";
+import { RECORDINGS_FILE } from "../examples/recordings.js";
 import type { SurfaceId } from "./registry.js";
 
 export const LAYOUT = Object.freeze({
@@ -56,10 +59,10 @@ export const LAYOUT = Object.freeze({
      */
     maintaining: "MAINTAINING.md",
     kitTests: Object.freeze(["tests/smoke.mjs", "tests/smoke.py", "tests/typecheck.py"] as const),
-    examples: "examples",
-    catalog: "examples/catalog.yaml",
-    recordings: "examples/recordings.json",
-    overlay: "openapi.overlay.yaml",
+    examples: EXAMPLES_DIR,
+    catalog: CATALOG_FILE,
+    recordings: RECORDINGS_FILE,
+    overlay: OVERLAY_FILE,
   }),
   /** Output-contract evidence a generation reads when present (design-pr7 4.7). */
   contracts: ".lockstep/contracts.json",
