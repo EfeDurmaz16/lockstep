@@ -192,10 +192,29 @@ function withoutHasMoreFallback(text: string): string {
   );
 }
 
+/** The kit runtime modules under one folder of agent/runtime, in path order. */
+function runtimeText(files: Record<string, string>, folder: string): string {
+  return Object.keys(files).filter((path) => path.startsWith(`agent/runtime/${folder}/`) && path.endsWith(".mjs")).sort().map((path) => files[path]!).join("\n");
+}
+
+/**
+ * The CLI and the MCP server of a contract kit (campaign 2 PR 7): each is a surface description plus the kit
+ * runtime. The CLI text is cli-surface.json (its command tree) with the CLI and core runtime. The MCP text is the
+ * tool catalog of surface-contract.json, one `"path"` per tool (the route its key names), with the MCP runtime.
+ */
+function agentSurfaces(files: Record<string, string>): { cli: string; mcp: string } {
+  const contract = JSON.parse(files["surface-contract.json"] ?? "{}") as { mcp?: { tools?: Array<{ key: string; tool: string }> } };
+  const catalog = (contract.mcp?.tools ?? []).map((row) => ({ tool: row.tool, method: row.key.split(" ")[0], path: row.key.slice(row.key.indexOf(" ") + 1) }));
+  return {
+    cli: [files["cli-surface.json"] ?? "", runtimeText(files, "cli"), runtimeText(files, "core")].join("\n"),
+    mcp: [JSON.stringify(catalog, null, 1), runtimeText(files, "mcp")].join("\n"),
+  };
+}
+
 function kitFrom(ir: ApiIR): GeneratedKit {
   const files = viewKit(ir).files;
   const pyFiles = Object.keys(files).filter((path) => /^src\/[^/]+\/.+\.py$/.test(path)).map((path) => files[path]!);
-  return { ir, ts: tsSdkSource(files), py: pySdkSource(files), cli: files["cli.ts"] ?? "", mcp: files["mcp.ts"] ?? "", ...(pyFiles.length ? { pyFiles } : {}) };
+  return { ir, ts: tsSdkSource(files), py: pySdkSource(files), ...agentSurfaces(files), ...(pyFiles.length ? { pyFiles } : {}) };
 }
 
 export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVerdict {
@@ -240,8 +259,9 @@ export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVe
       if (!has(kit.ts, /response\.json\(\)|JSON\.parse\(/) || !has(kit.py, /json\.loads/)) return { id: rule.id, ok: false, detail: "no JSON parse" };
       return { id: rule.id, ok: true, detail: "raw JSON parse" };
     case "IR-07":
-      // toISOString on a value already known to be a Date is the date's wire form; called on anything else it is wd-080.
-      const unguardedIso = src.split("\n").some((line) => line.includes("toISOString()") && !/instanceof Date/.test(line));
+      // toISOString on a value already known to be a Date (an instanceof guard, or a Date built in place) is the date's
+      // wire form; called on anything else it is wd-080.
+      const unguardedIso = src.split("\n").some((line) => line.includes("toISOString()") && !/instanceof Date/.test(line) && !/new Date\([^;]*\)\.toISOString\(\)/.test(line));
       if (unguardedIso || has(src, /\[object Object\]|aiohttp.*data=|JSON\.stringify\(\s*new Set/)) {
         return { id: rule.id, ok: false, detail: "bad request encoding" };
       }

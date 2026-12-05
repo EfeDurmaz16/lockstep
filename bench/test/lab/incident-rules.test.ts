@@ -63,6 +63,12 @@ describe("incident rules on generated output", () => {
     }
   });
 
+  it("reads toISOString on a Date built in place as a date, and on any other value as wd-080", () => {
+    const rule = INCIDENT_RULES.find((row) => row.id === "IR-07")!;
+    expect(checkIncidentRule(rule, poison(kit, { mcp: `${kit.mcp}\nconst at = new Date(expiresAt).toISOString();\n` })).ok).toBe(true);
+    expect(checkIncidentRule(rule, poison(kit, { mcp: `${kit.mcp}\nconst at = expiresAt.toISOString();\n` })).ok).toBe(false);
+  });
+
   it("allows last-id continuation only inside the has_more fallback", () => {
     const rule = INCIDENT_RULES.find((row) => row.id === "IR-02")!;
     expect(checkIncidentRule(rule, kit).ok).toBe(true);
