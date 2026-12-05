@@ -9,7 +9,7 @@ import type { Digest } from "../source/document.js";
 import type { JsonValue } from "../source/json.js";
 import type { CallMode } from "../wirekit/protocol.js";
 
-/** "<operationId, or a slug of the key>#<purpose>": "customers.create#minimal". Stable across regenerations. */
+/** "<operationId with no space, or a slug of the key>#<purpose>": "customers.create#minimal". Stable across regenerations. */
 export type ExampleId = string;
 export type ExampleLang = "curl" | "ts" | "python" | "python-async" | "go" | "cli" | "mcp";
 export type ExamplePurpose = "minimal" | "page" | "stream" | "not-found";
@@ -37,9 +37,13 @@ export interface Recording {
 }
 export interface RecordingFile { schema: "lockstep.recordings/1"; graph: Digest; entries: Record<ExampleId, Recording> }
 
-/** The slug part of an example id: the operationId when the spec gives one, else the key in lower case words. */
+/**
+ * The slug part of an example id: the operationId when the spec gives one that is one word of a docs marker
+ * (`<!-- example: <id> <lang> -->`), else the key in lower case words. Some specs (Sentry's) use titles with spaces
+ * as operationIds; an id with a space cannot be named in a marker, so every fence that includes it would fail.
+ */
 function exampleSlug(contract: Pick<OperationContract, "key" | "operationId">): string {
-  if (contract.operationId) return contract.operationId;
+  if (contract.operationId && !/\s/.test(contract.operationId)) return contract.operationId;
   return contract.key.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "operation";
 }
 
