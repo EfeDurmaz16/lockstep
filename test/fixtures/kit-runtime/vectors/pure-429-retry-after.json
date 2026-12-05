@@ -1,0 +1,36 @@
+{
+  "id": "pure-429-retry-after",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a 429 is rate_limited and carries the wait the API asked for",
+  "table": "money-moves",
+  "op": "GET /charges",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "rate_limited",
+      "status": 429,
+      "retryable": true,
+      "detail": {
+        "retryAfterMs": 3000
+      }
+    }
+  },
+  "bridge": [
+    {
+      "failure": {
+        "kind": "api",
+        "status": 429,
+        "sent": "yes",
+        "retryable": true,
+        "message": "429",
+        "headers": {
+          "Retry-After": "3"
+        }
+      }
+    }
+  ]
+}

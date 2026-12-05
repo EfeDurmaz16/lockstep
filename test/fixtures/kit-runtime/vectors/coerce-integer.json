@@ -1,0 +1,15 @@
+{
+  "id": "coerce-integer",
+  "kind": "coerce",
+  "why": "an integer flag",
+  "use": {
+    "scalar": {
+      "k": "integer"
+    }
+  },
+  "text": "42",
+  "expect": {
+    "ok": true,
+    "value": 42
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "pure-outcome-unknown-no-key",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "without a key the unknown outcome is not retryable",
+  "table": "money-moves",
+  "op": "POST /payouts",
+  "raw": {
+    "values": {
+      "body:amount": 10,
+      "body:currency": "usd",
+      "body:destination": "ba_1"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "outcome_unknown",
+      "retryable": false
+    }
+  },
+  "context": {
+    "consent": {
+      "yes": true
+    }
+  },
+  "bridge": [
+    {
+      "failure": {
+        "kind": "timeout",
+        "sent": "maybe",
+        "message": "timed out"
+      }
+    }
+  ]
+}

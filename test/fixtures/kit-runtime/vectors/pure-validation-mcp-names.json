@@ -1,0 +1,34 @@
+{
+  "id": "pure-validation-mcp-names",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "in MCP a missing body field is named by its place in the body argument",
+  "table": "money-moves",
+  "op": "POST /charges",
+  "raw": {
+    "values": {
+      "body:amount": 500,
+      "body:card": "card_1"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "validation",
+      "fields": [
+        {
+          "path": "body/currency",
+          "code": "required"
+        }
+      ]
+    },
+    "bridgeCalls": 0
+  },
+  "context": {
+    "surface": "mcp",
+    "consent": {
+      "surface": "mcp",
+      "preApproved": true
+    }
+  }
+}

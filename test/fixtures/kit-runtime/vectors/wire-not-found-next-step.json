@@ -1,0 +1,48 @@
+{
+  "id": "wire-not-found-next-step",
+  "kind": "invoke",
+  "subject": "wire",
+  "why": "a 404 names the list that holds the id, with the request id",
+  "table": "harbor",
+  "op": "GET /v1/customers/{id}",
+  "raw": {
+    "values": {
+      "path:id": "cus_404"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "not_found",
+      "status": 404,
+      "requestId": "req_404",
+      "next": [
+        {
+          "op": "GET /v1/customers",
+          "args": {}
+        }
+      ]
+    },
+    "exchanges": 1
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {},
+        "respond": [
+          {
+            "status": 404,
+            "headers": {
+              "x-request-id": "req_404"
+            },
+            "body": {
+              "json": {
+                "error": "no such customer"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

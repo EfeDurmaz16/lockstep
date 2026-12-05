@@ -1,0 +1,34 @@
+{
+  "id": "pure-validation-wrong-type",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a string where the body field is an integer is refused before the bridge",
+  "table": "money-moves",
+  "op": "POST /charges",
+  "raw": {
+    "values": {
+      "body:amount": "five",
+      "body:currency": "usd",
+      "body:card": "card_1"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "validation",
+      "sent": "none",
+      "fields": [
+        {
+          "path": "--amount",
+          "code": "type"
+        }
+      ]
+    },
+    "bridgeCalls": 0
+  },
+  "context": {
+    "consent": {
+      "yes": true
+    }
+  }
+}

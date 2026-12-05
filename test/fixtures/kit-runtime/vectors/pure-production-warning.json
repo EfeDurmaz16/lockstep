@@ -1,0 +1,25 @@
+{
+  "id": "pure-production-warning",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a write to a production target carries a warning",
+  "table": "money-moves",
+  "op": "PATCH /customers/{customer_id}",
+  "raw": {
+    "values": {
+      "path:customer_id": "cus_1",
+      "body:email": "a@b.c"
+    }
+  },
+  "expect": {
+    "ok": true,
+    "warnings": [
+      "production-target"
+    ]
+  },
+  "context": {
+    "target": {
+      "production": true
+    }
+  }
+}

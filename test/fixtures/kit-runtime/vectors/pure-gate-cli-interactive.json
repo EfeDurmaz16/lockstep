@@ -1,0 +1,34 @@
+{
+  "id": "pure-gate-cli-interactive",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "an interactive CLI gets the approval request to ask the human, and nothing is sent yet",
+  "table": "money-moves",
+  "op": "POST /payouts",
+  "raw": {
+    "values": {
+      "body:amount": 10,
+      "body:currency": "usd",
+      "body:destination": "ba_1"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "confirmation_required",
+      "sent": "none",
+      "detail": {
+        "request": {
+          "class": "money",
+          "confirm": "yes"
+        }
+      }
+    },
+    "bridgeCalls": 0
+  },
+  "context": {
+    "consent": {
+      "interactive": true
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "pure-gate-typed-wrong",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a typed name that does not match is refused",
+  "table": "money-moves",
+  "op": "DELETE /cards",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "confirmation_required",
+      "sent": "none"
+    },
+    "bridgeCalls": 0
+  },
+  "context": {
+    "consent": {
+      "yes": true,
+      "typed": "card"
+    }
+  }
+}

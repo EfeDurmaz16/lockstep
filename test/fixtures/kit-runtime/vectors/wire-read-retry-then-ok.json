@@ -1,0 +1,62 @@
+{
+  "id": "wire-read-retry-then-ok",
+  "kind": "invoke",
+  "subject": "wire",
+  "why": "a read is retried and the attempts are reported",
+  "table": "harbor",
+  "op": "GET /v1/customers/{id}",
+  "raw": {
+    "values": {
+      "path:id": "cus_1"
+    }
+  },
+  "expect": {
+    "ok": true,
+    "data": {
+      "id": "cus_1",
+      "email": "ada@example.com",
+      "name": "Ada",
+      "phone": null,
+      "created_at": "2026-11-18T00:00:00Z"
+    },
+    "exchanges": 2,
+    "meta": {
+      "attempts": 2,
+      "status": 200
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "headers": {
+              "retry-after-ms": "10"
+            },
+            "body": {
+              "json": {
+                "error": "busy"
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "cus_1",
+                "email": "ada@example.com",
+                "name": "Ada",
+                "phone": null,
+                "created_at": "2026-11-18T00:00:00Z"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

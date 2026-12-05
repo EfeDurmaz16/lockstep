@@ -1,0 +1,20 @@
+{
+  "id": "pure-gate-read-only-read",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "read-only mode lets a read through",
+  "table": "money-moves",
+  "op": "GET /charges",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": true,
+    "bridgeCalls": 1
+  },
+  "context": {
+    "consent": {
+      "readOnly": true
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "id": "pure-collect-complete",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "the last page ends the list: complete, no next token",
+  "table": "page-styles",
+  "op": "GET /logs",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": true,
+    "data": [
+      {
+        "id": "r1"
+      },
+      {
+        "id": "r2"
+      }
+    ],
+    "meta": {
+      "page": {
+        "next": null,
+        "fetched": 2,
+        "complete": true
+      }
+    }
+  },
+  "context": {
+    "mode": "collect",
+    "paging": {
+      "maxAll": 10000
+    }
+  },
+  "bridge": [
+    {
+      "page": [
+        {
+          "id": "r1"
+        },
+        {
+          "id": "r2"
+        }
+      ],
+      "hasNext": false
+    }
+  ]
+}

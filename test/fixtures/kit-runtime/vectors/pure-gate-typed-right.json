@@ -1,0 +1,21 @@
+{
+  "id": "pure-gate-typed-right",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "--yes with the right typed name sends the destructive call",
+  "table": "money-moves",
+  "op": "DELETE /cards",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": true,
+    "bridgeCalls": 1
+  },
+  "context": {
+    "consent": {
+      "yes": true,
+      "typed": "cards"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "pure-gate-read-only-write",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "read-only mode refuses a write even with --yes",
+  "table": "money-moves",
+  "op": "PATCH /customers/{customer_id}",
+  "raw": {
+    "values": {
+      "path:customer_id": "cus_1",
+      "body:email": "a@b.c"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "unsupported",
+      "sent": "none"
+    },
+    "bridgeCalls": 0
+  },
+  "context": {
+    "consent": {
+      "readOnly": true,
+      "yes": true
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "pure-message-redacted",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a credential echoed in an error message is redacted",
+  "table": "money-moves",
+  "op": "GET /charges",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "api_error",
+      "message": "key [redacted] is not valid here"
+    }
+  },
+  "bridge": [
+    {
+      "failure": {
+        "kind": "api",
+        "status": 400,
+        "sent": "yes",
+        "message": "key sk_test_runtime_core_0001 is not valid here"
+      }
+    }
+  ]
+}

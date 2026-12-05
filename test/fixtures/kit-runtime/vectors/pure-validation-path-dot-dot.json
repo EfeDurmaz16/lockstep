@@ -1,0 +1,21 @@
+{
+  "id": "pure-validation-path-dot-dot",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a path value that would change the route is refused",
+  "table": "money-moves",
+  "op": "GET /charges/{charge_id}",
+  "raw": {
+    "values": {
+      "path:charge_id": ".."
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "validation",
+      "sent": "none"
+    },
+    "bridgeCalls": 0
+  }
+}

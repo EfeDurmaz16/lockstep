@@ -1,0 +1,10 @@
+{
+  "id": "sanitize-bidi-override",
+  "kind": "sanitize",
+  "why": "a bidi override is neutralized on a terminal too",
+  "input": "file\u202egnp.exe",
+  "target": "terminal",
+  "expect": {
+    "output": "file\ufffdgnp.exe"
+  }
+}

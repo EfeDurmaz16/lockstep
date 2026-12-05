@@ -1,0 +1,31 @@
+{
+  "id": "pure-409",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a 409 is a conflict",
+  "table": "money-moves",
+  "op": "PATCH /customers/{customer_id}",
+  "raw": {
+    "values": {
+      "path:customer_id": "cus_1",
+      "body:email": "a@b.c"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "conflict",
+      "status": 409
+    }
+  },
+  "bridge": [
+    {
+      "failure": {
+        "kind": "api",
+        "status": 409,
+        "sent": "yes",
+        "message": "409"
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "pure-401",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a 401 is auth_rejected with a step that names the credential",
+  "table": "money-moves",
+  "op": "GET /charges",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "auth_rejected",
+      "status": 401,
+      "next": [
+        {
+          "text": "check the credential in TILLPOINT_API_KEY or the active profile"
+        }
+      ]
+    }
+  },
+  "bridge": [
+    {
+      "failure": {
+        "kind": "api",
+        "status": 401,
+        "sent": "yes",
+        "message": "401: bad key"
+      }
+    }
+  ]
+}

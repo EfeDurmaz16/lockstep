@@ -1,0 +1,10 @@
+{
+  "id": "sanitize-osc52-clipboard",
+  "kind": "sanitize",
+  "why": "a clipboard write goes whole with its payload",
+  "input": "a\u001b]52;c;c2VjcmV0\u0007b",
+  "target": "model",
+  "expect": {
+    "output": "a\ufffdb"
+  }
+}

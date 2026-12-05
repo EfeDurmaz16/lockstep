@@ -1,0 +1,68 @@
+{
+  "id": "pure-collect-max-all",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "--all stops at maxAll, says so, and gives the token to go on",
+  "table": "page-styles",
+  "op": "GET /logs",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": true,
+    "data": [
+      {
+        "id": "r1"
+      },
+      {
+        "id": "r2"
+      },
+      {
+        "id": "r3"
+      }
+    ],
+    "warnings": [
+      "truncated"
+    ],
+    "meta": {
+      "page": {
+        "fetched": 3,
+        "complete": false
+      }
+    }
+  },
+  "context": {
+    "mode": "collect",
+    "paging": {
+      "all": true,
+      "pageSize": 2,
+      "maxAll": 3
+    }
+  },
+  "bridge": [
+    {
+      "page": [
+        {
+          "id": "r1"
+        },
+        {
+          "id": "r2"
+        }
+      ],
+      "hasNext": true,
+      "token": "t1"
+    },
+    {
+      "page": [
+        {
+          "id": "r3"
+        },
+        {
+          "id": "r4"
+        }
+      ],
+      "hasNext": true,
+      "token": "t2"
+    }
+  ]
+}

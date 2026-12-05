@@ -1,0 +1,10 @@
+{
+  "id": "sanitize-csi-color",
+  "kind": "sanitize",
+  "why": "a color sequence goes whole",
+  "input": "\u001b[1;31mred\u001b[0m",
+  "target": "terminal",
+  "expect": {
+    "output": "\ufffdred\ufffd"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "id": "pure-gate-mcp-no-approval",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "in MCP a refund without an approval is refused with the request a human can approve",
+  "table": "money-moves",
+  "op": "POST /charges/{charge_id}/refunds",
+  "raw": {
+    "values": {
+      "path:charge_id": "ch_1",
+      "body:amount": 100
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "approval_required",
+      "sent": "none",
+      "detail": {
+        "class": "money",
+        "request": {
+          "class": "money"
+        }
+      }
+    },
+    "bridgeCalls": 0
+  },
+  "context": {
+    "surface": "mcp",
+    "consent": {
+      "surface": "mcp"
+    }
+  }
+}

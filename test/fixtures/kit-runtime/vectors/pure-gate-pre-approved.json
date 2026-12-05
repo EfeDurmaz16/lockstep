@@ -1,0 +1,24 @@
+{
+  "id": "pure-gate-pre-approved",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "an operator's start-up selector lets a money call through",
+  "table": "money-moves",
+  "op": "POST /payouts",
+  "raw": {
+    "values": {
+      "body:amount": 10,
+      "body:currency": "usd",
+      "body:destination": "ba_1"
+    }
+  },
+  "expect": {
+    "ok": true,
+    "bridgeCalls": 1
+  },
+  "context": {
+    "consent": {
+      "preApproved": true
+    }
+  }
+}

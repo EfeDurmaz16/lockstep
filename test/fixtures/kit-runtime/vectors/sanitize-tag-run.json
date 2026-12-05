@@ -1,0 +1,10 @@
+{
+  "id": "sanitize-tag-run",
+  "kind": "sanitize",
+  "why": "a run of tag characters becomes one replacement",
+  "input": "ok\udb40\udc69\udb40\udc67\udb40\udc6e\udb40\udc6fend",
+  "target": "model",
+  "expect": {
+    "output": "ok\ufffdend"
+  }
+}

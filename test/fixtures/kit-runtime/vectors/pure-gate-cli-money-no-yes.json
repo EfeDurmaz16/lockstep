@@ -1,0 +1,27 @@
+{
+  "id": "pure-gate-cli-money-no-yes",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "money on the CLI without --yes is refused and nothing is sent",
+  "table": "money-moves",
+  "op": "POST /charges",
+  "raw": {
+    "values": {
+      "body:amount": 500,
+      "body:currency": "usd",
+      "body:card": "card_1"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "confirmation_required",
+      "sent": "none",
+      "detail": {
+        "class": "money",
+        "confirm": "yes"
+      }
+    },
+    "bridgeCalls": 0
+  }
+}

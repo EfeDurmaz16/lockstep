@@ -1,0 +1,28 @@
+{
+  "id": "pure-collect-token-garbage",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "text that is not a token is refused before anything is sent",
+  "table": "page-styles",
+  "op": "GET /logs",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "usage",
+      "sent": "none",
+      "message": "this is not a cursor this tool made"
+    },
+    "bridgeCalls": 0
+  },
+  "context": {
+    "mode": "collect",
+    "paging": {
+      "limit": 2,
+      "maxAll": 10000,
+      "next": "not a token!"
+    }
+  }
+}

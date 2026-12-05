@@ -1,0 +1,10 @@
+{
+  "id": "sanitize-osc8-link",
+  "kind": "sanitize",
+  "why": "a hyperlink keeps its visible text and loses its target",
+  "input": "\u001b]8;;https://evil.example\u001b\\click\u001b]8;;\u001b\\",
+  "target": "terminal",
+  "expect": {
+    "output": "\ufffdclick\ufffd"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "pure-gate-typed-missing",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a destructive call on a whole collection needs the typed name as well as --yes",
+  "table": "money-moves",
+  "op": "DELETE /cards",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "confirmation_required",
+      "detail": {
+        "confirm": "typed",
+        "expect": "cards"
+      }
+    },
+    "bridgeCalls": 0
+  },
+  "context": {
+    "consent": {
+      "yes": true
+    }
+  }
+}

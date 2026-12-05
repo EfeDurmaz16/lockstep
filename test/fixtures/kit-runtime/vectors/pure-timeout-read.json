@@ -1,0 +1,29 @@
+{
+  "id": "pure-timeout-read",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a read that timed out is a timeout, not an unknown outcome",
+  "table": "money-moves",
+  "op": "GET /charges/{charge_id}",
+  "raw": {
+    "values": {
+      "path:charge_id": "ch_1"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "timeout",
+      "sent": "maybe"
+    }
+  },
+  "bridge": [
+    {
+      "failure": {
+        "kind": "timeout",
+        "sent": "maybe",
+        "message": "timed out"
+      }
+    }
+  ]
+}

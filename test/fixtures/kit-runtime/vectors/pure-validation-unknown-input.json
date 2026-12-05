@@ -1,0 +1,27 @@
+{
+  "id": "pure-validation-unknown-input",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "an input the row does not have is an error, never dropped",
+  "table": "money-moves",
+  "op": "GET /charges/{charge_id}",
+  "raw": {
+    "values": {
+      "path:charge_id": "ch_1",
+      "query:nope": 1
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "validation",
+      "fields": [
+        {
+          "path": "query:nope",
+          "code": "unknown_field"
+        }
+      ]
+    },
+    "bridgeCalls": 0
+  }
+}

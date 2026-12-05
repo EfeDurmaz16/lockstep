@@ -1,0 +1,38 @@
+{
+  "id": "pure-collect-no-token",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a page that says there is more and gives no token stops with an API error",
+  "table": "page-styles",
+  "op": "GET /logs",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "api_error",
+      "sent": "yes"
+    }
+  },
+  "context": {
+    "mode": "collect",
+    "paging": {
+      "limit": 10,
+      "maxAll": 10000
+    }
+  },
+  "bridge": [
+    {
+      "page": [
+        {
+          "id": "r1"
+        },
+        {
+          "id": "r2"
+        }
+      ],
+      "hasNext": true
+    }
+  ]
+}

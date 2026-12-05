@@ -1,0 +1,14 @@
+{
+  "id": "coerce-integer-unsafe",
+  "kind": "coerce",
+  "why": "an integer past 2^53 is refused rather than rounded",
+  "use": {
+    "scalar": {
+      "k": "integer"
+    }
+  },
+  "text": "9007199254740993",
+  "expect": {
+    "ok": false
+  }
+}

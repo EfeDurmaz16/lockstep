@@ -1,0 +1,13 @@
+{
+  "id": "sanitize-model-cap",
+  "kind": "sanitize",
+  "why": "model text is capped with a count of what was left out",
+  "input": "abcdefghij",
+  "target": "model",
+  "expect": {
+    "output": "abcde... (5 more characters)"
+  },
+  "options": {
+    "maxChars": 5
+  }
+}

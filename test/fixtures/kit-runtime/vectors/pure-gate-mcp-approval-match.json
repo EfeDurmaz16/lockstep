@@ -1,0 +1,28 @@
+{
+  "id": "pure-gate-mcp-approval-match",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "an approval for exactly these arguments sends the refund",
+  "table": "money-moves",
+  "op": "POST /charges/{charge_id}/refunds",
+  "raw": {
+    "values": {
+      "path:charge_id": "ch_1",
+      "body:amount": 100
+    }
+  },
+  "expect": {
+    "ok": true,
+    "bridgeCalls": 1
+  },
+  "context": {
+    "surface": "mcp",
+    "consent": {
+      "surface": "mcp",
+      "approval": {
+        "id": "ap_1",
+        "argsDigest": "match"
+      }
+    }
+  }
+}

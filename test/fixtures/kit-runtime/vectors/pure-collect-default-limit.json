@@ -1,0 +1,159 @@
+{
+  "id": "pure-collect-default-limit",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "with no limit a list returns 30 rows",
+  "table": "page-styles",
+  "op": "GET /logs",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": true,
+    "meta": {
+      "page": {
+        "fetched": 30,
+        "complete": false
+      }
+    },
+    "bridgeOptions": [
+      {
+        "pageSize": 30
+      }
+    ]
+  },
+  "context": {
+    "mode": "collect",
+    "paging": {
+      "maxAll": 10000
+    }
+  },
+  "bridge": [
+    {
+      "page": [
+        {
+          "id": "r1"
+        },
+        {
+          "id": "r2"
+        },
+        {
+          "id": "r3"
+        },
+        {
+          "id": "r4"
+        },
+        {
+          "id": "r5"
+        },
+        {
+          "id": "r6"
+        },
+        {
+          "id": "r7"
+        },
+        {
+          "id": "r8"
+        },
+        {
+          "id": "r9"
+        },
+        {
+          "id": "r10"
+        },
+        {
+          "id": "r11"
+        },
+        {
+          "id": "r12"
+        },
+        {
+          "id": "r13"
+        },
+        {
+          "id": "r14"
+        },
+        {
+          "id": "r15"
+        },
+        {
+          "id": "r16"
+        },
+        {
+          "id": "r17"
+        },
+        {
+          "id": "r18"
+        },
+        {
+          "id": "r19"
+        },
+        {
+          "id": "r20"
+        },
+        {
+          "id": "r21"
+        },
+        {
+          "id": "r22"
+        },
+        {
+          "id": "r23"
+        },
+        {
+          "id": "r24"
+        },
+        {
+          "id": "r25"
+        },
+        {
+          "id": "r26"
+        },
+        {
+          "id": "r27"
+        },
+        {
+          "id": "r28"
+        },
+        {
+          "id": "r29"
+        },
+        {
+          "id": "r30"
+        },
+        {
+          "id": "r31"
+        },
+        {
+          "id": "r32"
+        },
+        {
+          "id": "r33"
+        },
+        {
+          "id": "r34"
+        },
+        {
+          "id": "r35"
+        },
+        {
+          "id": "r36"
+        },
+        {
+          "id": "r37"
+        },
+        {
+          "id": "r38"
+        },
+        {
+          "id": "r39"
+        },
+        {
+          "id": "r40"
+        }
+      ],
+      "hasNext": true,
+      "token": "t1"
+    }
+  ]
+}

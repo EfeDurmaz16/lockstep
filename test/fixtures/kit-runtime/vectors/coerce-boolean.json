@@ -1,0 +1,15 @@
+{
+  "id": "coerce-boolean",
+  "kind": "coerce",
+  "why": "booleans are true or false only",
+  "use": {
+    "scalar": {
+      "k": "boolean"
+    }
+  },
+  "text": "false",
+  "expect": {
+    "ok": true,
+    "value": false
+  }
+}

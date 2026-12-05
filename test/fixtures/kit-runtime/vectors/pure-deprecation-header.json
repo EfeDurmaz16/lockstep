@@ -1,0 +1,25 @@
+{
+  "id": "pure-deprecation-header",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a Deprecation response header becomes a warning",
+  "table": "money-moves",
+  "op": "GET /charges",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": true,
+    "warnings": [
+      "deprecation-header"
+    ]
+  },
+  "bridge": [
+    {
+      "value": [],
+      "headers": {
+        "Deprecation": "true"
+      }
+    }
+  ]
+}

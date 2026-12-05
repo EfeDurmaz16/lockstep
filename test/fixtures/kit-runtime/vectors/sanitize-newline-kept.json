@@ -1,0 +1,13 @@
+{
+  "id": "sanitize-newline-kept",
+  "kind": "sanitize",
+  "why": "line feeds are kept when asked, and CR LF becomes LF",
+  "input": "a\r\nb",
+  "target": "terminal",
+  "expect": {
+    "output": "a\nb"
+  },
+  "options": {
+    "keepNewlines": true
+  }
+}

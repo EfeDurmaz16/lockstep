@@ -1,0 +1,50 @@
+{
+  "id": "wire-retry-after-over-budget",
+  "kind": "invoke",
+  "subject": "wire",
+  "why": "a Retry-After longer than the budget left is not waited for",
+  "table": "harbor",
+  "op": "GET /v1/customers/{id}",
+  "raw": {
+    "values": {
+      "path:id": "cus_1"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "rate_limited",
+      "status": 429,
+      "detail": {
+        "retryAfterMs": 5000
+      }
+    },
+    "exchanges": 1,
+    "elapsedMs": {
+      "max": 1000
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {},
+        "respond": [
+          {
+            "status": 429,
+            "headers": {
+              "retry-after": "5"
+            },
+            "body": {
+              "json": {
+                "error": "slow"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "context": {
+    "deadlineMs": 2000
+  }
+}

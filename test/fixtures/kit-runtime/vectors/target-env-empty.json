@@ -1,0 +1,11 @@
+{
+  "id": "target-env-empty",
+  "kind": "target",
+  "why": "a base URL env set and empty is config_invalid, with no fallback",
+  "expect": {
+    "failure": "config_invalid"
+  },
+  "env": {
+    "HARBOR_BASE_URL": ""
+  }
+}

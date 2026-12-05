@@ -1,0 +1,24 @@
+{
+  "id": "pure-gate-cli-money-yes",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "money on the CLI with --yes is sent",
+  "table": "money-moves",
+  "op": "POST /charges",
+  "raw": {
+    "values": {
+      "body:amount": 500,
+      "body:currency": "usd",
+      "body:card": "card_1"
+    }
+  },
+  "expect": {
+    "ok": true,
+    "bridgeCalls": 1
+  },
+  "context": {
+    "consent": {
+      "yes": true
+    }
+  }
+}

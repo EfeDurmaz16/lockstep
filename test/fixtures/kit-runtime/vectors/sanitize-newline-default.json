@@ -1,0 +1,10 @@
+{
+  "id": "sanitize-newline-default",
+  "kind": "sanitize",
+  "why": "line feed and tab become spaces by default",
+  "input": "a\nb\tc",
+  "target": "terminal",
+  "expect": {
+    "output": "a b c"
+  }
+}

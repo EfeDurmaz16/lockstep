@@ -1,0 +1,14 @@
+{
+  "id": "coerce-integer-refused",
+  "kind": "coerce",
+  "why": "a decimal is not an integer",
+  "use": {
+    "scalar": {
+      "k": "integer"
+    }
+  },
+  "text": "4.2",
+  "expect": {
+    "ok": false
+  }
+}

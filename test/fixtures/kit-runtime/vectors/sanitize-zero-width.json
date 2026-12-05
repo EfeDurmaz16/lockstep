@@ -1,0 +1,10 @@
+{
+  "id": "sanitize-zero-width",
+  "kind": "sanitize",
+  "why": "zero-width characters are neutralized",
+  "input": "pay\u200bpal",
+  "target": "model",
+  "expect": {
+    "output": "pay\ufffdpal"
+  }
+}

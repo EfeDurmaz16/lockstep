@@ -1,0 +1,36 @@
+{
+  "id": "pure-network-not-sent",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a write whose connection was refused sent nothing: a plain network failure",
+  "table": "money-moves",
+  "op": "POST /charges",
+  "raw": {
+    "values": {
+      "body:amount": 500,
+      "body:currency": "usd",
+      "body:card": "card_1"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "network",
+      "sent": "none"
+    }
+  },
+  "context": {
+    "consent": {
+      "yes": true
+    }
+  },
+  "bridge": [
+    {
+      "failure": {
+        "kind": "network",
+        "sent": "none",
+        "message": "connect ECONNREFUSED"
+      }
+    }
+  ]
+}

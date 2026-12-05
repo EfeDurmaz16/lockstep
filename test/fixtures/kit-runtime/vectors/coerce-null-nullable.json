@@ -1,0 +1,16 @@
+{
+  "id": "coerce-null-nullable",
+  "kind": "coerce",
+  "why": "null on a nullable integer",
+  "use": {
+    "scalar": {
+      "k": "integer"
+    },
+    "nullable": true
+  },
+  "text": "null",
+  "expect": {
+    "ok": true,
+    "value": null
+  }
+}

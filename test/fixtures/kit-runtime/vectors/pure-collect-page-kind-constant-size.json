@@ -1,0 +1,91 @@
+{
+  "id": "pure-collect-page-kind-constant-size",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a page-numbered list keeps one page size for the whole walk",
+  "table": "page-styles",
+  "op": "GET /projects/{project_id}/tasks",
+  "raw": {
+    "values": {
+      "path:project_id": 7
+    }
+  },
+  "expect": {
+    "ok": true,
+    "data": [
+      {
+        "id": "r1"
+      },
+      {
+        "id": "r2"
+      },
+      {
+        "id": "r3"
+      },
+      {
+        "id": "r4"
+      },
+      {
+        "id": "r5"
+      }
+    ],
+    "bridgeCalls": 3,
+    "bridgeOptions": [
+      {
+        "pageSize": 2
+      },
+      {
+        "pageSize": 2
+      },
+      {
+        "pageSize": 2
+      }
+    ]
+  },
+  "context": {
+    "mode": "collect",
+    "paging": {
+      "limit": 5,
+      "pageSize": 2,
+      "maxAll": 10000
+    }
+  },
+  "bridge": [
+    {
+      "page": [
+        {
+          "id": "r1"
+        },
+        {
+          "id": "r2"
+        }
+      ],
+      "hasNext": true,
+      "token": "t1"
+    },
+    {
+      "page": [
+        {
+          "id": "r3"
+        },
+        {
+          "id": "r4"
+        }
+      ],
+      "hasNext": true,
+      "token": "t2"
+    },
+    {
+      "page": [
+        {
+          "id": "r5"
+        },
+        {
+          "id": "r6"
+        }
+      ],
+      "hasNext": true,
+      "token": "t3"
+    }
+  ]
+}

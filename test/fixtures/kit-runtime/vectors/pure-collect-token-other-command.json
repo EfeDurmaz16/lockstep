@@ -1,0 +1,28 @@
+{
+  "id": "pure-collect-token-other-command",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a token made for another command is refused before anything is sent",
+  "table": "page-styles",
+  "op": "GET /logs",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "usage",
+      "sent": "none",
+      "message": "this cursor was made for another command, not GET /logs"
+    },
+    "bridgeCalls": 0
+  },
+  "context": {
+    "mode": "collect",
+    "paging": {
+      "limit": 2,
+      "maxAll": 10000,
+      "next": "eyJmaWx0ZXJzIjoiMDAwMDAwMDAwMDAwMDAwMCIsImtpbmQiOiJvZmZzZXQiLCJvcCI6IkdFVCAvaW52b2ljZXMiLCJza2lwIjowLCJzdGF0ZSI6IiIsInYiOjF9"
+    }
+  }
+}

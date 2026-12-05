@@ -1,0 +1,11 @@
+{
+  "id": "target-spec-default",
+  "kind": "target",
+  "why": "with nothing set the spec's production server is used",
+  "expect": {
+    "baseUrl": "https://api.harbor.example",
+    "baseUrlSource": "spec",
+    "production": true,
+    "credentialSource": null
+  }
+}
