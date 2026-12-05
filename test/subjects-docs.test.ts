@@ -52,10 +52,14 @@ beforeAll(async () => {
   runtime = createRuntimeContext({ cwd: scratch, processEnv: process.env, cacheDir: join(scratch, "cache") });
   const kit = await generateTempKit(contract, join(scratch, "empty-project"), { maxOmitted: "10%" }, runtime);
   if (!("kitDir" in kit)) throw new Error(kit.refused);
-  // A copy with curl fences appended: the generated Harbor README has none.
+  // The subject runs a fence as written only in a kit without examples/catalog.yaml: one generated before campaign 2
+  // PR 7, whose README is the fixture (the Harbor README Lockstep wrote at 8418ff6d). A catalog kit's fences are
+  // proven through parity instead (seam S5-3, test/parity-matrix.test.ts). The curl fences are appended: that
+  // README has none.
   kitDir = join(scratch, "kit");
   cpSync(kit.kitDir, kitDir, { recursive: true });
-  const text = `${readFileSync(join(kitDir, "README.md"), "utf8")}${readFileSync(resolve("test/fixtures/subjects/curl-fences.md"), "utf8")}`;
+  rmSync(join(kitDir, "examples", "catalog.yaml"));
+  const text = `${readFileSync(resolve("test/fixtures/subjects/harbor-readme-v1.md"), "utf8")}${readFileSync(resolve("test/fixtures/subjects/curl-fences.md"), "utf8")}`;
   writeFileSync(join(kitDir, "README.md"), text);
   readme = text.split("\n");
   session = await sessionDouble("docs");
