@@ -2381,3 +2381,88 @@ Decided: an accept entry accepts a regression, or a changed kit set, only when i
 This is a convention gate, not authentication: anyone who can run the CLI can type `founder-default`. The rule that agents never write accept entries (the PR 6 brief) still carries the weight; what changes is that an agent draft labelled as a draft no longer passes silently.
 
 What would flip it: a signed or otherwise authenticated founder entry (then `by` stops being the check); a founder decision that named delegates may accept.
+
+## DRAFT for founder review: the decisions PR 7 rests on, D1 to D11 (2026-12-05)
+
+Status: draft. These entries record the defaults PR 7 (agent surfaces from the same contract) is built on
+(design-pr7 section 12) and what its first stage, T0, did differently from the design. The founder confirms or
+changes each one; until then the code ships the default. When one is confirmed it moves into its own dated entry
+above and its line here goes. No agent writes a ledger accept entry for any of them.
+
+### Defaults taken
+
+- D1. MCP work beyond the entry "Do not add MCP features" is allowed for exactly six things: schemas, output
+  contracts, safety, conformance, install, and change control. Nothing else.
+- D2. The generated MCP server depends on the official MCP server package, under the offline rule of stage
+  m1-mcp-front. Only `src/kit-runtime/mcp/server.ts` imports it; the SDK and the CLI stay free of it.
+- D3. Money and destructive operations need consent by default: `--yes` in the CLI (an environment variable, a
+  config value or a piped `y` never counts), an approval a model cannot grant itself in MCP. Tools stay listed so
+  an agent can plan; `--read-only` removes them.
+- D4. Under `--json` every list command prints `{data, next}`; `--raw` prints the API body. This narrows the
+  2026-11-17 entry that pinned `--json` to the SDK's return value.
+- D5. Piped output with no agent detected is TSV; with an agent detected, or with `--json`, it is JSON.
+- D6. CLI names become nested groups from the resource tree with the standard verb per kind. Every old spelling
+  stays a hidden alias that warns once. A kit whose lock pins names keeps them until its lockstep.yaml says
+  `cli: { verbs: standard }` (parsed since stage T0; read by stage c1-cli-front).
+- D9. A kit's package.json says `private: true` and its docs print from-source install lines until the project
+  sets `publish.npm.name`.
+- D10. `examples/`, `agent/` and the docs ship inside the kit packages.
+- D11. One default approval text, shown to a human before a money or destructive call. The founder reviews the
+  wording once before stage m1-mcp-front merges.
+
+### Defaults not taken
+
+- D7. The generated-docs rows (docs/DOC1 to DOC5, X2, AG1, AG2, AG3, AG5, AG6) stay with PR 9. Guard rule G5 and
+  AUTHORING rule 9 forbid changing a row's owner once the owner PR has started. PR 7 gates on the docs rows it
+  owns today.
+- D8. No model call anywhere in PR 7, recording included. The recorded agent tasks are data written by hand, and
+  mcp/Q4 stays unknown.
+
+### What stage T0 did differently from the design, and why
+
+- The kit runtime bundle (`dist/kit-runtime-bundle.json`, written by `pnpm build`) is used only when its
+  TypeScript entries are exactly the current `src/kit-runtime` sources. Otherwise `loadKitRuntimeBundle` compiles
+  those sources in process, once per process, with the same function the build uses, so tests and stages that
+  edit the runtime work without a build. An installed package has no `src/kit-runtime` and uses the file. A file
+  whose digest does not cover its own files is never used. The same pattern as `src/emit/ts/runtime-dist.ts`.
+- `GenerationInputs.agentRuntime` is a function that loads the bundle on first call, so a generation with the
+  legacy renderers never reads or compiles it. It and the two evidence inputs (`recordings`, `contracts`) are
+  optional fields only so the test compat inputs still type; `resolveInputs` always sets `agentRuntime`.
+- The kit table row carries the operation's PR 6 descriptor (`OperationRow.sdk.descriptor`), because generated
+  resources keep their descriptors private and the PR 6 client calls by descriptor, not by key. `sdk.path` is
+  absent for an operation the TypeScript SDK has no method for.
+- The row types gain what the graph has and the design left out, so the projection is total: object
+  `requiredUndeclared` and `discriminator`, enum `deprecated` and `format`, a field's `default`, `bytes` and
+  `text` bodies, a stream's event type, a byte answer's media type, the stream flag, and a link's `parent`.
+- The output-contract evidence types (`ContractEvidenceFile` and the rest) live in `src/kit-runtime/core/row.ts`
+  beside the table, so the generator and the kit runtime share one definition.
+- Context parameters count only required string or integer inputs that are not an operation's own identity,
+  paging or idempotency input; a path input is the same input only where the route names it after the same
+  collection word; and a context must be taken across at least two root resources. Without the last two rules
+  Hetzner's per-collection `{id}` and Widget's `email` and `name` came out as context. Measured: GitHub owner
+  (0.44), repo (0.44) and org (0.31); Adyen merchant-account (0.71); Harbor, Widget, Hetzner, Resend and Stripe
+  none.
+- The `openapi-link` rule of operation links reads declared response links a caller passes in. The graph does
+  not carry response links (PR 5's contract reads them from the raw document), so `planClient` passes none and
+  generated kits have no openapi-link feeds yet.
+- The example id rule (`exampleIdOf`, `examplePurposesOf`) sits in `src/examples/types.ts` so the table and the
+  catalog of stage d1 agree without sharing state. The MCP tool title rule (`toolTitles`) sits in
+  `src/kit-table/build.ts`, because the table may not import `src/surfaces`.
+- `SURFACES` holds the three contract renderers; which renderer a kit gets is `selectRenderers` over the switch
+  files and the generation's overrides. Under the legacy renderers the CLI launcher stays in the packages group,
+  which compiles the SDK a non-native launcher bundles. The legacy docs group also writes `MAINTAINING.md`,
+  `tests/smoke.mjs`, `tests/smoke.py` and `tests/typecheck.py`; their writers stay beside the contract docs
+  renderer, as `CHANGELOG.md`'s and `MIGRATION.md`'s do.
+- The hidden `generate --renderer <surface>=<legacy|contract>` flag is parsed and checked in
+  `src/commands/generate.ts`, but `generate` takes the shared legacy flag set, so the flag reaches generation only
+  once `src/commands/flags.ts` lists it and `src/commands/generate-kit.ts` passes it on (two one-line edits outside
+  this stage's files). It goes with the legacy renderers in stage x1-switch-cut.
+- Not met: the design's budget of 3 MB for GitHub's table files. Measured 7.6 MB in 50 files (largest 1.0 MB);
+  Stripe 11.1 MB, Hetzner 2.0 MB, Adyen 0.8 MB. On GitHub, doc text is 2.0 MB (0.9 MB of it unique), type ids
+  inside references about 0.9 MB, and the descriptor repeats about 0.3 MB of the row. Interning doc text and type
+  ids in the files would bring GitHub to about 5.5 MB; reaching 3 MB needs the docs in separate files that only
+  help and describe read. That is a format decision for the founder and stage m1-mcp-front, not taken here.
+
+What would flip a T0 choice: a total-budget pager in PR 6's runtime (then the core passes one budget instead of
+one per attempt); response links in the graph (then planClient feeds the openapi-link rule); a founder decision on
+the table format for large APIs.
