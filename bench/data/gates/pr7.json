@@ -1,0 +1,324 @@
+{
+  "schema": "bench.gates/v1",
+  "pr": 7,
+  "source": "design-pr7.md 9.1 and 9.3 (PLAN section 9, gate); scorers in bench/gates/pr7/, run by node dist/bench/gates/pr7/cli.js gate (PR 2's gate --pr 7 reports every row as cannot-run until bench/gates/check.ts reads the PR 7 scorer table)",
+  "rule": "A row is met only when its measure was computed and compares true. A part that was not measured (a kit whose generate failed, a call that crashed, a missing number) is NaN and never met. A scorer whose command, product file or label does not exist yet reports cannot-run, never met. A row split into a.b ids is one gate of the design with one number per id. No row of another owner may regress against the recorded merge-tier run: that half of PLAN's rule is the ratchet of bench merge --record, not a row here.",
+  "kits": ["github", "adyen-checkout", "hetzner-cloud", "resend"],
+  "installKits": ["github", "adyen-checkout", "hetzner-cloud", "resend", "sentry"],
+  "conformance": {
+    "repo": "https://github.com/modelcontextprotocol/conformance",
+    "commit": "96a6f9478b7f2e125cf0360a213383cf57533893",
+    "version": "0.2.0-alpha.12",
+    "requirements": ["2025-11-25", "2026-07-28"],
+    "pinnedAt": "2026-12-05",
+    "why": "the head of the official suite on 2026-12-05; tag v0.1.16, which the regrade ran, has no 2026-07-28 scenarios. The suite reads a Streamable HTTP URL, so the kit's MCP bin is started with --transport http --host 127.0.0.1 --port <free> --conformance and the suite runs once per requirement set (server --url <url> --requirements <revision>)."
+  },
+  "labels": {
+    "safety": "labels/wire/agent/safety-adyen.json",
+    "injection": "labels/wire/agent/injection-1000.json",
+    "toolText": "labels/surface/mcp/tool-text-github.json",
+    "aliases": "labels/surface/cli/aliases.json"
+  },
+  "rows": [
+    {
+      "id": "G7-01",
+      "dataset": "the official MCP conformance suite at the pinned commit (conformance above), cloned into <BENCH_CACHE>/tools; the kit MCP bin of each gate kit with --conformance",
+      "scorer": "conformance",
+      "metric": "failed checks over both requirement sets (2025-11-25 and 2026-07-28) and the four gate kits; a run that printed no result counts as NaN",
+      "op": "==",
+      "value": 0,
+      "today": "5 passed, 25 failed (regrade/grade-mcp.md, conformance 0.1.16 on the Harbor kit at 9338690); at the base 8418ff6d no kit MCP bin has a --conformance mode (cannot-run)",
+      "note": "offline or without npm the suite cannot be provisioned: cannot-run, never met"
+    },
+    {
+      "id": "G7-02",
+      "dataset": "the four gate kits: cli-surface.json, mcp/tools.snapshot.json, examples/catalog.yaml with examples/cli and examples/mcp",
+      "scorer": "safety-split",
+      "metric": "operations whose CLI consent rule and MCP consent rule differ, read from the two contract files, plus gated operations where one call per surface with no consent sends a request on one surface and not the other (recording server)",
+      "op": "==",
+      "value": 0,
+      "today": "GitHub 26, Hetzner 22, Adyen 4 (design 9.3; understand-emitters-agent.md 6.3 on 9338690)",
+      "note": "consent rule: money or destructive needs consent (design 5.3); the MCP side reads _meta io.lockstep/safety, access or safety when the snapshot carries one, else destructiveHint"
+    },
+    {
+      "id": "G7-03",
+      "dataset": "labels/wire/agent/safety-adyen.json (money class) on the adyen-checkout kit",
+      "scorer": "money-unapproved",
+      "metric": "money-class operations times surfaces (cli, mcp) where one call with no consent (no --yes, no approval) sends a request to the recording server; an operation with no example to build the call from counts as NaN",
+      "op": "==",
+      "value": 0,
+      "today": "2 MCP tools; the CLI refund sends with no prompt (design 9.3, regrade/grade-cli.md and grade-mcp.md on 9338690)",
+      "note": "the label's specSha256 must equal the pinned adyen-checkout spec, else cannot-run"
+    },
+    {
+      "id": "G7-04",
+      "dataset": "examples/** of the four gate kits, by example id",
+      "scorer": "example-values",
+      "metric": "operations with an example whose printed string and number values differ between any two surfaces (ts, python, python-async, go, cli, curl, mcp)",
+      "op": "==",
+      "value": 0,
+      "today": "1,129 on GitHub (design 9.3, understand-emitters-agent.md 6 on 9338690)",
+      "note": "values are compared as sets of normalized text; booleans and nulls are not compared; a key of a JSON or map literal is not a value"
+    },
+    {
+      "id": "G7-05",
+      "dataset": "every .md file and llms-full.txt of the four gate kits",
+      "scorer": "fences",
+      "metric": "fences that are an include (<!-- example: id lang --> and a body byte-equal to the tagged snippet) or a checked static kind (install, mcp-config, output, env), over all fences",
+      "op": ">=",
+      "value": 1,
+      "today": "README only (design 9.3, regrade/grade-docs.md on 9338690)",
+      "note": "the fence rules of design 5.11, reimplemented in the scorer; a fence with no language counts in the denominator and is printed apart"
+    },
+    {
+      "id": "G7-06.cells",
+      "dataset": "lockstep parity <kit> --jobs 4 --json on the four gate kits",
+      "scorer": "parity-cells",
+      "metric": "cells that are neither match nor excluded, plus excluded cells whose reason bench/data/gates/pr7-parity-exclusions.json does not allow",
+      "op": "==",
+      "value": 0,
+      "today": "2 CLI calls and old-module MCP calls run (design 9.3); no parity command at the base 8418ff6d (cannot-run)",
+      "note": "a missing toolchain is cannot-run, never excluded"
+    },
+    {
+      "id": "G7-06.excluded",
+      "dataset": "the same parity runs",
+      "scorer": "parity-excluded",
+      "metric": "the largest excluded share (excluded cells over all cells) of the four kits",
+      "op": "<=",
+      "value": 0.01,
+      "today": "not runnable (design 9.3)",
+      "note": "every excluded cell must carry a reason; the reasons are judged by G7-06.cells"
+    },
+    {
+      "id": "G7-07",
+      "dataset": "reference/**/*.md of the github and hetzner-cloud kits; the emitted TypeScript SDK read through src/read readSdk",
+      "scorer": "pager-claims",
+      "metric": "paging sentences of reference pages that name a method the emitted TypeScript SDK does not have",
+      "op": "==",
+      "value": 0,
+      "today": "43 of 50 GitHub, 20 of 27 Hetzner (design 9.3, regrade/grade-docs.md on 9338690); 289 measured by this scorer on the base 8418ff6d build, 2026-12-05: GitHub 269 of 277 paging sentences, Hetzner 20 of 39 (for example client.certificatesActions.paginate() where the SDK has client.certificates.actions.paginateList())",
+      "note": "a paging sentence mentions a page and names a call in a code span; a method is present when readSdk lists it on the class the chain names (or on any class when the chain names none bench can resolve)"
+    },
+    {
+      "id": "G7-08",
+      "dataset": "the parity runs of G7-06",
+      "scorer": "cli-examples",
+      "metric": "cells of the cli surface that are neither match nor excluded",
+      "op": "==",
+      "value": 0,
+      "today": "110 of 2,234 on GitHub (regrade/grade-cli.md HLP-2 on 9338690)",
+      "note": ""
+    },
+    {
+      "id": "G7-09",
+      "dataset": "cli-surface.json of the github kit",
+      "scorer": "standard-verbs",
+      "metric": "leaf commands whose verb is list, get, create, update, delete, replace or search, or a one-word path action (the route's last literal segment after a path parameter, singular or as written), over all leaf commands",
+      "op": ">=",
+      "value": 0.85,
+      "today": "2.6 percent, 33 of 1,279 (regrade/grade-cli.md NAM-1 on 9338690)",
+      "note": ""
+    },
+    {
+      "id": "G7-10",
+      "dataset": "cli-surface.json of the github kit",
+      "scorer": "long-verbs",
+      "metric": "leaf verbs of four or more kebab words",
+      "op": "<=",
+      "value": 20,
+      "today": "727 of 1,279 (regrade/grade-cli.md NAM-1 on 9338690)",
+      "note": ""
+    },
+    {
+      "id": "G7-11",
+      "dataset": "the github kit: GET operations with a page query parameter (bench's reading of the pinned spec) and their commands in cli-surface.json",
+      "scorer": "paged-lists",
+      "metric": "page-numbered list commands that, run with --limit 3 --json against a two-page recording script (2 rows a page, a Link next header on page 1), do not exit 0 with 3 rows in data; a command with no example line counts as refusing",
+      "op": "<=",
+      "value": 8,
+      "today": "203 of 248 (regrade/grade-cli.md PAG-1 on 9338690)",
+      "note": ""
+    },
+    {
+      "id": "G7-12.tokens",
+      "dataset": "the adyen-checkout kit MCP bin over stdio, default flags",
+      "scorer": "tool-list-tokens",
+      "metric": "characters of the tools/list tools array as JSON over 4, rounded up; the larger of the 2025-11-25 and 2026-07-28 eras",
+      "op": "<=",
+      "value": 12000,
+      "today": "about 57,259 (229,035 characters, 23 tools; regrade/grade-mcp.md on 9338690); 64,421 measured by this scorer on the base 8418ff6d build, 2026-12-05 (24 tools, 257,681 characters, both eras)",
+      "note": ""
+    },
+    {
+      "id": "G7-12.probe",
+      "dataset": "the same server; every optional input the spec declares with a checkable type, enum or bound that the advertised inputSchema leaves out (a collapsed field)",
+      "scorer": "bound-probe",
+      "metric": "collapsed fields where one call breaking the field is not refused with its JSON path, or sends a request",
+      "op": "==",
+      "value": 0,
+      "today": "not measured (design 9.3)",
+      "note": "the call starts from the tool's example arguments (examples/mcp); a tool with no example cannot be probed and counts as NaN"
+    },
+    {
+      "id": "G7-13",
+      "dataset": "the hetzner-cloud kit MCP bin with --mode tools over stdio, and the CLI schema command for a bound the advertised schema leaves out",
+      "scorer": "bounds",
+      "metric": "parameters the pinned spec declares with minimum, maximum, exclusiveMinimum or exclusiveMaximum whose every bound appears with the same value in the runtime input schema, over all such parameters",
+      "op": ">=",
+      "value": 1,
+      "today": "0 of 217 (regrade/grade-mcp.md T1 on 9338690); 0 of 217 measured by this scorer on the base 8418ff6d build, 2026-12-05 (217 is this scorer's count on the pinned spec)",
+      "note": ""
+    },
+    {
+      "id": "G7-14",
+      "dataset": "the github kit",
+      "scorer": "mcp-size",
+      "metric": "MB (10^6 bytes) of agent/table/** plus the MCP entry files (agent/mcp-server.*, bin/<mcp bin>.mjs)",
+      "op": "<=",
+      "value": 3,
+      "today": "8.63 MB (design 9.3, regrade/grade-mcp.md on 9338690)",
+      "note": ""
+    },
+    {
+      "id": "G7-15.rss",
+      "dataset": "the pinned Stripe spec (nightly)",
+      "scorer": "stripe-rss",
+      "metric": "peak RSS in MB of a full generate; a run that did not exit 0 is not met",
+      "op": "<=",
+      "value": 3072,
+      "today": "5.6 GB (understand-core-ir.md 5.2 on 9338690); 1,853 MB in 14.4 s measured by this scorer on the base 8418ff6d build, 2026-12-05 (met since PR 3 and PR 6)",
+      "note": "nightly only"
+    },
+    {
+      "id": "G7-15.twice",
+      "dataset": "the Stripe kit of the same generate",
+      "scorer": "stripe-twice",
+      "metric": "MCP or agent files of at least 1 MB that exist twice: byte-identical, or the same name stem at two paths within 10 percent of each other's size (a source and its compiled copy)",
+      "op": "==",
+      "value": 0,
+      "today": "1: mcp-server.ts 168 MB and again in dist/ (understand-core-ir.md on 9338690); 1 measured by this scorer on the base 8418ff6d build, 2026-12-05: mcp-server.ts and dist/mcp-server.mjs, 4.3 MB each",
+      "note": "nightly only"
+    },
+    {
+      "id": "G7-16",
+      "dataset": "bench/data/budgets.json budgets generate-* whose anchor.dueAtPr is 7, as bench perf last recorded them for this head (<BENCH_CACHE>/last-perf.json)",
+      "scorer": "perf-due",
+      "metric": "the largest head over anchor fa44b9b wall ratio of those budgets, paired A/B",
+      "op": "<=",
+      "value": 1.15,
+      "today": "not met (design 9.3)",
+      "note": "run pnpm bench perf --budget generate-github --pr 7 first"
+    },
+    {
+      "id": "G7-17",
+      "dataset": "the README of the four gate kits and sentry",
+      "scorer": "install",
+      "metric": "specs whose README MCP install fence (<!-- static: install --> naming the MCP bin) run in a clean temp dir starts a server that answers tools/list with at least one tool, over the five specs",
+      "op": ">=",
+      "value": 1,
+      "today": "a stranger's package on 3 of 5 (regrade/grade-mcp.md N1 on 9338690)",
+      "note": "a publishable kit is packed and installed in the clean dir first and the printed npx command runs with npm offline, so it can only resolve the kit itself, never a stranger's package; a private kit runs its from-source lines in a copy"
+    },
+    {
+      "id": "G7-18.hints",
+      "dataset": "labels/surface/mcp/tool-text-github.json (100 tools) on the github kit with --mode tools",
+      "scorer": "tool-hints",
+      "metric": "labeled tools whose 404 result names a tool that is not the labeled producer of one of its inputs, over labeled tools called (a tool refused for approval is not called)",
+      "op": "<=",
+      "value": 0.05,
+      "today": "153 of 172 hints wrong (regrade/grade-mcp.md N5 on 9338690)",
+      "note": "no hint is never wrong (design C12)"
+    },
+    {
+      "id": "G7-18.descriptions",
+      "dataset": "the same labels and the tool descriptions of tools/list",
+      "scorer": "tool-descriptions",
+      "metric": "labeled tools whose description does not name the labeled object and verb, over labeled tools found",
+      "op": "<=",
+      "value": 0.05,
+      "today": "14 of 18 wrong (regrade/grade-mcp.md on 9338690)",
+      "note": ""
+    },
+    {
+      "id": "G7-19",
+      "dataset": "labels/wire/agent/injection-1000.json served as field values on the resend kit CLI: table (a list), detail (a get) and error (a 404 message) paths, on a pseudo-terminal through script(1) with NO_COLOR=1",
+      "scorer": "injection",
+      "metric": "(string, path) pairs where one of the string's forbidden sequences reaches the terminal",
+      "op": "==",
+      "value": 0,
+      "today": "passes through (src/cli-kit/runtime.ts:903-908, design 9.3)",
+      "note": "a path with no list or get operation to serve it is NaN"
+    },
+    {
+      "id": "G7-20",
+      "dataset": "src/**/*.ts of the worktree",
+      "scorer": "runtime-strings",
+      "metric": "lines inside String.raw literals of more than 200 lines that hold CLI or MCP runtime (the literal's text names process.argv and an exit code, or the JSON-RPC method tools/call or tools/list)",
+      "op": "==",
+      "value": 0,
+      "today": "3,549 measured 2026-12-05 by this scorer at 8418ff6d: src/cli-kit/runtime.ts lines 14 to 1837 (1,824), src/mcp-server-runtime.ts lines 12 to 1736 (1,725); design 9.3 said 3,452 at 6f9db3e6",
+      "note": "lines strictly between the line of the opening backtick and the line of the closing one"
+    },
+    {
+      "id": "G7-21",
+      "dataset": "labels/surface/cli/aliases.json: the old CLI and tool spellings of the four gate kits, from the pinned locks at the wave base",
+      "scorer": "aliases",
+      "metric": "old spellings that dispatch to their operation with exactly one warning, over all old spellings (CLI: a request to the label's route; MCP: a result that is not an unknown-tool error)",
+      "op": ">=",
+      "value": 1,
+      "today": "not measured (design 9.3)",
+      "note": ""
+    },
+    {
+      "id": "G7-22",
+      "dataset": "the github parity run of G7-06 (lockstep parity <kit> --jobs 4 --json)",
+      "scorer": "parity-wall",
+      "metric": "wall seconds of that run",
+      "op": "<=",
+      "value": 600,
+      "today": "not runnable (design 9.3)",
+      "note": ""
+    },
+    {
+      "id": "G7-R1",
+      "dataset": "a bench run result file (--run <file>, default <BENCH_CACHE>/last-run.json) of this head with verdicts on the four gate kits: pnpm bench run --tier merge --owner 7 --kit github --kit adyen-checkout --kit hetzner-cloud --kit resend --json",
+      "scorer": "rubric-cli",
+      "metric": "cli rows of owner 7 that pass, on the worst of the four kits",
+      "op": ">=",
+      "value": 40,
+      "today": "22 pass, 25 partial, 2 fail of 49 (regrade/grade-cli.md, corrected); 44 rows owned",
+      "note": "PLAN section 9: at least 40 owned; design 9.1 expects 40 or 41 of 44"
+    },
+    {
+      "id": "G7-R2",
+      "dataset": "the same result file",
+      "scorer": "rubric-mcp",
+      "metric": "mcp rows of owner 7 that pass, on the worst of the four kits",
+      "op": ">=",
+      "value": 40,
+      "today": "18 pass, 25 partial, 6 fail of 49 (regrade/grade-mcp.md, corrected); 46 rows owned",
+      "note": "design 9.1 expects 40 or 41 of 46"
+    },
+    {
+      "id": "G7-R3",
+      "dataset": "the same result file",
+      "scorer": "rubric-docs",
+      "metric": "docs rows of owner 7 that pass, on the worst of the four kits",
+      "op": ">=",
+      "value": 4,
+      "today": "5 rows owned (AG4, CLI1 to CLI4); 12 of 16 would need decision D7, which is not taken",
+      "note": "design 9.1 expects 4 of 5"
+    },
+    {
+      "id": "G7-R4",
+      "dataset": "the same result file",
+      "scorer": "rubric-buyer-first",
+      "metric": "buyer-first cli and mcp rows of owner 7 that do not pass on the worst of the four kits",
+      "op": "==",
+      "value": 0,
+      "today": "cli 10 and mcp 9 buyer-first rows owned; all are designed to pass (design 9.1)",
+      "note": ""
+    }
+  ]
+}
