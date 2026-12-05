@@ -41,7 +41,10 @@ import type { ReleaseState } from "../kit/release.js";
 import { authOf, declaredRegistries, kitSourceName } from "./shared.js";
 import { generateCli } from "./cli.js";
 import { generateMcp, mcpServerAuthSchemes, mcpOperationSeeds, generateClassicMcp } from "./mcp-code.js";
-import { generateQuickstarts, kitDocFiles, type PreviousKit } from "./docs.js";
+import { generateQuickstarts, kitDocFiles, kitReleaseNoteFiles, type PreviousKit } from "./docs.js";
+import { buildCatalog } from "../examples/catalog.js";
+import { capturingPacks, exampleDeps, exampleSet, packPrograms, type PackPrograms } from "../examples/render.js";
+import type { ExampleCatalog } from "../examples/types.js";
 import { generateWebhooksTs, generateWebhooksPy, generateWebhooksPyRoot } from "./webhook-events.js";
 import { adapterAuthView, type LegacyNames } from "./adapter.js";
 import type { GenerateOptions } from "./plan.js";
@@ -282,13 +285,27 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   let table: KitTable | undefined;
   let context: SurfaceContext | undefined;
   // Built when a contract renderer first asks: a generation with the legacy renderers never builds the table.
-  const surfaceContext = (): SurfaceContext => (context ??= {
-    model: planned.model,
-    table: (table ??= buildKitTable(build.graph, build.index, planned.model)),
-    // Stage d1 fills the catalog (src/examples/catalog.ts); until then no renderer reads an example.
-    catalog: { schema: "lockstep.examples/1", graph: planned.model.graph, entries: [] },
-    inputs: build.inputs,
-  });
+  // The example catalog, and the programs the language packs print while each SDK group's EmitContext is alive
+  // (design-pr7 S6-5): only when the docs come from the contract renderer.
+  let examples: { catalog: ExampleCatalog; programs: PackPrograms } | undefined;
+  if (renderers.docs === "contract") {
+    const catalog = buildCatalog(planned.model);
+    examples = { catalog, programs: packPrograms(planned.model, catalog) };
+  }
+  const surfaceContext = (): SurfaceContext => {
+    if (context) return context;
+    const kitTable = (table ??= buildKitTable(build.graph, build.index, planned.model));
+    const catalog = examples?.catalog ?? buildCatalog(planned.model);
+    const deps = exampleDeps({ graph: build.graph, index: build.index, inputs: build.inputs }, examples?.programs ?? packPrograms(planned.model, catalog));
+    return (context = {
+      model: planned.model,
+      table: kitTable,
+      catalog,
+      inputs: build.inputs,
+      examples: exampleSet(planned.model, kitTable, catalog, deps, build.inputs.recordings),
+      ...(build.graph.api.description !== undefined ? { description: build.graph.api.description } : {}),
+    });
+  };
   // One renderer per surface for the generation; its account of what it wrote joins the collectors for bind.
   const contractGroup = (surface: SurfaceId) => (): Record<string, string> => {
     const renderer = SURFACES[surface]();
@@ -309,7 +326,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
 
   // The three SDK packs (src/emit/registry.ts). Each renders once; its account of what it wrote joins the
   // collectors when it renders.
-  const sdk = new Map(sdkGroups(planned.model, build.graph, build.index, build.inputs).map((entry) => [entry.target, entry] as const));
+  const sdk = new Map(sdkGroups(planned.model, build.graph, build.index, build.inputs, examples ? { registry: capturingPacks(examples.programs) } : {}).map((entry) => [entry.target, entry] as const));
   const reported = new Set<SdkTarget>();
   const sdkOf = (target: SdkTarget): SdkGroupRun => {
     const run = sdk.get(target)!.run();
@@ -431,11 +448,20 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     const own = packages.files();
     return Object.fromEntries(Object.entries(startCompile()()).filter(([path]) => !(path in own)));
   });
-  const docsGroup = group("docs", renderers.docs === "contract" ? contractGroup("docs") : () => {
-    const files: Record<string, string> = {
-      ...generateQuickstarts(sent, options.publish, planned),
-      ...kitDocFiles(sent, { planned, mode, names: resolvedNames, version, pythonFloor, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: hints ? { ...options, exampleHints: hints } : options }, emitted),
-    };
+  const docsGroup = group("docs", () => {
+    const docOptions = hints ? { ...options, exampleHints: hints } : options;
+    const files: Record<string, string> = renderers.docs === "contract"
+      ? {
+        // What the contract renderer does not replace keeps its writer: the quickstart programs and package tests
+        // the release workflow runs, and the release notes (design-pr7 stage d1).
+        ...generateQuickstarts(sent, options.publish, planned),
+        ...kitReleaseNoteFiles(sent, { planned, version, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: docOptions }),
+        ...contractGroup("docs")(),
+      }
+      : {
+        ...generateQuickstarts(sent, options.publish, planned),
+        ...kitDocFiles(sent, { planned, mode, names: resolvedNames, version, pythonFloor, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: docOptions }, emitted),
+      };
     // api.md: the docs' route tables, then one section per native SDK in the line form the api.md reader parses.
     const sections = (["ts", "python", "go"] as const).map((target) => sdkOf(target).apiMd).filter((section): section is string => section !== undefined);
     if (files["api.md"] !== undefined && sections.length > 0) files["api.md"] = `${files["api.md"].trimEnd()}\n\n${sections.join("\n")}`;

@@ -10,6 +10,7 @@
  */
 import type { EmittedSymbols } from "../client/bind.js";
 import type { ClientModel } from "../client/model.js";
+import type { ExampleSet } from "../examples/render.js";
 import type { ExampleCatalog } from "../examples/types.js";
 import type { KitFile } from "../kit/generate.js";
 import type { GenerationInputs } from "../kit/inputs.js";
@@ -32,6 +33,10 @@ export interface SurfaceContext {
   readonly table: KitTable;
   readonly catalog: ExampleCatalog;
   readonly inputs: GenerationInputs;
+  /** The generation's examples: programs, the text the docs include, the current recordings (src/examples/render.ts). */
+  readonly examples: ExampleSet;
+  /** The spec's info.description, which the README quotes under Overview. */
+  readonly description?: string;
 }
 export interface SurfaceRenderer {
   files(ctx: SurfaceContext): Iterable<KitFile>;

@@ -680,6 +680,16 @@ export function kitDocFiles(
   return files;
 }
 
+/** CHANGELOG.md and MIGRATION.md alone: the release notes the contract docs group keeps from their writer (design-pr7 stage d1). */
+export function kitReleaseNoteFiles(
+  api: ApiIR,
+  ctx: { planned: LegacyNames; version: string; release: ReleaseState; previous?: PreviousKit; options?: GenerateOptions },
+): Record<string, string> {
+  const hints = ctx.options?.exampleHints ?? viewExampleHints(api, ctx.options?.specText);
+  const notes = releaseNotesFor(api, ctx.version, ctx.planned.surface, hints, ctx.release, ctx.previous);
+  return { "CHANGELOG.md": notes.changelog, ...(notes.migration ? { "MIGRATION.md": notes.migration } : {}) };
+}
+
 /**
  * The docs' account for bind: an operation's anchor is its `## <method>` heading on the reference page whose
  * title is its namespace (`# <namespace>`). Read from the pages just rendered, so a method the reference leaves
