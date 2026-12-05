@@ -93,8 +93,8 @@ function zeroValue(type: GoType, pkg: string): string {
   }
 }
 
-/** `order, err := client.Orders.Get(ctx, "ord_1")`. */
-export function exampleSource(method: GoMethod, pkg: string): string {
+/** The call of a method's example without what it declares: `client.Orders.Get(ctx, "ord_1")`. */
+export function exampleCallSource(method: GoMethod, pkg: string): string {
   const example = exampleCall(method.contract);
   const args = ["ctx"];
   method.pathArgs.forEach((arg, position) => {
@@ -120,7 +120,12 @@ export function exampleSource(method: GoMethod, pkg: string): string {
     }
     args.push(`${method.params.byValue ? "" : "&"}${pkg}.${method.params.sym.name}{${fields.join(", ")}}`);
   }
-  const call = `client.${method.service}.${method.name}(${args.join(", ")})`;
+  return `client.${method.service}.${method.name}(${args.join(", ")})`;
+}
+
+/** `order, err := client.Orders.Get(ctx, "ord_1")`. */
+export function exampleSource(method: GoMethod, pkg: string): string {
+  const call = exampleCallSource(method, pkg);
   if (method.result.kind === "none") return `err := ${call}`;
   const name = method.result.kind === "stream" ? "stream" : method.result.kind === "bytes" ? "body" : "result";
   return `${name}, err := ${call}`;
