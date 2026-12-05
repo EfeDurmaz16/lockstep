@@ -4,7 +4,7 @@
  */
 import { exampleFence } from "./include.js";
 import { oneLine } from "./llms.js";
-import { contractOf, minimalId, type DocsInput } from "./pages.js";
+import { cliUsage, contractOf, minimalId, type DocsInput } from "./pages.js";
 
 export interface SkillFrontmatter {
   readonly name: string;
@@ -82,7 +82,7 @@ export function skillFiles(input: DocsInput): Array<{ path: string; text: string
     const description = `${verbs.length ? `${verbs.join(", ")} ` : "Call "}${identity.product} ${page.title} with the ${identity.bins.cli} CLI, the TypeScript SDK, the Python SDK or the ${identity.bins.mcp} MCP server. Use when a task involves ${identity.product} ${page.title}.`;
     const listed = page.operations.slice(0, SKILL_COMMANDS_MAX).map((row) => {
       const contract = contractOf(input, row);
-      const command = contract.names.cli ? `\`${identity.bins.cli} ${row.cli.path.join(" ")}\`` : `\`client.${contract.names.ts?.path.join(".") ?? row.key}()\``;
+      const command = contract.names.cli ? `\`${cliUsage(identity.bins.cli, row)}\`` : `\`client.${contract.names.ts?.path.join(".") ?? row.key}()\``;
       return `- ${command}: \`${row.method.toUpperCase()} ${row.path}\`${contract.prose.summary ? `, ${contract.prose.summary.replace(/\s+/g, " ").trim()}` : ""}`;
     });
     const first = contracts.find((contract) => input.examples.snippet(minimalId(contract), "cli") !== undefined) ?? contracts[0];

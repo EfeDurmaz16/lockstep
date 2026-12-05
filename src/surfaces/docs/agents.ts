@@ -6,7 +6,7 @@
  */
 import { clientLines } from "../mcp/install.js";
 import { staticFence } from "./include.js";
-import { cell, contractOf, referenceLink, type DocsInput } from "./pages.js";
+import { cell, cliUsage, contractOf, referenceLink, type DocsInput } from "./pages.js";
 
 /** Lines of the surface map AGENTS.md holds before it points at api.md. */
 export const SURFACE_MAP_LINES = 200;
@@ -18,7 +18,7 @@ export function agentsText(input: DocsInput): string {
     for (const row of page.operations) {
       const contract = contractOf(input, row);
       const ts = contract.names.ts ? `\`client.${contract.names.ts.path.join(".")}()\`` : "no TypeScript method";
-      const command = contract.names.cli ? `\`${identity.bins.cli} ${row.cli.path.join(" ")}\`` : "no command";
+      const command = contract.names.cli ? `\`${cliUsage(identity.bins.cli, row)}\`` : "no command";
       const tool = contract.names.mcp ? `\`${row.mcp.tool}\`` : "no tool";
       rows.push(`- [${row.method.toUpperCase()} ${cell(row.path)}](${referenceLink(input, row, "root")}): ${ts}, ${command}, ${tool}. ${row.safety.class}.`);
     }
