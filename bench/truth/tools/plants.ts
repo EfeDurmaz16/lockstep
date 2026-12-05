@@ -39,11 +39,11 @@ export function fromEvidenceData(verdict: Verdict): PlantVerdicts {
  * A criterion that plants exactly one drift and passes when a command reports it, fails when none
  * does (DM-04, DM-05, DM-08, DM-09: each has no other way to fail). unknown measured nothing.
  */
-function onePlant(criterion: Verdict["criterion"], plant: string): PlantSource {
+function onePlant(criterion: Verdict["criterion"], plant: string, version = 1): PlantSource {
   return {
     criterion,
     plants: [plant],
-    version: 1,
+    version,
     read: (verdict) => (verdict.status === "pass" || verdict.status === "fail" ? new Map([[plant, verdict.status === "pass"]]) : new Map()),
   };
 }
@@ -94,8 +94,9 @@ export const PLANT_SOURCES: Record<string, readonly PlantSource[]> = {
   "docs-vs-api": [{ criterion: "drift-matrix/DM-06", plants: Object.values(DOCS_API_PAGES), version: 1, read: docsApi }],
   "docs-vs-sdk": [{ criterion: "drift-matrix/DM-07", plants: ["docs-sdk-method", "docs-sdk-field", "docs-sdk-argument"], version: 1, read: docsSdk }],
   "docs-vs-spec": [{ criterion: "drift-matrix/DM-07", plants: ["docs-spec-enum", "docs-spec-json-field"], version: 1, read: docsSdk }],
-  "cli-vs-sdk": [onePlant("drift-matrix/DM-08", "cli-drops-carrier-unsampled")],
-  "mcp-vs-sdk": [onePlant("drift-matrix/DM-09", "mcp-drops-email")],
+  // DM-08 and DM-09 v2 plant the same drift in the kit runtime PR 7 compiles into every kit; pass still means reported.
+  "cli-vs-sdk": [onePlant("drift-matrix/DM-08", "cli-drops-carrier-unsampled", 2)],
+  "mcp-vs-sdk": [onePlant("drift-matrix/DM-09", "mcp-drops-email", 2)],
 };
 
 export interface CellReading {

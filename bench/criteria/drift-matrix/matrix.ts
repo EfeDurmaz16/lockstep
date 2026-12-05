@@ -122,12 +122,16 @@ const TAMPERS: Tamper[] = [
   { id: "spec", file: "openapi.yaml", kind: "edit", find: "        phone: { type: string, nullable: true }\n        created_at: { type: string }\n", replace: "        phone: { type: string, nullable: true }\n        tier: { type: string }\n        created_at: { type: string }\n", state: "stale", path: "*" },
   { id: "python-path", file: "src/harbor/resources/customers.py", kind: "edit", find: '"/v1/customers"', replace: '"/v1/customer"', state: "edited" },
   { id: "python-same-length", file: "src/harbor/resources/customers.py", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
-  { id: "cli", file: "cli.ts", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
-  { id: "mcp-server", file: "mcp-server.ts", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
-  { id: "mcp-module", file: "mcp.ts", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
+  // PR 7: the CLI and the MCP server are entries over one route table (agent/table) and the kit runtime. The CLI
+  // and MCP entries are edited where they name the table; the code-mode mcp.ts is gone, and its plant edits the
+  // route table both fronts read (the catalog path the regrade planted in mcp.ts).
+  { id: "cli", file: "agent/cli.ts", kind: "edit", find: 'join(kit, "agent", "table")', replace: 'join(kit, "agent", "tablz")', state: "edited" },
+  { id: "mcp-server", file: "agent/mcp-server.ts", kind: "edit", find: '"../agent/table/"', replace: '"../agent/tablz/"', state: "edited" },
+  { id: "mcp-module", file: "agent/table/customers.json", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
   { id: "readme", file: "README.md", kind: "edit", find: "customers", replace: "customerz", state: "edited" },
   { id: "go", file: "go/customers.go", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
-  { id: "compiled-dist", file: "dist/sdk.mjs", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
+  // PR 6 compiles each resource into its own module, so the route is in dist/sdk/resources, not dist/sdk.mjs.
+  { id: "compiled-dist", file: "dist/sdk/resources/customers.mjs", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
   { id: "planted-file", file: "src/harbor/_planted.py", kind: "add", state: "untracked" },
   { id: "deleted-file", file: "go/health.go", kind: "delete", state: "missing" },
 ];
@@ -193,10 +197,12 @@ interface VerifyDoc {
 
 // v2: each tamper's evidence carries data { plant, caught } (TAMPER_PLANT names its plants case), so
 // the truth set spec-vs-kit scores this run's measurement live. The verdict rule is unchanged.
+// v3: the cli, mcp-server and mcp-module tampers edit the PR 7 kit paths (agent/cli.ts, agent/mcp-server.ts and
+// the route table agent/table/customers.json), and compiled-dist edits PR 6's dist/sdk/resources/customers.mjs.
 export const dm02 = defineCriterion({
   id: "drift-matrix/DM-02",
   area: "drift-matrix",
-  version: 2,
+  version: 3,
   owner: 8,
   mode: "machine",
   buyerFirst: true,
@@ -445,10 +451,12 @@ async function plantedCheck(ctx: RunContext, plant: Plant): Promise<{ status: "c
   return { status: { unknown: `the planted check ended with exit ${result.exit}: ${firstLine(result.stderr)}` }, evidence };
 }
 
+// v2: the plant edits the kit runtime's CLI (src/kit-runtime/cli/main.ts in the planted build's sources), which
+// PR 7 compiles into every kit; v1's plant point, the String.raw runtime src/cli-kit/runtime.ts, is deleted.
 export const dm08 = defineCriterion({
   id: "drift-matrix/DM-08",
   area: "drift-matrix",
-  version: 1,
+  version: 2,
   owner: 5,
   mode: "machine",
   buyerFirst: true,
@@ -465,10 +473,12 @@ export const dm08 = defineCriterion({
   redFixtures: [{ id: "cli-drift-unsampled", describe: "check passes with a CLI that drops carrier on shipments", build: (fx) => cannedTree(fx, "tree", plantedFixture({ check: canned(0, "{}") }, { check: canned(0, "{}") })) }],
 });
 
+// v2: the plant edits the kit runtime's MCP results (src/kit-runtime/mcp/results.ts in the planted build's
+// sources); v1's plant point, the String.raw server runtime src/mcp-server-runtime.ts, is deleted.
 export const dm09 = defineCriterion({
   id: "drift-matrix/DM-09",
   area: "drift-matrix",
-  version: 1,
+  version: 2,
   owner: 5,
   mode: "machine",
   buyerFirst: true,
@@ -482,7 +492,7 @@ export const dm09 = defineCriterion({
     if (status === "missed") return ctx.fail("check passes a kit whose stdio MCP server drops email from every result", evidence);
     return ctx.pass("check fails a kit whose stdio MCP server drops a field", evidence);
   },
-  redFixtures: [{ id: "mcp-server-unchecked", describe: "check calls mcp.ts, never the stdio server, and passes", build: (fx) => cannedTree(fx, "tree", plantedFixture({ check: canned(0, "{}") }, { check: canned(0, "{}") })) }],
+  redFixtures: [{ id: "mcp-server-unchecked", describe: "check never calls the stdio MCP server, and passes", build: (fx) => cannedTree(fx, "tree", plantedFixture({ check: canned(0, "{}") }, { check: canned(0, "{}") })) }],
 });
 
 // ------------------------------------------------------------------------------------------------
