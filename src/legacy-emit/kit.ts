@@ -24,7 +24,7 @@ import type { GeneratorIdentity } from "../generator-identity.js";
 import { renderCanonicalNpmScript } from "../canonical-npm.js";
 import { packageArtifactFiles, startTypeScriptArtifacts, packageNamesOf, type PackageArtifactOptions, type PackageArtifactSources } from "../package-artifacts.js";
 import { renderArtifactManifest, renderReleaseManifest } from "../release-artifacts.js";
-import { viewExampleHints } from "../graph/legacy.js";
+import { documentOfView, viewExampleHints } from "../graph/legacy.js";
 import { graphLines, GRAPH_FILE } from "../graph/serialize.js";
 import type { ApiGraph } from "../graph/types.js";
 import { contentDigest, filesDigest } from "../source/document.js";
@@ -289,7 +289,8 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   const surfaceContext = (): SurfaceContext => {
     if (context) return context;
     const kitTable = (table ??= buildKitTable(build.graph, build.index, planned.model));
-    const deps = exampleDeps({ graph: build.graph, index: build.index, inputs: build.inputs }, examples.programs);
+    const doc = documentOfView(build.view);
+    const deps = exampleDeps({ graph: build.graph, index: build.index, inputs: build.inputs, ...(doc ? { doc } : {}) }, examples.programs);
     return (context = {
       model: planned.model,
       table: kitTable,

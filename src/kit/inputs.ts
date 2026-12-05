@@ -31,6 +31,7 @@ import { CHANGELOG_FILE, RELEASE_FILE, releaseOfTexts, type ReleaseState } from 
 import { loadRuntimePacks, type RuntimePacks } from "../emit/vendor.js";
 import { packageRoot } from "../package-root.js";
 import { loadKitRuntimeBundle, type KitRuntimeBundle } from "./agent-runtime.js";
+import { vendoredMcpServer } from "../surfaces/mcp/vendor.js";
 import { parseRecordings } from "../examples/recordings.js";
 import type { RecordingFile } from "../examples/types.js";
 import { LAYOUT } from "../surfaces/layout.js";
@@ -109,7 +110,18 @@ export const PROJECT_FILE = "lockstep.yaml";
  * The kit runtime bundle of this Lockstep package. One function for every set of inputs, so two resolutions of
  * the same kit compare equal; loadKitRuntimeBundle compiles at most once per process.
  */
-const packageKitRuntime = (): KitRuntimeBundle => loadKitRuntimeBundle(packageRoot());
+let heldKitRuntime: KitRuntimeBundle | undefined;
+const packageKitRuntime = (): KitRuntimeBundle => (heldKitRuntime ??= loadKitRuntimeBundle(packageRoot()));
+
+/**
+ * `load`, called once now. The kit runtime bundle and the MCP server's vendored modules are Lockstep's own package
+ * files; reading them here, with the runtime packs, keeps generateKit from reading any file (design-pr6 A5).
+ */
+function warmed<T>(load: () => T): () => T {
+  load();
+  vendoredMcpServer();
+  return load;
+}
 
 /** .lockstep/contracts.json, read minimally (design-pr7 4.7). */
 export function readContractsText(text: string): ContractEvidenceFile {
@@ -319,7 +331,7 @@ export function inputsOf(sources: KitSources, invocation: Invocation): Generatio
     },
     generator: generatorIdentity(lockstepAction),
     runtimes: loadRuntimePacks(packageRoot()),
-    agentRuntime: packageKitRuntime,
+    agentRuntime: warmed(packageKitRuntime),
     ...(sources.recordings !== undefined ? { recordings: parseRecordings(sources.recordings) } : {}),
     ...(sources.contracts !== undefined ? { contracts: readContractsText(sources.contracts) } : {}),
   };

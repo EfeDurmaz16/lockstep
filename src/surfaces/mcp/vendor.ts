@@ -234,13 +234,15 @@ export function vendorMcpServer(root: string = packageRoot()): VendoredServer {
 }
 
 const cached = new Map<string, VendoredServer>();
+let ownRoot: string | undefined;
 
-/** vendorMcpServer, once per process and package root. */
-export function vendoredMcpServer(root: string = packageRoot()): VendoredServer {
-  let found = cached.get(root);
+/** vendorMcpServer, once per process and package root. The default root is looked up once, so a cached call reads no file. */
+export function vendoredMcpServer(root?: string): VendoredServer {
+  const at = root ?? (ownRoot ??= packageRoot());
+  let found = cached.get(at);
   if (!found) {
-    found = vendorMcpServer(root);
-    cached.set(root, found);
+    found = vendorMcpServer(at);
+    cached.set(at, found);
   }
   return found;
 }

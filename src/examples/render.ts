@@ -25,7 +25,7 @@ import type { GenerationInputs } from "../kit/inputs.js";
 import type { InputRow, KitTable, OperationRow } from "../kit-runtime/core/row.js";
 import type { OperationKey } from "../match/key.js";
 import { projectLoadOptions } from "../project.js";
-import type { Digest } from "../source/document.js";
+import type { Digest, SourceDocument } from "../source/document.js";
 import type { JsonValue } from "../source/json.js";
 import { loadApi } from "../source/load.js";
 import { CATALOG_FILE, EXAMPLE_LANGS, examplePages, formatCatalog } from "./catalog.js";
@@ -137,6 +137,8 @@ export interface ExampleSourceInputs {
   readonly graph: ApiGraph;
   readonly index: GraphIndex;
   readonly inputs: GenerationInputs;
+  /** The spec as the caller loaded it (src/graph/legacy.ts documentOfView). Absent: loaded again from the inputs. */
+  readonly doc?: SourceDocument;
 }
 
 /** A value built on the first call and kept. */
@@ -150,7 +152,7 @@ export function exampleDeps(source: ExampleSourceInputs, programs: PackPrograms)
   // graph and its index are the generation's own. A GraphQL document has no contract.
   const contract = lazy((): Contract | undefined => {
     const { spec, project } = source.inputs;
-    const doc = loadApi(spec.input, { text: spec.text, ...projectLoadOptions(project) });
+    const doc = source.doc ?? loadApi(spec.input, { text: spec.text, ...projectLoadOptions(project) });
     return doc.dialect === "graphql" ? undefined : contractOf(doc, source.graph, source.index);
   });
   return {
