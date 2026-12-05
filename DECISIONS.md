@@ -2466,3 +2466,32 @@ above and its line here goes. No agent writes a ledger accept entry for any of t
 What would flip a T0 choice: a total-budget pager in PR 6's runtime (then the core passes one budget instead of
 one per attempt); response links in the graph (then planClient feeds the openapi-link rule); a founder decision on
 the table format for large APIs.
+
+### What stage m1-mcp-front did differently from the design, and why
+
+- D2 as built: `@modelcontextprotocol/server` is pinned at exactly 2.4.0 (with `@modelcontextprotocol/core` 2.4.0
+  and `zod` 4.6.7 under it). The generator copies the package's import closure into each kit at
+  `agent/runtime/node_modules/` (122 files, 1.75 MB of runtime modules against a 2 MB budget, licenses kept), so a
+  kit's MCP server starts with no install and no network. The closure follows `export * as` too: zod reaches its
+  locales only that way. Only `src/kit-runtime/mcp/server.ts` imports the package.
+- A 2025-era client over HTTP gets a session (`mcp-session-id`), not the package's stateless fallback: on
+  2025-11-25 the server pushes elicitation and sampling requests to the client, and a stateless exchange has no
+  stream to push them on. At most 64 sessions, each closed after 30 idle minutes; a request body over 4 MiB gets
+  413. A 2026-07-28 request stays stateless.
+- Tool calls use the core's `call` mode with the API's own cursor arguments, not a `collect` mode with a cursor and
+  limit of its own: one tool call is one API request, and the next page is the API's cursor under `page`. An
+  event-stream operation is read to its end or to 200 events or to the result budget, whichever comes first, and a
+  cut says so.
+- Operations whose request body is raw text or bytes get no tool, as the client model plans no MCP name for them.
+- The surface (one tool per operation, or search) is chosen by the token budget alone (12,000 by default), measured
+  at generate time on the same function the server runs; `searchThreshold` is not read.
+- A field's notes and its type come as one schema (`{ type, minimum, description }`), not as
+  `{ description, allOf: [type] }`: it is shorter, and a client that reads a property's own keywords sees the
+  bounds. A `$ref` keeps the allOf. The integrate stage moved this into the core's `field()`, so the CLI's agent
+  schema and the MCP tool schema have one shape.
+- The conformance fixtures (`--conformance`) seal their request state with an HMAC under a key drawn at start and
+  refuse any state that is not the exact text they minted. The approval seal got the same exact-text check: Node's
+  base64url decoder skips characters outside its alphabet, so a seal with junk appended used to decode to the
+  same MAC.
+- Not met, and not this stage's to fix: GitHub's `agent/table` is 7.56 MB against the 3 MB budget (the T0 entry
+  above); the MCP entry adds 2.3 KB.

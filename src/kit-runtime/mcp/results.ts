@@ -1,0 +1,280 @@
+/**
+ * What a tool call returns (design-pr7 5.7, 5.9). The pipeline is fixed: validation and the removal of undocumented
+ * fields happen in invoke(); here every string goes through untrusted(..., "model"), then `fields` narrows, then the
+ * budget cuts (arrays from the end, then long strings, the JSON kept valid, the total and a way to narrow stated),
+ * then the text is the same JSON as structuredContent.
+ *
+ * The envelope: every data tool declares an output schema that every result satisfies. `result` holds the value only
+ * when it passed validation against the documented type, and is typed in the schema only when the operation's output
+ * contract is verified; a drifted value goes under `unvalidated` with notes that never carry a value, so a client that
+ * validates never sees a protocol error because the API drifted.
+ *
+ * Runs inside the customer's process: no import from the rest of src.
+ */
+import { JSON_SCHEMA_DIALECT, toJsonSchema, type JsonSchema } from "../core/json-schema.js";
+import type { CommandResult, DriftNote, Failure, Warning } from "../core/result.js";
+import type { OperationRow, OutputContract, PathRow } from "../core/row.js";
+import { untrusted, untrustedDeep } from "../core/sanitize.js";
+import { isPlainObject, validateValue, type TypeLookup } from "../core/shapes.js";
+import type { EraFeatures } from "./era.js";
+
+export type OutputSchemas = "verified" | "always" | "never";
+
+export interface ResultEnvelope {
+  result?: unknown;
+  unvalidated?: unknown;
+  drift?: DriftNote[];
+  page?: { next: string | null; fetched: number };
+  truncated?: { reason: "budget"; kept: number; total?: number; hint: string };
+  warnings?: Warning[];
+  idempotencyKey?: string;
+}
+export interface ToolResult {
+  content: Array<{ type: "text"; text: string }>;
+  structuredContent?: Record<string, unknown>;
+  isError?: true;
+  _meta?: Record<string, unknown>;
+}
+
+export const META_DRIFT = "io.lockstep/drift";
+
+/**
+ * The envelope's schema. `result` is typed only when the contract is verified (or the operator asked for `always`);
+ * the other members are typed loosely on purpose: the schema is sent once per tool, and a client validates the typed
+ * part, which is the only promise.
+ */
+/** True when the envelope's `result` carries the documented response type. An event stream's events never do. */
+function typedResult(row: OperationRow, contract: OutputContract, outputSchemas: OutputSchemas): row is OperationRow & { response: { type: NonNullable<OperationRow["response"]["type"]> } } {
+  if (!row.response.type || row.response.kind === "sse") return false;
+  return outputSchemas === "always" || (outputSchemas === "verified" && contract.status === "verified");
+}
+
+export function envelopeSchema(row: OperationRow, types: TypeLookup, contract: OutputContract, outputSchemas: OutputSchemas = "verified"): JsonSchema {
+  let result: JsonSchema = {};
+  let defs: Record<string, JsonSchema> | undefined;
+  if (typedResult(row, contract, outputSchemas)) {
+    const full = toJsonSchema(row.response.type, types, { direction: "response", form: "full" }).schema;
+    const { $schema: _dialect, $defs, ...rest } = full;
+    void _dialect;
+    result = rest;
+    defs = $defs as Record<string, JsonSchema> | undefined;
+  }
+  return {
+    ...(defs && Object.keys(defs).length ? { $schema: JSON_SCHEMA_DIALECT } : {}),
+    type: "object",
+    properties: {
+      result,
+      unvalidated: {},
+      drift: { type: "array", items: { type: "object" } },
+      page: { type: "object" },
+      truncated: { type: "object" },
+      warnings: { type: "array", items: { type: "object" } },
+      idempotencyKey: { type: "string" },
+    },
+    additionalProperties: false,
+    ...(defs && Object.keys(defs).length ? { $defs: defs } : {}),
+  };
+}
+
+/* ------------------------------------------------------------------------
+ * fields
+ * --------------------------------------------------------------------- */
+
+function pick(value: unknown, paths: readonly string[][]): unknown {
+  if (Array.isArray(value)) return value.map((item) => pick(item, paths));
+  if (!isPlainObject(value)) return value;
+  const out: Record<string, unknown> = {};
+  const heads = new Map<string, string[][]>();
+  for (const path of paths) {
+    const [head, ...rest] = path;
+    if (head === undefined) continue;
+    const list = heads.get(head) ?? [];
+    list.push(rest);
+    heads.set(head, list);
+  }
+  for (const [head, rests] of heads) {
+    if (!Object.hasOwn(value, head)) continue;
+    out[head] = rests.some((rest) => rest.length === 0) ? value[head] : pick(value[head], rests);
+  }
+  return out;
+}
+
+function getAt(value: unknown, path: PathRow): unknown {
+  let at = value;
+  for (const step of path) {
+    if (Array.isArray(at) && typeof step === "number") at = at[step];
+    else if (isPlainObject(at) && typeof step === "string") at = at[step];
+    else return undefined;
+  }
+  return at;
+}
+
+function setAt(value: unknown, path: PathRow, inner: unknown): unknown {
+  if (!path.length) return inner;
+  const [step, ...rest] = path;
+  if (Array.isArray(value) && typeof step === "number") return value.map((item, index) => (index === step ? setAt(item, rest, inner) : item));
+  if (isPlainObject(value) && typeof step === "string") return { ...value, [step]: setAt(value[step], rest, inner) };
+  return value;
+}
+
+/** Keep only `fields` (dotted paths): of each item when the response is a list with a known items path, else of the value. */
+export function applyFields(value: unknown, fields: readonly string[], itemsPath?: PathRow): unknown {
+  const paths = fields.map((field) => field.split(".").filter((part) => part !== ""));
+  if (itemsPath?.length) {
+    const items = getAt(value, itemsPath);
+    if (Array.isArray(items)) return setAt(value, itemsPath, pick(items, paths));
+  }
+  return pick(value, paths);
+}
+
+/* ------------------------------------------------------------------------
+ * The budget
+ * --------------------------------------------------------------------- */
+
+interface Cut { kept: number; total: number; kind: "array" | "string" }
+
+/** The largest array or string in `value`, by serialized size, with the path to it. */
+function largest(value: unknown, path: Array<string | number> = [], best: { path: Array<string | number>; size: number; kind: "array" | "string" } | undefined = undefined): { path: Array<string | number>; size: number; kind: "array" | "string" } | undefined {
+  let found = best;
+  if (Array.isArray(value)) {
+    const size = JSON.stringify(value).length;
+    if (value.length > 0 && (!found || size > found.size)) found = { path, size, kind: "array" };
+    value.forEach((item, index) => {
+      found = largest(item, [...path, index], found);
+    });
+  } else if (isPlainObject(value)) {
+    for (const [key, inner] of Object.entries(value)) found = largest(inner, [...path, key], found);
+  } else if (typeof value === "string" && value.length > 200) {
+    const size = value.length;
+    if (!found || size > found.size) found = { path, size, kind: "string" };
+  }
+  return found;
+}
+
+/**
+ * The value cut until `measure(value)` is at most `maxChars`: the largest array loses items from its end, then the
+ * largest string is cut with the count of characters left. Returns the cuts made, the first one first.
+ */
+export function fitToBudget(value: unknown, maxChars: number, measure: (candidate: unknown) => number): { value: unknown; cuts: Cut[] } {
+  const cuts: Cut[] = [];
+  let current = value;
+  for (let round = 0; round < 200 && measure(current) > maxChars; round += 1) {
+    const target = largest(current);
+    if (!target) break;
+    const inner = getAt(current, target.path);
+    const excess = measure(current) - maxChars;
+    if (target.kind === "array" && Array.isArray(inner)) {
+      // Drop enough items from the end to cover the excess, judged by the average item size, at least one.
+      const average = Math.max(1, target.size / inner.length);
+      const drop = Math.min(inner.length, Math.max(1, Math.ceil(excess / average)));
+      const keep = inner.length - drop;
+      cuts.push({ kept: keep, total: inner.length, kind: "array" });
+      current = setAt(current, target.path, inner.slice(0, keep));
+    } else if (typeof inner === "string") {
+      const keep = Math.max(0, inner.length - excess - 60);
+      cuts.push({ kept: keep, total: inner.length, kind: "string" });
+      current = setAt(current, target.path, `${inner.slice(0, keep)}... (${inner.length - keep} more characters)`);
+    } else break;
+  }
+  return { value: current, cuts };
+}
+
+/* ------------------------------------------------------------------------
+ * Results
+ * --------------------------------------------------------------------- */
+
+export interface ShapeOptions {
+  maxResultTokens: number;
+  fields?: string[];
+  contract: OutputContract;
+  outputSchemas?: OutputSchemas;
+  types: TypeLookup;
+  /** A sentence naming the row's narrowing arguments, for the truncation hint. */
+  narrow?: string;
+}
+
+function textResult(text: string, extra: Partial<ToolResult> = {}): ToolResult {
+  return { content: [{ type: "text", text }], ...extra };
+}
+
+/** The value of a bytes response, summarized: its size and media type, never the bytes. */
+function bytesSummary(value: unknown, row: OperationRow): Record<string, unknown> {
+  let size: number | undefined;
+  if (value instanceof Uint8Array) size = value.byteLength;
+  else if (value instanceof ArrayBuffer) size = value.byteLength;
+  else if (typeof value === "string") size = value.length;
+  else if (value && typeof value === "object" && typeof (value as { size?: unknown }).size === "number") size = (value as { size: number }).size;
+  return { bytes: size ?? null, ...(row.response.media ? { media: row.response.media } : {}) };
+}
+
+/** A successful or failed CommandResult as a tool result. Failures go through failureResult. */
+export function shapeResult(result: CommandResult, row: OperationRow, era: EraFeatures, options: ShapeOptions): ToolResult {
+  if (!result.ok) return failureResult(result.failure, result.meta.warnings);
+  const meta = result.meta;
+  const warnings = meta.warnings.length ? meta.warnings : undefined;
+  if (row.response.kind === "empty" || row.response.kind === "bytes") {
+    const value = row.response.kind === "bytes" ? bytesSummary(result.data, row) : { status: meta.status ?? null };
+    const body: Record<string, unknown> = { ...value, ...(warnings ? { warnings } : {}), ...(meta.idempotencyKey !== undefined ? { idempotencyKey: meta.idempotencyKey } : {}) };
+    return textResult(JSON.stringify(body));
+  }
+  const drift = meta.drift?.length ? meta.drift : undefined;
+  let value = untrustedDeep(result.data, "model");
+  if (options.fields?.length) value = applyFields(value, options.fields, row.response.itemsPath);
+  const base: ResultEnvelope = {
+    ...(meta.page ? { page: { next: meta.page.next, fetched: meta.page.fetched } } : {}),
+    ...(warnings ? { warnings } : {}),
+    ...(meta.idempotencyKey !== undefined ? { idempotencyKey: meta.idempotencyKey } : {}),
+  };
+  const envelopeOf = (candidate: unknown): ResultEnvelope => (drift ? { unvalidated: candidate, drift, ...base } : { result: candidate, ...base });
+  const maxChars = Math.max(200, options.maxResultTokens * 4);
+  const fitted = fitToBudget(value, maxChars, (candidate) => JSON.stringify(envelopeOf(candidate)).length + 400);
+  let envelope = envelopeOf(fitted.value);
+  if (fitted.cuts.length) {
+    const first = fitted.cuts[0]!;
+    const hint = first.kind === "array"
+      ? `kept ${first.kept} of ${first.total} items to stay within ${options.maxResultTokens} tokens; ask for fewer (a page size or filter argument${options.narrow ? `: ${options.narrow}` : ""}), pass fields to keep fewer fields, or start the server with a larger --max-result-tokens`
+      : `a text value was cut to ${first.kept} of ${first.total} characters to stay within ${options.maxResultTokens} tokens; pass fields to keep fewer fields${options.narrow ? ` or narrow with ${options.narrow}` : ""}, or start the server with a larger --max-result-tokens`;
+    envelope = { ...envelope, truncated: { reason: "budget" as const, kept: first.kept, total: first.total, hint } };
+  }
+  // The value as sent (sanitized, narrowed by fields, cut to the budget) is typed only if it still satisfies the
+  // documented type; else it is reported as unvalidated, so a client that validates against the declared
+  // outputSchema never fails. Checked on the sent value, which is within the budget.
+  if (!drift && typedResult(row, options.contract, options.outputSchemas ?? "verified")) {
+    if (validateValue(fitted.value, row.response.type, options.types, { direction: "response", maxViolations: 1 }).length) {
+      const { result: _typed, ...rest } = envelope;
+      void _typed;
+      envelope = { unvalidated: fitted.value, ...rest };
+    }
+  }
+  const text = JSON.stringify(envelope);
+  const structured = envelope as Record<string, unknown>;
+  return {
+    content: [{ type: "text", text }],
+    ...(era.structuredContent ? { structuredContent: structured } : {}),
+    ...(drift ? { _meta: { [META_DRIFT]: drift } } : {}),
+  };
+}
+
+/** A rendered next step: a tool call, or a sentence. */
+export interface RenderedStep { tool?: string; arguments?: Record<string, unknown>; text?: string }
+
+/** A failure as an isError result: the reason, the message, the field errors, the next steps, and whether anything was sent. */
+export function failureResult(failure: Failure, warnings: readonly Warning[] = [], steps?: RenderedStep[], extra: Record<string, unknown> = {}): ToolResult {
+  const body: Record<string, unknown> = {
+    error: {
+      reason: failure.reason,
+      message: failure.message,
+      ...(failure.status !== undefined ? { status: failure.status } : {}),
+      ...(failure.code !== undefined ? { code: failure.code } : {}),
+      ...(failure.requestId !== undefined ? { requestId: failure.requestId } : {}),
+      ...(failure.fields?.length ? { fields: failure.fields } : {}),
+      retryable: failure.retryable,
+      sent: failure.sent,
+      ...(failure.idempotencyKey !== undefined ? { idempotencyKey: failure.idempotencyKey } : {}),
+      next: steps ?? failure.next.filter((step) => step.text).map((step) => ({ text: step.text })),
+      ...extra,
+    },
+    ...(warnings.length ? { warnings } : {}),
+  };
+  return { content: [{ type: "text", text: untrusted(JSON.stringify(body), "model", { maxChars: Number.POSITIVE_INFINITY, keepNewlines: true }) }], isError: true };
+}

@@ -1,0 +1,341 @@
+/**
+ * The adapter on the official MCP server package (design-pr7 decision D2, 5.7): transports (stdio and Streamable
+ * HTTP), version negotiation for both eras, `server/discover`, the legacy shim that fulfils input requests for 2025-era
+ * clients. This is the only module that imports @modelcontextprotocol/server; everything it serves comes from app.ts
+ * (and conformance.ts when --conformance is set), which never see the wire.
+ *
+ * The package ships inside the kit (agent/runtime/node_modules/), so the server starts with no install.
+ *
+ * Runs inside the customer's process: no import from the rest of src.
+ */
+import { randomUUID } from "node:crypto";
+import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
+import {
+  CLIENT_CAPABILITIES_META_KEY,
+  createMcpHandler,
+  hostHeaderValidationResponse,
+  inputRequired,
+  isLegacyRequest,
+  LOG_LEVEL_META_KEY,
+  localhostAllowedHostnames,
+  localhostAllowedOrigins,
+  originValidationResponse,
+  PROTOCOL_VERSION_META_KEY,
+  ProtocolError,
+  ProtocolErrorCode,
+  Server,
+  type ServerContext,
+  WebStandardStreamableHTTPServerTransport,
+} from "@modelcontextprotocol/server";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import { UnknownToolError, type McpApp } from "./app.js";
+import type { Fixtures, FixtureContext, FixtureResult } from "./conformance.js";
+import { eraFeatures, type EraFeatures } from "./era.js";
+
+export interface ServerInfo { name: string; version: string; title?: string; instructions?: string }
+
+export interface ServeOptions {
+  transport: "stdio" | "http";
+  port?: number;
+  host?: string;
+  log(event: Record<string, unknown>): void;
+  fixtures?: Fixtures;
+}
+
+export interface ServerHandle {
+  /** The HTTP endpoint, when serving HTTP. */
+  url?: string;
+  /** Settles when the transport closes (stdin ends, or close() is called). */
+  closed: Promise<void>;
+  close(): Promise<void>;
+}
+
+/** The era of one request: the 2026-07-28 envelope when the request carries one, else the initialize handshake. */
+export function eraOf(server: Server, ctx: ServerContext): EraFeatures {
+  const envelope = ctx.mcpReq.envelope as Record<string, unknown> | undefined;
+  const version = envelope?.[PROTOCOL_VERSION_META_KEY];
+  if (typeof version === "string") return eraFeatures(version, envelope?.[CLIENT_CAPABILITIES_META_KEY]);
+  return eraFeatures(server.getNegotiatedProtocolVersion(), server.getClientCapabilities());
+}
+
+function fixtureContext(server: Server, ctx: ServerContext, era: EraFeatures, request: { params?: Record<string, unknown> }): FixtureContext {
+  const meta = (request.params?._meta ?? {}) as Record<string, unknown>;
+  const envelope = ctx.mcpReq.envelope as Record<string, unknown> | undefined;
+  const token = meta.progressToken;
+  return {
+    era,
+    signal: ctx.mcpReq.signal,
+    ...(typeof token === "string" || typeof token === "number" ? { progressToken: token } : {}),
+    notify: async (method, params) => {
+      await (ctx.mcpReq as unknown as { notify(notification: { method: string; params: Record<string, unknown> }): Promise<void> }).notify({ method, params });
+    },
+    log: async (level, data) => {
+      await ctx.mcpReq.log(level as Parameters<ServerContext["mcpReq"]["log"]>[0], data);
+    },
+    elicit: (params) => ctx.mcpReq.elicitInput(params as Parameters<ServerContext["mcpReq"]["elicitInput"]>[0]) as Promise<unknown>,
+    sample: (params) => ctx.mcpReq.requestSampling(params as Parameters<ServerContext["mcpReq"]["requestSampling"]>[0]) as Promise<unknown>,
+    ...(ctx.mcpReq.inputResponses ? { inputResponses: ctx.mcpReq.inputResponses } : {}),
+    requestState: () => {
+      const state = ctx.mcpReq.requestState();
+      return typeof state === "string" ? state : undefined;
+    },
+    clientCapabilities: () => {
+      const declared = envelope?.[CLIENT_CAPABILITIES_META_KEY];
+      if (typeof envelope?.[PROTOCOL_VERSION_META_KEY] === "string") return isObject(declared) ? declared : undefined;
+      return server.getClientCapabilities() as Record<string, unknown> | undefined;
+    },
+    logLevel: () => {
+      const level = envelope?.[LOG_LEVEL_META_KEY];
+      return typeof level === "string" ? level : undefined;
+    },
+  };
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function fixtureReturn(outcome: FixtureResult): Record<string, unknown> {
+  if ("inputRequired" in outcome) return inputRequired(outcome.inputRequired as Parameters<typeof inputRequired>[0]) as unknown as Record<string, unknown>;
+  return outcome.result;
+}
+
+/** One server instance per connection (stdio) or per request (HTTP), serving `app`. */
+export function serverFactory(app: McpApp, info: ServerInfo, fixtures?: Fixtures): () => Server {
+  return () => {
+    const server = new Server(
+      { name: info.name, version: info.version, ...(info.title ? { title: info.title } : {}) },
+      {
+        capabilities: { tools: { listChanged: false }, ...(fixtures?.capabilities ?? {}) },
+        ...(info.instructions ? { instructions: info.instructions } : {}),
+      },
+    );
+    server.setRequestHandler("tools/list", async (_request, ctx) => {
+      const era = eraOf(server, ctx);
+      const tools = await app.listTools(era);
+      const listed = fixtures ? [...fixtures.tools, ...(era.resultType ? fixtures.modernTools : [])] : [];
+      return { tools: [...tools, ...listed.map((tool) => ({ ...tool }))] } as never;
+    });
+    server.setRequestHandler("tools/call", async (request, ctx) => {
+      const era = eraOf(server, ctx);
+      const params = request.params as { name: string; arguments?: Record<string, unknown>; _meta?: unknown };
+      const fixture = fixtures?.callTool(params.name, params.arguments, fixtureContext(server, ctx, era, request as { params?: Record<string, unknown> }));
+      if (fixture) return fixtureReturn(await fixture) as never;
+      try {
+        const requestState = ctx.mcpReq.requestState();
+        const outcome = await app.callTool(params.name, params.arguments, {
+          era,
+          signal: ctx.mcpReq.signal,
+          ...(params._meta !== undefined ? { meta: params._meta } : ctx.mcpReq._meta !== undefined ? { meta: ctx.mcpReq._meta } : {}),
+          ...(typeof requestState === "string" ? { requestState } : {}),
+          ...(ctx.mcpReq.inputResponses ? { inputResponses: ctx.mcpReq.inputResponses } : {}),
+        });
+        if (outcome.kind === "input") {
+          return inputRequired({
+            inputRequests: {
+              [outcome.key]: inputRequired.elicit({
+                message: outcome.message,
+                requestedSchema: {
+                  type: "object",
+                  properties: { approve: { type: "boolean", title: outcome.title, description: "True to send this exact call once." } },
+                  required: ["approve"],
+                },
+              }),
+            },
+            requestState: outcome.requestState,
+          }) as never;
+        }
+        return outcome.result as never;
+      } catch (error) {
+        if (error instanceof UnknownToolError) throw new ProtocolError(ProtocolErrorCode.InvalidParams, error.message, { tool: error.tool.slice(0, 128), suggestions: error.suggestions });
+        throw error;
+      }
+    });
+    for (const [method, handler] of Object.entries(fixtures?.handlers ?? {})) {
+      server.setRequestHandler(method as "ping", async (request, ctx) => fixtureReturn(await handler((request as { params?: Record<string, unknown> }).params ?? {}, fixtureContext(server, ctx, eraOf(server, ctx), request as { params?: Record<string, unknown> }))) as never);
+    }
+    return server;
+  };
+}
+
+/* ------------------------------------------------------------------------
+ * HTTP: node:http in front of the package's fetch-shaped handler
+ * --------------------------------------------------------------------- */
+
+/** The largest request body the HTTP transport reads; a larger one is refused with 413 before it is parsed. */
+export const MAX_REQUEST_BYTES = 4 * 1024 * 1024;
+/** 2025-era sessions kept at once; opening one more closes the one idle longest. */
+export const MAX_LEGACY_SESSIONS = 64;
+/** A 2025-era session idle this long is closed. */
+export const LEGACY_SESSION_IDLE_MS = 30 * 60_000;
+
+class BodyTooLarge extends Error {}
+
+async function toRequest(incoming: IncomingMessage, origin: string, signal: AbortSignal): Promise<Request> {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(incoming.headers)) {
+    if (value === undefined) continue;
+    if (Array.isArray(value)) for (const item of value) headers.append(name, item);
+    else headers.set(name, value);
+  }
+  const method = incoming.method ?? "GET";
+  let body: Uint8Array | undefined;
+  if (method !== "GET" && method !== "HEAD") {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of incoming) {
+      size += (chunk as Buffer).length;
+      if (size > MAX_REQUEST_BYTES) throw new BodyTooLarge(`the request body is over ${MAX_REQUEST_BYTES} bytes`);
+      chunks.push(chunk as Buffer);
+    }
+    body = new Uint8Array(Buffer.concat(chunks));
+  }
+  return new Request(new URL(incoming.url ?? "/", origin), { method, headers, ...(body ? { body } : {}), signal });
+}
+
+async function sendResponse(response: Response, outgoing: ServerResponse): Promise<void> {
+  const headers: Record<string, string | string[]> = {};
+  response.headers.forEach((value, name) => {
+    const existing = headers[name];
+    headers[name] = existing === undefined ? value : Array.isArray(existing) ? [...existing, value] : [existing, value];
+  });
+  outgoing.writeHead(response.status, headers);
+  if (!response.body) {
+    outgoing.end();
+    return;
+  }
+  const reader = response.body.getReader();
+  outgoing.on("close", () => {
+    reader.cancel().catch(() => undefined);
+  });
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    outgoing.write(value);
+  }
+  outgoing.end();
+}
+
+/**
+ * Sessionful serving of 2025-era HTTP clients: an initialize opens a session (one server instance and one transport),
+ * and every later request names it in Mcp-Session-Id. At most MAX_LEGACY_SESSIONS are kept; an idle one is closed.
+ */
+function legacySessions(factory: () => Server, onerror: (error: Error) => void): { handle(request: Request): Promise<Response>; close(): Promise<void> } {
+  interface Session { server: Server; transport: WebStandardStreamableHTTPServerTransport; seen: number }
+  const sessions = new Map<string, Session>();
+  const drop = (id: string): void => {
+    const session = sessions.get(id);
+    if (!session) return;
+    sessions.delete(id);
+    void session.server.close().catch(() => undefined);
+  };
+  const sweep = setInterval(() => {
+    const now = Date.now();
+    for (const [id, session] of sessions) if (now - session.seen > LEGACY_SESSION_IDLE_MS) drop(id);
+  }, 60_000);
+  sweep.unref();
+  const notFound = (): Response => new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32001, message: "Session not found" }, id: null }), { status: 404, headers: { "content-type": "application/json" } });
+  return {
+    async handle(request) {
+      const id = request.headers.get("mcp-session-id");
+      if (id !== null) {
+        const session = sessions.get(id);
+        if (!session) return notFound();
+        session.seen = Date.now();
+        return session.transport.handleRequest(request);
+      }
+      // No session yet: only an initialize opens one; the transport refuses anything else with 400.
+      const server = factory();
+      let opened = false;
+      const transport: WebStandardStreamableHTTPServerTransport = new WebStandardStreamableHTTPServerTransport({
+        sessionIdGenerator: () => randomUUID(),
+        onsessioninitialized: (sessionId) => {
+          opened = true;
+          if (sessions.size >= MAX_LEGACY_SESSIONS) {
+            const oldest = [...sessions].sort((a, b) => a[1].seen - b[1].seen)[0];
+            if (oldest) drop(oldest[0]);
+          }
+          sessions.set(sessionId, { server, transport, seen: Date.now() });
+        },
+        onsessionclosed: (sessionId) => drop(sessionId),
+      });
+      transport.onerror = onerror;
+      await server.connect(transport);
+      const response = await transport.handleRequest(request);
+      if (!opened) void server.close().catch(() => undefined);
+      return response;
+    },
+    async close() {
+      clearInterval(sweep);
+      for (const id of [...sessions.keys()]) drop(id);
+    },
+  };
+}
+
+/** Serves `app` over stdio or Streamable HTTP until the transport closes. */
+export async function serve(app: McpApp, info: ServerInfo, options: ServeOptions): Promise<ServerHandle> {
+  const factory = serverFactory(app, info, options.fixtures);
+  const onerror = (error: Error): void => options.log({ event: "protocol-error", message: error.message.slice(0, 500) });
+  if (options.transport === "stdio") {
+    const handle = serveStdio(() => factory(), { onerror });
+    const closed = new Promise<void>((resolve) => {
+      process.stdin.once("end", () => resolve());
+      process.stdin.once("close", () => resolve());
+    });
+    return { closed, close: () => handle.close() };
+  }
+  // 2026-07-28 requests carry their own envelope and are served per request. 2025-era clients get sessions (the
+  // Mcp-Session-Id header), so the server can ask them for elicitation or sampling inside a call: the package's
+  // stateless fallback answers each request with a fresh instance that knows nothing of the handshake.
+  const modern = createMcpHandler(() => factory(), { legacy: "reject", onerror });
+  const legacy = legacySessions(factory, onerror);
+  const host = options.host ?? "127.0.0.1";
+  const local = ["127.0.0.1", "localhost", "::1"].includes(host);
+  let origin = "";
+  const http = createHttpServer((incoming, outgoing) => {
+    const controller = new AbortController();
+    outgoing.on("close", () => controller.abort());
+    void (async () => {
+      try {
+        const request = await toRequest(incoming, origin, controller.signal);
+        // DNS rebinding: a server on a loopback address answers only loopback Host and Origin values.
+        const refused = local ? hostHeaderValidationResponse(request, localhostAllowedHostnames()) ?? originValidationResponse(request, localhostAllowedOrigins()) : undefined;
+        const path = new URL(request.url).pathname;
+        const route = async (): Promise<Response> => ((await isLegacyRequest(request)) ? legacy.handle(request) : modern.fetch(request));
+        const response = refused ?? (path === "/mcp" || path === "/" ? await route() : new Response("not found", { status: 404 }));
+        await sendResponse(response, outgoing);
+      } catch (error) {
+        if (error instanceof BodyTooLarge) {
+          if (!outgoing.headersSent) outgoing.writeHead(413, { "content-type": "text/plain" });
+          outgoing.end(error.message);
+          return;
+        }
+        onerror(error instanceof Error ? error : new Error(String(error)));
+        if (!outgoing.headersSent) outgoing.writeHead(500, { "content-type": "text/plain" });
+        outgoing.end();
+      }
+    })();
+  });
+  await new Promise<void>((resolve, reject) => {
+    http.once("error", reject);
+    http.listen(options.port ?? 3000, host, () => resolve());
+  });
+  const address = http.address();
+  const port = address && typeof address === "object" ? address.port : options.port ?? 3000;
+  origin = `http://${host.includes(":") ? `[${host}]` : host}:${port}`;
+  let resolveClosed: () => void = () => undefined;
+  const closed = new Promise<void>((resolve) => {
+    resolveClosed = resolve;
+  });
+  http.once("close", () => resolveClosed());
+  return {
+    url: `${origin}/mcp`,
+    closed,
+    close: async () => {
+      await legacy.close();
+      await modern.close();
+      await new Promise<void>((resolve) => http.close(() => resolve()));
+      http.closeAllConnections?.();
+    },
+  };
+}
