@@ -98,7 +98,10 @@ class SchemaWriter {
     };
     if (skipped) return { ...notes, ...(field.access === "readOnly" ? { readOnly: true } : { writeOnly: true }) };
     const inner = this.use(field.type);
-    return Object.keys(notes).length ? { ...notes, allOf: [inner] } : inner;
+    if (!Object.keys(notes).length) return inner;
+    // The notes sit beside the type's own keywords, so a reader of the property sees its bounds; a $ref keeps them in
+    // an allOf, since a $ref with siblings is ignored by draft-07 readers.
+    return "$ref" in inner ? { ...notes, allOf: [inner] } : { ...inner, ...notes };
   }
 
   private tagged(tag: TagRow, otherwise: JsonSchema | undefined, selfId: TypeKey | undefined): JsonSchema {
@@ -110,7 +113,7 @@ class SchemaWriter {
     if (!keys.length) return otherwise;
     return {
       if: { type: "object", required: [tag.property], properties: { [tag.property]: { enum: keys } } },
-      then: { allOf: branches },
+      then: branches.length === 1 ? branches[0]! : { allOf: branches },
       else: otherwise,
     };
   }

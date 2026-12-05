@@ -105,8 +105,10 @@ export async function invoke(row: OperationRow, raw: RawArgs, ctx: InvokeContext
   const meta: ResultMeta = { attempts: 0, waitedMs: 0, warnings: [] };
   let reached = false;
   const identity = ctx.table.identity;
+  // An old spelling's warning names the operation as this surface spells it.
+  const aliasFacts = ctx.alias !== undefined ? { alias: ctx.alias, surface: ctx.surface } : {};
   const fail = (failure: Failure): CommandResult => {
-    meta.warnings.push(...warningsFor(row, { ...(ctx.alias !== undefined ? { alias: ctx.alias } : {}) }, ctx.warnings));
+    meta.warnings.push(...warningsFor(row, aliasFacts, ctx.warnings));
     return { ok: false, failure, meta };
   };
   try {
@@ -137,7 +139,7 @@ export async function invoke(row: OperationRow, raw: RawArgs, ctx: InvokeContext
     // 5. A dry run sends nothing.
     if (ctx.dryRun) {
       meta.planned = planned(row, input, ctx, key);
-      meta.warnings.push(...warningsFor(row, { ...(ctx.alias !== undefined ? { alias: ctx.alias } : {}), production: ctx.target.production }, ctx.warnings));
+      meta.warnings.push(...warningsFor(row, { ...aliasFacts, production: ctx.target.production }, ctx.warnings));
       return { ok: true, data: null, meta };
     }
     // 6. Through the bridge only.
@@ -191,7 +193,7 @@ export async function invoke(row: OperationRow, raw: RawArgs, ctx: InvokeContext
         return await failed(error);
       }
       meta.attempts = Math.max(1, meta.attempts);
-      meta.warnings.push(...warningsFor(row, { ...(ctx.alias !== undefined ? { alias: ctx.alias } : {}), production: ctx.target.production }, ctx.warnings));
+      meta.warnings.push(...warningsFor(row, { ...aliasFacts, production: ctx.target.production }, ctx.warnings));
       const classify = async (error: unknown): Promise<never> => {
         const result = await failed(error);
         throw new FailureError(result.ok ? makeFailure("internal", "the stream failed") : result.failure);
@@ -247,7 +249,7 @@ export async function invoke(row: OperationRow, raw: RawArgs, ctx: InvokeContext
       if (drift.length) meta.drift = drift;
       meta.warnings.push(...warningsFor(row, {
         ...(outcome.meta ? { headers: outcome.meta.headers } : {}),
-        ...(ctx.alias !== undefined ? { alias: ctx.alias } : {}),
+        ...aliasFacts,
         rateLimitedMs,
         ...(outcome.truncated ? { truncated: { kept: collected.fetched, limit: ctx.paging?.maxAll ?? DEFAULT_MAX_ALL } } : {}),
       }, ctx.warnings));
@@ -263,7 +265,7 @@ export async function invoke(row: OperationRow, raw: RawArgs, ctx: InvokeContext
       if (answer.meta.requestId !== undefined) meta.requestId = answer.meta.requestId;
       meta.attempts = answer.meta.attempts;
       meta.waitedMs = answer.meta.waitedMs;
-      meta.warnings.push(...warningsFor(row, { headers: answer.meta.headers, ...(ctx.alias !== undefined ? { alias: ctx.alias } : {}), rateLimitedMs, production: ctx.target.production }, ctx.warnings));
+      meta.warnings.push(...warningsFor(row, { headers: answer.meta.headers, ...aliasFacts, rateLimitedMs, production: ctx.target.production }, ctx.warnings));
     } catch (error) {
       return await failed(error);
     }

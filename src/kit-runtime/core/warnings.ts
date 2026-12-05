@@ -37,6 +37,8 @@ export interface WarningFacts {
   headers?: Record<string, string>;
   /** The old spelling the caller used, when it was an alias. */
   alias?: string;
+  /** The surface the alias was used on: the warning names the operation as that surface spells it (CLI by default). */
+  surface?: "cli" | "mcp";
   /** Milliseconds spent waiting because the API answered 429. */
   rateLimitedMs?: number;
   truncated?: { kept: number; limit: number };
@@ -54,7 +56,7 @@ export function warningsFor(row: OperationRow, facts: WarningFacts, log: Warning
   const sunset = header(facts.headers, "sunset");
   if (sunset !== undefined) once("sunset-header", `the API says ${row.key} stops working at ${sunset} (Sunset)`);
   if (facts.alias !== undefined) {
-    const current = row.cli.path.join(" ") || row.mcp.tool;
+    const current = facts.surface === "mcp" ? row.mcp.tool : row.cli.path.join(" ") || row.mcp.tool;
     once("alias", `${facts.alias} is an old name for ${current}; it still works, but use the new name`);
   }
   if (facts.rateLimitedMs !== undefined && facts.rateLimitedMs > 0) out.push({ kind: "rate-limited", message: clean(`waited ${Math.round(facts.rateLimitedMs)} ms because the API asked to slow down`) });
