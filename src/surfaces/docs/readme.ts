@@ -135,7 +135,11 @@ function agents(input: DocsInput): string[] {
     "",
     staticFence("install", "bash", start.join("\n")),
     "",
-    "[MCP.md](MCP.md) has the configuration for each client, the toolsets and the approval rules. [AGENTS.md](AGENTS.md) tells a coding agent how this folder is built.",
+    `Add it to Claude Code${input.install.publishable && input.install.command.length ? "" : ", in this folder"}:`,
+    "",
+    staticFence("install", "bash", input.clients.claudeCode),
+    "",
+    "[MCP.md](MCP.md) has the lines for Codex, VS Code and Cursor, the block other clients read, the toolsets and the approval rules. [AGENTS.md](AGENTS.md) tells a coding agent how this folder is built.",
   ];
 }
 

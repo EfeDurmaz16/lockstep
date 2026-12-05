@@ -20,14 +20,14 @@ import type { McpContractSection } from "../../client/manifest.js";
 import type { KitFile } from "../../kit/generate.js";
 import type { ContractEvidenceFile } from "../../kit-runtime/core/row.js";
 import type { McpKitDefaults } from "../../kit-runtime/mcp/config.js";
-import { FenceLintError, identityEnvNames, lintFences } from "../docs/lint.js";
+import { assertFences, lintFactsOf } from "../docs/lint.js";
 import { staticFence } from "../docs/include.js";
 import { LAYOUT, mcpBinPath } from "../layout.js";
 import { launcherOf } from "../launcher.js";
 import type { SurfaceContext, SurfaceRenderer } from "../registry.js";
 import { mcpContract } from "./contract.js";
 import { mcpDocText } from "./doc.js";
-import { clientConfigs, installPlan, serverJson, type InstallPlan } from "./install.js";
+import { serverJson, type ClientConfigs, type InstallPlan } from "./install.js";
 import { mcpNotice, mcpPlan, type McpPlan } from "./plan.js";
 import { snapshotFile, snapshotText } from "./snapshot.js";
 import { vendoredMcpServer } from "./vendor.js";
@@ -81,15 +81,36 @@ export function launcherText(entry: string): string {
 }
 
 /**
- * The "## Install" section of MCP.md from the install plan: the start line (the registry command when the project
- * declared its npm name, else the from-source lines) and the configuration block most clients read. Stage m2 owns
- * the per-client blocks.
+ * The "## Install" section of MCP.md from the install plan (design-pr7 5.13): the start line (the registry command
+ * when the project declared its npm name, else the from-source lines), one line per client that takes one (Claude
+ * Code, Codex, VS Code), the install links of a published kit (Cursor, VS Code), and the block other clients read.
  */
-export function installSection(plan: InstallPlan, generic: string): string {
-  const start = plan.command.length
+export function installSection(plan: InstallPlan, clients: ClientConfigs): string {
+  const published = plan.publishable && plan.command.length > 0;
+  const start = published
     ? ["Start the server from the registry:", "", staticFence("install", "bash", plan.command.join(" "))]
     : ["This kit is not published to a registry yet. Build it and start the server in this folder:", "", staticFence("install", "bash", plan.fromSource.join("\n"))];
-  return ["## Install", "", ...start, "", "Most clients read a block like this one:", "", staticFence("mcp-config", "json", generic)].join("\n");
+  const where = published ? "" : " Run them in this folder: they point the client at its `bin/`.";
+  const links = [
+    ...(clients.cursorDeeplink ? [`- Cursor: [install](${clients.cursorDeeplink})`] : []),
+    ...(clients.vscodeDeeplink ? [`- VS Code: [install](${clients.vscodeDeeplink})`] : []),
+  ];
+  return [
+    "## Install",
+    "",
+    ...start,
+    "",
+    `### Claude Code, Codex and VS Code\n\nEach line adds the server to one client; the credential is read from your environment when the line runs.${where}`,
+    "",
+    staticFence("install", "bash", [clients.claudeCode, clients.codex, clients.vscodeCommand].join("\n")),
+    "",
+    ...(links.length ? ["### Install links", "", ...links, ""] : []),
+    "### Other clients",
+    "",
+    "Most clients read a block like this one:",
+    "",
+    staticFence("mcp-config", "json", clients.generic),
+  ].join("\n");
 }
 
 /** Every file of the mcp surface for one generation, linted. */
@@ -104,12 +125,12 @@ export function renderMcp(ctx: SurfaceContext): { files: KitFile[]; written: Emi
     defaults: plan.defaults,
     ...(plan.contracts ? { contracts: plan.contracts } : {}),
   });
-  const install = installPlan(identity, ctx.inputs.options.registries);
+  const facts = lintFactsOf(ctx);
+  const install = facts.install;
   // The example calls are included only when the docs renderer writes the example programs they come from.
   const withExamples = ctx.renderers.docs === "contract";
-  const doc = mcpDocText({ table, plan, ...(withExamples ? { examples } : {}), install: installSection(install, clientConfigs(identity, install).generic) });
-  const problems = lintFences(new Map([[LAYOUT.mcp.doc, doc]]), { examples, install, identity: table.identity, envNames: identityEnvNames(table.identity, table.context) });
-  if (problems.length) throw new FenceLintError(problems);
+  const doc = mcpDocText({ table, plan, ...(withExamples ? { examples } : {}), install: installSection(install, facts.clients!) });
+  assertFences(new Map([[LAYOUT.mcp.doc, doc]]), facts);
   const vendored = vendoredMcpServer();
   // The MCP registry manifest, only for a kit that may name its registry package (D9, src/surfaces/mcp/install.ts).
   const repository = ctx.inputs.client.identity.publish?.repository;

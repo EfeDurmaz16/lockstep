@@ -11,7 +11,8 @@ import type { ExampleSet } from "../../examples/render.js";
 import type { ExampleLang } from "../../examples/types.js";
 import { EXAMPLE_LANGS } from "../../examples/catalog.js";
 import type { IdentityRow, KitTable } from "../../kit-runtime/core/row.js";
-import { installLines, type InstallPlan } from "../mcp/install.js";
+import { clientConfigs, installLines, installPlan, type ClientConfigs, type InstallPlan } from "../mcp/install.js";
+import type { SurfaceContext } from "../registry.js";
 import { STATIC_KINDS, type StaticKind } from "./include.js";
 
 export type FenceProblemKind = "not-an-include" | "text-differs" | "unknown-example" | "stale-output" | "unknown-static-kind" | "env-not-in-identity" | "install-not-planned" | "mcp-config-invalid";
@@ -73,8 +74,28 @@ export function identityEnvNames(identity: IdentityRow, context: KitTable["conte
 export interface LintFacts {
   readonly examples: ExampleSet;
   readonly install: InstallPlan;
+  /** The MCP client commands the docs print (Claude Code, Codex, VS Code): allowed in an install fence too. */
+  readonly clients?: ClientConfigs;
   readonly identity: IdentityRow;
   readonly envNames: ReadonlySet<string>;
+}
+
+/** The facts every shipped document of one generation is linted against: the same for the docs, CLI.md and MCP.md. */
+export function lintFactsOf(ctx: SurfaceContext): LintFacts {
+  const install = installPlan(ctx.model.identity, ctx.inputs.options.registries);
+  return {
+    examples: ctx.examples,
+    install,
+    clients: clientConfigs(ctx.model.identity, install),
+    identity: ctx.table.identity,
+    envNames: identityEnvNames(ctx.table.identity, ctx.table.context),
+  };
+}
+
+/** Lints `files` and throws FenceLintError on the first generation with a problem, so nothing is written. */
+export function assertFences(files: ReadonlyMap<string, string>, facts: LintFacts): void {
+  const problems = lintFences(files, facts);
+  if (problems.length) throw new FenceLintError(problems);
 }
 
 function jsonEqual(text: string, value: unknown): boolean {
@@ -102,7 +123,7 @@ function problemOf(fence: Fence, facts: LintFacts): { problem: FenceProblemKind;
   const lines = fence.body.split("\n").map((line) => line.trim().replace(/^\$\s+/, "")).filter((line) => line && !line.startsWith("#"));
   switch (kind as StaticKind) {
     case "install": {
-      const allowed = installLines(facts.install);
+      const allowed = installLines(facts.install, facts.clients);
       const wrong = lines.filter((line) => !allowed.has(line));
       if (!lines.length || wrong.length) return { problem: "install-not-planned", detail: lines.length ? `not in the install plan: ${wrong.join("; ")}` : "an empty install fence" };
       return undefined;

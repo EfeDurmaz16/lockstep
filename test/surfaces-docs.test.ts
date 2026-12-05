@@ -13,7 +13,7 @@ import { exampleFence, quotedProse, staticFence } from "../src/surfaces/docs/inc
 import { parseLlmsTxt } from "../src/surfaces/docs/llms.js";
 import { validateSkill } from "../src/surfaces/docs/skills.js";
 import { pagingSentences } from "../src/surfaces/docs/reference.js";
-import { installLines, installPlan } from "../src/surfaces/mcp/install.js";
+import { clientConfigs, installLines, installPlan } from "../src/surfaces/mcp/install.js";
 import type { ExampleSet } from "../src/examples/render.js";
 import type { SurfaceContext } from "../src/surfaces/registry.js";
 import { contractDigest } from "../src/graph/hash.js";
@@ -56,7 +56,8 @@ describe("the documents", () => {
 
   it("holds no fence that is not an include of a tested example or a checked static block, the spec's own fences included", () => {
     for (const [fixture, files] of [[harbor, harborFiles], [kinds, kindsFiles]] as const) {
-      const facts: LintFacts = { examples: fixture.examples, install: installPlan(fixture.model.identity, fixture.inputs.options.registries), identity: fixture.table.identity, envNames: identityEnvNames(fixture.table.identity, fixture.table.context) };
+      const install = installPlan(fixture.model.identity, fixture.inputs.options.registries);
+      const facts: LintFacts = { examples: fixture.examples, install, clients: clientConfigs(fixture.model.identity, install), identity: fixture.table.identity, envNames: identityEnvNames(fixture.table.identity, fixture.table.context) };
       expect(lintFences(files, facts)).toEqual([]);
       let fences = 0;
       for (const [path, text] of files) if (path.endsWith(".md") || path.endsWith("llms-full.txt")) fences += fencesOf(text).length;
@@ -197,9 +198,11 @@ describe("the install plan (decision D9)", () => {
     expect(plan.command).toEqual(["npx", "-y", "-p", npm, published.model.identity.bins.mcp]);
     expect(plan.packages).toEqual([`npm install ${npm}`, `pip install ${pypi}`]);
     const readme = filesOf(published).get("README.md")!;
-    const allowed = installLines(plan);
+    // The package lines, the MCP start line and the Claude Code line, each from the plan.
+    const allowed = installLines(plan, clientConfigs(published.model.identity, plan));
     const installs = fencesOf(readme).filter((fence) => fence.marker === "<!-- static: install -->");
-    expect(installs.length).toBe(2);
+    expect(installs.length).toBe(3);
+    expect(readme).toContain(`claude mcp add --transport stdio --env ${published.model.identity.credentialEnv}=`);
     for (const fence of installs) for (const line of fence.body.split("\n")) expect(allowed.has(line), line).toBe(true);
   });
 });

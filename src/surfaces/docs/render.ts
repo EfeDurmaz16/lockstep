@@ -12,10 +12,9 @@ import type { EmittedSymbol, EmittedSymbols } from "../../client/bind.js";
 import { codeSamplesOverlay, OVERLAY_FILE } from "../../examples/overlay.js";
 import type { KitFile } from "../../kit/generate.js";
 import { LAYOUT } from "../layout.js";
-import { installPlan } from "../mcp/install.js";
 import type { SurfaceContext, SurfaceRenderer } from "../registry.js";
 import { agentsText, maintainingText } from "./agents.js";
-import { FenceLintError, identityEnvNames, lintFences } from "./lint.js";
+import { assertFences, lintFactsOf } from "./lint.js";
 import { kitLlmsFull, kitLlmsTxt } from "./llms.js";
 import { docsInput } from "./pages.js";
 import { readmeText } from "./readme.js";
@@ -33,8 +32,8 @@ function kitFile(path: string, text: string): KitFile {
  */
 export function renderDocs(ctx: SurfaceContext): { files: KitFile[]; written: EmittedSymbol[] } {
   const { model, table, examples } = ctx;
-  const install = installPlan(model.identity, ctx.inputs.options.registries);
-  const input = docsInput(model, table, examples, install, ctx.description);
+  const facts = lintFactsOf(ctx);
+  const input = docsInput(model, table, examples, facts.install, facts.clients!, ctx.description);
   const docs = new Map<string, string>();
   const written: EmittedSymbol[] = [];
   const readme = readmeText(input);
@@ -55,8 +54,7 @@ export function renderDocs(ctx: SurfaceContext): { files: KitFile[]; written: Em
   docs.set(LAYOUT.docs.llms, kitLlmsTxt({ product: model.identity.product, summary, pages: input.pages.map((page) => ({ slug: page.slug, title: page.title, count: page.operations.length })) }));
   docs.set(LAYOUT.docs.llmsFull, kitLlmsFull([{ path: LAYOUT.docs.readme, text: readme }, ...references]));
 
-  const problems = lintFences(docs, { examples, install, identity: table.identity, envNames: identityEnvNames(table.identity, table.context) });
-  if (problems.length) throw new FenceLintError(problems);
+  assertFences(docs, facts);
 
   const files = [
     ...examples.files().map((file) => kitFile(file.path, file.text)),

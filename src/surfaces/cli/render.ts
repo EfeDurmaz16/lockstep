@@ -14,6 +14,7 @@ import type { KitFile } from "../../kit/generate.js";
 import { cliBinPath, LAYOUT } from "../layout.js";
 import { launcherOf } from "../launcher.js";
 import type { SurfaceContext, SurfaceRenderer } from "../registry.js";
+import { assertFences, lintFactsOf } from "../docs/lint.js";
 import { cliContract, cliSurfaceFile } from "./contract.js";
 import { cliDoc, cliExamples } from "./doc.js";
 
@@ -61,7 +62,15 @@ export function contractRenderer(): SurfaceRenderer {
       const entry = cliEntry(ctx);
       yield { path: LAYOUT.cli.entry, text: () => entry };
       yield { path: cliBinPath(ctx.model.identity), text: () => cliLauncher(entry) };
-      yield { path: LAYOUT.cli.doc, text: () => cliDoc(ctx, ctx.table) };
+      yield {
+        path: LAYOUT.cli.doc,
+        text: () => {
+          // CLI.md ships in the package like every document: each fence an include the lint checks (design-pr7 5.11).
+          const doc = cliDoc(ctx, ctx.table);
+          assertFences(new Map([[LAYOUT.cli.doc, doc]]), lintFactsOf(ctx));
+          return doc;
+        },
+      };
       yield { path: LAYOUT.cli.surface, text: () => cliSurfaceFile(ctx.table, undefined, cliExamples(ctx, ctx.table)) };
     },
     // The CLI half of surface-contract.json.

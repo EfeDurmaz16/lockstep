@@ -8,7 +8,7 @@ import type { ExampleSet } from "../../examples/render.js";
 import { exampleIdOf } from "../../examples/types.js";
 import type { KitTable, OperationRow, TypeRow, UseRow } from "../../kit-runtime/core/row.js";
 import type { OperationKey } from "../../match/key.js";
-import type { InstallPlan } from "../mcp/install.js";
+import type { ClientConfigs, InstallPlan } from "../mcp/install.js";
 
 export interface DocsPage {
   /** The file slug: reference/<slug>.md, examples/<lang>/<slug>.*. */
@@ -24,6 +24,8 @@ export interface DocsInput {
   readonly table: KitTable;
   readonly examples: ExampleSet;
   readonly install: InstallPlan;
+  /** The MCP client commands and blocks of the install plan (src/surfaces/mcp/install.ts clientConfigs). */
+  readonly clients: ClientConfigs;
   readonly pages: readonly DocsPage[];
   /** The spec's info.description, as written. */
   readonly description?: string;
@@ -50,13 +52,14 @@ export function docsPages(model: ClientModel, table: KitTable): DocsPage[] {
   return [...pages.values()];
 }
 
-export function docsInput(model: ClientModel, table: KitTable, examples: ExampleSet, install: InstallPlan, description: string | undefined): DocsInput {
+export function docsInput(model: ClientModel, table: KitTable, examples: ExampleSet, install: InstallPlan, clients: ClientConfigs, description: string | undefined): DocsInput {
   const pages = docsPages(model, table);
   return {
     model,
     table,
     examples,
     install,
+    clients,
     pages,
     pageOf: new Map(pages.flatMap((page) => page.operations.map((row) => [row.key, page.slug] as const))),
     ...(description?.trim() ? { description } : {}),
