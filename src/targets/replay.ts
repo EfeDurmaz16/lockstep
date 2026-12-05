@@ -11,6 +11,13 @@
  *   loose (only when `strict` is false, after the strict one misses): [method, routed template, sorted query pairs]
  * Headers are not part of either, so a recording with its credentials redacted still replays. A
  * miss is answered 599 `x-lockstep-refused: replay-miss` with the fingerprint; it is never green.
+ *
+ * A request sent inside a call the recording holds (same subject, same callId) is answered from
+ * that call's own answers first. The lines of exchanges.ndjson are in the order calls ended, and
+ * on the stand-in one subject runs its planted faults on a second host beside its cases, so two
+ * calls of one subject with the same request (a create in a case, in a flow and in a fault) can
+ * end in either order. Counting answers per subject alone then handed a call another call's
+ * answer, and a flow went on with an id nothing recorded.
  */
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
@@ -242,15 +249,20 @@ interface Slot {
 }
 
 /**
- * Deterministic and not writable. The n-th time a subject sends a request, it gets the n-th
- * answer that subject recorded for it (the last one again after that); a subject the recording
- * does not know gets the answers of all subjects in recorded order.
- * Records with no response, and 599 answers the proxy wrote itself, are not indexed.
- * Throws when the recording cannot be read.
+ * Deterministic and not writable. The n-th time a call sends a request, it gets the n-th answer
+ * the same call of the same subject recorded for it (the last one again after that), whatever
+ * order the calls ended in. A request with no such recorded call falls back to the subject: the
+ * n-th time a subject sends it outside its recorded calls, it gets the n-th answer that subject
+ * recorded for it; a subject the recording does not know gets the answers of all subjects in
+ * recorded order. Records with no response, and 599 answers the proxy wrote itself, are not
+ * indexed. Throws when the recording cannot be read.
  */
 export function replayTarget(spec: Extract<TargetSpec, { kind: "replay" }>, contract: Contract): ReplayTarget {
   const strict = new Map<string, Slot>();
   const loose = new Map<string, Slot>();
+  /** By subject, callId and strict fingerprint: one call's answers, in the order the call received them. */
+  const byCall = new Map<string, { answers: Respond[]; served: number }>();
+  const callKey = (subject: SubjectId, callId: string, print: string): string => JSON.stringify([subject, callId, print]);
   let size = 0;
   const put = (index: Map<string, Slot>, key: string, subject: SubjectId, answer: Respond): void => {
     let slot = index.get(key);
@@ -270,6 +282,10 @@ export function replayTarget(spec: Extract<TargetSpec, { kind: "replay" }>, cont
     const answer = respondOf(response);
     put(strict, print.strict, record.subject, answer);
     put(loose, print.loose, record.subject, answer);
+    const key = callKey(record.subject, record.callId, print.strict);
+    const call = byCall.get(key);
+    if (call) call.answers.push(answer);
+    else byCall.set(key, { answers: [answer], served: 0 });
     size += 1;
   }
 
@@ -291,6 +307,12 @@ export function replayTarget(spec: Extract<TargetSpec, { kind: "replay" }>, cont
     size,
     async respond(request, info): Promise<Respond> {
       const print = replayFingerprint(contract, request);
+      const call = info.window === undefined ? undefined : byCall.get(callKey(info.subject, info.window, print.strict));
+      if (call) {
+        const n = call.served;
+        call.served += 1;
+        return structuredClone(call.answers[Math.min(n, call.answers.length - 1)]!);
+      }
       const slot = strict.get(print.strict) ?? (spec.strict ? undefined : loose.get(print.loose));
       if (slot) return take(slot, info.subject);
       missed.push({ subject: info.subject, method: request.method.toUpperCase(), path: request.path, template: print.template, fingerprint: print.strict });
