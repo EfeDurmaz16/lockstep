@@ -40,6 +40,9 @@ describe("generated release workflow", () => {
     expect(build).toContain("final npm tarball contents differ from release manifest");
     expect(build).toContain("python -m build --wheel --sdist");
     expect(build).toContain("quickstart.mjs --check");
+    // The MCP server is the second bin; the package has no ./mcp export since campaign 2 PR 7.
+    expect(build).toContain(".artifact-proof/npm/node_modules/.bin/acme-mcp --help");
+    expect(workflow).not.toContain('"@acme/api/mcp"');
     expect(build).toContain("--verifytypes acme_api --ignoreexternal --outputjson > .artifact-proof/pyright.json");
     expect(build).toContain('VIRTUAL_ENV="$PWD/.artifact-proof/python" PATH="$PWD/.artifact-proof/python/bin:$PATH"');
     expect(build).toContain('if [ "$pyright_status" -gt 1 ]');
@@ -178,6 +181,7 @@ describe("generated release workflow", () => {
     }
     const runtimeJobs = workflow.slice(workflow.indexOf("  node-runtime:"), workflow.indexOf("  npm-publish:"));
     expect(runtimeJobs).toContain("sha256sum --check SHA256SUMS");
+    expect(runtimeJobs).toContain(".runtime-proof/node/node_modules/.bin/acme-mcp --help");
     expect(runtimeJobs).toContain("./release/npm/*.tgz");
     expect(runtimeJobs).toContain("release/pypi/*.whl");
     expect(runtimeJobs).toContain("release/pypi/*.tar.gz");

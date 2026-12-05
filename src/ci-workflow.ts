@@ -728,7 +728,8 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     `          printf 'import sdk = require(${JSON.stringify(npmName)});\\nvoid sdk;\\n' > .artifact-proof/npm/consumer.cts`,
     "          ./node_modules/.bin/tsc --noEmit --strict --module NodeNext --moduleResolution NodeNext --target ES2022 .artifact-proof/npm/consumer.mts .artifact-proof/npm/consumer.cts",
     `          .artifact-proof/npm/node_modules/.bin/${npmBin} --help`,
-    `          (cd .artifact-proof/npm && node --input-type=module --eval 'import * as mcp from ${JSON.stringify(`${npmName}/mcp`)}; if(typeof mcp.callTool!==\"function\") throw new Error(\"MCP callTool missing\")')`,
+    // The MCP server is a bin over the kit runtime (campaign 2 PR 7); the package has no ./mcp export.
+    `          .artifact-proof/npm/node_modules/.bin/${npmBin}-mcp --help`,
     `          node ${npmPackageDir}/quickstart.mjs --check`,
     "          node tests/smoke.mjs",
     "      - name: Build Python artifacts twice and prove exact contents",
@@ -801,7 +802,7 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     `          (cd .runtime-proof/node && node --input-type=module --eval 'import * as sdk from ${JSON.stringify(npmName)}; if(!Object.keys(sdk).length) throw new Error("no ESM exports")')`,
     `          (cd .runtime-proof/node && node --eval 'const sdk=require(${JSON.stringify(npmName)}); if(!Object.keys(sdk).length) throw new Error("no CommonJS exports")')`,
     `          .runtime-proof/node/node_modules/.bin/${npmBin} --help`,
-    `          (cd .runtime-proof/node && node --input-type=module --eval 'import * as mcp from ${JSON.stringify(`${npmName}/mcp`)}; if(typeof mcp.callTool!=="function") throw new Error("MCP callTool missing")')`,
+    `          .runtime-proof/node/node_modules/.bin/${npmBin}-mcp --help`,
     `          node .runtime-proof/node/node_modules/${npmName}/quickstart.mjs --check`,
     `          node .runtime-proof/node/node_modules/${npmName}/tests/smoke.mjs`,
     "",
