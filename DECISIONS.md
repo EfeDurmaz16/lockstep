@@ -2539,6 +2539,21 @@ What stays, and why:
   `src/graph/legacy.ts`, `src/legacy-emit/plan.ts` and `src/legacy-emit/docs.ts`. Each goes when its last reader
   moves.
 
+What generate pays for it, and how it pays less:
+
+- A kit now writes 1.7 to 2 times the files (864 against 491 on Adyen Checkout): the vendored MCP server
+  package, the kit runtime, the kit table, examples and reference pages. `pnpm build` writes
+  `dist/mcp-vendor-index.json`, the vendored package's import closure with a sha256 per file, so generate reads
+  those files instead of loading TypeScript to walk the closure. It uses the index only when every package
+  resolves and every file has the bytes the build walked; otherwise it walks, as before. The CLI and MCP launchers
+  compile on the transpile workers, so under generate the compiler stays off generate's own thread.
+- Measured paired against the base: petstore at 0.96x the base and 1.01x the anchor (bench perf); Harbor, widget,
+  Hetzner Cloud and GitHub at or under the base; Resend at 1.07x and Adyen Checkout at 1.09x over it, from the
+  extra file writes.
+- The cold-start probe's secret scan (`scripts/cold-start-probe.mjs`) refused the prepared Harbor kits for the
+  maintainer email in the vendored `zod/package.json`. Emails under a kit's `agent/runtime/node_modules/` are now
+  tolerated, as they are in a consumer's installed `node_modules`; tokens and credential patterns are not.
+
 What a kit says differently, and why:
 
 - The README's quickstart is the golden path of design-pr3 3.10, which ranks a safe list before a create. The
@@ -2574,3 +2589,10 @@ Not met here, each for its owner:
   (`bench/test/spec-truth.test.ts`). That file is the stick.
 - The CLI help example of a binary multipart field is refused by the CLI itself, with a message that names
   TypeScript types. It fails closed (nothing is sent).
+- `--dry-run` on a command that needs `--yes` still asks for `--yes`: the confirmation gate in
+  `src/kit-runtime/cli` runs before the dry run. Nothing is sent, but the AGENTS.md surface map line of such a
+  command with no arguments (Resend's `suppressions batch remove`) does not run as written (bench `cli/AGT-2`).
+- `AGENTS.md` ships in the npm package (D10) and names the `lockstep` commands that maintain the kit, so bench
+  `ts-sdk/N5` reads a generator name in a shipped document. Moving those lines to `MAINTAINING.md`, which does not
+  ship, is the likely fix; it changes the docs, so it waits for a decision.
+- The Polar perf budget cannot run: the cached Polar spec's sha256 is not the one `bench/data` pins.
