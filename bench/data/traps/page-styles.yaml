@@ -1,0 +1,144 @@
+# Trap spec (design-pr7.md 9.4): five ways an API pages a list, for the paging vectors (R1) and the CLI's
+# --limit and --all. Each list is pageable; none may be refused.
+#   GET  /projects/{project_id}/tasks   page number and per_page, under a path parameter
+#   GET  /events                        the next page is in a Link response header (rel="next")
+#   GET  /invoices                      offset and limit, with total in the body
+#   POST /search                        the cursor goes in the request body and comes back in the response body
+#   GET  /logs                          the server ignores the page size: at most 50 items whatever limit asks for
+openapi: 3.1.0
+info:
+  title: Pagewise
+  version: "2026-12"
+servers:
+  - url: https://api.pagewise.test
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Task:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+    Event:
+      type: object
+      required: [id, kind]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+    Invoice:
+      type: object
+      required: [id, total]
+      properties:
+        id: { type: string }
+        total: { type: integer }
+    InvoicePage:
+      type: object
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Invoice" } }
+        total: { type: integer, description: "How many invoices match, across all pages." }
+    SearchRequest:
+      type: object
+      required: [query]
+      properties:
+        query: { type: string }
+        cursor: { type: [string, "null"], description: "The next_cursor of the previous page; leave out for the first page." }
+        page_size: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    SearchPage:
+      type: object
+      required: [results]
+      properties:
+        results: { type: array, items: { $ref: "#/components/schemas/Task" } }
+        next_cursor: { type: [string, "null"], description: "Null on the last page." }
+    LogLine:
+      type: object
+      required: [at, line]
+      properties:
+        at: { type: string, format: date-time }
+        line: { type: string }
+    LogPage:
+      type: object
+      required: [lines]
+      properties:
+        lines: { type: array, items: { $ref: "#/components/schemas/LogLine" } }
+        next: { type: [string, "null"], description: "Pass as after to get the next page; null on the last page." }
+paths:
+  /projects/{project_id}/tasks:
+    get:
+      operationId: listProjectTasks
+      summary: List tasks of a project
+      parameters:
+        - { name: project_id, in: path, required: true, schema: { type: integer } }
+        - { name: page, in: query, description: "Page number, from 1.", schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        "200":
+          description: One page of tasks. A page shorter than per_page is the last.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Task" } }
+  /events:
+    get:
+      operationId: listEvents
+      summary: List events
+      parameters:
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: One page of events. Follow the Link header's rel="next" URL for the next page; it is absent on the last page.
+          headers:
+            Link:
+              description: RFC 8288 links, for example <https://api.pagewise.test/events?page=2&per_page=30>; rel="next".
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Event" } }
+  /invoices:
+    get:
+      operationId: listInvoices
+      summary: List invoices
+      parameters:
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: One page of invoices. The next page starts at offset plus the items returned; stop at total.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoicePage" }
+  /search:
+    post:
+      operationId: searchTasks
+      summary: Search tasks
+      description: Reads only. The cursor travels in the request body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SearchRequest" }
+      responses:
+        "200":
+          description: One page of results.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchPage" }
+  /logs:
+    get:
+      operationId: listLogs
+      summary: List log lines
+      parameters:
+        - { name: limit, in: query, description: "Ignored by the server, which returns at most 50 lines per page whatever this asks for.", schema: { type: integer, minimum: 1, maximum: 1000 } }
+        - { name: after, in: query, description: "The next value of the previous page.", schema: { type: string } }
+      responses:
+        "200":
+          description: Up to 50 log lines.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LogPage" }
