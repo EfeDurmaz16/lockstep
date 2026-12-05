@@ -11,8 +11,8 @@
  *   tsc-strict     the kit's tsconfig.sdk.json settings (the strictest consumer: exactOptionalPropertyTypes,
  *                  noUncheckedIndexedAccess) over sdk/**, sdk.ts and tests/ts, the files `tsc -p
  *                  tsconfig.sdk.json` reads, with skipLibCheck (no library file is generated)
- *   kit-surfaces   strict over the CLI and MCP modules, which call into the SDK, in two processes (cli.ts; the
- *                  MCP modules and sdk.ts), because those are the largest files of a kit
+ *   kit-surfaces   strict over the CLI and MCP entries (agent/cli.ts, agent/mcp-server.ts), which load the kit
+ *                  runtime and the SDK, in two processes (the CLI entry; the MCP entry and sdk.ts)
  *
  * The vendored runtime files are compiled into every program, so the generated code is checked against them.
  * Their own diagnostics are not asked for when their bytes are Lockstep's runtime source: `pnpm runtime:check
@@ -27,10 +27,11 @@ import { fileURLToPath } from "node:url";
 import { packageRoot } from "../package-root.js";
 import type { Spawner, SpawnResult } from "../runtime/spawn.js";
 import { observationsStillHold, type Observation } from "../ts-transpile.js";
+import { LAYOUT } from "../surfaces/layout.js";
 import { checkConfig } from "./ts/package.js";
 
-/** The TypeScript files the CLI and MCP emitters write; each imports the SDK. */
-export const SURFACE_FILES = ["sdk.ts", "cli.ts", "mcp.ts", "mcp-server.ts"] as const;
+/** The SDK entry and the CLI and MCP entries the surface renderers write; each entry imports the SDK. */
+export const SURFACE_FILES = ["sdk.ts", LAYOUT.cli.entry, LAYOUT.mcp.entry] as const;
 
 /** The options `kit-surfaces` checks with. */
 const SURFACE_OPTIONS: Readonly<Record<string, unknown>> = {
@@ -156,8 +157,8 @@ function shares(): Share[] {
       },
       rootsOnly: false,
     },
-    { id: "kit-surfaces", options: SURFACE_OPTIONS, roots: (view) => present(view, ["cli.ts"]), rootsOnly: true },
-    { id: "kit-surfaces", options: SURFACE_OPTIONS, roots: (view) => present(view, SURFACE_FILES.filter((name) => name !== "cli.ts")), rootsOnly: true },
+    { id: "kit-surfaces", options: SURFACE_OPTIONS, roots: (view) => present(view, [LAYOUT.cli.entry]), rootsOnly: true },
+    { id: "kit-surfaces", options: SURFACE_OPTIONS, roots: (view) => present(view, SURFACE_FILES.filter((name) => name !== LAYOUT.cli.entry)), rootsOnly: true },
   ];
 }
 

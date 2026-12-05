@@ -487,9 +487,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   };
   const manifests = group("manifests", () => {
     bindAll();
-    const surfacePlan = planned.surface;
     return {
-      "surface-manifest.json": `${JSON.stringify({ version: surfacePlan.version, operations: surfacePlan.operations, ...(surfacePlan.namespaces ? { namespaces: surfacePlan.namespaces } : {}) }, null, 2)}\n`,
       [SURFACE_MANIFEST_V2_FILE]: `${JSON.stringify(surfaceManifestOf(planned.model, planned.graph, emitted, renderers.mcp === "contract" ? { mcpRenderer: "contract" } : undefined), null, 2)}\n`,
       [SURFACE_CONTRACT_FILE]: `${JSON.stringify(surfaceContractOf(planned.model, contractSections()), null, 2)}\n`,
     };

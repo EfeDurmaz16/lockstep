@@ -199,7 +199,7 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
       "quickstart.mjs",
       "artifact-manifest.json",
       "release-manifest.json",
-      "surface-manifest.json",
+      "surface-manifest.v2.json",
     ],
     scripts: {
       "test:smoke": "node tests/smoke.mjs",
@@ -294,7 +294,7 @@ include = [
   "tests/typecheck.py",
   "artifact-manifest.json",
   "release-manifest.json",
-  "surface-manifest.json",
+  "surface-manifest.v2.json",
 ]
 # go/ is the Go module; its README.md matches the unanchored include above.
 exclude = ["/go"]

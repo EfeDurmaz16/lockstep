@@ -17,9 +17,11 @@ import { selectCorpusSpecs, type CorpusShard } from "./corpus-shard.js";
 import { viewKitFiles } from "./kit/generate.js";
 import { legacyApi } from "./graph/legacy.js";
 import { strictTypeErrors } from "./typecheck.js";
+import { LAYOUT } from "./surfaces/layout.js";
 import { writeGenerated } from "./write.js";
 
-const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
+/** The SDK entry and the CLI and MCP entries, each strict-checked with what it imports. */
+const SURFACES = ["sdk.ts", LAYOUT.cli.entry, LAYOUT.mcp.entry];
 
 export interface CorpusCompileResult {
   name: string;

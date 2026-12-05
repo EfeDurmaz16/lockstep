@@ -15,6 +15,7 @@ import {
 } from "./classify.js";
 import { materialize } from "./fetch.js";
 import { STAGES, type GateSpec, type SizeBand, type SpecMetrics, type SpecResult, type StageName, type StageResult } from "./types.js";
+import { LAYOUT } from "../surfaces/layout.js";
 
 /** The executables a run drives. The CLI under test is the only one that changes between replays. */
 export interface Toolchain {
@@ -352,7 +353,7 @@ export async function runSpec(spec: GateSpec, options: RunOptions): Promise<Spec
 }
 
 /** The TypeScript files every kit must hold. A generator that stops emitting one fails typecheck. */
-export const KIT_TS = ["sdk.ts", "cli.ts", "mcp.ts"] as const;
+export const KIT_TS = ["sdk.ts", LAYOUT.cli.entry, LAYOUT.mcp.entry] as const;
 
 /** The gate's own strict tsc over the kit; it never trusts generate's report. */
 async function typecheck(kit: string, toolchain: Toolchain, env: NodeJS.ProcessEnv, timeoutMs: number, metrics: SpecMetrics): Promise<StageResult> {
