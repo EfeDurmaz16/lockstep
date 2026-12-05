@@ -30,6 +30,11 @@ import { resolveStyle, type GenerateStyle, type McpMode } from "./options.js";
 import { CHANGELOG_FILE, RELEASE_FILE, releaseOfTexts, type ReleaseState } from "./release.js";
 import { loadRuntimePacks, type RuntimePacks } from "../emit/vendor.js";
 import { packageRoot } from "../package-root.js";
+import { loadKitRuntimeBundle, type KitRuntimeBundle } from "./agent-runtime.js";
+import type { RecordingFile } from "../examples/types.js";
+import type { ContractEvidenceFile } from "../kit-runtime/core/row.js";
+import type { RendererOverrides } from "../surfaces/registry.js";
+import { isRecord } from "../source/json.js";
 
 export interface Invocation {
   cwd: string;
@@ -46,6 +51,11 @@ export interface Invocation {
   projectPath?: string;
   /** The spec text when the caller already holds it (a URL the CLI fetched before dispatch). Read from disk when absent. */
   specText?: string;
+  /**
+   * The renderer of a surface for this run, over the switch files (src/surfaces/<surface>/enabled.ts). The hidden
+   * `generate --renderer <surface>=<legacy|contract>` flag; removed with the legacy renderers (stage x1-switch-cut).
+   */
+  renderers?: RendererOverrides;
   /**
    * The project the caller already resolved (the CLI's `--config` rule): used as it is, nothing is looked up.
    * `null`: generate with no project file whatever the working dir holds (the in-memory regenerations of
@@ -83,13 +93,67 @@ export interface GenerationInputs {
     readonly projectFileText?: string;
     /** The project's `naming.errors`: error class renames the SDKs apply. */
     readonly errorNames?: Readonly<Record<string, string>>;
+    /** Per surface, the renderer this run uses in place of the switch file's (src/surfaces/registry.ts). Absent: the switch files. */
+    readonly renderers?: RendererOverrides;
   };
   readonly generator: GeneratorIdentity;
   /** The runtime contract and the three runtime packs (runtime/**), read once here so generateKit stays pure (design-pr6 A5). */
   readonly runtimes: RuntimePacks;
+  /**
+   * The kit runtime bundle (src/kit/agent-runtime.ts), asked for only when a CLI or MCP contract renderer runs, so
+   * a generation with the legacy renderers never reads or compiles it. It reads Lockstep's own package files, the
+   * same bytes on every call. Optional only so the test compat inputs (test/helpers/compat.ts) still type; every
+   * resolveInputs result has it.
+   */
+  readonly agentRuntime?: () => KitRuntimeBundle;
+  /** The kit's examples/recordings.json, when it has one (design-pr7 4.3). */
+  readonly recordings?: RecordingFile;
+  /** The kit's .lockstep/contracts.json, when it has one: output-contract evidence per operation (design-pr7 4.7). */
+  readonly contracts?: ContractEvidenceFile;
 }
 
 export const PROJECT_FILE = "lockstep.yaml";
+/**
+ * The kit runtime bundle of this Lockstep package. One function for every set of inputs, so two resolutions of
+ * the same kit compare equal; loadKitRuntimeBundle compiles at most once per process.
+ */
+const packageKitRuntime = (): KitRuntimeBundle => loadKitRuntimeBundle(packageRoot());
+
+/** Kit paths of the two evidence files a generation reads (src/surfaces/layout.ts names them for the renderers). */
+export const RECORDINGS_FILE = "examples/recordings.json";
+export const CONTRACTS_FILE = ".lockstep/contracts.json";
+
+/**
+ * examples/recordings.json, read minimally: the schema and the entries. Stage d1 owns the full parser
+ * (src/examples/recordings.ts). A file that is not a recordings file stops the generation and names itself.
+ */
+export function readRecordingsText(text: string): RecordingFile {
+  const value = parseEvidence(text, RECORDINGS_FILE);
+  if (value.schema !== "lockstep.recordings/1" || typeof value.graph !== "string" || !isRecord(value.entries)) {
+    throw new Error(`${RECORDINGS_FILE} is not a lockstep.recordings/1 file. Delete it or record it again with lockstep parity --record.`);
+  }
+  return value as unknown as RecordingFile;
+}
+
+/** .lockstep/contracts.json, read minimally (design-pr7 4.7). */
+export function readContractsText(text: string): ContractEvidenceFile {
+  const value = parseEvidence(text, CONTRACTS_FILE);
+  if (value.schema !== "lockstep.contracts/1" || typeof value.graph !== "string" || !isRecord(value.operations)) {
+    throw new Error(`${CONTRACTS_FILE} is not a lockstep.contracts/1 file. Delete it to generate without output-contract evidence.`);
+  }
+  return value as unknown as ContractEvidenceFile;
+}
+
+function parseEvidence(text: string, file: string): Record<string, unknown> {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${file} is not JSON: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (!isRecord(value)) throw new Error(`${file} is not a JSON object`);
+  return value;
+}
 /** The names a kit stores its spec copy under (the generate rule). */
 const STORED_SPECS = ["openapi.yaml", "schema.graphql"] as const;
 
@@ -110,6 +174,10 @@ export interface KitSources {
   readonly workflow?: string;
   /** The kit's own lockstep.yaml, when it has one. */
   readonly projectFile?: string;
+  /** examples/recordings.json, when the kit has one. */
+  readonly recordings?: string;
+  /** .lockstep/contracts.json, when the kit has one. */
+  readonly contracts?: string;
   /** The kit's stored spec copy (openapi.yaml or schema.graphql), read when a v1 lock is migrated. */
   storedSpec?(): { path: string; text: string } | undefined;
 }
@@ -135,7 +203,11 @@ export function readKitSources(kitDir: string): KitSources {
   const changelog = release === undefined && existsSync(changelogPath) ? readFileSync(changelogPath, "utf8") : undefined;
   const workflow = textIn(kit, join("ci", "lockstep.yml"));
   const projectFile = textIn(kit, PROJECT_FILE);
+  const recordings = textIn(kit, RECORDINGS_FILE);
+  const contracts = textIn(kit, CONTRACTS_FILE);
   return {
+    ...(recordings !== undefined ? { recordings } : {}),
+    ...(contracts !== undefined ? { contracts } : {}),
     ...(lock !== undefined ? { lock } : {}),
     ...(changelog !== undefined ? { changelog } : {}),
     ...(release !== undefined ? { release } : {}),
@@ -265,8 +337,12 @@ export function inputsOf(sources: KitSources, invocation: Invocation): Generatio
       writeProjectFile: sources.projectFile === undefined,
       ...(sources.projectFile !== undefined ? { projectFileText: sources.projectFile } : {}),
       ...(errorNames && Object.keys(errorNames).length ? { errorNames: { ...errorNames } } : {}),
+      ...(invocation.renderers && Object.keys(invocation.renderers).length ? { renderers: { ...invocation.renderers } } : {}),
     },
     generator: generatorIdentity(lockstepAction),
     runtimes: loadRuntimePacks(packageRoot()),
+    agentRuntime: packageKitRuntime,
+    ...(sources.recordings !== undefined ? { recordings: readRecordingsText(sources.recordings) } : {}),
+    ...(sources.contracts !== undefined ? { contracts: readContractsText(sources.contracts) } : {}),
   };
 }

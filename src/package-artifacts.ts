@@ -19,8 +19,14 @@ export interface PackageNames {
 
 export interface PackageArtifactSources {
   sdkTs: string;
-  cliTs: string;
-  mcpTs: string;
+  /**
+   * The legacy CLI module. Absent when the kit's CLI comes from the contract renderer (src/surfaces/registry.ts):
+   * then nothing compiles a CLI module here and the packages group writes no CLI launcher, which the CLI renderer
+   * writes at src/surfaces/layout.ts's path.
+   */
+  cliTs?: string;
+  /** The legacy code-mode MCP module. Absent when the MCP server comes from the contract renderer. */
+  mcpTs?: string;
   /** The runnable MCP server. Optional so callers that package older kits still compile. */
   mcpServerTs?: string;
   sdkPy: string;
@@ -96,8 +102,10 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
  * src/ts-transpile.ts), and the returned function waits for them and returns a fresh copy of the files.
  */
 export function startTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "cliTs" | "mcpTs" | "mcpServerTs" | "webhooksTs">): () => Record<string, string> {
+  // An absent module hashes apart from an empty one.
+  const part = (text: string | undefined): string => (text === undefined ? "\u0001" : `=${text}`);
   const cacheKey = createHash("sha256")
-    .update(sources.sdkTs).update("\0").update(sources.cliTs).update("\0").update(sources.mcpTs).update("\0")
+    .update(sources.sdkTs).update("\0").update(part(sources.cliTs)).update("\0").update(part(sources.mcpTs)).update("\0")
     .update(sources.webhooksTs ?? "").update("\0").update(sources.mcpServerTs ?? "")
     .digest("hex");
   const cached = compiledCache.get(cacheKey);
@@ -105,8 +113,8 @@ export function startTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "
 
   const virtual = new Map<string, string>([
     ["sdk", rewriteLocalTsImports(sources.sdkTs)],
-    ["cli", rewriteLocalTsImports(sources.cliTs)],
-    ["mcp", rewriteLocalTsImports(sources.mcpTs)],
+    ...(sources.cliTs !== undefined ? [["cli", rewriteLocalTsImports(sources.cliTs)] as const] : []),
+    ...(sources.mcpTs !== undefined ? [["mcp", rewriteLocalTsImports(sources.mcpTs)] as const] : []),
     ...(sources.mcpServerTs ? [["mcp-server", rewriteLocalTsImports(sources.mcpServerTs)] as const] : []),
     ...(sources.webhooksTs ? [["webhooks", rewriteLocalTsImports(sources.webhooksTs)] as const] : []),
   ]);
@@ -134,7 +142,7 @@ export function startTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "
   };
 }
 
-function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean, modules = false, mcpServer = false): string {
+function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean, modules = false, mcpServer = false, legacy: { cli: boolean; mcp: boolean } = { cli: true, mcp: true }): string {
   const publish = options.publish;
   const sourceKeyword = api.source.openapi === "graphql" ? "graphql" : "openapi";
   const keywords = [...new Set(slug(api.name).split("-").filter((part) => part && part !== "api")), "api", "sdk", sourceKeyword];
@@ -149,8 +157,9 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
       import: esmRoot,
       require: { types: "./dist/sdk.d.cts", default: "./dist/sdk.cjs" },
     },
-    "./cli": { types: "./dist/cli.d.mts", import: "./dist/cli.mjs" },
-    "./mcp": { types: "./dist/mcp.d.mts", import: "./dist/mcp.mjs" },
+    // The compiled legacy modules; a contract renderer's kit has neither (its CLI and MCP server run the kit runtime).
+    ...(legacy.cli ? { "./cli": { types: "./dist/cli.d.mts", import: "./dist/cli.mjs" } } : {}),
+    ...(legacy.mcp ? { "./mcp": { types: "./dist/mcp.d.mts", import: "./dist/mcp.mjs" } } : {}),
   };
   if (mcpServer) exports["./mcp-server"] = { types: "./dist/mcp-server.d.mts", import: "./dist/mcp-server.mjs" };
   if (webhooks) exports["./webhooks"] = { types: "./dist/webhooks.d.mts", import: "./dist/webhooks.mjs" };
@@ -320,12 +329,15 @@ export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources
   return {
     ...(parts.compiled === false ? {} : compiled),
     ...(nativeTs ? {} : sources.sdkModules ? compileTsSdkModules(sources.sdkModules) : {}),
-    ...(nativeTs ? withWebhooksExport(nativeTs, Boolean(sources.webhooksTs)) : { "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules), Boolean(sources.mcpServerTs)) }),
+    ...(nativeTs ? withWebhooksExport(nativeTs, Boolean(sources.webhooksTs)) : { "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules), Boolean(sources.mcpServerTs), { cli: sources.cliTs !== undefined, mcp: sources.mcpTs !== undefined }) }),
     ...(nativePython ? {} : { "pyproject.toml": pyproject(names, options) }),
     // The bin is the single-file CLI: SDK and CLI in one module, runnable with plain `node`.
     // A native TypeScript SDK is a module tree under dist/sdk, so the bin starts the packaged CLI from dist, as the
     // MCP server's bin does; a legacy single-file SDK is bundled with the CLI.
-    [`bin/${names.npmBin}.mjs`]: nativeTs ? CLI_LAUNCHER : bundleCli(compiled["dist/sdk.mjs"] ?? "", compiled["dist/cli.mjs"] ?? ""),
+    // Only for the legacy CLI: a contract CLI renderer writes its own launcher at the same path (src/surfaces/layout.ts).
+    ...(sources.cliTs !== undefined
+      ? { [`bin/${names.npmBin}.mjs`]: nativeTs ? CLI_LAUNCHER : bundleCli(compiled["dist/sdk.mjs"] ?? "", compiled["dist/cli.mjs"] ?? "") }
+      : {}),
     ...(nativePython ? { ...nativePython, ...webhooksModule(sources, packageDir) } : pythonPackageFiles(sources, packageDir, packageParents)),
   };
 }
