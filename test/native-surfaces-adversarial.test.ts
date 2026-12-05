@@ -7,8 +7,8 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/typecheck.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { buildSurfacePlan } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { legacyNames } from "../src/legacy-emit/adapter.js";
 import { spawnSyncPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 import { manifestOps } from "./helpers/kit-wire.js";
@@ -240,8 +240,8 @@ function everyPublicObjectFrozen(value: unknown): boolean {
 
 describe("adversarial native SDK surfaces", () => {
   it("keeps Harbor's default-open declared body typed with an extra-body escape hatch", () => {
-    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
-    const create = buildSurfacePlan(ir).operations.find((row) => row.operationId === "createCustomer")!;
+    const ir = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const create = legacyNames(ir).surface.operations.find((row) => row.operationId === "createCustomer")!;
 
     expect(create.semantic.py.inputs.body).toMatchObject({
       kind: "fields",
@@ -253,7 +253,7 @@ describe("adversarial native SDK surfaces", () => {
     });
     // The native method takes the declared fields as keywords and extra_body as a request option
     // (design-pr6 4.12 make_options); both reach the wire in one body.
-    const src = pythonKit(generateSurfaces(ir).files);
+    const src = pythonKit(viewKit(ir).files);
     const result = pythonOnServer(src, [
       "import inspect",
       "import harbor",
@@ -267,8 +267,8 @@ describe("adversarial native SDK surfaces", () => {
   });
 
   it("allocates one collision-free type namespace and reserves transport parameters", async () => {
-    const ir = parseOpenApi("adversarial", ADVERSARIAL_SPEC);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const ir = specView("adversarial", ADVERSARIAL_SPEC);
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     const dir = mkdtempSync(join(tmpdir(), "lockstep-native-adversarial-"));
     writeGenerated(dir, files);
 
@@ -301,7 +301,7 @@ describe("adversarial native SDK surfaces", () => {
     ]);
     expect(py.status, String(py.stderr || py.stdout)).toBe(0);
 
-    const plan = buildSurfacePlan(ir);
+    const plan = legacyNames(ir).surface;
     const orders = plan.operations.find((row) => row.operationId === "getOrdersItems")!;
     const asyncOrders = plan.operations.find((row) => row.operationId === "listAsyncOrdersItems")!;
     // One TypeScript namespace: the package root exports the resource class under the plan's name, and the schema
@@ -321,9 +321,9 @@ describe("adversarial native SDK surfaces", () => {
   });
 
   it("round-trips Pydantic collision fields, preserves nullable responses, and keeps open bodies whole", () => {
-    const ir = parseOpenApi("adversarial", ADVERSARIAL_SPEC);
-    const src = pythonKit(generateSurfaces(ir, { sanitizeIds: true }).files);
-    const plan = buildSurfacePlan(ir);
+    const ir = specView("adversarial", ADVERSARIAL_SPEC);
+    const src = pythonKit(viewKit(ir, { sanitizeIds: true }).files);
+    const plan = legacyNames(ir).surface;
     const createMethod = plan.operations.find((row) => row.operationId === "createFile")!.semantic.py.method;
     const metadata = plan.operations.find((row) => row.operationId === "replaceMetadata")!;
     const payload = { model_config: "cfg", model_dump: "dump", model_validate: "validate", dict: "dict", update_forward_refs: "refs", items: [1, 2] };
@@ -358,8 +358,8 @@ describe("adversarial native SDK surfaces", () => {
   });
 
   it("serializes JSON_NULL distinctly from omitted nullable bodies through the whole-body option", async () => {
-    const ir = parseOpenApi("adversarial", ADVERSARIAL_SPEC);
-    const plan = buildSurfacePlan(ir);
+    const ir = specView("adversarial", ADVERSARIAL_SPEC);
+    const plan = legacyNames(ir).surface;
     const required = plan.operations.find((row) => row.operationId === "sendNullableBody")!;
     const optional = plan.operations.find((row) => row.operationId === "optionalNullableBody")!;
     const optionalRequired = plan.operations.find((row) => row.operationId === "optionalNullableRequired")!;
@@ -390,7 +390,7 @@ describe("adversarial native SDK surfaces", () => {
     // design-pr6 6.8 (b): a native method takes its body fields as one params object, and a whole body that the
     // fields cannot say (JSON null, {}) goes through the runtime's body option (TypeScript RequestOptions.body with
     // JSON_NULL, Python body=JSON_NULL); there is no client.raw. Omitted, null and {} stay three requests.
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     const ts = tsSdkSource(files);
     // Operations live on their resource class under the semantic method name, so each
     // signature is read inside its own class: method names repeat across resources.
@@ -507,7 +507,7 @@ describe("adversarial native SDK surfaces", () => {
   });
 
   it("preserves OpenAPI and Swagger request-body requiredness", () => {
-    const openapi = parseOpenApi("oas", JSON.stringify({
+    const openapi = specView("oas", JSON.stringify({
       openapi: "3.0.3",
       info: { title: "Bodies", version: "1" },
       paths: {
@@ -525,11 +525,11 @@ describe("adversarial native SDK surfaces", () => {
       expect.objectContaining({ method: "get", path: "/get-body", reason: "GET requires a request body; generated transports cannot send a body on GET" }),
       expect.objectContaining({ method: "head", path: "/head-body", reason: "HEAD request body is not supported by generated transports" }),
     ]));
-    const readme = generateSurfaces(openapi).files["README.md"] ?? "";
+    const readme = viewKit(openapi).files["README.md"] ?? "";
     expect(readme).toContain("GET requires a request body; generated transports cannot send a body on GET");
     expect(readme).toContain("HEAD request body is not supported by generated transports");
 
-    const swagger = parseOpenApi("swagger", JSON.stringify({
+    const swagger = specView("swagger", JSON.stringify({
       swagger: "2.0",
       info: { title: "Bodies", version: "1" },
       paths: {
@@ -543,9 +543,9 @@ describe("adversarial native SDK surfaces", () => {
   });
 
   it("uses true Python snake_case while keeping raw IDs and explicit plan identity", () => {
-    const ir = parseOpenApi("adversarial", ADVERSARIAL_SPEC);
-    const plain = buildSurfacePlan(ir, true);
-    const renamed = buildSurfacePlan(ir, true, { resources: { ordersItems: "RenamedOrdersItems" } });
+    const ir = specView("adversarial", ADVERSARIAL_SPEC);
+    const plain = legacyNames(ir).surface;
+    const renamed = legacyNames(ir, { naming: { resources: { ordersItems: "RenamedOrdersItems" } } }).surface;
     const bulk = plain.operations.find((row) => row.operationId === "bulkSendOrdersItems")!;
     const get = plain.operations.find((row) => row.operationId === "getOrdersItems")!;
     const renamedBulk = renamed.operations.find((row) => row.operationId === "bulkSendOrdersItems")!;
@@ -560,12 +560,12 @@ describe("adversarial native SDK surfaces", () => {
     expect(Reflect.ownKeys(plain)).toEqual(["version", "operations"]);
     expect(JSON.stringify(plain)).not.toContain("tsIds");
 
-    const unsafe = parseOpenApi("unsafe-id", JSON.stringify({
+    const unsafe = specView("unsafe-id", JSON.stringify({
       openapi: "3.0.3",
       info: { title: "Unsafe", version: "1" },
       paths: { "/things": { get: { operationId: "do-thing", responses: { "200": { description: "ok" } } } } },
     }));
-    expect(buildSurfacePlan(unsafe, true).operations[0]?.raw.ts).toBe("do_thing");
-    expect(buildSurfacePlan(unsafe, false).operations[0]?.raw.ts).toBe("do-thing");
+    expect(legacyNames(unsafe).surface.operations[0]?.raw.ts).toBe("do_thing");
+    expect(legacyNames(unsafe, { sanitizeIds: false }).surface.operations[0]?.raw.ts).toBe("do-thing");
   });
 });

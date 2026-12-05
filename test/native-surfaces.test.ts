@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { buildSurfacePlan } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { legacyNames } from "../src/legacy-emit/adapter.js";
 import { pythonImportArgs, spawnSyncPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
@@ -77,9 +77,9 @@ const PY_ENV = { ...process.env, UV_CACHE_DIR: process.env.UV_CACHE_DIR ?? "/tmp
 
 describe("one native surface plan", () => {
   it("drives the SDKs, CLI, MCP, docs, and deterministic manifest", async () => {
-    const ir = parseOpenApi("native.json", SPEC);
-    const first = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const second = generateSurfaces(parseOpenApi("native.json", SPEC), { sanitizeIds: true }).files;
+    const ir = specView("native.json", SPEC);
+    const first = viewKit(ir, { sanitizeIds: true }).files;
+    const second = viewKit(specView("native.json", SPEC), { sanitizeIds: true }).files;
     const manifest = JSON.parse(first["surface-manifest.json"] ?? "{}") as {
       version: number;
       operations: Array<{
@@ -122,8 +122,8 @@ describe("one native surface plan", () => {
   });
 
   it("exports permissive Pydantic v2 semantic models with opt-in strict parsing", () => {
-    const ir = parseOpenApi("native.json", SPEC);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const ir = specView("native.json", SPEC);
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     expect(files["pyproject.toml"]).toContain('"pydantic>=2.11,<2.14"');
 
     // The kit's own package, imported from src/ the way sdk.py and an installed wheel do (design-pr6 1.3). Field
@@ -178,9 +178,9 @@ describe("one native surface plan", () => {
   });
 
   it("keeps semantic and raw Python calls equal on live HTTP", () => {
-    const ir = parseOpenApi("native.json", SPEC);
+    const ir = specView("native.json", SPEC);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-native-py-http-"));
-    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    writeGenerated(dir, viewKit(ir, { sanitizeIds: true }).files);
     const probe = [
       "import json, sys, threading",
       "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
@@ -216,8 +216,8 @@ describe("one native surface plan", () => {
   });
 
   it("keeps the exported plan immutable and collision-stable", () => {
-    const ir = parseOpenApi("collisions", readFileSync(resolve("test/fixtures/collision-widgets.yaml"), "utf8"));
-    const plan = buildSurfacePlan(ir);
+    const ir = specView("collisions", readFileSync(resolve("test/fixtures/collision-widgets.yaml"), "utf8"));
+    const plan = legacyNames(ir).surface;
     const names = plan.operations.map((row) => `${row.semantic.ts.resource}.${row.semantic.ts.method}`);
 
     expect(Object.isFrozen(plan)).toBe(true);
@@ -226,9 +226,9 @@ describe("one native surface plan", () => {
   });
 
   it("imports a schema-rich generated Python kit with resolved annotations", () => {
-    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const ir = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const dir = mkdtempSync(join(tmpdir(), "lockstep-native-harbor-"));
-    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    writeGenerated(dir, viewKit(ir, { sanitizeIds: true }).files);
     const imported = spawnSyncPython(pythonImportArgs(join(dir, "sdk.py")), { encoding: "utf8", env: PY_ENV });
     expect(imported.status, String(imported.stderr || imported.stdout)).toBe(0);
   });

@@ -6,7 +6,8 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ApiIR } from "../src/ir.js";
-import { parseOpenApi, generateSurfaces, graphOf } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { graphOfView } from "../src/graph/legacy.js";
 import { seededIds } from "./helpers/reference.js";
 import { kitIdentity } from "../src/client/identity.js";
 import { clientClassName, kitVersion } from "../src/legacy-emit/plan.js";
@@ -20,10 +21,10 @@ import { writeGenerated } from "../src/write.js";
 /** The search-mode tool list must stay under this many tokens (chars / 4) whatever the API size. */
 const SEARCH_LIST_TOKEN_BUDGET = 2000;
 
-const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+const harbor = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
 
 /** A small API with the operations Harbor lacks: a DELETE and a destructive action. */
-const depot = parseOpenApi("depot", `
+const depot = specView("depot", `
 openapi: 3.0.3
 info: { title: Depot, version: 1.0.0 }
 servers: [{ url: "http://127.0.0.1:1" }]
@@ -92,7 +93,7 @@ const kits: Kit[] = [];
 
 async function writeKit(api: ApiIR, config?: McpServerConfig): Promise<Kit> {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-mcps-"));
-  const files = generateSurfaces(api, { mcpServer: config }).files;
+  const files = viewKit(api, { mcpServer: config }).files;
   writeGenerated(dir, files);
   const binName = Object.keys(files).find((name) => /^bin\/.*-mcp\.mjs$/.test(name));
   if (!binName) throw new Error("kit has no MCP server bin");
@@ -412,7 +413,7 @@ describe("generated MCP server: output schemas carry $defs (design-pr3 G4.9)", (
   });
 
   it("refers to body components under $defs and validates through the refs", async () => {
-    const parcels = parseOpenApi("parcels", `
+    const parcels = specView("parcels", `
 openapi: 3.0.3
 info: { title: Parcels, version: 1.0.0 }
 servers: [{ url: "https://parcels.example.com" }]
@@ -473,7 +474,7 @@ components:
   });
 
   it("keeps the module the size of the components on a schema every tool shares", () => {
-    const shared = parseOpenApi("shared", `
+    const shared = specView("shared", `
 openapi: 3.0.3
 info: { title: Shared, version: 1.0.0 }
 servers: [{ url: "https://shared.example.com" }]
@@ -504,7 +505,7 @@ ${Array.from({ length: 30 }, (_, index) => `        value${index}: { type: strin
   });
 
   it("refers to a component, keeps an object that only shares its name inline, and cuts a cycle with a ref", () => {
-    const api = parseOpenApi("defs", `
+    const api = specView("defs", `
 openapi: 3.0.3
 info: { title: Defs, version: 1.0.0 }
 paths: {}
@@ -723,10 +724,10 @@ describe("generated MCP server: result size and paging", () => {
 });
 
 /** Hetzner Cloud, trimmed from the public spec: a wrapped get, server actions that power off or wipe, a volume detach. */
-const hetzner = parseOpenApi("hetzner", readFileSync(resolve("test/fixtures/hetzner-actions.json"), "utf8"));
+const hetzner = specView("hetzner", readFileSync(resolve("test/fixtures/hetzner-actions.json"), "utf8"));
 
 /** A list wrapped as {items, total} with no pagination block, and a search that answers the same way. */
-const things = parseOpenApi("things", `
+const things = specView("things", `
 openapi: 3.0.3
 info: { title: Things, version: 1.0.0 }
 servers: [{ url: "http://127.0.0.1:1" }]
@@ -786,7 +787,7 @@ describe("generated MCP server: fields on wrapped results", () => {
 });
 
 /** Writes whose names do not start with delete but lose an account or money. */
-const hostile = parseOpenApi("hostile", `
+const hostile = specView("hostile", `
 openapi: 3.0.3
 info: { title: Hostile, version: 1.0.0 }
 servers: [{ url: "http://127.0.0.1:1" }]
@@ -878,7 +879,7 @@ describe("generated MCP server: a spec that declares no authentication", () => {
 
     // #80 fills a server variable from its declared default, so only a variable with no
     // declared value leaves a template in the base URL.
-    const regional = parseOpenApi("regional", `
+    const regional = specView("regional", `
 openapi: 3.0.3
 info: { title: Regional, version: 1.0.0 }
 servers: [{ url: "https://{region}.regional.example/api/0" }]
@@ -899,7 +900,7 @@ paths:
 });
 
 /** Parameter names that collide: a query parameter called body next to a JSON body, a path id next to a query id. */
-const clashing = parseOpenApi("clash", `
+const clashing = specView("clash", `
 openapi: 3.0.3
 info: { title: Clash, version: 1.0.0 }
 servers: [{ url: "http://127.0.0.1:1" }]
@@ -946,7 +947,7 @@ describe("generated MCP server: parameter names that collide", () => {
 });
 
 /** A read that the API refuses without a tenant header and a session cookie. */
-const tenanted = parseOpenApi("tenant", `
+const tenanted = specView("tenant", `
 openapi: 3.0.3
 info: { title: Tenant, version: 1.0.0 }
 servers: [{ url: "http://127.0.0.1:1" }]
@@ -1117,7 +1118,7 @@ describe("generated MCP server: large APIs", () => {
 });
 
 /** One operation with a 300-field response and a deep request body: a describe that cannot fit whole. */
-const reports = parseOpenApi("reports", JSON.stringify({
+const reports = specView("reports", JSON.stringify({
   openapi: "3.0.3",
   info: { title: "Reports", version: "1.0.0" },
   servers: [{ url: "http://127.0.0.1:1" }],
@@ -1185,7 +1186,7 @@ describe("generated MCP server: configuration and branding", () => {
   });
 
   it("gives a digit-first title a valid shell prefix and prints the real command in help", async () => {
-    const odeme = parseOpenApi("odeme", `
+    const odeme = specView("odeme", `
 openapi: 3.0.3
 info: { title: "3Commas \u00d6deme API", version: 1.0.0 }
 servers: [{ url: "http://127.0.0.1:1" }]
@@ -1197,7 +1198,7 @@ paths:
       responses: { "200": { description: ok } }
 `);
     // The kit's server reads the kit identity's names, the ones every surface reads.
-    const plan = buildMcpServerPlan(odeme, mcpOperationSeeds(odeme), { version: "1", authSchemes: [], kit: kitIdentity(graphOf(odeme)) });
+    const plan = buildMcpServerPlan(odeme, mcpOperationSeeds(odeme), { version: "1", authSchemes: [], kit: kitIdentity(graphOfView(odeme)) });
     expect(plan.identity.envPrefix).toMatch(/^[A-Z_][A-Z0-9_]*$/);
     expect(plan.identity.slug).toBe("3_commas_odeme");
     const kit = await writeKit(odeme);

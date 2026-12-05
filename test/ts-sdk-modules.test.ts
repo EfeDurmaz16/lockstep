@@ -6,7 +6,8 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { generateSurfaces, graphOf, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { graphOfView } from "../src/graph/legacy.js";
 import { kitIdentity } from "../src/client/identity.js";
 import { compileTsSdkModules } from "../src/ts-sdk-modules.js";
 import { strictTypeErrors } from "../src/typecheck.js";
@@ -80,10 +81,10 @@ function probeSpec(): string {
   });
 }
 
-const api = parseOpenApi("acme.json", probeSpec());
-const files = generateSurfaces(api).files;
+const api = specView("acme.json", probeSpec());
+const files = viewKit(api).files;
 const pkg = JSON.parse(files["package.json"] ?? "{}") as { name: string; version: string };
-const clientClass = kitIdentity(graphOf(api)).clientClass.ts;
+const clientClass = kitIdentity(graphOfView(api)).clientClass.ts;
 const scratch = mkdtempSync(join(tmpdir(), "lockstep-ts-modules-"));
 
 /** A kit written to disk, with this repo's typescript and @types/node for the compiler. */
@@ -146,7 +147,7 @@ describe("the compiled module tree", () => {
       expect(files[path], path).not.toContain("LOCKSTEP_");
       expect(files[path], path).not.toContain("lockstep-generated");
     }
-    expect(kitIdentity(graphOf(api)).envPrefix).toBe("ACME_BILLING");
+    expect(kitIdentity(graphOfView(api)).envPrefix).toBe("ACME_BILLING");
     const { CONSTANTS } = (await import(pathToFileURL(join(kit, "dist/sdk/core/constants.mjs")).href)) as { CONSTANTS: { credentialEnv: string; baseUrlEnv: string } };
     expect(CONSTANTS.credentialEnv).toBe("ACME_BILLING_API_KEY");
     expect(CONSTANTS.baseUrlEnv).toBe("ACME_BILLING_BASE_URL");
@@ -154,7 +155,7 @@ describe("the compiled module tree", () => {
 
   it("derives the env prefix from the title's words without splitting a brand word", () => {
     // The rule lives in the kit identity (src/client/identity.ts), the one every surface reads.
-    const named = (title: string): string => kitIdentity(graphOf(parseOpenApi("t.json", JSON.stringify({ openapi: "3.0.3", info: { title, version: "1" }, paths: {} })))).envPrefix;
+    const named = (title: string): string => kitIdentity(graphOfView(specView("t.json", JSON.stringify({ openapi: "3.0.3", info: { title, version: "1" }, paths: {} })))).envPrefix;
     expect(named("OpenAI API")).toBe("OPENAI");
     expect(named("ElevenLabs API Documentation")).toBe("ELEVENLABS");
     expect(named("GitHub v3 REST API")).toBe("GITHUB");
@@ -240,8 +241,8 @@ export const probe = [client.items, opts, NotFoundError.isInstance];
 describe("pager over a required cursor parameter", () => {
   it("strict-compiles when the cursor is a required query parameter (Vercel aggregatePageviews)", () => {
     const path = resolve("test/fixtures/ts-sdk/vercel-required-cursor.json");
-    const vercel = parseOpenApi(path, readFileSync(path, "utf8"));
-    const out = kitOn("vercel", generateSurfaces(vercel).files);
+    const vercel = specView(path, readFileSync(path, "utf8"));
+    const out = kitOn("vercel", viewKit(vercel).files);
     expect(strictTypeErrors(out, ["sdk.ts", "sdk/index.ts"])).toEqual([]);
   });
 });
@@ -277,7 +278,7 @@ describe("what the spec does not make the caller pass or read", () => {
       },
     },
   });
-  const voiceKit = (name: string, spec: string): string => kitOn(name, generateSurfaces(parseOpenApi("voice.json", spec)).files);
+  const voiceKit = (name: string, spec: string): string => kitOn(name, viewKit(specView("voice.json", spec)).files);
   const VOICE = "VoiceClient";
 
   it("keeps the API-key header out of every method signature and keeps a real header parameter", () => {
@@ -293,7 +294,7 @@ export const deleted = client.voices.delete("v1", { "xi-api-key": "k" }, {});
   });
 
   it("still sends the key from client config for those operations", () => {
-    const ir = parseOpenApi("voice.json", keyed());
+    const ir = specView("voice.json", keyed());
     const scheme = Object.values(ir.authSchemes ?? {})[0];
     expect(scheme).toMatchObject({ kind: "apiKey", in: "header", name: "xi-api-key" });
     for (const op of ir.resources.flatMap((resource) => resource.operations)) {
@@ -307,7 +308,7 @@ export const deleted = client.voices.delete("v1", { "xi-api-key": "k" }, {});
     spec.components = { securitySchemes: { key: { type: "apiKey", in: "header", name: "xi-api-key" } } };
     spec.security = [{ key: [] }];
     spec.paths["/v1/voices/{id}"]!.get!.security = [];
-    const ir = parseOpenApi("voice.json", JSON.stringify(spec));
+    const ir = specView("voice.json", JSON.stringify(spec));
     const byId = new Map(ir.resources.flatMap((resource) => resource.operations).map((op) => [op.id, op]));
     expect(byId.get("getVoice")?.headerParams.map((param) => param.name)).toContain("xi-api-key");
     expect(byId.get("deleteVoice")?.headerParams.map((param) => param.name)).not.toContain("xi-api-key");
@@ -372,7 +373,7 @@ describe("a stream event is typed from the event-stream schema", () => {
       },
     },
   });
-  const ir = parseOpenApi("chat.json", spec);
+  const ir = specView("chat.json", spec);
 
   it("carries the event schema apart from the JSON success schema", () => {
     const ops = new Map(ir.resources.flatMap((resource) => resource.operations).map((op) => [op.id, op]));
@@ -382,7 +383,7 @@ describe("a stream event is typed from the event-stream schema", () => {
   });
 
   it("types the events with the stream schema and the plain call with the JSON body", () => {
-    const dir = kitOn("chat", generateSurfaces(ir).files);
+    const dir = kitOn("chat", viewKit(ir).files);
     expect(typeErrors(dir, `import { ChatClient, type Chunk, type Completion } from "./sdk.ts";
 const client = new ChatClient({ apiKey: "k" });
 export async function events(): Promise<string[]> {
@@ -431,7 +432,7 @@ describe("a success with no body, on the wire", () => {
       servers: [{ url: "https://api.voice.test" }],
       paths: { "/v1/voices/{id}": { delete: { operationId: "deleteVoice", tags: ["voices"], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "deleted" } } } } },
     });
-    const dir = kitOn("voice-empty", generateSurfaces(parseOpenApi("voice.json", spec)).files);
+    const dir = kitOn("voice-empty", viewKit(specView("voice.json", spec)).files);
     const { VoiceClient } = (await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href)) as { VoiceClient: new (options: Record<string, unknown>) => { voices: { delete(id: string): Promise<unknown> } } };
     const voices = new VoiceClient({ baseUrl, apiKey: "k", maxRetries: 0 }).voices;
     reply = (response) => response.writeHead(200).end();

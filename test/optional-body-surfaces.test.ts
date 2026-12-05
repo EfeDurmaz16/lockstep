@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { buildSurfacePlan } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { legacyNames } from "../src/legacy-emit/adapter.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
 import { cliProcessEnv } from "../src/cli-kit/model.js";
@@ -79,12 +79,12 @@ describe("optional request bodies across generated surfaces", () => {
   // bodies required). So the old "omit the body" call is gone; what stays is that every surface sends the same
   // body and query, and none offers a pager over a POST that carries a body.
   it("sends the same body in TS, Python, CLI, and classic MCP and refuses an unsafe pager", async () => {
-    const ir = parseOpenApi("optional-body.json", SPEC);
+    const ir = specView("optional-body.json", SPEC);
     const operation = ir.resources.flatMap((resource) => resource.operations).find((op) => op.id === "listWidgets")!;
-    const plan = buildSurfacePlan(ir).operations.find((row) => row.operationId === "listWidgets")!;
+    const plan = legacyNames(ir).surface.operations.find((row) => row.operationId === "listWidgets")!;
     expect(operation.bodyRequired).toBe(false);
 
-    const files = generateSurfaces(ir, { sanitizeIds: true, mcpMode: "classic" }).files;
+    const files = viewKit(ir, { sanitizeIds: true, mcpMode: "classic" }).files;
     const dir = mkdtempSync(join(tmpdir(), "lockstep-optional-body-"));
     writeGenerated(dir, files);
     expect(strictTypeErrors(dir, ["sdk.ts", "cli.ts", "mcp.ts"])).toEqual([]);

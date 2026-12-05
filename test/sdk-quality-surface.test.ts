@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { buildSurfacePlan } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { legacyNames } from "../src/legacy-emit/adapter.js";
 import {
   buildPublicSurfaceManifests,
   comparePublicSurfaceManifest,
@@ -41,8 +41,8 @@ function pythonModuleWith(files: Record<string, string>, needle: string | RegExp
 }
 
 function harbor() {
-  const api = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
-  return { api, files: generateSurfaces(api).files };
+  const api = specView(harborPath, readFileSync(harborPath, "utf8"));
+  return { api, files: viewKit(api).files };
 }
 
 function simpleSpec(responseSchema: object, mediaType = "application/json"): string {
@@ -367,7 +367,7 @@ describe("public SDK quality surface", () => {
 
   it("fails closed when a sold TypeScript completion disagrees with SurfacePlan", () => {
     const { api, files } = harbor();
-    const plan = buildSurfacePlan(api);
+    const plan = legacyNames(api).surface;
     const broken = tampered(files, tsResource("customers"), "    get(id: string, options?: RequestOptions)", "    getBroken(id: string, options?: RequestOptions)");
 
     const manifest = inspectTypeScriptPublicSurface(api, broken, plan);
@@ -386,7 +386,7 @@ describe("public SDK quality surface", () => {
 
   it("refuses a manifest that silently omits planned operations", () => {
     const { api, files } = harbor();
-    const plan = buildSurfacePlan(api);
+    const plan = legacyNames(api).surface;
     const manifest = inspectTypeScriptPublicSurface(api, files, plan);
     expect(comparePublicSurfaceManifest(api, manifest, plan)).toEqual({ ok: true, mismatches: [] });
 
@@ -400,7 +400,7 @@ describe("public SDK quality surface", () => {
 
   it("reads Python annotations with ast and rejects sync-async drift from the branded artifact", () => {
     const { api, files } = harbor();
-    const plan = buildSurfacePlan(api);
+    const plan = legacyNames(api).surface;
     // The async twin of customers.get renames its path argument; the sync method keeps `id`.
     const drifted = tampered(files, "src/harbor/resources/customers.py",
       "    async def get(\n        self,\n        id: str,",
@@ -416,27 +416,27 @@ describe("public SDK quality surface", () => {
   });
 
   it("allows explicit free-form values but rejects untyped streaming events", () => {
-    const freeForm = parseOpenApi("free-form.json", simpleSpec({ type: "object", additionalProperties: true }));
-    const freeFiles = generateSurfaces(freeForm).files;
+    const freeForm = specView("free-form.json", simpleSpec({ type: "object", additionalProperties: true }));
+    const freeFiles = viewKit(freeForm).files;
     const freeGate = gatePublicSdkSurface(freeForm, freeFiles);
     expect(freeGate.ok, JSON.stringify(freeGate.mismatches)).toBe(true);
     expect(freeGate.manifests[0]?.typeEscapes).toContain("unknown");
 
-    const structured = parseOpenApi("structured.json", simpleSpec({
+    const structured = specView("structured.json", simpleSpec({
       type: "object",
       additionalProperties: false,
       required: ["id"],
       properties: { id: { type: "string" } },
     }));
-    const structuredFiles = generateSurfaces(structured).files;
+    const structuredFiles = viewKit(structured).files;
     const structuredGate = gatePublicSdkSurface(structured, tampered(structuredFiles, tsResource("widgets"),
       /^    list\(options\?: RequestOptions\): [^;]+;/m, "    list(options?: RequestOptions): APIPromise<unknown>;"));
     expect(structuredGate.mismatches).toEqual(expect.arrayContaining([
       expect.objectContaining({ language: "typescript", operationRef: "listWidgets", code: "primary.type-escapes" }),
     ]));
 
-    const stream = parseOpenApi("stream.json", simpleSpec({}, "text/event-stream"));
-    const streamFiles = generateSurfaces(stream).files;
+    const stream = specView("stream.json", simpleSpec({}, "text/event-stream"));
+    const streamFiles = viewKit(stream).files;
     const streamGate = gatePublicSdkSurface(stream, streamFiles);
     expect(streamGate.ok).toBe(false);
     expect(streamGate.mismatches).toEqual(expect.arrayContaining([
@@ -451,10 +451,10 @@ describe("public SDK quality surface", () => {
     // the stutter the gate exists to catch has to be asked for by name.
     const stutter = JSON.parse(ergonomicSpec()) as { paths: Record<string, Record<string, Record<string, unknown>>> };
     stutter.paths["/connections/{connection_id}"]!.post!["x-lockstep-name"] = "connections";
-    const api = parseOpenApi("ergonomic.json", JSON.stringify(stutter));
-    const files = generateSurfaces(api).files;
+    const api = specView("ergonomic.json", JSON.stringify(stutter));
+    const files = viewKit(api).files;
     const gate = gatePublicSdkSurface(api, files);
-    const plan = buildSurfacePlan(api);
+    const plan = legacyNames(api).surface;
 
     expect(gate.mismatches).toEqual(expect.arrayContaining([
       expect.objectContaining({
@@ -482,7 +482,7 @@ describe("public SDK quality surface", () => {
   });
 
   it("does not infer a parent from same-resource operations or a child resource", () => {
-    const api = parseOpenApi(
+    const api = specView(
       supermemoryContainerTagsPath,
       readFileSync(supermemoryContainerTagsPath, "utf8"),
     );
@@ -492,8 +492,8 @@ describe("public SDK quality surface", () => {
         getV3ContainerTagsMergeByMergeId: "containerTagsMerge",
       },
     };
-    const plan = buildSurfacePlan(api, true, naming);
-    const files = generateSurfaces(api, { naming }).files;
+    const plan = legacyNames(api, { naming }).surface;
+    const files = viewKit(api, { naming }).files;
     const comparison = gatePublicSdkSurface(api, files, plan);
     const primaryRefs = new Set([
       "getV3ContainerTagsList",
@@ -511,8 +511,8 @@ describe("public SDK quality surface", () => {
   });
 
   it("documents described Python parameters by their semantic names and rejects wire-name drift", () => {
-    const api = parseOpenApi("described-parameters.json", describedParametersSpec());
-    const files = generateSurfaces(api).files;
+    const api = specView("described-parameters.json", describedParametersSpec());
+    const files = viewKit(api).files;
     const manifest = inspectPythonPublicSurface(api, files);
     const operation = manifest.operations.find((item) => item.operationRef === "createGroupMember")!;
 
@@ -560,8 +560,8 @@ describe("public SDK quality surface", () => {
   }, 20_000);
 
   it("accepts one named TypeScript request object for body and query inputs", () => {
-    const api = parseOpenApi("named-request.json", namedRequestSpec());
-    const files = generateSurfaces(api).files;
+    const api = specView("named-request.json", namedRequestSpec());
+    const files = viewKit(api).files;
     // The native call takes the query and body fields in one params object (design-pr6 4.12).
     const manifest = inspectTypeScriptPublicSurface(api, files);
     expect(manifest.operations[0]?.primary.parameters).toEqual([
@@ -638,8 +638,8 @@ describe("public SDK quality surface", () => {
           },
         },
       });
-      const api = parseOpenApi(`${item.name}.json`, spec);
-      const gate = gatePublicSdkSurface(api, generateSurfaces(api).files);
+      const api = specView(`${item.name}.json`, spec);
+      const gate = gatePublicSdkSurface(api, viewKit(api).files);
       const typeEscapeFindings = gate.mismatches.filter((finding) =>
         finding.operationRef === item.operationId && finding.code.endsWith("type-escapes"));
       expect(typeEscapeFindings, JSON.stringify(typeEscapeFindings)).toEqual([]);
@@ -666,8 +666,8 @@ describe("public SDK quality surface", () => {
           },
         },
       });
-      const api = parseOpenApi(`${item.name}.json`, spec);
-      const files = generateSurfaces(api).files;
+      const api = specView(`${item.name}.json`, spec);
+      const files = viewKit(api).files;
       expect(files[tsResource("widgets")]).toContain("APIPromise<void>;");
       const returnFindings = (gate: ReturnType<typeof gatePublicSdkSurface>) =>
         gate.mismatches.filter((finding) => finding.operationRef === item.operationId && finding.code.endsWith("return-type"));
@@ -680,7 +680,7 @@ describe("public SDK quality surface", () => {
 
   it("rejects concrete type drift in TypeScript and Python annotations", () => {
     const { api, files } = harbor();
-    const plan = buildSurfacePlan(api);
+    const plan = legacyNames(api).surface;
     const tsManifest = inspectTypeScriptPublicSurface(api, tampered(files, tsResource("customers"),
       "    get(id: string, options?: RequestOptions): APIPromise<Customer>;",
       "    get(id: number, options?: RequestOptions): APIPromise<boolean>;"), plan);
@@ -708,7 +708,7 @@ describe("public SDK quality surface", () => {
       expect.objectContaining({ language: "typescript", operationRef: "getCustomer", code: "primary.return-type" }),
     ]));
 
-    const plan = buildSurfacePlan(api);
+    const plan = legacyNames(api).surface;
     const pyManifest = inspectPythonPublicSurface(api, tampered(files, "src/harbor/resources/customers.py",
       /(    def get\(\n        self,\n        id: )str(,\n        \*\*request_options: Unpack\[RequestOptionsArgs\],\n    \) -> )CustomerType:/, "$1Union[str, int]$2Union[CustomerType, int]:"), plan);
     expect(comparePublicSurfaceManifest(api, pyManifest, plan).mismatches).toEqual(expect.arrayContaining([
@@ -716,16 +716,16 @@ describe("public SDK quality surface", () => {
       expect.objectContaining({ language: "python", operationRef: "getCustomer", code: "primary.return-type" }),
     ]));
 
-    const unionApi = parseOpenApi("authorized-union.json", simpleSpec({
+    const unionApi = specView("authorized-union.json", simpleSpec({
       oneOf: [{ type: "string" }, { type: "integer" }],
     }));
-    const unionGate = gatePublicSdkSurface(unionApi, generateSurfaces(unionApi).files);
+    const unionGate = gatePublicSdkSurface(unionApi, viewKit(unionApi).files);
     expect(unionGate.mismatches.filter((item) => item.code.endsWith("return-type"))).toEqual([]);
   });
 
   it("proves Python client wiring, asyncness, and keyword-only semantics", () => {
     const { api, files } = harbor();
-    const plan = buildSurfacePlan(api);
+    const plan = legacyNames(api).surface;
     // The sync client loses its customers accessor: the resource class is still declared, the client does not reach it.
     const unwired = inspectPythonPublicSurface(api, tampered(files, "src/harbor/_client.py",
       "    @cached_property\n    def customers(self) -> CustomersResource:",
@@ -787,8 +787,8 @@ describe("public SDK quality surface", () => {
   });
 
   it("validates stream helper parameters, sync shape, and event item types", () => {
-    const api = parseOpenApi("stream-contract.json", simpleSpec({ type: "string" }, "text/event-stream"));
-    const files = generateSurfaces(api).files;
+    const api = specView("stream-contract.json", simpleSpec({ type: "string" }, "text/event-stream"));
+    const files = viewKit(api).files;
     // A stream is the method itself: it resolves to a Stream of the spec's event type.
     expect(files[tsResource("widgets")]).toMatch(/^    list\([^\n]*\): APIPromise<Stream<string>>;$/m);
     const typedTs = inspectTypeScriptPublicSurface(api, files);
@@ -816,8 +816,8 @@ describe("public SDK quality surface", () => {
   });
 
   it("expects each stream on its own method when a resource carries multiple streams", () => {
-    const api = parseOpenApi("multiple-streams.json", multipleStreamsSpec());
-    const files = generateSurfaces(api).files;
+    const api = specView("multiple-streams.json", multipleStreamsSpec());
+    const files = viewKit(api).files;
     const contract = JSON.parse(files["surface-contract.json"]!) as { operations: Array<{ operationId: string; names: { ts: { path: string[] }; python: { path: string[] } } }> };
     const planned = (operationId: string) => contract.operations.find((operation) => operation.operationId === operationId)!.names;
     const ts = inspectTypeScriptPublicSurface(api, files);
@@ -835,8 +835,8 @@ describe("public SDK quality surface", () => {
   });
 
   it("follows explicit IR pagination authority for body and complete-list operations", () => {
-    const api = parseOpenApi("body-pages.json", bodyPaginationSpec());
-    const manifests = buildPublicSurfaceManifests(api, generateSurfaces(api).files);
+    const api = specView("body-pages.json", bodyPaginationSpec());
+    const manifests = buildPublicSurfaceManifests(api, viewKit(api).files);
     for (const manifest of manifests) {
       const paginated = manifest.operations.find((operation) => operation.operationRef === "listThings")!;
       const complete = manifest.operations.find((operation) => operation.operationRef === "listSingles")!;
@@ -847,8 +847,8 @@ describe("public SDK quality surface", () => {
   });
 
   it("accepts Whop getUser returning a structured User with explicit free-form leaves", () => {
-    const api = parseOpenApi(whopPath, readFileSync(whopPath, "utf8"));
-    const gate = gatePublicSdkSurface(api, generateSurfaces(api).files);
+    const api = specView(whopPath, readFileSync(whopPath, "utf8"));
+    const gate = gatePublicSdkSurface(api, viewKit(api).files);
     const ts = gate.manifests.find((manifest) => manifest.language === "typescript")!;
     const getUser = ts.operations.find((operation) => operation.operationRef === "getUser")!;
     expect(getUser.primary.returnType).toContain("User");

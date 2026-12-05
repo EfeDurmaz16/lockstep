@@ -6,10 +6,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parseGraphql } from "../src/graphql.js";
 import type { OperationKey } from "../src/match/key.js";
 import { contractOfApi, REFERENCE_TOKEN, startReferenceServer, type ServedRequest, type ServeHandle } from "../src/serve.js";
-import { parseOpenApi, startReferenceServer as startCompat } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 
-const harbor = parseOpenApi("examples/harbor/openapi.yaml", readFileSync("examples/harbor/openapi.yaml", "utf8"));
-const depot = parseOpenApi("test/fixtures/standin/depot.yaml", readFileSync("test/fixtures/standin/depot.yaml", "utf8"));
+const harbor = specView("examples/harbor/openapi.yaml", readFileSync("examples/harbor/openapi.yaml", "utf8"));
+const depot = specView("test/fixtures/standin/depot.yaml", readFileSync("test/fixtures/standin/depot.yaml", "utf8"));
 const auth = { authorization: `Bearer ${REFERENCE_TOKEN}` };
 
 let server: ServeHandle | undefined;
@@ -131,7 +131,7 @@ describe("reference server on the stand-in", () => {
   });
 
   it("the compat entry point starts the same server", async () => {
-    server = await startCompat(harbor);
+    server = await startReferenceServer(harbor);
     expect(server.token).toBe(REFERENCE_TOKEN);
     expect((await json(`${server.url}/v1/customers`, { headers: auth })).status).toBe(200);
   });

@@ -6,7 +6,8 @@ import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, graphOf, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { graphOfView } from "../src/graph/legacy.js";
 
 function tsErrors(source: string): string[] {
   const file = ts.createSourceFile("sdk.ts", source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
@@ -23,16 +24,16 @@ function tsErrors(source: string): string[] {
 
 describe("union-typed named TypeScript types", () => {
   it("types a oneOf object|array request body as the union, so both shapes compile", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "union-body",
       readFileSync(resolve("test/fixtures/union-body.yaml"), "utf8"),
     );
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     expect(tsErrors(files["sdk/resources/restrictions.ts"] ?? "")).toEqual([]);
     // Through the compiler: an object with results and a bare array are both accepted, a string is not.
     const dir = mkdtempSync(join(tmpdir(), "union-body-"));
     writeGenerated(dir, files);
-    const client = kitIdentity(graphOf(ir)).clientClass.ts;
+    const client = kitIdentity(graphOfView(ir)).clientClass.ts;
     writeFileSync(join(dir, "probe.ts"), `import { ${client} } from "./sdk.ts";
 const client = new ${client}({ apiKey: "k" });
 export const object = client.restrictions.replace({ body: { results: [{ id: "a" }], size: 1 } });
