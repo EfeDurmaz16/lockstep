@@ -2548,17 +2548,29 @@ What a kit says differently, and why:
   the SDKs cover (a raw text or byte body). Design 5.11 has no such section; a reader should not find out from a
   missing command.
 - An example value of a secret-named field reads `your-<name>`, never the spec's sample.
-- `MAINTAINING.md` no longer prints the install-by-path lines, the publish flags or a release manifest sample:
-  publishing is PR 8's.
+- `MAINTAINING.md` no longer prints the install-by-path lines or the publish flags: publishing is PR 8's. It
+  keeps the `.lockstep-initial-release.json` content the kit's release job reads, in a code span, and the
+  spec-change steps.
+- The README's idempotency section is prose: how many writes require the key and its name on each surface. The
+  legacy section held a hand-written call per language, which the fence lint now refuses.
+- A resource `lockstep.yaml` renames (`names:` or `naming:`) names the CLI group too; every other CLI group is the
+  route's literals (design 5.5).
 
 Not met here, each for its owner:
 
 - `lockstep publish` refuses every kit generated now: `publishGate` in `src/publish.ts` (PR 8) still requires
-  `cli.ts` and `mcp.ts`. It fails closed. The fix is one line, the list `agent/cli.ts` and `agent/mcp-server.ts`;
-  until it lands, three cases of `test/publish-toolchain.test.ts` fail. `src/github/kit.ts` still classifies the
+  `cli.ts` and `mcp.ts`. It fails closed. The fix is two lists, the file check and the strict-compile list, with
+  `agent/cli.ts` and `agent/mcp-server.ts`; until it lands, three cases of `test/publish-toolchain.test.ts` and
+  five of `test/publish.test.ts` fail. `src/github/kit.ts` still classifies the
   old paths, and `src/impact.ts` names the MCP surface by the TypeScript method, not the tool.
 - A secret-named field's declared default still reaches `agent/table`, `cli-surface.json`, `surface-contract.json`
   and the MCP input schema.
 - `ExampleValues` carries no cookies, so a required cookie is missing from the Python, Go and CLI examples.
+- `ExampleValues` gives a required `Idempotency-Key` no value (it counts the header as one the client sends on its
+  own, which the never-mint default does not), so the Python, Go, CLI and MCP examples of such a write omit it.
+  TypeScript's type requires it, so its example carries `"example"`.
+- A planted build in the bench (`plantCopy`, `bench/criteria/check-engine/support.ts`) copies no
+  `dist/kit-runtime-bundle.json`, so every criterion that plants a bug in a build fails to generate
+  (`bench/test/spec-truth.test.ts`). That file is the stick.
 - The CLI help example of a binary multipart field is refused by the CLI itself, with a message that names
   TypeScript types. It fails closed (nothing is sent).

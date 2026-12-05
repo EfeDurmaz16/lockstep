@@ -14,6 +14,8 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 - The MCP HTTP transport listens on a loopback address unless a bearer token check is configured (`mcp.authorization` or `--auth-server`). It never forwards the inbound token to the API.
 - Every fenced block in a kit's documents is an include of a tested example under `examples/` or a marked static block; generation stops on any other fence. `lockstep parity` sends every tested example through every surface and compares the requests.
 - The README leads with a quickstart from the golden path (no made-up required header), lists what the kit does not cover, prints from-source install lines until `publish.npm.name` is set (the kit's `package.json` says `private: true` until then), and links `MIGRATION.md`. An example value of a secret-named field reads `your-<name>`.
+- When a write requires an `Idempotency-Key`, the README's Usage section says how many do and how each surface passes it; the client never makes one up. `MAINTAINING.md` prints the `.lockstep-initial-release.json` content the kit's first CI release reads.
+- A resource renamed in `lockstep.yaml` (`names:` or `naming:`) names its CLI group too.
 - `examples/`, `agent/` and the documents ship inside the npm package.
 - `surface-manifest.json` (v1) is no longer written; `surface-manifest.v2.json` replaces it.
 - The contributor lab `pnpm bench lab mcp-bakeoff` is deleted with code mode.
