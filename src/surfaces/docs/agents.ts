@@ -4,6 +4,7 @@
  * api.md. MAINTAINING.md is for the team that owns the kit. Commands sit in code spans; the only fence is the
  * checked install block.
  */
+import { IR_FORMAT } from "../../release-artifacts.js";
 import { clientLines } from "../mcp/install.js";
 import { staticFence } from "./include.js";
 import { cell, cliUsage, contractOf, referenceLink, type DocsInput } from "./pages.js";
@@ -42,6 +43,10 @@ export function agentsText(input: DocsInput): string {
     ...clientLines(input.clients, ["Claude Code", "Codex"]),
     "",
     `\`npm test\` runs the TypeScript SDK's tests. \`lockstep parity\` runs every example in \`examples/\` on every surface against the stand-in server and compares what each one sent and returned.`,
+    "",
+    "## When the spec changes",
+    "",
+    `Update ${spec}, then run \`lockstep generate --previous <old spec>\`, \`lockstep check\` and \`lockstep diff --observe\`, which records the predicted drift. \`lockstep audit\` compares published clients to live HTTP once adapters are wired.`,
     "",
     "## The real server",
     "",
@@ -88,5 +93,31 @@ export function maintainingText(input: DocsInput): string {
     "## Publish",
     "",
     "`lockstep publish` builds the packages and shows what would upload; add `--live` to publish them with your own registry credentials. `ci/lockstep.yml` runs verify and check on every pull request when this kit is its own repository.",
+    "",
+    `The first release from CI reads a reviewed \`.lockstep-initial-release.json\` at the root of this folder. Commit it with exactly this content: \`${initialReleaseAttestation(input)}\`. It binds the first release to this version and to the digest of this API's graph, the \`irSha256\` of \`release-manifest.json\`. Later runs read the previous \`release-manifest.json\` from Git history and ignore the file.`,
+    "",
+    "## Maintenance",
+    "",
+    "On every spec change:",
+    "",
+    `1. Update ${specName(input)}.`,
+    "2. `lockstep generate --previous <old spec>` writes the new files, a changelog entry and the migration guide.",
+    "3. `lockstep check` runs the spec's cases through every surface against the stand-in server.",
+    "4. `lockstep diff --observe` records predicted drift.",
+    "5. `lockstep audit` compares published clients to live HTTP after adapters are wired.",
+    "",
+    "## Limits",
+    "",
+    "This kit ships generated surfaces. It does not claim to beat a hand-written SDK. `lockstep check` samples the spec's cases; it is evidence about those cases, not about every call.",
   ].join("\n")}\n`;
+}
+
+/**
+ * The first-release attestation the kit's release job reads when there is no earlier release manifest
+ * (src/ci-workflow.ts): the release version and the hex of the graph digest, the irSha256 of release-manifest.json.
+ */
+function initialReleaseAttestation(input: DocsInput): string {
+  const { model } = input;
+  const irSha256 = model.graph.slice("sha256:".length);
+  return JSON.stringify({ format: 1, initialRelease: true, version: model.identity.version, irSha256, irFormat: IR_FORMAT }).replace(/":/g, '": ').replace(/,"/g, ', "');
 }
