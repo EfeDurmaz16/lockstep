@@ -14,6 +14,20 @@ const SURFACE_MANIFEST_FLAGS: readonly FlagSpec[] = [
   { name: "--allow-private-spec-url", kind: "boolean" },
 ];
 
+const VECTORS_FLAGS: readonly FlagSpec[] = [
+  { name: "--subject", kind: "value", summary: "kit (default) or runtime" },
+  { name: "--target", kind: "value", summary: "ts,python,python-async,go (default all four)" },
+  { name: "--mint", kind: "value", summary: "never,when-declared (default both)" },
+  { name: "--area", kind: "value", summary: "only these areas, comma separated" },
+  { name: "--id", kind: "value", summary: "only this vector id" },
+  { name: "--cache-dir", kind: "value", summary: "where generated kits and host builds are kept (default .vector-cache)" },
+  { name: "--descriptors", kind: "value", summary: "export: write descriptors.lock.json to this file" },
+  { name: "--kit", kind: "value", summary: "descriptors: the generated kit to read" },
+  { name: "--config", kind: "value", summary: "descriptors: lockstep.yaml to read, as generate takes it" },
+  { name: "--json", kind: "boolean", summary: "print lockstep.vectors/v1 JSON" },
+  { name: "--pure", kind: "boolean", summary: "also run the pure cases through each runtime's own tests" },
+];
+
 const READ_FLAGS: readonly FlagSpec[] = [
   { name: "--spec", kind: "value", summary: "the reference: an OpenAPI file (repeat for an API split over several files)" },
   { name: "--docs", kind: "value", summary: "the reference: a docs URL or folder, instead of --spec" },
@@ -120,7 +134,7 @@ export const COMMANDS: readonly Command[] = [
   // Provider loop
   { name: "inspect", group: "provider", summary: "read the model", flags: legacy, load: lazy(() => import("./inspect.js")) },
   { name: "names", group: "provider", summary: "every operation, its name, the rule that chose it", flags: legacy, load: lazy(() => import("./names.js")) },
-  { name: "generate", group: "provider", summary: "kit: SDKs, CLI, mcp.ts, docs, CI, project file", flags: legacy, load: lazy(() => import("./generate.js")) },
+  { name: "generate", group: "provider", summary: "kit: SDKs, CLI, mcp.ts, docs, CI, project file", flags: legacy, startsTypecheck: true, load: lazy(() => import("./generate.js")) },
   { name: "verify", group: "provider", summary: "drift gate: fail when the committed kit is stale", flags: legacy, load: lazy(() => import("./verify.js")) },
   { name: "publish", group: "provider", summary: "prove then upload; dry run unless --live", flags: legacy, load: lazy(() => import("./publish.js")) },
   { name: "polish", group: "provider", summary: "prose-only docs into lockstep.lock", flags: legacy, load: lazy(() => import("./polish.js")) },
@@ -170,5 +184,6 @@ export const COMMANDS: readonly Command[] = [
   { name: "ingest", group: "infra", summary: "spec to ir.json", flags: legacy, load: lazy(() => import("./ingest.js")) },
   { name: "stats", group: "infra", summary: "counts for one spec or IR", flags: legacy, load: lazy(() => import("./stats.js")) },
   { name: "surface-manifest", group: "infra", summary: "surface manifest v2: every operation's binding on every surface", flags: SURFACE_MANIFEST_FLAGS, load: lazy(() => import("./surface-manifest.js")) },
+  { name: "vectors", group: "infra", hidden: true, summary: "Run the shared behavior vectors against generated kits or the runtimes", flags: VECTORS_FLAGS, load: lazy(() => import("./vectors.js")) },
   { name: "version", group: "infra", summary: "print the Lockstep version", flags: [], load: lazy(() => import("./version.js")) },
 ];

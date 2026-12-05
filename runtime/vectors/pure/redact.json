@@ -1,0 +1,208 @@
+[
+  {
+    "id": "pure/redact-authorization-header",
+    "kind": "redact",
+    "input": {
+      "headers": {
+        "authorization": "Bearer sk_live_abc123",
+        "content-type": "application/json"
+      }
+    },
+    "expect": {
+      "redacted": [
+        "authorization"
+      ],
+      "kept": {
+        "content-type": "application/json"
+      },
+      "excludes": [
+        "sk_live_abc123"
+      ]
+    }
+  },
+  {
+    "id": "pure/redact-api-key-header",
+    "kind": "redact",
+    "input": {
+      "headers": {
+        "x-api-key": "key_9988",
+        "accept": "application/json"
+      }
+    },
+    "expect": {
+      "redacted": [
+        "x-api-key"
+      ],
+      "kept": {
+        "accept": "application/json"
+      },
+      "excludes": [
+        "key_9988"
+      ]
+    }
+  },
+  {
+    "id": "pure/redact-cookie-headers",
+    "kind": "redact",
+    "input": {
+      "headers": {
+        "cookie": "session=s3cr3t",
+        "set-cookie": "session=s3cr3t; HttpOnly",
+        "user-agent": "acme-ts/1.0.0"
+      }
+    },
+    "expect": {
+      "redacted": [
+        "cookie",
+        "set-cookie"
+      ],
+      "kept": {
+        "user-agent": "acme-ts/1.0.0"
+      },
+      "excludes": [
+        "s3cr3t"
+      ]
+    }
+  },
+  {
+    "id": "pure/redact-header-name-any-case",
+    "kind": "redact",
+    "input": {
+      "headers": {
+        "Authorization": "Basic dXNlcjpwYXNz",
+        "X-Request-Id": "req_1"
+      }
+    },
+    "expect": {
+      "redacted": [
+        "Authorization"
+      ],
+      "kept": {
+        "X-Request-Id": "req_1"
+      },
+      "excludes": [
+        "dXNlcjpwYXNz"
+      ]
+    }
+  },
+  {
+    "id": "pure/redact-kit-credential-header",
+    "kind": "redact",
+    "input": {
+      "headers": {
+        "x-acme-key": "acme_live_42",
+        "x-trace": "t1"
+      },
+      "credentialHeaders": [
+        "x-acme-key"
+      ]
+    },
+    "expect": {
+      "redacted": [
+        "x-acme-key"
+      ],
+      "kept": {
+        "x-trace": "t1"
+      },
+      "excludes": [
+        "acme_live_42"
+      ]
+    }
+  },
+  {
+    "id": "pure/redact-query-api-key",
+    "kind": "redact",
+    "input": {
+      "url": "https://api.example.test/v1/items?api_key=sk_q_1&page=2"
+    },
+    "expect": {
+      "redacted": [
+        "api_key"
+      ],
+      "kept": {
+        "page": "2"
+      },
+      "excludes": [
+        "sk_q_1"
+      ]
+    }
+  },
+  {
+    "id": "pure/redact-query-token-names",
+    "kind": "redact",
+    "input": {
+      "url": "https://api.example.test/v1/oauth?access-token=at_5&client_secret=cs_6&state=xyz"
+    },
+    "expect": {
+      "redacted": [
+        "access-token",
+        "client_secret"
+      ],
+      "kept": {
+        "state": "xyz"
+      },
+      "excludes": [
+        "at_5",
+        "cs_6"
+      ]
+    }
+  },
+  {
+    "id": "pure/redact-query-similar-name-kept",
+    "kind": "redact",
+    "input": {
+      "url": "https://api.example.test/v1/search?keyword=cats&monkey=1"
+    },
+    "expect": {
+      "redacted": [],
+      "kept": {
+        "keyword": "cats",
+        "monkey": "1"
+      }
+    }
+  },
+  {
+    "id": "pure/redact-body-keys-nested",
+    "kind": "redact",
+    "input": {
+      "body": {
+        "user": "ada",
+        "password": "hunter2",
+        "nested": {
+          "refresh_token": "rt_9x",
+          "note": "ok"
+        }
+      }
+    },
+    "expect": {
+      "redacted": [
+        "password",
+        "nested.refresh_token"
+      ],
+      "kept": {
+        "user": "ada",
+        "nested.note": "ok"
+      },
+      "excludes": [
+        "hunter2",
+        "rt_9x"
+      ]
+    }
+  },
+  {
+    "id": "pure/redact-sent-credential-in-message",
+    "kind": "redact",
+    "input": {
+      "message": "The key sk_live_zzz9 was rejected by the server",
+      "secret": "sk_live_zzz9"
+    },
+    "expect": {
+      "excludes": [
+        "sk_live_zzz9"
+      ],
+      "includes": [
+        "was rejected by the server"
+      ]
+    }
+  }
+]

@@ -1,0 +1,63 @@
+{
+  "id": "streaming/done-sentinel-ends",
+  "area": "streaming",
+  "title": "A data: [DONE] event ends the stream: it is not yielded and nothing after it is read.",
+  "spec": "streaming",
+  "opKey": "GET /v1/events",
+  "call": {
+    "mode": "stream"
+  },
+  "script": {
+    "name": "streaming/done-sentinel-ends",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/events"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "sse": [
+                {
+                  "data": "{\"type\":\"tick\",\"value\":1}"
+                },
+                {
+                  "data": "{\"type\":\"tick\",\"value\":2}"
+                },
+                {
+                  "data": "[DONE]"
+                },
+                {
+                  "data": "{\"type\":\"tick\",\"value\":99}"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "chunks": [
+        {
+          "type": "tick",
+          "value": 1
+        },
+        {
+          "type": "tick",
+          "value": 2
+        }
+      ],
+      "chunkCount": 2
+    }
+  },
+  "covers": [
+    "ts-sdk/S1",
+    "py-sdk/S2",
+    "go-sdk/S1"
+  ]
+}

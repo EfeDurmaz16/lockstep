@@ -1,0 +1,52 @@
+{
+  "id": "auth/api-key-cookie-placement",
+  "area": "auth",
+  "title": "An API key scheme in a cookie is sent in the Cookie header under the name the spec gives.",
+  "spec": "auth",
+  "opKey": "GET /v1/cookie",
+  "client": {
+    "credentials": {
+      "cookieKey": "ck_1"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cookie"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "cookie": "/(^|; *)session=ck_1(;|$)/",
+          "authorization": null
+        }
+      }
+    ]
+  },
+  "covers": [
+    "py-sdk/A3",
+    "go-sdk/A2",
+    "ts-sdk/A2"
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "decode/text-is-text",
+  "area": "decode",
+  "title": "A text/plain response is returned as the exact text, line breaks included.",
+  "spec": "decode",
+  "opKey": "GET /v1/readme",
+  "call": {
+    "mode": "call"
+  },
+  "script": {
+    "name": "decode/text-is-text",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/readme"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/plain; charset=utf-8"
+            },
+            "body": {
+              "text": "# Readme\nline two\n"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "value": "# Readme\nline two\n"
+    }
+  },
+  "covers": [
+    "ts-sdk/S4"
+  ]
+}

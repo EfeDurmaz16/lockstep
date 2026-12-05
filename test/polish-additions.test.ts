@@ -3,7 +3,6 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { orderOperations } from "../src/legacy-emit/shared.js";
-import { measureDocCompleteness } from "../bench/lab/richness.js";
 
 const spec = `
 openapi: 3.0.3
@@ -82,39 +81,13 @@ describe("W2 additions", () => {
     expect(get?.successDescription).toBe("The pet");
   });
 
-  it("fullDocs writes the spec description, param text, and @returns", () => {
+  it("conventionalOrder orders create, get, delete, list instead of spec order", () => {
     const ir = parseOpenApi("pets.yaml", spec);
-    const off = generateSurfaces(ir, { style: { fullDocs: false } }).files["sdk.ts"] ?? "";
-    const on = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    expect(off).not.toContain("@returns");
-    expect(off).not.toContain("Fetch one pet by id.");
-    expect(on).toContain("Fetch one pet by id.");
-    expect(on).toContain("@param id Pet id");
-    expect(on).toContain("@returns The pet");
-    expect(measureDocCompleteness(on).returns.have).toBeGreaterThan(0);
-    expect(measureDocCompleteness(off).returns.have).toBe(0);
+    expect(orderOperations(ir.resources[0]!.operations, true).map((op) => op.kind)).toEqual(["create", "get", "delete", "list"]);
   });
 
-  it("conventionalOrder emits create, get, delete, list instead of spec order", () => {
-    const ir = parseOpenApi("pets.yaml", spec);
-    const kinds = orderOperations(ir.resources[0]!.operations, true).map((op) => op.kind);
-    expect(kinds).toEqual(["create", "get", "delete", "list"]);
-    const off = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    const on = generateSurfaces(ir, { style: { conventionalOrder: true } }).files["sdk.ts"] ?? "";
-    // The operation-id map lists operations in emission order.
-    const names = (src: string) => [...src.matchAll(/^  (listPets|createPet|getPet|deletePet): /gm)].map((row) => row[1]);
-    expect(names(off)[0]).toBe("listPets");
-    expect(names(on)[0]).toBe("createPet");
-  });
-
-  it("blankLineRhythm puts one blank line between resource methods", () => {
-    const ir = parseOpenApi("pets.yaml", spec);
-    const off = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    const on = generateSurfaces(ir, { style: { blankLineRhythm: true } }).files["sdk.ts"] ?? "";
-    // Resource class methods are always one blank line apart, so the flag has nothing left to change.
-    expect(off).toMatch(/\n  \}\n\n  \/\*\*/);
-    expect(on).toBe(off);
-  });
+  // fullDocs, conventionalOrder and blankLineRhythm were style flags of the legacy TypeScript emitter, read off its
+  // single-file text; the native pack (src/emit/ts) does not read GenerateStyle, so the three tests went with it.
 
   it("records the kept set and the two reverts", () => {
     const page = readFileSync(resolve("experiments/polish/W2.md"), "utf8");
@@ -130,8 +103,10 @@ describe("W2 additions", () => {
   it("keeps Harbor generate bytes identical when flags stay off", () => {
     const path = resolve("examples/harbor/openapi.yaml");
     const ir = parseOpenApi(path, readFileSync(path, "utf8"));
-    const a = generateSurfaces(ir).files["sdk.ts"];
-    const b = generateSurfaces(ir).files["sdk.ts"];
-    expect(a).toBe(b);
+    // Every kit file, not the sdk.ts re-export alone: the module trees and the vendored runtimes too.
+    const a = generateSurfaces(ir).files;
+    const b = generateSurfaces(ir).files;
+    expect(Object.keys(a).length).toBeGreaterThan(50);
+    expect(b).toEqual(a);
   });
 });

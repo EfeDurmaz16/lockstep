@@ -28,6 +28,12 @@ async function fleet(options: Parameters<typeof startFake>[0] = {}, extraFiles: 
   return { fake, dir, args: [harbor(2).path, "--fleet", writeFleet(dir), "--out", join(dir, "out")] };
 }
 
+
+/** The TypeScript SDK's source as one text: the sdk/ module tree (sdk.ts only re-exports it). */
+function sdkText(files: Record<string, string>): string {
+  return Object.entries(files).filter(([path]) => path.startsWith("sdk/")).map(([, text]) => text).join("\n");
+}
+
 describe("lockstep sync", () => {
   it("opens one pull request and one issue, then sends nothing on a rerun", async () => {
     const { fake, dir, args } = await fleet();
@@ -43,7 +49,8 @@ describe("lockstep sync", () => {
     // The branch holds exactly the kit v2 generates at the bumped version, one commit on top of main.
     const onBranch = fake.filesOn(SDK, BRANCH);
     expect(releaseVersion(onBranch)).toBe("0.2.0");
-    expect(onBranch["sdk.ts"]).toContain("listShipments");
+    // v2's new list: the branch's surface contract carries GET /v1/shipments.
+    expect((JSON.parse(onBranch["surface-contract.json"] ?? "{}") as { operations: { key: string }[] }).operations.map((row) => row.key)).toContain("GET /v1/shipments");
     expect(onBranch["openapi.yaml"]).toBe(harbor(2).text);
     expect(onBranch["CHANGELOG.md"]).toContain("## [0.2.0]\n\n### Breaking");
     expect(onBranch["CHANGELOG.md"]).toContain("## [0.1.0]");
@@ -76,7 +83,7 @@ describe("lockstep sync", () => {
     expect(fake.branchSha(SDK, BRANCH)).not.toBe(firstTip);
     // Still one commit on top of main, not a stack.
     expect(fake.commitOn(SDK, BRANCH)?.parents).toEqual([fake.branchSha(SDK, "main")]);
-    expect(fake.filesOn(SDK, BRANCH)["sdk.ts"]).toContain("nickname");
+    expect(sdkText(fake.filesOn(SDK, BRANCH))).toContain("nickname");
     expect(third.stdout).toContain(`updated pull request #${number}`);
   });
 
@@ -144,7 +151,7 @@ describe("lockstep sync", () => {
 
     const forced = await run("sync", [v3, ...args.slice(1), "--write", "--force-branch"], { cwd: dir, fake });
     expect(forced.code).toBe(0);
-    expect(fake.filesOn(SDK, BRANCH)["sdk.ts"]).toContain("nickname");
+    expect(sdkText(fake.filesOn(SDK, BRANCH))).toContain("nickname");
   });
 
   it("keeps syncing a branch GitHub's Update branch button merged the base into, and blocks a merge of anything else", async () => {
@@ -160,7 +167,7 @@ describe("lockstep sync", () => {
     const updated = await run("sync", [spec("nickname"), ...args.slice(1), "--write"], { cwd: dir, fake });
     expect(updated.code).toBe(0);
     expect(updated.stdout).not.toContain("BLOCKED");
-    expect(fake.filesOn(SDK, BRANCH)["sdk.ts"]).toContain("nickname");
+    expect(sdkText(fake.filesOn(SDK, BRANCH))).toContain("nickname");
     expect(fake.pulls(SDK)).toHaveLength(1);
 
     // A merge that brings in a branch that is not the base carries a human's work.

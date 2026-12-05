@@ -1148,6 +1148,40 @@ function collisionCandidates(draft: Draft, winner: Draft | undefined): Collision
 }
 
 /**
+ * One spelling per route segment. respell reads a lower-case run against each operation's own id, so one segment
+ * can come out two ways (Zoom's /metrics/zoomrooms is `zoomRooms` for dashboardZoomRooms and `zoomrooms` for
+ * dashboardZoomRoom). Two sibling namespaces whose identifiers differ only in case are one resource split in two,
+ * and their files collide on a case-insensitive file system. Every draft takes one spelling per segment, keyed by
+ * its lower-cased chain: a written-down one (a pin, config, an extension) first, else the one with the most words,
+ * else the first in graph order. A written-down spelling is never changed.
+ */
+function unifySpellings(drafts: Draft[]): void {
+  const written = (draft: Draft): boolean => draft.pinned || draft.resourceRule === "lockfile" || EXPLICIT_RULES.has(draft.resourceRule);
+  const chosen = new Map<string, { ident: string; words: string[]; written: boolean }>();
+  const keyAt = (idents: readonly string[], depth: number): string => idents.slice(0, depth + 1).map((ident) => ident.toLowerCase()).join("/");
+  for (const draft of drafts) {
+    if (draft.op.graphqlField !== undefined) continue;
+    const idents = draftResourceIdents(draft);
+    idents.forEach((ident, depth) => {
+      const key = keyAt(idents, depth);
+      const list = draft.resourceIdents ? words(ident) : [...draft.resource[depth]!];
+      const known = chosen.get(key);
+      const mine = { ident, words: list, written: written(draft) };
+      if (!known || (mine.written && !known.written) || (mine.written === known.written && !known.written && list.length > known.words.length)) chosen.set(key, mine);
+    });
+  }
+  for (const draft of drafts) {
+    if (draft.op.graphqlField !== undefined || written(draft)) continue;
+    const idents = draftResourceIdents(draft);
+    const want = idents.map((ident, depth) => chosen.get(keyAt(idents, depth))?.ident ?? ident);
+    if (want.every((ident, depth) => ident === idents[depth])) continue;
+    draft.resource = want.map((ident, depth) => (ident === idents[depth] ? [...draft.resource[depth]!] : [...chosen.get(keyAt(idents, depth))!.words]));
+    if (draft.resourceIdents) draft.resourceIdents = want;
+    draft.why.push(`resource: ${want.join(".")} is the spelling the other operations on this route segment use`);
+  }
+}
+
+/**
  * One chain per flat namespace. A resource class is emitted under its flat identifier, so `chatCompletions`
  * and `chat.completions` are one class, and the SDKs reach it through one chain. When two drafts spell one
  * flat identifier with different chains (OpenAI: the declared stream POST /chat/completions keeps its route
@@ -1364,6 +1398,7 @@ function solve(ops: readonly EngineOp[], options: PlanOptions, defaultNesting: "
       `lockstep.yaml ${unmatched.map((key) => `names.operations "${key}"`).join(", ")} ${unmatched.length === 1 ? "matches" : "match"} no operation. A key is an operationId or "METHOD /path" as the spec writes it.`,
     );
   }
+  unifySpellings(drafts);
   unifyChains(drafts);
   resolveCollisions(drafts);
   return { drafts, style, nesting, maxDepth, problems };

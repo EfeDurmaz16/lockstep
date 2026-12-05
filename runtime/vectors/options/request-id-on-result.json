@@ -1,0 +1,47 @@
+{
+  "id": "options/request-id-on-result",
+  "area": "options",
+  "title": "A successful result carries the request id from the response header.",
+  "spec": "options",
+  "opKey": "GET /v1/widgets",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "x-request-id": "req_opt_1"
+            },
+            "body": {
+              "json": {
+                "id": "w_1"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "value": {
+        "id": "w_1"
+      },
+      "requestId": "req_opt_1"
+    }
+  },
+  "covers": [
+    "ts-sdk/O5",
+    "py-sdk/L3",
+    "go-sdk/TL2"
+  ]
+}

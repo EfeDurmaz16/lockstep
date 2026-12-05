@@ -15,7 +15,7 @@ describe("check robustness", () => {
   it("reports a throwing SDK call as red claims instead of crashing", async () => {
     const report = await engineCheck(SPEC, {
       // The TypeScript subject, the CLI and the MCP server run the kit's built modules, so the plant goes there.
-      edit: (kit) => editKit(kit, "dist/sdk/resources/things.mjs", (sdk) => sdk.replace(/(\n    list\(opts\) \{)/, '$1\n        throw new Error("boom");')),
+      edit: (kit) => editKit(kit, "dist/sdk/resources/things.mjs", (sdk) => sdk.replace(/(\n    list\(options\) \{)/, '$1\n        throw new Error("boom");')),
     });
     // The run ends with a verdict, and the verdict is not a pass: the call that throws is a finding on the TypeScript SDK.
     expect(report.verdict).toBeDefined();

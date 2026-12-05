@@ -58,10 +58,10 @@ describe("generated MCP behavior", () => {
         execute: (code: string) => Promise<unknown>;
         search: (code: string) => Promise<unknown>;
       };
-      const Client = sdkMod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string }) => {
+      const Client = sdkMod[clientClassName(ir)] as new (opts: { baseUrl: string; apiKey?: string }) => {
         customers: { get: (id: string) => Promise<unknown>; list: () => Promise<unknown> };
       };
-      const client = new Client({ baseUrl: server.url, token: server.token });
+      const client = new Client({ baseUrl: server.url, apiKey: server.token });
       const [id] = await seededIds(server, "/v1/customers");
       const got = await client.customers.get(id!);
       const listed = await client.customers.list();

@@ -1,0 +1,52 @@
+{
+  "id": "pagination/cursor-empty-string-stops",
+  "area": "pagination",
+  "title": "A cursor list stops when the next cursor is an empty string.",
+  "spec": "pagination",
+  "opKey": "GET /v1/notes",
+  "call": {
+    "mode": "iterate"
+  },
+  "script": {
+    "name": "pagination/cursor-empty-string-stops",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/notes"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "n1"
+                  }
+                ],
+                "next_page": ""
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "items": [
+        {
+          "id": "n1"
+        }
+      ],
+      "itemCount": 1,
+      "pages": 1
+    }
+  },
+  "covers": [
+    "ts-sdk/P3",
+    "go-sdk/P3"
+  ]
+}

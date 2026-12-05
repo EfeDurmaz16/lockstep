@@ -1,12 +1,11 @@
 import { createServer, type Server, type ServerResponse } from "node:http";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
 import { expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { clientClassName } from "../src/legacy-emit/plan.js";
+import { generateSurfaces, graphOf, parseOpenApi } from "./helpers/compat.js";
+import { kitIdentity } from "../src/client/identity.js";
 import { writeGenerated } from "../src/write.js";
 
 const spec = JSON.stringify({
@@ -28,16 +27,20 @@ const spec = JSON.stringify({
   },
 });
 
-function writeKit(): { dir: string; className: string } {
+/** The kit on disk, its compiled entry, and the stream method's path from the kit's own manifest. */
+function writeKit(): { dir: string; className: string; method: string[] } {
   const ir = parseOpenApi("ticker.json", spec);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-ts-stream-owner-"));
-  writeGenerated(dir, generateSurfaces(ir).files);
-  const js = ts.transpileModule(readFileSync(join(dir, "sdk.ts"), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-    fileName: "sdk.ts",
-  }).outputText;
-  writeFileSync(join(dir, ".sdk.js"), js);
-  return { dir, className: clientClassName(ir) };
+  const files = generateSurfaces(ir).files;
+  writeGenerated(dir, files);
+  const manifest = JSON.parse(files["surface-manifest.v2.json"] ?? "{}") as { operations: { key: string; ts: { path: string[] } }[] };
+  return { dir, className: kitIdentity(graphOf(ir)).clientClass.ts, method: manifest.operations.find((row) => row.key === "GET /ticks/stream")!.ts.path };
+}
+
+type StreamLike = AsyncIterable<unknown> & { close(): Promise<void> };
+function streamOf(client: Record<string, unknown>, method: string[], options?: unknown): Promise<StreamLike> {
+  const owner = client[method[0]!] as Record<string, (options?: unknown) => Promise<StreamLike>>;
+  return owner[method[1]!]!(options);
 }
 
 async function streamServer(): Promise<{
@@ -68,14 +71,13 @@ async function streamServer(): Promise<{
 }
 
 it("owns, aborts, and idempotently closes a TypeScript SSE response", async () => {
-  const { dir, className } = writeKit();
+  const { dir, className, method } = writeKit();
   const first = await streamServer();
   try {
-    const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
-    const client = new mod[className]({ baseUrl: first.url });
-    const stream = await client.ticksStream.stream();
-    await expect(stream.next()).resolves.toEqual({ done: false, value: { seq: 1 } });
-    expect(stream.lastEventId).toBe("first");
+    const mod = await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href);
+    const client = new mod[className]({ baseUrl: first.url, maxRetries: 0 });
+    const stream = await streamOf(client, method);
+    await expect(stream[Symbol.asyncIterator]().next()).resolves.toEqual({ done: false, value: { seq: 1 } });
     await stream.close();
     await stream.close();
     await expect(first.disconnected).resolves.toBeUndefined();
@@ -85,12 +87,13 @@ it("owns, aborts, and idempotently closes a TypeScript SSE response", async () =
 
   const second = await streamServer();
   try {
-    const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
+    const mod = await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href);
     const controller = new AbortController();
-    const client = new mod[className]({ baseUrl: second.url });
-    const stream = await client.ticksStream.stream({ signal: controller.signal });
-    await stream.next();
-    const stalled = stream.next();
+    const client = new mod[className]({ baseUrl: second.url, maxRetries: 0 });
+    const stream = await streamOf(client, method, { signal: controller.signal });
+    const events = stream[Symbol.asyncIterator]();
+    await events.next();
+    const stalled = events.next();
     controller.abort("caller stopped");
     await expect(stalled).rejects.toBeInstanceOf(mod.RequestAbortedError);
     await expect(second.disconnected).resolves.toBeUndefined();

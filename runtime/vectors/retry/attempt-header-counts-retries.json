@@ -1,0 +1,76 @@
+{
+  "id": "retry/attempt-header-counts-retries",
+  "area": "retry",
+  "title": "Retries carry 'x-retry-count: 1' and '2'; the first attempt sends none.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 3,
+    "requests": [
+      {
+        "headers": {
+          "x-retry-count": null
+        }
+      },
+      {
+        "headers": {
+          "x-retry-count": "1"
+        }
+      },
+      {
+        "headers": {
+          "x-retry-count": "2"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/R4"
+  ]
+}

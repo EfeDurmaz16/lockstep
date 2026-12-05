@@ -1,0 +1,61 @@
+{
+  "id": "streaming/break-closes",
+  "area": "streaming",
+  "title": "Leaving the stream after the first event returns at once and does not wait for the server's later events.",
+  "spec": "streaming",
+  "opKey": "GET /v1/events",
+  "call": {
+    "mode": "stream",
+    "limit": 1
+  },
+  "script": {
+    "name": "streaming/break-closes",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/events"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "sse": [
+                {
+                  "data": "{\"type\":\"tick\",\"value\":1}"
+                },
+                {
+                  "data": "{\"type\":\"tick\",\"value\":2}",
+                  "delayMs": 6000
+                },
+                {
+                  "data": "{\"type\":\"tick\",\"value\":3}"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "chunks": [
+        {
+          "type": "tick",
+          "value": 1
+        }
+      ],
+      "chunkCount": 1
+    },
+    "timing": {
+      "maxMs": 4000
+    }
+  },
+  "covers": [
+    "ts-sdk/S2",
+    "py-sdk/S1",
+    "go-sdk/S1"
+  ]
+}

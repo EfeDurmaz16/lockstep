@@ -1,0 +1,56 @@
+{
+  "id": "timeout/per-request-timeout-option",
+  "area": "timeout",
+  "title": "A per-call timeout option bounds that call even when the client uses the default timeout.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {},
+    "options": {
+      "timeoutMs": 300,
+      "maxRetries": 0
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ],
+        "fault": {
+          "kind": "hang",
+          "ms": 3000
+        },
+        "faultOn": [
+          0
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "timeout"
+    },
+    "timing": {
+      "maxMs": 2500
+    }
+  },
+  "covers": [
+    "py-sdk/C4",
+    "ts-sdk/C1",
+    "go-sdk/C2"
+  ]
+}

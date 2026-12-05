@@ -1,0 +1,54 @@
+{
+  "id": "errors/request-id-github-header",
+  "area": "errors",
+  "title": "The request id is read from x-github-request-id when that is the only request-id header.",
+  "spec": "errors",
+  "opKey": "GET /v1/accounts/{account_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "account_id": "acct_1"
+      }
+    }
+  },
+  "script": {
+    "name": "errors/request-id-github-header",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/accounts/acct_1"
+        },
+        "respond": [
+          {
+            "status": 404,
+            "headers": {
+              "x-github-request-id": "C0DE:1234:ABCD"
+            },
+            "body": {
+              "json": {
+                "error_code": "not_found",
+                "error_message": "Not Found"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "not-found",
+      "status": 404,
+      "requestId": "C0DE:1234:ABCD"
+    }
+  },
+  "covers": [
+    "ts-sdk/E2",
+    "py-sdk/L3",
+    "go-sdk/TL2",
+    "div/10"
+  ]
+}

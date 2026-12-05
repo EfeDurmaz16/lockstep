@@ -1,0 +1,53 @@
+{
+  "id": "errors/status-429-rate-limit-retryable",
+  "area": "errors",
+  "title": "A 429 with retries turned off raises the rate-limit error marked retryable.",
+  "spec": "errors",
+  "opKey": "GET /v1/accounts/{account_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "account_id": "acct_1"
+      }
+    },
+    "options": {
+      "maxRetries": 0
+    }
+  },
+  "script": {
+    "name": "errors/status-429-rate-limit-retryable",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/accounts/acct_1"
+        },
+        "respond": [
+          {
+            "status": 429,
+            "body": {
+              "json": {
+                "error_code": "rate_limited",
+                "error_message": "Slow down"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "rate-limit",
+      "status": 429,
+      "retryable": true
+    }
+  },
+  "covers": [
+    "ts-sdk/E1",
+    "go-sdk/AG3",
+    "go-sdk/E3"
+  ]
+}

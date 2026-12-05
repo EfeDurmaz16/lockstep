@@ -150,20 +150,6 @@
       "why": "change, release and delivery (PLAN 14: PR 8)"
     },
     {
-      "file": "src/go/gate.ts",
-      "kind": "child_process",
-      "max": 1,
-      "ownerPr": 6,
-      "why": "native runtimes and SDK gates (PR 6)"
-    },
-    {
-      "file": "src/go/gate.ts",
-      "kind": "process.env",
-      "max": 1,
-      "ownerPr": 6,
-      "why": "native runtimes and SDK gates (PR 6)"
-    },
-    {
       "file": "src/mcp-client.ts",
       "kind": "child_process",
       "max": 1,

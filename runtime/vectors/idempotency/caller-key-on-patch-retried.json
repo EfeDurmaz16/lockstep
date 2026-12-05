@@ -1,0 +1,65 @@
+{
+  "id": "idempotency/caller-key-on-patch-retried",
+  "area": "idempotency",
+  "title": "A PATCH with a caller key is retried with that key in both modes.",
+  "spec": "retry",
+  "opKey": "PATCH /v1/items/{id}",
+  "call": {
+    "args": {
+      "path": {
+        "id": "it_1"
+      },
+      "body": {
+        "name": "a"
+      }
+    },
+    "options": {
+      "idempotencyKey": "ik_caller_3"
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "PATCH",
+          "path": "/v1/items/it_1"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "sameHeaderAcrossAttempts": {
+      "name": "idempotency-key",
+      "pattern": "^ik_caller_3$"
+    }
+  },
+  "covers": [
+    "ts-sdk/R3",
+    "py-sdk/R2",
+    "go-sdk/R3",
+    "div/3"
+  ]
+}

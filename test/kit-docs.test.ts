@@ -140,7 +140,9 @@ describe("generated docs examples", () => {
     const readme = files["README.md"] ?? "";
     expect(readme).not.toContain("does not declare authentication");
     expect(readme).toContain('export VERCEL_API_KEY="your-api-key"');
-    expect(readme).toContain("token: process.env.VERCEL_API_KEY");
+    // The native clients take the key as `apiKey` and `api_key` (design-pr6 4.12); `token:` was the legacy option.
+    expect(readme).toContain("apiKey: process.env.VERCEL_API_KEY");
+    expect(readme).toContain('api_key=os.environ.get("VERCEL_API_KEY")');
     expect(readme).not.toContain("Vercel API API");
   });
 

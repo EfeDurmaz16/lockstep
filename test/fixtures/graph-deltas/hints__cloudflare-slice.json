@@ -1,6 +1,7 @@
 {
   "spec": "test/fixtures/hints/cloudflare-slice.json",
   "counts": {
+    "auth-alternatives-in-spec-order": 24,
     "diagnostic-added": 1,
     "diagnostic-moved": 2,
     "diagnostic-now-carried": 1,

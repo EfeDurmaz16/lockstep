@@ -14,7 +14,7 @@ import { graphqlGraphOf } from "./from-legacy.js";
 import { readOperationHints, type HintReading } from "./hints.js";
 import { indexGraph } from "./index.js";
 import { graphReader, resolveUse, sentMedia, unknownUse } from "./resolve.js";
-import { lowerComponentResponses, lowerMedia, lowerResponses, mediaChoices, successMedia, type ResponseContext } from "./responses.js";
+import { lowerComponentResponses, lowerMedia, lowerResponses, mediaChoices, mediaKindOf, successMedia, type ResponseContext } from "./responses.js";
 import { breadcrumbName, createTypeTable, DiagnosticSink, type LoweringTypeTable } from "./schema.js";
 import { lowerAuth, operationAuth, operationsDeclareSecurity } from "./semantics/auth.js";
 import { errorTypesOf } from "./semantics/errors.js";
@@ -33,6 +33,7 @@ import {
   type Fact,
   type Field,
   type MediaBody,
+  type MediaKind,
   type OperationAuth,
   type OperationNode,
   type ParamDecl,
@@ -416,6 +417,8 @@ type LoweredParam =
   | { kind: "form"; wire: string; type: Use; required: boolean; description?: string; file: boolean; pointer: JsonPointer };
 
 const LOCATIONS = new Set(["path", "query", "header", "cookie"]);
+/** Request media the runtimes send as they are: a string for text, bytes or a stream for the rest. */
+const RAW_BODY_KINDS: ReadonlySet<MediaKind> = new Set<MediaKind>(["text", "bytes"]);
 
 function lowerOperation(lowering: Lowering, path: string, wirePath: string, method: HttpMethod, item: JsonObject, itemAt: JsonPointer, op: JsonObject): void {
   const { doc, table } = lowering;
@@ -492,11 +495,15 @@ function lowerOperation(lowering: Lowering, path: string, wirePath: string, meth
     const required = bodyCursor.take<unknown>("required") === true;
     bodyCursor.take("content");
     const entries = Object.keys(contentMap);
-    const chosenIndex = Math.max(0, entries.findIndex((contentType) => bodyEncodingForContentType(contentType) !== undefined));
+    // A structured encoding first; else a raw body the runtimes send as it is (text/*, octet-stream and the
+    // other byte media, descriptor encodings "text" and "bytes"). Only a media type neither names is refused.
+    const structured = entries.findIndex((contentType) => bodyEncodingForContentType(contentType) !== undefined);
+    const chosenIndex = Math.max(0, structured >= 0 ? structured : entries.findIndex((contentType) => RAW_BODY_KINDS.has(mediaKindOf(contentType))));
     const chosenType = entries[chosenIndex];
     if (chosenType !== undefined) {
       const encoding = bodyEncodingForContentType(chosenType);
-      if (encoding === undefined) {
+      const raw = encoding === undefined && RAW_BODY_KINDS.has(mediaKindOf(chosenType));
+      if (encoding === undefined && !raw) {
         lowering.drop("requestBody.contentType", `request body content-type ${chosenType} is not supported`, path, method);
         discardOperation(lowering, owner);
         return;
@@ -519,9 +526,9 @@ function lowerOperation(lowering: Lowering, path: string, wirePath: string, meth
       // A media entry that is not an object still has a body to send; v1 typed it as any.
       if (chosen === undefined) {
         chosen = media.length;
-        media.push({ mediaType: chosenType, kind: "json", pointer: pointerChild(requested.at, "content", chosenType) });
+        media.push({ mediaType: chosenType, kind: raw ? mediaKindOf(chosenType) : "json", pointer: pointerChild(requested.at, "content", chosenType) });
       }
-      body = { required, media, chosen, encoding };
+      body = { required, media, chosen, ...(encoding ? { encoding } : {}) };
     }
     lowering.sink.rest(bodyCursor);
   }

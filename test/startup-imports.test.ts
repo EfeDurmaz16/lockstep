@@ -30,7 +30,7 @@ function importersOf(entry: string, target: string): { modules: number; importer
 }
 
 describe("what a command loads when it starts", () => {
-  it.each(["inspect", "names", "generate", "check", "diff", "serve", "docs-check"])("%s does not load the TypeScript compiler until it compiles something", (command) => {
+  it.each(["inspect", "names", "generate", "generate-kit", "check", "diff", "serve", "docs-check"])("%s does not load the TypeScript compiler until it compiles something", (command) => {
     const { modules, importers } = importersOf(`src/commands/${command}.ts`, "typescript");
     // The walk found the command's real import graph, not an empty one.
     expect(modules).toBeGreaterThan(20);
@@ -49,6 +49,15 @@ describe("what a command loads when it starts", () => {
     const lazy = ["src/adapter.ts", "src/client/names/solve.ts", "src/graph/serialize.ts", "src/remote-refs.ts"];
     expect(files.filter((file) => [...generation, ...serving, ...lazy].includes(file))).toEqual([]);
     expect(modules).toBeLessThanOrEqual(55);
+  });
+
+  it("generate starts its typecheck processes before it loads what generates", () => {
+    // The checker processes warm up while the kit renders; started after the generation modules load (about 45
+    // ms), they warmed up that much later, and the typecheck finished that much after the kit was written.
+    const { files } = importersOf("src/commands/generate.ts", "typescript");
+    expect(files).toContain("src/emit/ts-check.ts");
+    expect(files.filter((file) => ["src/kit/generate.ts", "src/emit/gates.ts", "src/emit/registry.ts", "src/commands/shared.ts", "src/commands/generate-kit.ts"].includes(file))).toEqual([]);
+    expect(readFileSync("src/commands/generate.ts", "utf8")).toContain('await import("./generate-kit.js")');
   });
 
   it("the command line's dispatch reads specs through spec-load, not through shared", () => {

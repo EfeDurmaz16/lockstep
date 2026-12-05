@@ -1,0 +1,143 @@
+{
+  "id": "pagination/cursor-three-pages",
+  "area": "pagination",
+  "title": "Iterating a cursor list reads three pages in order, sending next_cursor back as cursor, and stops when has_more is false.",
+  "spec": "pagination",
+  "opKey": "GET /v1/cursor-items",
+  "call": {
+    "mode": "iterate"
+  },
+  "script": {
+    "name": "pagination/cursor-three-pages",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items",
+          "query": {
+            "cursor": "^c3$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i5"
+                  }
+                ],
+                "next_cursor": null,
+                "has_more": false
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items",
+          "query": {
+            "cursor": "^c2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i3"
+                  },
+                  {
+                    "id": "i4"
+                  }
+                ],
+                "next_cursor": "c3",
+                "has_more": true
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i1"
+                  },
+                  {
+                    "id": "i2"
+                  }
+                ],
+                "next_cursor": "c2",
+                "has_more": true
+              }
+            }
+          }
+        ],
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 3,
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/cursor-items",
+        "query": {
+          "cursor": null
+        }
+      },
+      {
+        "query": {
+          "cursor": "c2"
+        }
+      },
+      {
+        "query": {
+          "cursor": "c3"
+        }
+      }
+    ],
+    "result": {
+      "items": [
+        {
+          "id": "i1"
+        },
+        {
+          "id": "i2"
+        },
+        {
+          "id": "i3"
+        },
+        {
+          "id": "i4"
+        },
+        {
+          "id": "i5"
+        }
+      ],
+      "itemCount": 5,
+      "pages": 3
+    }
+  },
+  "covers": [
+    "ts-sdk/P1",
+    "ts-sdk/P3",
+    "py-sdk/P1",
+    "go-sdk/P1"
+  ]
+}

@@ -37,7 +37,12 @@ paths:
 describe("C4 shape pass", () => {
   const ir = parseOpenApi("grain", GRAIN);
   const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-  const ts = files["sdk.ts"] ?? "";
+  // The TypeScript surface as the kit records it (surface-manifest.v2.json): client accessor, then method.
+  const tsPaths = (kit: Record<string, string>): string[][] =>
+    (JSON.parse(kit["surface-manifest.v2.json"] ?? "{}") as { operations: { ts?: { path: string[] } }[] }).operations.flatMap((row) => (row.ts ? [row.ts.path] : []));
+  const paths = tsPaths(files);
+  const accessors = new Set(paths.map((path) => path[0]!));
+  const methods = new Set(paths.map((path) => path[path.length - 1]!));
   const cli = files["cli.ts"] ?? "";
   const byPath = new Map(ir.resources.flatMap((resource) => resource.operations.map((op) => [op.path, { resource, op }])));
 
@@ -109,20 +114,18 @@ describe("C4 shape pass", () => {
   });
 
   it("emits client fields without mashed path junk", () => {
-    expect(ts).toContain("this.productCatalog =");
-    expect(ts).toContain("this.checkout =");
-    // Resource class methods, two spaces in.
-    expect(ts).toMatch(/^  addToCart\(/m);
-    expect(ts).toMatch(/^  list\(/m);
+    expect(accessors).toContain("productCatalog");
+    expect(accessors).toContain("checkout");
+    expect(methods).toContain("addToCart");
+    expect(methods).toContain("list");
     // The route and the operationId both say `read`; the surface keeps the author's verb.
-    expect(ts).toMatch(/^  read\(/m);
-    expect(ts).toMatch(/^  search\(/m);
-    expect(ts).toMatch(/^  start\(/m);
-    expect(ts).not.toContain("grainResources");
-    expect(ts).not.toContain("client.list.listAll");
-    expect(ts).not.toContain("this.list =");
-    expect(ts).not.toContain("this.addtocart =");
-    expect(ts).not.toContain("this.read =");
+    expect(methods).toContain("read");
+    expect(methods).toContain("search");
+    expect(methods).toContain("start");
+    expect(accessors).not.toContain("grainResources");
+    expect(accessors).not.toContain("list");
+    expect(accessors).not.toContain("addtocart");
+    expect(accessors).not.toContain("read");
   });
 
   it("keys CLI help on the client namespace for addToCart", () => {
@@ -139,13 +142,10 @@ describe("C4 shape pass", () => {
     expect(spec?.commands.some((command) => command.name === "addtocart")).toBe(false);
   });
 
-  it("points pager JSDoc at the surface namespace", () => {
+  it("puts the pager on the surface namespace, not on a resource named after the verb", () => {
+    // The native kit's list method is its pager (a PagePromise); the JSDoc pager lines of the legacy emitter are gone.
     const pager = parseOpenApi("pager-lock", PAGER_LOCK);
-    const source = generateSurfaces(pager).files["sdk.ts"] ?? "";
-    expect(source).toContain("client.catalog.paginate");
-    expect(source).toContain("client.catalog.listAll");
-    expect(source).not.toContain("client.list.listAll");
-    expect(source).not.toContain("client.list.paginate");
+    expect(tsPaths(generateSurfaces(pager).files)).toEqual([["catalog", "list"]]);
   });
 
   it("names the pip slug and emits a collision-free branded import", () => {

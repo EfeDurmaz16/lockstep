@@ -1,0 +1,63 @@
+{
+  "id": "request/multipart-text-fields",
+  "area": "request",
+  "title": "A multipart body sends each text field as its own named part.",
+  "spec": "request",
+  "opKey": "POST /v1/parts",
+  "call": {
+    "args": {
+      "body": {
+        "label": "first",
+        "note": "second"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/parts"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "content-type": "/^multipart\\/form-data; *boundary=/"
+        },
+        "body": {
+          "multipart": [
+            {
+              "name": "label",
+              "text": "first"
+            },
+            {
+              "name": "note",
+              "text": "second"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/W1",
+    "py-sdk/W1",
+    "go-sdk/W1"
+  ]
+}

@@ -1,6 +1,7 @@
 {
   "spec": "test/fixtures/hints/polar-slice.json",
   "counts": {
+    "auth-alternatives-in-spec-order": 15,
     "diagnostic-added": 1,
     "diagnostic-now-carried": 1
   },

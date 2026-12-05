@@ -1,0 +1,48 @@
+{
+  "id": "decode/malformed-json-is-decode",
+  "area": "decode",
+  "title": "A 200 that says application/json but holds broken JSON raises a decode error, not a crash or a string.",
+  "spec": "decode",
+  "opKey": "GET /v1/widgets/{widget_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "widget_id": "w_1"
+      }
+    }
+  },
+  "script": {
+    "name": "decode/malformed-json-is-decode",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets/w_1"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "text": "{\"id\": \"w_1\", \"name\":"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "decode"
+    }
+  },
+  "covers": [
+    "ts-sdk/E1",
+    "py-sdk/E2",
+    "go-sdk/E4"
+  ]
+}

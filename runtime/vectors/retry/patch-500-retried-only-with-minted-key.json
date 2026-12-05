@@ -1,0 +1,74 @@
+{
+  "id": "retry/patch-500-retried-only-with-minted-key",
+  "area": "retry",
+  "title": "A PATCH that gets 500 is sent once by default, and retried with a minted key when minting is on.",
+  "spec": "retry",
+  "opKey": "PATCH /v1/items/{id}",
+  "call": {
+    "args": {
+      "path": {
+        "id": "it_1"
+      },
+      "body": {
+        "name": "b"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "PATCH",
+          "path": "/v1/items/it_1"
+        },
+        "respond": [
+          {
+            "status": 500,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_500",
+                  "message": "status 500"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "server",
+      "status": 500
+    }
+  },
+  "expectWhenMinting": {
+    "attempts": 2,
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    },
+    "sameHeaderAcrossAttempts": {
+      "name": "idempotency-key",
+      "pattern": "^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  },
+  "covers": [
+    "ts-sdk/R3",
+    "py-sdk/R2",
+    "go-sdk/R3",
+    "div/3"
+  ]
+}

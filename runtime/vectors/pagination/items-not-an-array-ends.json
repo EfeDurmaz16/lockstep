@@ -1,0 +1,44 @@
+{
+  "id": "pagination/items-not-an-array-ends",
+  "area": "pagination",
+  "title": "A page whose data field is not an array yields no items and ends the list without an error.",
+  "spec": "pagination",
+  "opKey": "GET /v1/cursor-items",
+  "call": {
+    "mode": "iterate"
+  },
+  "script": {
+    "name": "pagination/items-not-an-array-ends",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": {
+                  "unexpected": true
+                },
+                "next_cursor": "c2",
+                "has_more": true
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "itemCount": 0
+    }
+  },
+  "covers": [
+    "ts-sdk/P3"
+  ]
+}

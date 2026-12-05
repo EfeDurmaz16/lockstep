@@ -16,7 +16,7 @@
  * `when-declared` (DECISIONS 2026-08-25). A spec that declares no auth scheme
  * gets a bearer fallback unless the config says `none` (decision 3).
  */
-import { IDEMPOTENCY_HEADER, type BodyEncoding } from "../ir.js";
+import { IDEMPOTENCY_HEADER, successAnswersNothing, type BodyEncoding } from "../ir.js";
 import type { McpMode } from "../kit/options.js";
 import type { OperationKey } from "../match/key.js";
 import type { ProjectConfig, PublishConfig } from "../project.js";
@@ -46,6 +46,7 @@ import { binaryMultipartBody, buildLedger, targetsWithoutMethod } from "./ledger
 import type {
   AuthPlan,
   ClientModel,
+  ContractBodyEncoding,
   CredentialPlacement,
   IdempotencyPolicy,
   KitIdentity,
@@ -62,11 +63,14 @@ import type {
 import { CLIENT_FORMAT } from "./model.js";
 import { classicToolNames, mcpSlugOf, spellFields, spellPagers, spellTarget, spellTypes, SPELL_ORDER, type CommandFlagsOwned, type SpellRow } from "./names/collisions.js";
 import { flatIdent, nameInputs, planNames, type CanonicalName, type CanonicalPlan, type FrozenName, type LegacyNaming, type NameInput, type NamesConfig } from "./names/solve.js";
-import { camel } from "./names/words.js";
+import { camel, words } from "./names/words.js";
 import { resourceTree } from "./resources.js";
 import { safetyOf, type SafetyConfig } from "./safety.js";
 import { PROFILES, TARGETS, type TargetId } from "./targets/registry.js";
 import { operationUnitKeys, pinnedOperationUnit, typeUnitKeyFor } from "./units.js";
+import { spellInputTypes } from "./names/inputs.js";
+import { transportPlan } from "./transport.js";
+import { sdkConfigOf, type SdkConfig } from "../emit/config.js";
 
 export interface ClientConfig {
   identity: IdentityConfig;
@@ -88,6 +92,8 @@ export interface ClientConfig {
   defaultNesting?: "flat" | "nested";
   /** The MCP server's name from the project's `mcp:` block: every tool name starts with it. Default: the API title. */
   mcpServerName?: string;
+  /** lockstep.yaml `sdk:` (src/emit/config.ts): the transport and emitter settings of the generated SDKs. */
+  sdk?: SdkConfig;
 }
 
 /** Retries the generated runtimes make on a retryable call: 408, 409, 429 and the 5xx they meet. */
@@ -136,6 +142,7 @@ export function clientConfigOf(project: ProjectConfig | undefined, flags?: { mcp
     ...(project?.pagination ? { pagination: { ...project.pagination } } : {}),
     ...(project?.hints !== undefined ? { readOwnerHints: project.hints } : {}),
     ...(project?.mcp?.serverName ? { mcpServerName: project.mcp.serverName } : {}),
+    ...(project?.sdk ? { sdk: sdkConfigOf(project) } : {}),
   };
 }
 
@@ -198,7 +205,8 @@ export function productPlannerSettings(project: ProjectConfig | undefined): Plan
  * --------------------------------------------------------------------- */
 
 /** The success media a client answers with (its kind decides the response shape): the picked media type, else the first JSON one, else the first typed one. */
-function answerMedia(node: OperationNode, index: GraphIndex): MediaBody | undefined {
+/** The media a success answers with: the chosen media type, else the JSON one, else the first that declares a type. */
+export function answerMedia(node: OperationNode, index: GraphIndex): MediaBody | undefined {
   if (!node.success || node.success.empty) return undefined;
   const content = index.response(node.success.response).content;
   return content.find((media) => media.mediaType === node.success?.mediaType)
@@ -219,13 +227,17 @@ function listField(success: Use, itemsPath: ValuePath, index: GraphIndex): Use |
 }
 
 /**
- * The isPageable rule: a top-level list with a declared page strategy, no path
- * parameter, no stream, a row field at the items path, and no request body
- * besides a JSON one that carries the page slot. GraphQL has no pager yet.
+ * The isPageable rule: a list with a page strategy, no stream, a row field at
+ * the items path, and no request body besides a JSON one that carries the page
+ * slot. Path parameters travel with every page (design-pr6 4.12: the stepper
+ * edits only its own slot). An operation whose strategy the owner declared (an
+ * extension or the project config) pages whatever its kind: a POST search that
+ * declares `x-fern-pagination` is a list the owner named. GraphQL has no pager yet.
  */
-function pageableOf(node: OperationNode, pagination: PaginationFact | undefined, index: GraphIndex): boolean {
-  if (!pagination || node.kind.value !== "list" || node.stream || node.graphql) return false;
-  if (node.params.some((param) => param.in === "path")) return false;
+function pageableOf(node: OperationNode, page: { fact: PaginationFact; source: PageStrategy["source"] } | undefined, index: GraphIndex): boolean {
+  if (!page || node.stream || node.graphql) return false;
+  const pagination = page.fact;
+  if (node.kind.value !== "list" && page.source !== "owner-hint" && page.source !== "config") return false;
   const slot = "in" in pagination.scheme ? pagination.scheme.in : undefined;
   if (slot?.in === "body") {
     if (node.body?.encoding !== undefined && node.body.encoding !== "json") return false;
@@ -392,10 +404,18 @@ function responseOf(node: OperationNode, index: GraphIndex, fields: readonly Fie
     }
     return { kind: "sse", ...(event ? { event } : {}) };
   }
-  if (!media) return { kind: "empty" };
+  if (!media) {
+    // No declared content: empty when the success answers nothing (successAnswersNothing), else a read whose body
+    // the spec did not describe, decoded as unknown (an empty body is still undefined).
+    const status = node.success?.status;
+    const empty = status === undefined || successAnswersNothing(node.route.method, status, true);
+    return empty ? { kind: "empty" } : { kind: "json", type: unknownUse(node.pointer) };
+  }
   if (media.kind === "text") return { kind: "text" };
   if (media.kind === "bytes" || media.kind === "other" || nonJsonSuccess(node)) return { kind: "bytes", media: media.mediaType };
-  return media.type ? { kind: "json", type: media.type } : { kind: "empty" };
+  if (media.type) return { kind: "json", type: media.type };
+  // A declared JSON answer with no schema still carries a body: it decodes as unknown, never as nothing (data loss).
+  return media.kind === "json" ? { kind: "json", type: unknownUse(media.pointer) } : { kind: "empty" };
 }
 
 function placementOf(auth: AuthModel, scheme: string): CredentialPlacement | undefined {
@@ -633,7 +653,7 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       input: inputs[position]!,
       canonical: canonical.names.get(node.key)!,
       ...(page ? { page } : {}),
-      pageable: pageableOf(node, page?.fact, index),
+      pageable: pageableOf(node, page, index),
       fields,
       ...(mode ? { mode } : {}),
       ...(body ? { body } : {}),
@@ -675,7 +695,9 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
         const found = map.get(field.id);
         if (found) fieldSymbols[target] = found;
       }
-      return { ...field, symbols: fieldSymbols };
+      // A polished parameter doc in the lock (lockstep polish) wins over the spec's.
+      const polished = entry.unit?.docs?.params?.[field.wire];
+      return { ...field, ...(polished !== undefined ? { doc: polished } : {}), symbols: fieldSymbols };
     });
     const pageFact = entry.pageable ? entry.page : undefined;
     const item = pageFact ? (() => {
@@ -685,8 +707,12 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     })() : undefined;
     const cliSymbol = symbols.cli;
     const doc = node.doc;
-    // A body the legacy encodings cannot name (bytes, text) has no contract body; the ledger says what each target does with it.
-    const bodyEncoding: BodyEncoding | undefined = node.body?.encoding ?? (entry.body && isBodyEncoding(entry.body.kind) ? entry.body.kind : undefined);
+    // The polished prose the lock carries (lockstep polish) wins over the spec's, field by field.
+    const polished = entry.unit?.docs;
+    // A raw body (text, or bytes such as octet-stream) is sent as it is: a string, or bytes or a stream; the CLI, MCP
+    // and docs emit no method for it (targetsWithoutMethod). Any other media kind has no contract body.
+    const bodyEncoding: ContractBodyEncoding | undefined = node.body?.encoding
+      ?? (entry.body && (isBodyEncoding(entry.body.kind) || entry.body.kind === "bytes" || entry.body.kind === "text") ? entry.body.kind : undefined);
     return {
       key: node.key,
       ...(node.operationId ? { operationId: node.operationId.value } : {}),
@@ -728,9 +754,9 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       docs: { anchor: symbols.docs?.name ?? "", page: name.resourcePath },
       examples: exampleValues(node, index),
       prose: {
-        ...(doc?.summary !== undefined ? { summary: doc.summary } : {}),
-        ...(doc?.description !== undefined ? { description: doc.description } : {}),
-        ...(node.successDescription !== undefined ? { returns: node.successDescription } : {}),
+        ...((polished?.summary ?? doc?.summary) !== undefined ? { summary: polished?.summary ?? doc?.summary } : {}),
+        ...((polished?.description ?? doc?.description) !== undefined ? { description: polished?.description ?? doc?.description } : {}),
+        ...((polished?.returns ?? node.successDescription) !== undefined ? { returns: polished?.returns ?? node.successDescription } : {}),
       },
       ...(node.variant ? { variant: node.variant } : {}),
       ...(node.graphql ? { graphql: node.graphql } : {}),
@@ -778,7 +804,24 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     }
     return out;
   };
-  const typeNames = Object.fromEntries((["ts", "python", "go"] as const).map((target) => [target, spellTypes(graph, PROFILES[target], typePins(target), clientClasses)])) as Record<"ts" | "python" | "go", Map<TypeId, TargetSymbol>>;
+  const resourceClasses = (target: "ts" | "python" | "go"): string[] => {
+    const out: string[] = [];
+    const visit = (node: ResourceNode): void => {
+      if (node.path.length) {
+        if (target === "python") out.push(node.classes.python, node.classes.pythonAsync);
+        else out.push(node.classes[target]);
+      }
+      node.children.forEach(visit);
+    };
+    visit(tree);
+    return out;
+  };
+  // An inline shape is named after the operation that owns it: its resource path and verb, the same words in every target.
+  const operationWords = (key: OperationKey): readonly string[] | undefined => {
+    const contract = operations.get(key);
+    return contract ? [...contract.resource, ...contract.canonical.verb].flatMap((word) => words(word)) : undefined;
+  };
+  const typeNames = Object.fromEntries((["ts", "python", "go"] as const).map((target) => [target, spellTypes(graph, PROFILES[target], typePins(target), clientClasses, resourceClasses(target), operationWords)])) as Record<"ts" | "python" | "go", Map<TypeId, TargetSymbol>>;
   const usage = typeUsage(graph);
   const types = new Map<TypeId, TypeSymbol>();
   for (const decl of graph.types.values()) {
@@ -795,6 +838,20 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       ...(decl.sameAs ? { sameAs: decl.sameAs } : {}),
     });
   }
+  for (const [id, inputNames] of spellInputTypes(graph, types, PROFILES)) types.set(id, { ...types.get(id)!, inputNames });
+  // Error code classes share the kit's export namespace with the types and resource classes, so they are named
+  // after them and keep clear of every name they took.
+  const takenByCodes = (target: "ts" | "python" | "go"): Set<string> => {
+    const out = new Set<string>(resourceClasses(target));
+    for (const symbol of types.values()) {
+      const name = symbol.names[target]?.name;
+      if (name) out.add(name);
+      const input = symbol.inputNames?.[target]?.name;
+      if (input) out.add(input);
+    }
+    return out;
+  };
+  const transport = transportPlan(graph, config, identity, { ts: takenByCodes("ts"), python: takenByCodes("python"), go: takenByCodes("go") });
 
   const model = deepFreeze<ClientModel>({
     format: CLIENT_FORMAT,
@@ -806,6 +863,7 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     goldenPath: goldenPath(operations, resources),
     ledger,
     style: { nesting: canonical.style.nesting, maxDepth: canonical.style.maxDepth, mcpMode: config.mcpMode },
+    transport,
   });
   return { model, canonical };
 }

@@ -1,0 +1,75 @@
+{
+  "id": "idempotency/caller-key-wins",
+  "area": "idempotency",
+  "title": "A caller's idempotency key is sent on every attempt and a POST with it is retried, in both modes.",
+  "spec": "retry",
+  "opKey": "POST /v1/items",
+  "call": {
+    "args": {
+      "body": {
+        "name": "a"
+      }
+    },
+    "options": {
+      "idempotencyKey": "ik_caller_1"
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "requests": [
+      {
+        "headers": {
+          "idempotency-key": "ik_caller_1"
+        }
+      },
+      {
+        "headers": {
+          "idempotency-key": "ik_caller_1"
+        }
+      }
+    ],
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/R3",
+    "py-sdk/R2",
+    "go-sdk/R3",
+    "div/3"
+  ]
+}

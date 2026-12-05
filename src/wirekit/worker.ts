@@ -17,18 +17,20 @@ import type { Exchange } from "./exchange.js";
 import { hostFor, type HostProgram } from "./hosts/index.js";
 import {
   PROTOCOL_VERSION,
+  STDERR_MARK,
   WirekitError,
   decodeReply,
   encodeMessage,
   type CallArgs,
+  type CallControl,
   type CallMode,
-  type CallOptions,
   type ClientSpec,
   type HostLanguage,
   type HostReply,
   type HostRequest,
   type OpBinding,
   type Outcome,
+  type WireCallOptions,
 } from "./protocol.js";
 import type { Script } from "./script.js";
 import type { RecordingServer } from "./server.js";
@@ -55,9 +57,9 @@ export interface CallResult {
   ms: number;
 }
 
-export interface CallExtra {
+export interface CallExtra extends CallControl {
   limit?: number;
-  options?: CallOptions;
+  options?: WireCallOptions;
   script?: Script;
   variant?: "sync" | "async";
 }
@@ -122,6 +124,11 @@ class Worker implements WorkerClient {
   private child: ChildProcessWithoutNullStreams | undefined;
   private dead = true;
   private stderrText = "";
+  /** The current host's stderr after the last newline, not yet a whole line. */
+  private stderrPartial = "";
+  /** Reply ids whose stderr mark arrived from the current host, and who waits for one. */
+  private marks = new Set<number>();
+  private markWaiters = new Map<number, () => void>();
   private nextId = 1;
   private callSeq = 0;
   private pending = new Map<number, Pending>();
@@ -142,8 +149,43 @@ class Worker implements WorkerClient {
   }
 
   private appendStderr(chunk: string): void {
-    this.stderrText += chunk;
+    // Whole lines only, so a mark line split across two chunks is still recognized; a mark never reaches stderr().
+    const text = this.stderrPartial + chunk;
+    const end = text.lastIndexOf("\n");
+    this.stderrPartial = end < 0 ? text : text.slice(end + 1);
+    if (end < 0) return;
+    // A host starts each mark on a new line (a leading newline ends any partial line the SDK left), so the
+    // newline before a mark goes with it.
+    const whole = text.slice(0, end + 1);
+    let kept = "";
+    let at = 0;
+    for (const found of whole.matchAll(MARK_LINE)) {
+      kept += whole.slice(at, found.index);
+      at = found.index + found[0].length;
+      const id = Number(found[1]);
+      this.marks.add(id);
+      this.markWaiters.get(id)?.();
+      this.markWaiters.delete(id);
+    }
+    this.stderrText += kept + whole.slice(at);
     if (this.stderrText.length > STDERR_LIMIT) this.stderrText = this.stderrText.slice(-STDERR_LIMIT);
+  }
+
+  /**
+   * Resolves once the host's stderr mark for reply `id` arrived, when the host writes marks: stdout and stderr are
+   * separate pipes, so a reply can arrive before the stderr the call wrote. Also resolves when the host exits.
+   */
+  private afterMark(child: ChildProcessWithoutNullStreams, id: number): Promise<void> {
+    if (!this.ready?.stderrMarks || this.marks.delete(id)) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const done = (): void => {
+        this.marks.delete(id);
+        child.off("exit", done);
+        resolve();
+      };
+      this.markWaiters.set(id, done);
+      child.once("exit", done);
+    });
   }
 
   private crash(reason: string): void {
@@ -164,6 +206,10 @@ class Worker implements WorkerClient {
     const child = spawn(this.program.command, this.program.args, { cwd: this.program.cwd, env: this.env, stdio: ["pipe", "pipe", "pipe"], detached: GROUPS });
     this.child = child;
     this.dead = false;
+    if (this.stderrPartial) this.stderrText += this.stderrPartial;
+    this.stderrPartial = "";
+    this.marks.clear();
+    this.markWaiters.clear();
     child.stderr.setEncoding("utf8");
     child.stderr.on("data", (chunk: string) => this.appendStderr(chunk));
     child.stdin.on("error", () => {
@@ -185,7 +231,7 @@ class Worker implements WorkerClient {
       }
       this.pending.delete(reply.id);
       if (waiter.timer) clearTimeout(waiter.timer);
-      waiter.resolve(reply);
+      void this.afterMark(child, reply.id).then(() => waiter.resolve(reply));
     });
     child.on("error", (error) => {
       if (this.child === child) this.crash(`host failed to start: ${error.message}`);
@@ -306,6 +352,10 @@ class Worker implements WorkerClient {
         ...(variant !== undefined ? { variant } : {}),
         ...(extra.limit !== undefined ? { limit: extra.limit } : {}),
         ...(extra.options !== undefined ? { options: extra.options } : {}),
+        ...(extra.via !== undefined ? { via: extra.via } : {}),
+        ...(extra.alias !== undefined ? { alias: extra.alias } : {}),
+        ...(extra.abortAfterMs !== undefined ? { abortAfterMs: extra.abortAfterMs } : {}),
+        ...(extra.concurrent !== undefined ? { concurrent: extra.concurrent } : {}),
       };
       this.server.openWindow(callId);
       let reply: HostReply;
@@ -328,7 +378,7 @@ class Worker implements WorkerClient {
   }
 
   stderr(): string {
-    return this.stderrText;
+    return this.stderrText + this.stderrPartial;
   }
 
   async close(): Promise<void> {
@@ -366,6 +416,8 @@ class Worker implements WorkerClient {
     });
   }
 }
+
+const MARK_LINE = new RegExp(`\\n?${STDERR_MARK}(\\d+)\\n`, "g");
 
 export async function startWorker(server: RecordingServer, spec: LoadSpec, options: WorkerOptions = {}): Promise<WorkerClient> {
   const ownedScratch = options.scratch ? undefined : mkdtempSync(join(tmpdir(), "wirekit-"));

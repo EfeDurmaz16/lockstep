@@ -1,0 +1,57 @@
+{
+  "id": "retry/should-retry-true-retries-400",
+  "area": "retry",
+  "title": "A 400 with 'x-should-retry: true' is retried.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 400,
+            "headers": {
+              "x-should-retry": "true"
+            },
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_400",
+                  "message": "status 400"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/R2",
+    "go-sdk/R2"
+  ]
+}

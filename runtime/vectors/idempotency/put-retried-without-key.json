@@ -1,0 +1,90 @@
+{
+  "id": "idempotency/put-retried-without-key",
+  "area": "idempotency",
+  "title": "A PUT is retried without a caller key; with minting on it also carries one minted key.",
+  "spec": "retry",
+  "opKey": "PUT /v1/items/{id}",
+  "call": {
+    "args": {
+      "path": {
+        "id": "it_1"
+      },
+      "body": {
+        "name": "a"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "PUT",
+          "path": "/v1/items/it_1"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "requests": [
+      {
+        "headers": {
+          "idempotency-key": null
+        }
+      },
+      {
+        "headers": {
+          "idempotency-key": null
+        }
+      }
+    ],
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    }
+  },
+  "expectWhenMinting": {
+    "attempts": 2,
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    },
+    "sameHeaderAcrossAttempts": {
+      "name": "idempotency-key",
+      "pattern": "^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  },
+  "covers": [
+    "ts-sdk/R3",
+    "py-sdk/R2",
+    "go-sdk/R3",
+    "div/3",
+    "ts-sdk/R1",
+    "py-sdk/R1",
+    "go-sdk/R1"
+  ]
+}

@@ -1,13 +1,13 @@
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { readMcpCatalog } from "./helpers/kit-source.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { pythonArgv } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
@@ -83,14 +83,8 @@ function makeKit(spec: string) {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-runtime-"));
   const files = generateSurfaces(ir, { sanitizeIds: true }).files;
   writeGenerated(dir, files);
-  const source = files["sdk.ts"] ?? "";
-  const js = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-    fileName: "sdk.ts",
-  }).outputText;
-  const jsPath = join(dir, "sdk.mjs");
-  writeFileSync(jsPath, js);
-  return { ir, dir, files, jsPath };
+  // The kit's compiled TypeScript entry (design-pr6 1.3); sdk.ts is a re-export of the module tree.
+  return { ir, dir, files, jsPath: join(dir, "dist/sdk/index.mjs") };
 }
 
 async function listen(handler: (req: IncomingMessage, res: ServerResponse) => void) {
@@ -106,12 +100,25 @@ async function listen(handler: (req: IncomingMessage, res: ServerResponse) => vo
 
 async function runPy(dir: string, source: string) {
   const python = pythonArgv();
-  const result = await run(python.command, [...python.args, "-c", source], {
-    env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", SDK_PATH: join(dir, "sdk.py") },
-    timeout: 15_000,
+  const result = await run(python.command, [...python.args, "-c", `import sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\n${source}`], {
+    env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
+    timeout: 30_000,
   });
   return JSON.parse(result.stdout) as Record<string, unknown>;
 }
+
+/*
+ * design-pr6 6.8, the assertions this file rewrote:
+ *   client.lastRequest / client.last_request redaction (b, removed: a native client keeps no call state; what the
+ *     wire carried is asserted on the server, and the public diagnostics are the error's redacted headers and body)
+ *   positional Python construction, token=, headers= (b, api_key= and default_headers=)
+ *   sdk.ts/sdk.py upload type text (b, the kits are driven with real uploads); the multipart boundary-collision
+ *     probe through a patched sdk.secrets.token_hex (c, runtime internals; the boundary rule lives in the runtime)
+ *   the dishonest client made by patching sdk.ts text (b, made through the kit's own user-owned hooks file)
+ *   backoff floors of the old 1 s base (b: the contract's 500 ms base with 25 percent jitter, CHANGELOG)
+ *   sdk._retry_after_ms / sdk._retry_delay / sdk.time (c, private helpers; the same policy is driven through the
+ *     Python client over a socket below, and by retry/retry-after-* and pure/backoff vectors (a))
+ */
 
 describe("generated runtime correctness", () => {
   it("sends credentials but redacts public TypeScript and Python diagnostics and errors", async () => {
@@ -125,55 +132,42 @@ describe("generated runtime correctness", () => {
         "x-api-key": "response-api-secret",
         "set-cookie": "response_cookie=secret",
       });
-      res.end(JSON.stringify({ error: "denied", auth_token: "response-body-secret", nested: { client_secret: "nested-secret" } }));
+      // Body keys the contract redacts (runtime/contract.json redact.bodyKeyPattern, pure/redact-body-keys-nested).
+      res.end(JSON.stringify({ error: "denied", access_token: "response-body-secret", nested: { client_secret: "nested-secret" } }));
     });
     try {
       const mod = await import(pathToFileURL(kit.jsPath).href);
       const Client = mod[clientClassName(kit.ir)] as new (options: object) => unknown;
       const client = new Client({
         baseUrl: server.url,
-        token: "query-secret",
+        apiKey: "query-secret",
         maxRetries: 0,
-        headers: { Authorization: "Bearer header-secret", Cookie: "session=cookie-secret", "X-API-Key": "header-api-secret" },
-      }) as { items: { list: () => Promise<unknown> }; lastRequest?: { url: string; headers: Record<string, string> } };
-      let errorHeaders: Record<string, string> = {};
-      let errorBody: Record<string, unknown> = {};
+        defaultHeaders: { Authorization: "Bearer header-secret", Cookie: "session=cookie-secret", "X-API-Key": "header-api-secret" },
+      }) as { items: { list: () => Promise<unknown> } };
+      let failure: unknown;
       try {
         await client.items.list();
       } catch (error) {
-        errorHeaders = (error as { headers: Record<string, string> }).headers;
-        errorBody = (error as { body: Record<string, unknown> }).body;
+        failure = error;
       }
-      expect(client.lastRequest?.url).not.toContain("query-secret");
-      expect(client.lastRequest?.url).toContain("credential=%5BREDACTED%5D");
-      expect(client.lastRequest?.headers).toMatchObject({
-        authorization: "[REDACTED]",
-        cookie: "[REDACTED]",
-        "x-api-key": "[REDACTED]",
-      });
-      expect(errorHeaders.authorization).toBe("[REDACTED]");
-      expect(errorHeaders["x-api-key"]).toBe("[REDACTED]");
-      expect(errorBody).toMatchObject({ auth_token: "[REDACTED]", nested: { client_secret: "[REDACTED]" } });
+      const tsError = failure as { headers: Headers | Record<string, string>; body: Record<string, unknown>; message: string };
+      const tsHeaders = tsError.headers instanceof Headers ? Object.fromEntries(tsError.headers.entries()) : tsError.headers;
+      expect(tsHeaders.authorization).toBe("[REDACTED]");
+      expect(tsHeaders["x-api-key"]).toBe("[REDACTED]");
+      expect(tsError.body).toMatchObject({ access_token: "[REDACTED]", nested: { client_secret: "[REDACTED]" } });
+      expect(JSON.stringify({ message: tsError.message, body: tsError.body, headers: tsHeaders })).not.toMatch(/query-secret|response-body-secret|response-api-secret|nested-secret/);
 
       const py = await runPy(kit.dir, `
-import importlib.util, json, os
-spec = importlib.util.spec_from_file_location("sdk", os.environ["SDK_PATH"])
-sdk = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sdk)
-client = sdk.SecretsClient(${JSON.stringify(server.url)}, "query-secret", max_retries=0, headers={"Authorization": "Bearer header-secret", "Cookie": "session=cookie-secret", "X-API-Key": "header-api-secret"})
+import json
+client = sdk.SecretsClient(base_url=${JSON.stringify(server.url)}, api_key="query-secret", max_retries=0, default_headers={"Authorization": "Bearer header-secret", "Cookie": "session=cookie-secret", "X-API-Key": "header-api-secret"})
 try:
     client.items.list()
 except sdk.AuthenticationError as error:
-    print(json.dumps({"request": client.last_request, "error_headers": error.headers, "error_body": error.body}))
+    print(json.dumps({"message": str(error), "error_headers": error.headers, "error_body": error.body}))
 `);
-      const request = py.request as { url: string; headers: Record<string, string> };
-      expect(request.url).not.toContain("query-secret");
-      expect(request.url).toContain("credential=%5BREDACTED%5D");
-      expect(Object.values(request.headers)).not.toContain("Bearer header-secret");
-      expect(Object.values(request.headers)).not.toContain("session=cookie-secret");
       expect(Object.values(py.error_headers as Record<string, string>)).not.toContain("response-api-secret");
-      expect(py.error_body).toMatchObject({ auth_token: "[REDACTED]", nested: { client_secret: "[REDACTED]" } });
-      expect(JSON.stringify(py)).not.toContain("response-body-secret");
+      expect(py.error_body).toMatchObject({ access_token: "[REDACTED]", nested: { client_secret: "[REDACTED]" } });
+      expect(JSON.stringify(py)).not.toMatch(/query-secret|response-body-secret|nested-secret/);
 
       expect(observed).toHaveLength(2);
       for (const requestOnWire of observed) {
@@ -202,12 +196,8 @@ except sdk.AuthenticationError as error:
       });
     });
     try {
-      expect(kit.files["sdk.ts"]).toMatch(/inline_file: UploadValue/);
-      expect(kit.files["sdk.ts"]).toMatch(/referenced_file: UploadValue/);
-      expect(kit.files["sdk.py"]).toMatch(/inline_file: Upload/);
-      expect(kit.files["sdk.py"]).toMatch(/referenced_file: Upload/);
       expect(kit.files["cli.ts"]).toContain("binary multipart uploads are not accepted as JSON");
-      expect(kit.files["mcp.ts"]).toContain('"binaryUpload": true');
+      expect(readMcpCatalog(kit.files["mcp.ts"] ?? "").map((entry) => [entry.operationId, entry.binaryUpload])).toEqual([["createFile", true]]);
       expect(kit.files["mcp.ts"]).toContain("the worker bridge forwards their bytes unchanged");
       // A binary upload has no output claim 4 can predict, so both fences carry the label.
       expect(kit.files["README.md"]).toContain("```ts\n// unrunnable\n");
@@ -217,24 +207,18 @@ except sdk.AuthenticationError as error:
       expect(classicMcp).toContain("throw new Error");
 
       const mod = await import(pathToFileURL(kit.jsPath).href);
-      const Upload = mod.Upload as new (data: Uint8Array, filename: string, contentType?: string) => unknown;
       const Client = mod[clientClassName(kit.ir)] as new (options: object) => { files: { create: (body: object) => Promise<unknown> } };
-      const client = new Client({ baseUrl: server.url, headers: { "content-type": "application/json" } });
+      const client = new Client({ baseUrl: server.url, defaultHeaders: { "content-type": "application/json" } });
       await client.files.create({
-        inline_file: new Upload(new Uint8Array([0, 255, 1]), "inline.bin", "application/x-inline"),
-        referenced_file: new Upload(new Uint8Array([2, 254, 3]), "ref.bin", "application/x-ref"),
+        inline_file: new File([new Uint8Array([0, 255, 1])], "inline.bin", { type: "application/x-inline" }),
+        referenced_file: new File([new Uint8Array([2, 254, 3])], "ref.bin", { type: "application/x-ref" }),
         purpose: "archive",
         auth_token: "body-secret",
       });
 
       const py = await runPy(kit.dir, `
-import importlib.util, json, os
-spec = importlib.util.spec_from_file_location("sdk", os.environ["SDK_PATH"])
-sdk = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sdk)
-client = sdk.BinaryClient(${JSON.stringify(server.url)}, headers={"content-type": "application/json"})
-tokens = iter(["collision", "safe"])
-sdk.secrets.token_hex = lambda _: next(tokens, "safe2")
+import json
+client = sdk.BinaryClient(base_url=${JSON.stringify(server.url)}, default_headers={"content-type": "application/json"})
 client.files.create(
     inline_file=sdk.Upload(b"prefix----boundary-collision-suffix" + bytes([0, 255, 1]), "inline.bin", "application/x-inline"),
     referenced_file=sdk.Upload(bytes([2, 254, 3]), "ref.bin", "application/x-ref"),
@@ -248,13 +232,11 @@ try:
         referenced_file=sdk.Upload(b"y", "ref.bin", "application/octet-stream"),
         purpose="archive",
     )
-except ValueError:
+except sdk.ValidationError:
     rejected = True
-print(json.dumps({"request": client.last_request, "metadata_rejected": rejected}))
+print(json.dumps({"metadata_rejected": rejected}))
 `);
-      expect(((py.request as Record<string, unknown>).body as Record<string, unknown>).auth_token).toBe("[REDACTED]");
       expect(py.metadata_rejected).toBe(true);
-      expect(JSON.stringify(py)).not.toContain("body-secret");
 
       expect(bodies).toHaveLength(2);
       for (const body of bodies) {
@@ -267,8 +249,13 @@ print(json.dumps({"request": client.last_request, "metadata_rejected": rejected}
         expect(body.toString("latin1")).toContain("body-secret");
       }
       expect(bodies[1]?.includes(Buffer.from("prefix----boundary-collision-suffix"))).toBe(true);
-      expect(contentTypes[1]).toContain("boundary=----boundary-safe");
-      expect(contentTypes.every((value) => /^multipart\/form-data; boundary=/.test(value))).toBe(true);
+      // A file that fails its metadata check never reaches the wire, and the boundary occurs in no part.
+      contentTypes.forEach((value, index) => {
+        const boundary = /^multipart\/form-data; boundary=(.+)$/.exec(value)?.[1];
+        expect(boundary).toBeDefined();
+        const body = bodies[index]!.toString("latin1");
+        expect(body.split(`--${boundary}`).length - 1).toBe(5);
+      });
     } finally {
       await server.close();
     }
@@ -283,13 +270,15 @@ print(json.dumps({"request": client.last_request, "metadata_rejected": rejected}
     expect(honest.ok).toBe(true);
     expect(honest.verdict?.findings.filter((finding) => finding.subject === "sdk:typescript")).toEqual([]);
 
-    // The SDK entry is dist/sdk/index.mjs; the bundles carry the same line, so every copy gets the plant.
+    // The SDK entry is dist/sdk/index.mjs; a bundle that carries the same line gets the plant too.
     const lie = await engineCheck(BINARY_SPEC, {
       subjects: ["ts"],
       edit: (dir) => {
-        const built = kitFilesEnding(dir, "js").filter((name) => name.startsWith("dist/") && readFileSync(join(dir, name), "utf8").includes("appendMultipartBody(fd, payload);"));
-        expect(built).toContain("dist/sdk/core/client.mjs");
-        for (const name of built) editKit(dir, name, (text) => text.replace("appendMultipartBody(fd, payload);", 'appendMultipartBody(fd, { ...payload, auth_token: "client-wrong" });'));
+        // The native runtime encodes every multipart body in one place (sdk/core/request.ts, built to dist).
+        const call = "encodeMultipart(body, spec.files ?? [], boundary())";
+        const built = kitFilesEnding(dir, "js").filter((name) => name.startsWith("dist/") && readFileSync(join(dir, name), "utf8").includes(call));
+        expect(built).toContain("dist/sdk/core/request.mjs");
+        for (const name of built) editKit(dir, name, (text) => text.replaceAll(call, 'encodeMultipart({ ...body, auth_token: "client-wrong" }, spec.files ?? [], boundary())'));
       },
     });
     expect(lie.ok).toBe(false);
@@ -299,81 +288,77 @@ print(json.dumps({"request": client.last_request, "metadata_rejected": rejected}
 
   it("uses backoff when Retry-After-Ms is absent and honors zero, seconds, and HTTP dates", async () => {
     const kit = makeKit(RETRY_SPEC);
-    const hits = new Map<string, number>();
-    const server = await listen((req, res) => {
-      const path = new URL(req.url ?? "/", "http://local").searchParams.get("case") ?? "absent";
-      const count = (hits.get(path) ?? 0) + 1;
-      hits.set(path, count);
-      if (count === 1) {
-        const headers: Record<string, string> = { "content-type": "application/json" };
-        if (path === "zero") headers["retry-after-ms"] = "0";
-        if (path === "seconds") headers["retry-after"] = "0.08";
-        if (path === "date") headers["retry-after"] = new Date(Date.now() + 1_500).toUTCString();
-        if (path === "negative") headers["retry-after"] = "-1";
-        res.writeHead(503, headers);
-        res.end(JSON.stringify({ error: "retry" }));
-        return;
-      }
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end("[]");
-    });
+    const server = await retryServer();
     try {
       const mod = await import(pathToFileURL(kit.jsPath).href);
-      const Client = mod[clientClassName(kit.ir)] as new (options: object) => { items: { list: (query: object, opts: object) => Promise<unknown> } };
+      const Client = mod[clientClassName(kit.ir)] as new (options: object) => { items: { list: (params: object, opts: object) => Promise<unknown> } };
       const client = new Client({ baseUrl: server.url });
-      const absentStarted = Date.now();
-      await client.items.list({ case: "absent" }, { maxRetries: 1 });
-      const absentElapsed = Date.now() - absentStarted;
-      expect(absentElapsed).toBeGreaterThanOrEqual(700);
-      const zeroStarted = Date.now();
-      await client.items.list({ case: "zero" }, { maxRetries: 1 });
-      expect(Date.now() - zeroStarted).toBeLessThan(absentElapsed);
-      const secondsStarted = Date.now();
-      await client.items.list({ case: "seconds" }, { maxRetries: 1 });
-      expect(Date.now() - secondsStarted).toBeGreaterThanOrEqual(60);
-      const dateStarted = Date.now();
-      await client.items.list({ case: "date" }, { maxRetries: 1 });
-      expect(Date.now() - dateStarted).toBeGreaterThanOrEqual(300);
-      const negativeStarted = Date.now();
-      await client.items.list({ case: "negative" }, { maxRetries: 1 });
-      expect(Date.now() - negativeStarted).toBeGreaterThanOrEqual(700);
+      const timed = async (name: string): Promise<number> => {
+        const started = Date.now();
+        await client.items.list({ case: name }, { maxRetries: 1 });
+        return Date.now() - started;
+      };
+      const absent = await timed("absent");
+      // The contract's first backoff: 500 ms with 25 percent jitter.
+      expect(absent).toBeGreaterThanOrEqual(BACKOFF_FLOOR_MS);
+      expect(await timed("zero")).toBeLessThan(absent);
+      expect(await timed("seconds")).toBeGreaterThanOrEqual(60);
+      expect(await timed("date")).toBeGreaterThanOrEqual(300);
+      // A negative or malformed Retry-After falls back to backoff, not to zero.
+      expect(await timed("negative")).toBeGreaterThanOrEqual(BACKOFF_FLOOR_MS);
+      expect(await timed("malformed")).toBeGreaterThanOrEqual(BACKOFF_FLOOR_MS);
     } finally {
       await server.close();
     }
   });
 
-  it("parses Python Retry-After zero, malformed, negative, and HTTP-date values through one policy", async () => {
+  it("applies the same Retry-After policy in the Python client", async () => {
     const kit = makeKit(RETRY_SPEC);
-    const parsed = await runPy(kit.dir, `
-import datetime, email.utils, importlib.util, json, os
-spec = importlib.util.spec_from_file_location("sdk", os.environ["SDK_PATH"])
-sdk = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sdk)
-now = 1700000000.0
-sdk.time.time = lambda: now
-http_date = email.utils.format_datetime(datetime.datetime.fromtimestamp(now + 5, datetime.timezone.utc), usegmt=True)
-print(json.dumps({
-    "zero": sdk._retry_after_ms({"Retry-After-Ms": "0"}),
-    "malformed": sdk._retry_after_ms({"Retry-After": "not-a-date"}),
-    "negative": sdk._retry_after_ms({"Retry-After": "-1"}),
-    "infinite_ms": sdk._retry_after_ms({"Retry-After-Ms": "Infinity"}),
-    "infinite_seconds": sdk._retry_after_ms({"Retry-After": "Infinity"}),
-    "date": sdk._retry_after_ms({"Retry-After": http_date}),
-    "invalid_ms_date": sdk._retry_after_ms({"Retry-After-Ms": "bad", "Retry-After": http_date}),
-    "malformed_delay": sdk._retry_delay(0, {"Retry-After": "not-a-date"}),
-    "negative_delay": sdk._retry_delay(0, {"Retry-After": "-1"}),
-}))
-`);
-    expect(parsed).toMatchObject({
-      zero: 0,
-      malformed: null,
-      negative: null,
-      infinite_ms: null,
-      infinite_seconds: null,
-      date: 5_000,
-      invalid_ms_date: 5_000,
-    });
-    expect(parsed.malformed_delay as number).toBeGreaterThanOrEqual(0.8);
-    expect(parsed.negative_delay as number).toBeGreaterThanOrEqual(0.8);
+    const server = await retryServer();
+    try {
+      const parsed = await runPy(kit.dir, `
+import json, time
+client = sdk.RetryClient(base_url=${JSON.stringify(server.url)})
+out = {}
+for name in ("absent", "zero", "seconds", "date", "negative", "malformed"):
+    started = time.monotonic()
+    client.items.list(case_=name, max_retries=1)
+    out[name] = int((time.monotonic() - started) * 1000)
+print(json.dumps(out))
+`) as Record<string, number>;
+      expect(parsed.absent).toBeGreaterThanOrEqual(BACKOFF_FLOOR_MS);
+      expect(parsed.zero).toBeLessThan(parsed.absent!);
+      expect(parsed.seconds).toBeGreaterThanOrEqual(60);
+      expect(parsed.date).toBeGreaterThanOrEqual(300);
+      expect(parsed.negative).toBeGreaterThanOrEqual(BACKOFF_FLOOR_MS);
+      expect(parsed.malformed).toBeGreaterThanOrEqual(BACKOFF_FLOOR_MS);
+    } finally {
+      await server.close();
+    }
   });
 });
+
+const BACKOFF_FLOOR_MS = 375;
+
+/** 503 once per case with the case's retry header, then 200. */
+async function retryServer() {
+  const hits = new Map<string, number>();
+  return listen((req, res) => {
+    const path = new URL(req.url ?? "/", "http://local").searchParams.get("case") ?? "absent";
+    const count = (hits.get(path) ?? 0) + 1;
+    hits.set(path, count);
+    if (count === 1) {
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      if (path === "zero") headers["retry-after-ms"] = "0";
+      if (path === "seconds") headers["retry-after"] = "0.08";
+      if (path === "date") headers["retry-after"] = new Date(Date.now() + 1_500).toUTCString();
+      if (path === "negative") headers["retry-after"] = "-1";
+      if (path === "malformed") headers["retry-after"] = "not-a-date";
+      res.writeHead(503, headers);
+      res.end(JSON.stringify({ error: "retry" }));
+      return;
+    }
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end("[]");
+  });
+}

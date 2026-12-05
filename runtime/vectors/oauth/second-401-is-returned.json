@@ -1,0 +1,90 @@
+{
+  "id": "oauth/second-401-is-returned",
+  "area": "oauth",
+  "title": "When the retried call gets 401 again, the error is returned and no third token is fetched.",
+  "spec": "oauth",
+  "opKey": "GET /v1/items",
+  "client": {
+    "credentials": {
+      "clientId": "cid_1",
+      "clientSecret": "csec_1"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/oauth/token",
+          "bodyContains": "grant_type=client_credentials"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "access_token": "tok_1",
+                "token_type": "bearer",
+                "expires_in": 3600
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "access_token": "tok_2",
+                "token_type": "bearer",
+                "expires_in": 3600
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "access_token": "tok_3",
+                "token_type": "bearer",
+                "expires_in": 3600
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 401,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_401",
+                  "message": "status 401"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 4,
+    "error": {
+      "kind": "authentication",
+      "status": 401
+    }
+  },
+  "covers": [
+    "ts-sdk/A2",
+    "go-sdk/A3",
+    "py-sdk/A3"
+  ]
+}

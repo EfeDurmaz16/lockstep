@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -6,6 +6,12 @@ import { strictTypeErrors } from "../src/typecheck.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
+import { planClient } from "../src/client/plan.js";
+import { emitContextOf } from "../src/emit/registry.js";
+import { tsPack } from "../src/emit/ts/index.js";
+import { indexGraph } from "../src/graph/index.js";
+import { graphOfView, legacyApi } from "../src/graph/legacy.js";
+import { inputsOf } from "../src/kit/inputs.js";
 
 const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
 
@@ -153,25 +159,22 @@ describe("pagers never break on required args", () => {
     expect(errors, (errors ?? []).map((row) => `${row.file}:${row.line} ${row.message}`).join("\n")).toEqual([]);
   });
 
-  it("(b) no pager identifier collides with a base method identifier", () => {
-    const sdk = readFileSync(join(dir, "sdk.ts"), "utf8");
-    const methods = new Set<string>();
-    const pagers = new Set<string>();
-    for (const m of sdk.matchAll(/^\s*async (\*?)([A-Za-z0-9_$]+)\s*\(/gm)) {
-      (m[1] ? pagers : methods).add(m[2]!);
-    }
-    const clash = [...pagers].filter((name) => methods.has(name));
-    expect(clash, `pager ids also declared as base methods: ${clash.join(", ")}`).toEqual([]);
-  });
+  // (b) went with the legacy emitter: the native kit's list method is its pager, every name is declared through
+  // one Scope, and a clash throws CodegenCollision at generation (test/emit-ts.test.ts).
 
   it("(c) pager examples supply required body and query inputs and strict-compile", () => {
-    const sdk = readFileSync(join(dir, "sdk.ts"), "utf8");
-    const examples = [...sdk.matchAll(/@example\n\s*\* (.+(?:paginate|listAll).+)$/gm)].map((match) => match[1] ?? "");
-    expect(examples.some((example) => example.includes("things.paginate({ filter: \"Example filter\" })"))).toBe(true);
-    expect(examples.some((example) => example.includes("connections.paginate({ workspace: \"Example workspace\" })"))).toBe(true);
-    expect(examples.some((example) => example.includes("\"...\""))).toBe(false);
+    // The examples are the pack's own (LanguagePack.example), the call the docs show.
+    const text = SPEC;
+    const inputs = inputsOf({}, { cwd: process.cwd(), project: null, specOverride: "pager.json", specText: text });
+    const graph = graphOfView(legacyApi("pager.json", { text }));
+    const model = planClient(graph, inputs.client, inputs.lock);
+    const ctx = emitContextOf(model, graph, indexGraph(graph), inputs, "ts");
+    const examples = [...model.operations.values()].filter((op) => op.page).map((op) => tsPack.example(ctx, op.key));
+    expect(examples.some((example) => /things\.\w+\(\{ filter: "[^"]+" \}\)/.test(example))).toBe(true);
+    expect(examples.some((example) => /connections\.\w+\(\{[^}]*workspace: "[^"]+"/.test(example))).toBe(true);
+    expect(examples.some((example) => example.includes('"..."'))).toBe(false);
     const name = clientClassName(parseOpenApi("pager.json", SPEC));
-    writeFileSync(join(dir, "pager-examples.ts"), `import { ${name} } from "./sdk.js";\nconst client = new ${name}();\nasync function examples(): Promise<void> {\n${examples.map((example) => `  { ${example} }`).join("\n")}\n}\nvoid examples;\n`);
-    expect(strictTypeErrors(dir, ["sdk.ts", "pager-examples.ts"])).toEqual([]);
+    writeFileSync(join(dir, "pager-examples.ts"), `import { ${name} } from "./sdk.ts";\nconst client = new ${name}();\nasync function examples(): Promise<void> {\n${examples.map((example) => `  { ${example} }`).join("\n")}\n}\nvoid examples;\n`);
+    expect(strictTypeErrors(dir, ["pager-examples.ts"])).toEqual([]);
   });
 });

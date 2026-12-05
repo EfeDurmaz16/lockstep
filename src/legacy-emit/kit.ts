@@ -5,20 +5,20 @@
  * groups come in the kit's fixed order: the source copy, the graph, the lock,
  * the TypeScript, Python and Go SDKs, the CLI, the MCP server, the packages,
  * the docs, the surface manifests, the release files and the project file,
- * and the release and artifact manifests last. bind() runs once every emitter
+ * the compiled CLI and MCP modules, and the release and artifact manifests
+ * last. bind() runs once every emitter
  * group has rendered, before the manifests.
  *
  * Pure: every input is in the KitBuild. It reads no file and no environment.
  * It imports src/legacy-emit/plan.ts for types only.
  */
 import { collectGarbage } from "../memory.js";
-import { generateGoKit, type GoKitPlan } from "../go/emit.js";
 import { generateAdapterPy, generateAdapterTs } from "../adapter.js";
 import { parsePythonFloor, pythonRequires } from "../python-floor.js";
 import { parseLockstepActionPin, renderReleaseWorkflow } from "../ci-workflow.js";
 import type { GeneratorIdentity } from "../generator-identity.js";
 import { renderCanonicalNpmScript } from "../canonical-npm.js";
-import { packageArtifactFiles, packageNamesOf } from "../package-artifacts.js";
+import { packageArtifactFiles, startTypeScriptArtifacts, packageNamesOf, type PackageArtifactOptions, type PackageArtifactSources } from "../package-artifacts.js";
 import { buildMcpServerPlan, generateMcpDoc, generateMcpServer, generateMcpServerBin, mcpServerBinName, type McpServerPlan } from "../mcp-server.js";
 import { renderArtifactManifest, renderReleaseManifest } from "../release-artifacts.js";
 import { viewExampleHints } from "../graph/legacy.js";
@@ -27,24 +27,25 @@ import type { ApiGraph } from "../graph/types.js";
 import { contentDigest, filesDigest } from "../source/document.js";
 import type { ApiIR } from "../ir.js";
 import type { PublishConfig } from "../project.js";
-import { tsSdkModuleFiles } from "../ts-sdk-modules.js";
 import { formatLock, LOCKFILE_NAME, type LockV2 } from "../lock/v2.js";
-import { operationUnitKeys } from "../client/units.js";
 import { bind, type EmittedSymbols } from "../client/bind.js";
-import { surfaceContractOf, surfaceManifestOf, SURFACE_CONTRACT_FILE, type SurfaceBindingExtras } from "../client/manifest.js";
+import { surfaceContractOf, surfaceManifestOf, SURFACE_CONTRACT_FILE } from "../client/manifest.js";
 import { SURFACE_MANIFEST_V2_FILE } from "../surface/manifest.js";
 import type { McpMode } from "../kit/options.js";
 import type { ReleaseState } from "../kit/release.js";
-import { authOf, declaredRegistries, defaultOperationDocs, kitSourceName, type DocsLookup } from "./shared.js";
-import { TS_MODULE_MARK, tsSdkBrand, stripTsModuleMarks } from "./ts.js";
-import { generateTsSdkMarked } from "./ts-runtime.js";
-import { generatePySdk } from "./py.js";
+import { authOf, declaredRegistries, kitSourceName } from "./shared.js";
 import { generateCli } from "./cli.js";
 import { generateMcp, mcpServerAuthSchemes, mcpOperationSeeds, generateClassicMcp } from "./mcp-code.js";
 import { generateQuickstarts, kitDocFiles, type PreviousKit } from "./docs.js";
-import { generateWebhooksTs, generateWebhooksPy } from "./webhooks.js";
-import { adapterAuthView, legacyKeyOf, type LegacyNames } from "./adapter.js";
+import { generateWebhooksTs, generateWebhooksPy, generateWebhooksPyRoot } from "./webhook-events.js";
+import { adapterAuthView, type LegacyNames } from "./adapter.js";
 import type { GenerateOptions } from "./plan.js";
+import type { GraphIndex } from "../graph/types.js";
+import type { GenerationInputs } from "../kit/inputs.js";
+import { sdkGroups, type SdkGroupRun } from "../emit/registry.js";
+import type { SdkTarget } from "../emit/contract.js";
+import { formatStats, kitStats, STATS_FILE } from "../emit/stats.js";
+import { formatRuntimeStamp, RUNTIME_STAMP_FILE } from "../emit/vendor.js";
 
 /** Everything one kit is rendered from. Built by generateKit (src/kit/generate.ts) from the generation inputs. */
 export interface KitBuild {
@@ -68,27 +69,24 @@ export interface KitBuild {
   /** The kit dir's own lockstep.yaml: kept as it is, its bytes bound by the manifests. */
   readonly projectFileText?: string;
   readonly generator: GeneratorIdentity;
+  /** The index of `graph`, built once by generateKit; the native SDK packs read it. */
+  readonly index: GraphIndex;
+  /** The generation inputs: the native SDK packs read the runtime packs and the `sdk:` settings from them. */
+  readonly inputs: GenerationInputs;
 }
 
 /** One emitter group: its files, rendered on the first call and kept. */
 export interface KitGroup {
   readonly name: string;
   files(): Readonly<Record<string, string>>;
+  /** Paths of files() that are the user's once they exist: written only when absent, not in the artifact manifest. */
+  userOwned?(): readonly string[];
 }
 
 export interface KitGroups {
   readonly groups: readonly KitGroup[];
   /** The operator notices of this generation (the MCP server plan's). Renders the MCP group when first read. */
   notices(): readonly string[];
-}
-
-function applyErrorNames(source: string, errors: Record<string, string>): string {
-  let out = source;
-  for (const [from, to] of Object.entries(errors)) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(from) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(to)) continue;
-    out = out.split(from).join(to);
-  }
-  return out;
 }
 
 /** Round trips the declared scheme so a regenerate from the kit keeps the verifier. */
@@ -196,20 +194,6 @@ function generateTsConfig(): string {
   )}\n`;
 }
 
-/**
- * The docs an operation's comments print: the written lock's docs for the operation (carried there only while
- * its contract is unchanged, so they are current), else the spec's default docs.
- */
-function lockDocs(planned: LegacyNames, lock: LockV2): DocsLookup {
-  const units = operationUnitKeys(planned.graph);
-  return (op) => {
-    const unitKey = units.get(legacyKeyOf(planned, op));
-    const unit = unitKey ? lock.units[unitKey] : undefined;
-    if (unit?.docs) return { docs: unit.docs, polished: Boolean(unit.polishVersion) };
-    return { docs: defaultOperationDocs(op), polished: false };
-  };
-}
-
 /** The spec copy a kit stores: the text as given, with one trailing newline. */
 function storedSpec(text: string | undefined): string | undefined {
   if (text === undefined) return undefined;
@@ -232,15 +216,15 @@ function kitGraph(graph: ApiGraph, entryName: string, stored: string | undefined
   };
 }
 
-/** A group whose files render on the first call. */
-function group(name: string, render: () => Record<string, string>): KitGroup {
+/** A group whose files render on the first call. `userOwned` names the files that are the user's once they exist. */
+function group(name: string, render: () => Record<string, string>, userOwned?: () => readonly string[]): KitGroup {
   let files: Record<string, string> | undefined;
   const rendered = (): Record<string, string> => {
     // What the group before left behind is collected first on a large heap (src/memory.ts).
     collectGarbage();
     return render();
   };
-  return { name, files: () => (files ??= rendered()) };
+  return { name, files: () => (files ??= rendered()), ...(userOwned ? { userOwned } : {}) };
 }
 
 /** Refuses a GET SSE operation with a body and a classic MCP kit above the tool cap, before anything renders. */
@@ -265,8 +249,6 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   const pythonFloor = parsePythonFloor(options.pythonFloor).text;
   const identity = planned.model.identity;
   const emitted: EmittedSymbols[] = [];
-  const docs = lockDocs(planned, build.lock);
-  const errorNames = options.naming?.errors;
   const version = identity.version;
   const resolvedNames = packageNamesOf(identity);
   // Read once: the TSDoc examples and the docs share these hints (the projection of the view's graph).
@@ -275,65 +257,44 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   // reads the view itself and sends the fallback on its own.
   const sent = adapterAuthView(api, planned.model);
 
-  // The TypeScript SDK renders once. One emitter, two layouts: sdk.ts is the modules joined, sdk/ is the modules apart.
-  let tsOut: { sdkTs: string; modules: Record<string, string> } | undefined;
-  const tsSdk = (): { sdkTs: string; modules: Record<string, string> } => {
-    if (tsOut) return tsOut;
-    let sdkMarked = generateTsSdkMarked(sent, planned, options.style, docs, tsSdkBrand(identity), hints, emitted);
-    if (errorNames) sdkMarked = applyErrorNames(sdkMarked, errorNames);
-    tsOut = { sdkTs: stripTsModuleMarks(sdkMarked), modules: tsSdkModuleFiles(sdkMarked, TS_MODULE_MARK) };
-    return tsOut;
+  // The three SDK packs (src/emit/registry.ts). Each renders once; its account of what it wrote joins the
+  // collectors when it renders.
+  const sdk = new Map(sdkGroups(planned.model, build.graph, build.index, build.inputs).map((entry) => [entry.target, entry] as const));
+  const reported = new Set<SdkTarget>();
+  const sdkOf = (target: SdkTarget): SdkGroupRun => {
+    const run = sdk.get(target)!.run();
+    if (!reported.has(target)) {
+      reported.add(target);
+      emitted.push(...run.emitted);
+    }
+    return run;
   };
   const ts = group("ts", () => ({
-    "sdk.ts": tsSdk().sdkTs,
-    ...tsSdk().modules,
+    ...sdkOf("ts").files,
     "tsconfig.json": generateTsConfig(),
     "adapter.ts": generateAdapterTs(api),
     ...(api.webhooks?.events.length ? { "webhooks.ts": generateWebhooksTs(api, planned) } : {}),
-  }));
-  // The Python SDK renders once: sdk.py and its modules (the packages group puts the modules under src/).
-  let pythonOut: { sdkPy: string; modules: Record<string, string> } | undefined;
-  const pythonSdk = (): { sdkPy: string; modules: Record<string, string> } => {
-    if (pythonOut) return pythonOut;
-    const out = generatePySdk(sent, options.pythonLie, planned, pythonFloor, options.style, docs, emitted);
-    pythonOut = errorNames
-      ? { sdkPy: applyErrorNames(out.singleFile, errorNames), modules: Object.fromEntries(Object.entries(out.modules).map(([file, text]) => [file, applyErrorNames(text, errorNames)])) }
-      : { sdkPy: out.singleFile, modules: out.modules };
-    return pythonOut;
-  };
+  }), () => sdkOf("ts").userOwned);
   const python = group("python", () => ({
-    "sdk.py": pythonSdk().sdkPy,
+    ...sdkOf("python").files,
     "adapter.py": generateAdapterPy(api),
-    ...(api.webhooks?.events.length ? { "webhooks.py": generateWebhooksPy(api, planned, pythonFloor) } : {}),
-  }));
-  let goPlan: GoKitPlan | undefined;
-  const go = group("go", () => {
-    const goKit = generateGoKit(sent, {
-      planned,
-      version,
-      product: identity.clientClass.ts.replace(/Client$/, "") || api.name,
-      repository: options.publish?.repository,
-    });
-    goPlan = goKit.plan;
-    emitted.push(goKit.emitted);
-    return goKit.files;
-  });
-  // What only the Go emitter decides (the body and params types, the path argument scalars), for the v2 manifest.
-  const goExtras = (): SurfaceBindingExtras => {
-    go.files();
-    const ops = api.resources.flatMap((resource) => resource.operations);
+    ...(api.webhooks?.events.length ? { "webhooks.py": generateWebhooksPyRoot(api, resolvedNames.pythonImport) } : {}),
+  }), () => sdkOf("python").userOwned);
+  const go = group("go", () => ({ ...sdkOf("go").files }), () => sdkOf("go").userOwned);
+  // The kit's lockstep.yaml: the user's, else the one this generate writes. The stats stamp hashes it.
+  const projectText = build.projectFileText !== undefined
+    ? build.projectFileText
+    : options.specText !== undefined && build.writeProjectFile
+      ? generateKitProject(api, pythonFloor, mode, identity.credentialEnv, declaredPublish(options))
+      : undefined;
+  // The vendoring stamp and the stats stamp.
+  const runtimeFiles = group("runtime", (): Record<string, string> => {
+    const runs = (["ts", "python", "go"] as const).map((target) => sdkOf(target));
     return {
-      go: new Map((goPlan?.operations ?? []).flatMap((row) => {
-        const op = ops[row.index];
-        if (!op) return [];
-        return [[legacyKeyOf(planned, op), {
-          pathArgs: row.pathArgs.map((arg) => ({ wire: arg.wire, scalar: arg.scalar })),
-          ...(row.body ? { body: { type: row.body.type, optional: row.body.optional, encoding: row.body.encoding } } : {}),
-          ...(row.params ? { params: { type: row.params.type, byValue: row.params.byValue } } : {}),
-        }] as const];
-      })),
+      [RUNTIME_STAMP_FILE]: formatRuntimeStamp(runs.map((run) => run.stamp), runs.flatMap((run) => run.userOwned)),
+      [STATS_FILE]: formatStats(kitStats(planned.model, build.inputs, runs, projectText)),
     };
-  };
+  });
   const cli = group("cli", () => {
     const out = generateCli(sent, planned, resolvedNames.npmBin, version, emitted);
     return { "cli.ts": out.cliTs, "CLI.md": out.reference };
@@ -363,35 +324,67 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       "MCP.md": generateMcpDoc(plan, { npm: resolvedNames.npm, bin: mcpServerBinName(resolvedNames.npmBin) }),
     };
   });
-  const packages = group("packages", () => {
+  // What the packages and compiled groups read: the SDK, CLI and MCP sources and the native packs' package files.
+  let artifactInputs: { sources: PackageArtifactSources; options: PackageArtifactOptions } | undefined;
+  const packageInputs = () => {
+    if (artifactInputs) return artifactInputs;
     const tsFiles = ts.files();
     const pyFiles = python.files();
-    return packageArtifactFiles(
-      api,
-      {
-        sdkTs: tsSdk().sdkTs,
-        sdkPy: pythonSdk().sdkPy,
-        pyModules: pythonSdk().modules,
+    const tsRun = sdkOf("ts");
+    const pyRun = sdkOf("python");
+    // A native pack's package files replace this group's rendering for that language.
+    const native = {
+      ...(tsRun.packageFiles ? { ts: tsRun.packageFiles } : {}),
+      ...(pyRun.packageFiles ? { python: pyRun.packageFiles } : {}),
+    };
+    return (artifactInputs = {
+      sources: {
+        sdkTs: tsFiles["sdk.ts"] ?? "",
+        sdkPy: pyFiles["sdk.py"] ?? "",
         cliTs: cli.files()["cli.ts"]!,
         mcpTs: mcp.files()["mcp.ts"]!,
         mcpServerTs: mcp.files()["mcp-server.ts"]!,
-        sdkModules: tsSdk().modules,
         ...(tsFiles["webhooks.ts"] !== undefined ? { webhooksTs: tsFiles["webhooks.ts"] } : {}),
-        ...(pyFiles["webhooks.py"] !== undefined ? { webhooksPy: pyFiles["webhooks.py"] } : {}),
+        ...(pyFiles["webhooks.py"] !== undefined ? { webhooksPy: generateWebhooksPy(api, planned, pythonFloor) } : {}),
+        ...(native.ts || native.python ? { native } : {}),
       },
-      {
+      options: {
         publish: options.publish,
         names: resolvedNames,
         version,
         pythonRequires: pythonRequires(parsePythonFloor(pythonFloor)),
         description: packageDescription(api),
       },
-    );
+    });
+  };
+  // The package files without the compiled surfaces, so everything a typecheck of the kit reads (package.json
+  // included) has rendered before the compile, the slowest part of generation, starts (src/emit/early-gates.ts).
+  // The compile of the CLI and MCP modules starts once their sources and the package files have rendered (on
+  // generate's transpile workers, src/ts-transpile.ts); the compiled group, rendered last, waits for it, so the
+  // compile overlaps the docs, the manifests and the release files.
+  let compiling: (() => Record<string, string>) | undefined;
+  const startCompile = () => (compiling ??= startTypeScriptArtifacts(packageInputs().sources));
+  const packages = group("packages", () => {
+    const files = packageArtifactFiles(api, packageInputs().sources, packageInputs().options, { compiled: false });
+    startCompile();
+    return files;
   });
-  const docsGroup = group("docs", () => ({
-    ...generateQuickstarts(sent, options.publish, planned),
-    ...kitDocFiles(sent, { planned, mode, names: resolvedNames, version, pythonFloor, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: hints ? { ...options, exampleHints: hints } : options }, emitted),
-  }));
+  // The compiled CLI and MCP modules, less the files the packages group writes in their place (a native SDK's
+  // root entries).
+  const compiled = group("compiled", () => {
+    const own = packages.files();
+    return Object.fromEntries(Object.entries(startCompile()()).filter(([path]) => !(path in own)));
+  });
+  const docsGroup = group("docs", () => {
+    const files: Record<string, string> = {
+      ...generateQuickstarts(sent, options.publish, planned),
+      ...kitDocFiles(sent, { planned, mode, names: resolvedNames, version, pythonFloor, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: hints ? { ...options, exampleHints: hints } : options }, emitted),
+    };
+    // api.md: the docs' route tables, then one section per native SDK in the line form the api.md reader parses.
+    const sections = (["ts", "python", "go"] as const).map((target) => sdkOf(target).apiMd).filter((section): section is string => section !== undefined);
+    if (files["api.md"] !== undefined && sections.length > 0) files["api.md"] = `${files["api.md"].trimEnd()}\n\n${sections.join("\n")}`;
+    return files;
+  });
   // Every emitter's own account of what it wrote, against the model: a missing or different name fails here,
   // before the manifests are written (design-pr3 4.16).
   let bound = false;
@@ -406,7 +399,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     const surfacePlan = planned.surface;
     return {
       "surface-manifest.json": `${JSON.stringify({ version: surfacePlan.version, operations: surfacePlan.operations, ...(surfacePlan.namespaces ? { namespaces: surfacePlan.namespaces } : {}) }, null, 2)}\n`,
-      [SURFACE_MANIFEST_V2_FILE]: `${JSON.stringify(surfaceManifestOf(planned.model, planned.graph, emitted, goExtras()), null, 2)}\n`,
+      [SURFACE_MANIFEST_V2_FILE]: `${JSON.stringify(surfaceManifestOf(planned.model, planned.graph, emitted), null, 2)}\n`,
       [SURFACE_CONTRACT_FILE]: `${JSON.stringify(surfaceContractOf(planned.model), null, 2)}\n`,
     };
   });
@@ -419,23 +412,23 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       source: kitSourceName(api),
       lockstepAction: options.lockstepAction,
       auth: authOf(api).kind !== "none",
+      credentialEnv: identity.credentialEnv,
+      baseUrlEnv: identity.baseUrlEnv,
     }),
     "ci/canonicalize-npm.mjs": renderCanonicalNpmScript(),
-    ...(build.projectFileText !== undefined
-      ? { "lockstep.yaml": build.projectFileText }
-      : options.specText !== undefined && build.writeProjectFile
-        ? { "lockstep.yaml": generateKitProject(api, pythonFloor, mode, identity.credentialEnv, declaredPublish(options)) }
-        : {}),
+    ...(projectText !== undefined ? { "lockstep.yaml": projectText } : {}),
   }));
   const source = group("source", () => (options.specText !== undefined ? { [kitSourceName(api)]: storedSpec(options.specText)! } : {}));
   const graphFile = group("graph", () => ({ [GRAPH_FILE]: [...graphLines(kitGraph(build.graph, kitSourceName(api), storedSpec(options.specText)))].map((line) => `${line}\n`).join("") }));
   const lockFile = group("lock", () => ({ [LOCKFILE_NAME]: formatLock(build.lock) }));
-  const ordered = [source, graphFile, lockFile, ts, python, go, cli, mcp, packages, docsGroup, manifests, release];
+  const ordered = [source, graphFile, lockFile, ts, python, go, runtimeFiles, cli, mcp, packages, docsGroup, manifests, release, compiled];
   // The release manifest binds exact archive paths. The artifact manifest then binds every generated byte except
   // itself, avoiding a recursive hash. Both read every file before them.
   const releaseManifests = group("release-manifests", () => {
     const files: Record<string, string> = {};
     for (const earlier of ordered) Object.assign(files, earlier.files());
+    // A user-owned file (a hooks stub) is the user's to edit: no manifest binds its bytes.
+    const userOwned = new Set(ordered.flatMap((earlier) => earlier.userOwned?.() ?? []));
     // Both manifests are members of the archives the release manifest lists, so both paths exist before it renders.
     files["artifact-manifest.json"] = "";
     files["release-manifest.json"] = "";
@@ -444,7 +437,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     return {
       "release-manifest.json": files["release-manifest.json"],
       // The generator the artifact manifest records: this Lockstep and the pin the rendered workflow runs.
-      "artifact-manifest.json": renderArtifactManifest(api, files, { name: build.generator.name, version: build.generator.version, ...(pin ? { action: pin } : {}) }),
+      "artifact-manifest.json": renderArtifactManifest(api, Object.fromEntries(Object.entries(files).filter(([path]) => !userOwned.has(path))), { name: build.generator.name, version: build.generator.version, ...(pin ? { action: pin } : {}) }),
     };
   });
   return {

@@ -32,7 +32,7 @@ jobs:
         with:
           persist-credentials: "false"
       - name: "Install Lockstep, then lockstep verify and lockstep check"
-        uses: EfeDurmaz16/lockstep@5cf196e3a3704b408047bebd0abac699696ac3ba # lockstep-action
+        uses: EfeDurmaz16/lockstep@dbc90cd082ae6699d256abcc3a22896d9e16c810 # lockstep-action
         with:
           verify: "true"
           check: "true"
@@ -49,7 +49,7 @@ jobs:
         with:
           persist-credentials: "false"
       - name: "Install Lockstep"
-        uses: EfeDurmaz16/lockstep@5cf196e3a3704b408047bebd0abac699696ac3ba # lockstep-action
+        uses: EfeDurmaz16/lockstep@dbc90cd082ae6699d256abcc3a22896d9e16c810 # lockstep-action
         with:
           verify: "false"
           check: "false"

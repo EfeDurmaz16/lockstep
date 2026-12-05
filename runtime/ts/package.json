@@ -1,0 +1,11 @@
+{
+  "name": "@lockstep/runtime-ts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The TypeScript runtime that Lockstep vendors byte for byte into every kit as sdk/core. Zero dependencies; devDependencies come from the root workspace.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core.json --noEmit",
+    "test": "node --test test/*.test.ts"
+  }
+}

@@ -183,13 +183,29 @@ export function generateAdapterTs(api: ApiIR): string {
   return `${lines.join("\n")}\n`;
 }
 
+/** A JSON value as a Python literal on one line: True, False and None for JSON's true, false and null. */
+function pythonLiteral(value: unknown): string {
+  if (value === null || value === undefined) return "None";
+  if (value === true) return "True";
+  if (value === false) return "False";
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "None";
+  // A JSON string literal is a valid Python string literal (the same escapes).
+  if (typeof value === "string") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(pythonLiteral).join(", ")}]`;
+  const entries = Object.entries(value as Record<string, unknown>).filter(([, item]) => item !== undefined);
+  return `{${entries.map(([key, item]) => `${JSON.stringify(key)}: ${pythonLiteral(item)}`).join(", ")}}`;
+}
+
+/** One line per route, as adapter.ts writes it (the pretty-printed map was 91,930 lines on Cloudflare). */
 export function generateAdapterPy(api: ApiIR): string {
   const routes = routesFromIr(api);
   return `"""Lockstep adapter map. Official SDKs are not Lockstep-shaped."""
 
 STYLE = "lockstep"
 
-ROUTES = ${JSON.stringify(Object.fromEntries(routes.map((route) => [route.operationId, route])), null, 2)}
+ROUTES = {
+${routes.map((route) => `    ${JSON.stringify(route.operationId)}: ${pythonLiteral(JSON.parse(JSON.stringify(route)))},`).join("\n")}
+}
 `;
 }
 

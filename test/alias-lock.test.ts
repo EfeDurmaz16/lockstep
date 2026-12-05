@@ -7,6 +7,12 @@ import { parseLock } from "../src/lock/v2.js";
 // Review F4: "established aliases never move" was an invariant the candidate
 // reorder broke for regenerating kits. The lock pins the final spelling per
 // operation and target, so a kit generated under the old ladder keeps its names.
+/** The TypeScript method names of one resource, as the kit records them (surface-manifest.v2.json). */
+function methodsOf(files: Record<string, string>, resource: string): string[] {
+  const manifest = JSON.parse(files["surface-manifest.v2.json"] ?? "{}") as { operations: { ts?: { path: string[] } }[] };
+  return manifest.operations.flatMap((row) => (row.ts && row.ts.path.length === 2 && row.ts.path[0] === resource ? [row.ts.path[1]!] : [])).sort();
+}
+
 describe("alias pinning through the lockfile", () => {
   it("keeps a locked alias across a regenerate that would rename it", () => {
     const ir = parseOpenApi("collision-widgets", readFileSync(resolve("test/fixtures/collision-widgets.yaml"), "utf8"));
@@ -24,10 +30,10 @@ describe("alias pinning through the lockfile", () => {
       python: { name: "patch", path: [...py.path.slice(0, -1), "patch"] },
     };
     const again = generateSurfaces(ir, { sanitizeIds: true, lockfile: lock });
-    const block = again.files["sdk.ts"]?.match(/^export class WidgetsResource \{[\s\S]*?\n\}\n/m)?.[0] ?? "";
-    expect(block).toMatch(/^  patch\(/m);
-    expect(block).not.toMatch(/^  update\(/m);
-    expect(block).not.toMatch(/^  patchWidget\(/m);
+    const widgets = methodsOf(again.files, "widgets");
+    expect(widgets).toContain("patch");
+    expect(widgets).not.toContain("update");
+    expect(widgets).not.toContain("patchWidget");
     const rewritten = parseLock(JSON.parse(again.files["lockstep.lock"] ?? "{}"));
     expect(Object.values(rewritten.units).find((unit) => unit.key.includes("patchWidget"))?.symbols.ts?.name).toBe("patch");
   });

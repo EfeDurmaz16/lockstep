@@ -6,6 +6,7 @@ import { emitCli } from "../cli-kit/emit.js";
 import type { CliEnvNames, CliOperationInput } from "../cli-kit/model.js";
 import type { KitIdentity } from "../client/model.js";
 import type { EmittedSymbols } from "../client/bind.js";
+import { tsBindingOf } from "../emit/ts/calls.js";
 import { schemaContainsBinary, seedArg } from "./shared.js";
 import { groupSurfaceEntries, kitSourceName } from "./shared.js";
 import { adapterCli, legacyKeyOf, legacyMember, legacyPageable, legacyPager, legacyRawId, type LegacyNames } from "./adapter.js";
@@ -20,6 +21,15 @@ function quickstartCommand(planned: LegacyNames): string | undefined {
   const first = planned.model.goldenPath[0];
   const cli = first ? planned.model.operations.get(first)?.names.cli : undefined;
   return cli ? cli.path.join(" ") : undefined;
+}
+
+/** The native TypeScript method of an operation (design-pr6), when the TypeScript target keeps it. */
+export function nativeTsOf(planned: LegacyNames, op: Operation): Pick<CliOperationInput, "ts"> {
+  const contract = planned.model.operations.get(legacyKeyOf(planned, op));
+  if (!contract?.names.ts) return {};
+  const response = contract.response;
+  const entry = contract.page ? "list" : response.kind === "sse" ? "stream" : response.kind === "jsonOrSse" ? "callOrStream" : "call";
+  return { ts: { binding: tsBindingOf(contract), entry, ...(response.kind === "jsonOrSse" ? { streamFlag: response.flag.name } : {}) } };
 }
 
 /** Everything the CLI emitter needs per operation that the IR alone does not carry. */
@@ -66,6 +76,7 @@ export function cliOperationInputs(api: ApiIR, planned: LegacyNames): CliOperati
         pageable: Boolean(pager),
         binaryBody: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
         sdkMethod: legacyRawId(planned, op, "ts"),
+        ...nativeTsOf(planned, op),
         ...(pager ? { pager } : {}),
         ...(stream ? { stream } : {}),
       };
@@ -83,6 +94,7 @@ export function generateCli(api: ApiIR, planned: LegacyNames, bin?: string, vers
     operations,
     className: planned.model.identity.clientClass.ts,
     source: kitSourceName(api),
+    native: true,
     ...(quickstartCommand(planned) ? { quickstart: quickstartCommand(planned) } : {}),
   });
   // The command table the binary dispatches on, for bind: one command per operation, `--all` beside a paged list.

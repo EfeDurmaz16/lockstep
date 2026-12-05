@@ -81,6 +81,11 @@ function surfaceRow(
     const reported = account.get(target);
     return reported ? reported.get(contract.key)?.path : contract.names[target]?.path;
   };
+  // A binding the emitter reported (EmittedSymbol.binding, A10) outranks the one derived below.
+  const reportedBinding = <K extends "ts" | "python" | "go">(target: K): Extract<OpBinding, { kind: K }> | undefined => {
+    const binding = account.get(target)?.get(contract.key)?.binding;
+    return binding?.kind === target ? (binding as Extract<OpBinding, { kind: K }>) : undefined;
+  };
   const boundPagerOf = (target: TargetId): readonly string[] | undefined => {
     const reported = account.get(target);
     return reported ? reported.get(contract.key)?.pager : contract.page?.symbols[target]?.path;
@@ -123,7 +128,7 @@ function surfaceRow(
     safe: node.retry.safe,
     ...(ts
       ? {
-        ts: {
+        ts: reportedBinding("ts") ?? {
           kind: "ts" as const,
           path: [...ts],
           args: [
@@ -138,7 +143,7 @@ function surfaceRow(
       : {}),
     ...(python
       ? {
-        python: {
+        python: reportedBinding("python") ?? {
           kind: "python" as const,
           path: [...python],
           asyncPath: [...python],
@@ -156,7 +161,7 @@ function surfaceRow(
       : {}),
     ...(go
       ? {
-        go: {
+        go: reportedBinding("go") ?? {
           kind: "go" as const,
           service: go[0]!,
           method: go.at(-1)!,
