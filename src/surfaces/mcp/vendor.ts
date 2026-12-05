@@ -11,9 +11,15 @@
  * types; comments and strings are not imports). The declaration files of the two MCP packages ship too, so the kit runtime typechecks
  * inside the kit; their own imports of other packages resolve to `any` under skipLibCheck.
  *
- * Reads files of Lockstep's installed dependencies only; no network, no environment.
+ * `pnpm build` walks the closure once and writes its file list to dist/mcp-vendor-index.json, with a sha256 per
+ * file (scripts/build-kit-runtime.mjs). Generation reads the files the index names and uses them only when every
+ * package resolves and every file has the bytes the build walked; otherwise it walks the closure itself. The walk
+ * loads and runs TypeScript's scanner over about 120 files, which every generation paid before the index.
+ *
+ * Reads files under the package root and Lockstep's installed dependencies only; no network, no environment.
  */
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { packageRoot } from "../../package-root.js";
@@ -170,8 +176,16 @@ function declarationOf(path: string): string {
  * two versions, or when the runtime modules pass VENDOR_MAX_BYTES.
  */
 export function vendorMcpServer(root: string = packageRoot()): VendoredServer {
+  return walk(root).server;
+}
+
+/** A package lookup of the walk, in the order it ran: `name` found from the directory of package `from` (null: the package root). */
+interface Lookup { name: string; from: string | null }
+
+function walk(root: string): { server: VendoredServer; lookups: Lookup[] } {
   const server = findPackage(MCP_SERVER_PACKAGE, root);
   const packages = new Map<string, PackageInfo>([[server.name, server]]);
+  const lookups: Lookup[] = [{ name: server.name, from: null }];
   const runtime = new Set<string>();
   const types = new Set<string>();
   const queue: Array<{ file: string; kind: "runtime" | "types" }> = [];
@@ -204,6 +218,7 @@ export function vendorMcpServer(root: string = packageRoot()): VendoredServer {
       if (!info) {
         info = name === owner.name ? owner : findPackage(name, owner.dir);
         packages.set(name, info);
+        lookups.push({ name, from: owner.name });
       } else if (name !== owner.name) {
         const found = findPackage(name, owner.dir);
         if (found.dir !== info.dir) throw new Error(`vendor: ${name} is needed at two versions (${info.json.version} and ${found.json.version}); a flat node_modules cannot hold both`);
@@ -236,18 +251,104 @@ export function vendorMcpServer(root: string = packageRoot()): VendoredServer {
   }
   if (runtimeBytes > VENDOR_MAX_BYTES) throw new Error(`vendor: the MCP server's runtime modules are ${runtimeBytes} bytes, over the ${VENDOR_MAX_BYTES} byte budget`);
   const sorted = Object.fromEntries(Object.keys(files).sort().map((path) => [path, files[path]!]));
-  return { files: sorted, packages: vendored, runtimeBytes };
+  return { server: { files: sorted, packages: vendored, runtimeBytes }, lookups };
+}
+
+/** Under the package root. */
+export const MCP_VENDOR_INDEX_FILE = "dist/mcp-vendor-index.json";
+export const MCP_VENDOR_INDEX_SCHEMA = "lockstep.mcp-vendor-index/1" as const;
+
+/** What the build's walk found: the package lookups in order, the counts, and each vendored file's sha256. */
+export interface McpVendorIndex {
+  schema: typeof MCP_VENDOR_INDEX_SCHEMA;
+  lookups: Lookup[];
+  packages: VendoredPackage[];
+  runtimeBytes: number;
+  /** Path under the vendor folder to the sha256 of its text, sorted by path. */
+  files: Record<string, string>;
+}
+
+const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
+
+/** The index of the closure installed under `root`: the walk, with its file texts replaced by their sha256. */
+export function mcpVendorIndex(root: string = packageRoot()): McpVendorIndex {
+  const { server, lookups } = walk(root);
+  const files = Object.fromEntries(Object.entries(server.files).map(([path, text]) => [path, sha256(text)]));
+  return { schema: MCP_VENDOR_INDEX_SCHEMA, lookups, packages: server.packages, runtimeBytes: server.runtimeBytes, files };
+}
+
+/**
+ * The vendored server an index names, read from the packages installed under `root`, or undefined when the index
+ * does not hold there: a package that does not resolve, a file that is missing, or a file whose bytes are not the
+ * ones the build walked. Every file of the result is checked, so a result is the build's closure byte for byte.
+ */
+export function vendorFromIndex(index: McpVendorIndex, root: string = packageRoot()): VendoredServer | undefined {
+  if (index.schema !== MCP_VENDOR_INDEX_SCHEMA) return undefined;
+  const dirs = new Map<string, string>();
+  for (const { name, from } of index.lookups) {
+    const fromDir = from === null ? root : dirs.get(from);
+    if (fromDir === undefined) return undefined;
+    try {
+      dirs.set(name, findPackage(name, fromDir).dir);
+    } catch {
+      return undefined;
+    }
+  }
+  const files: Record<string, string> = {};
+  for (const path of Object.keys(index.files).sort()) {
+    const name = [...dirs.keys()].find((candidate) => path.startsWith(`${candidate}/`));
+    const rest = name === undefined ? [] : path.slice(name.length + 1).split("/");
+    if (name === undefined || rest.some((part) => part === "" || part === "." || part === "..")) return undefined;
+    let text: string;
+    try {
+      text = readFileSync(join(dirs.get(name)!, ...rest), "utf8");
+    } catch {
+      return undefined;
+    }
+    if (sha256(text) !== index.files[path]) return undefined;
+    files[path] = text;
+  }
+  return { files, packages: index.packages, runtimeBytes: index.runtimeBytes };
+}
+
+/** What `pnpm build` does after tsc (scripts/build-kit-runtime.mjs): writes dist/mcp-vendor-index.json under `root`, through a temporary file. */
+export function writeMcpVendorIndex(root: string = packageRoot()): McpVendorIndex {
+  const index = mcpVendorIndex(root);
+  const out = join(root, MCP_VENDOR_INDEX_FILE);
+  mkdirSync(dirname(out), { recursive: true });
+  const temp = `${out}.${process.pid}.tmp`;
+  writeFileSync(temp, `${JSON.stringify(index, null, 2)}\n`);
+  renameSync(temp, out);
+  return index;
+}
+
+/** The index under `root`, or undefined when there is none or it does not parse as one. */
+function readMcpVendorIndex(root: string): McpVendorIndex | undefined {
+  const path = join(root, MCP_VENDOR_INDEX_FILE);
+  if (!existsSync(path)) return undefined;
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<McpVendorIndex>;
+    const valid = parsed.schema === MCP_VENDOR_INDEX_SCHEMA && Array.isArray(parsed.lookups) && Array.isArray(parsed.packages)
+      && typeof parsed.runtimeBytes === "number" && parsed.files !== null && typeof parsed.files === "object";
+    return valid ? (parsed as McpVendorIndex) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const cached = new Map<string, VendoredServer>();
 let ownRoot: string | undefined;
 
-/** vendorMcpServer, once per process and package root. The default root is looked up once, so a cached call reads no file. */
+/**
+ * The vendored server, once per process and package root: from the build's index when it holds under the root,
+ * else from the walk. The default root is looked up once, so a cached call reads no file.
+ */
 export function vendoredMcpServer(root?: string): VendoredServer {
   const at = root ?? (ownRoot ??= packageRoot());
   let found = cached.get(at);
   if (!found) {
-    found = vendorMcpServer(at);
+    const index = readMcpVendorIndex(at);
+    found = (index && vendorFromIndex(index, at)) ?? vendorMcpServer(at);
     cached.set(at, found);
   }
   return found;
