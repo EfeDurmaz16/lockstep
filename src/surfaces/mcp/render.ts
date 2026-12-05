@@ -114,10 +114,9 @@ export function installSection(plan: InstallPlan, clients: ClientConfigs): strin
 }
 
 /** Every file of the mcp surface for one generation, linted. */
-export function renderMcp(ctx: SurfaceContext): { files: KitFile[]; written: EmittedSymbol[]; plan: McpPlan } {
+export function renderMcp(ctx: SurfaceContext, plan: McpPlan = planOf(ctx)): { files: KitFile[]; written: EmittedSymbol[]; plan: McpPlan } {
   const { model, table, examples } = ctx;
   const identity = model.identity;
-  const plan = planOf(ctx);
   const entry = entryText({
     product: identity.product,
     npmName: identity.packages.npm,
@@ -146,16 +145,21 @@ export function renderMcp(ctx: SurfaceContext): { files: KitFile[]; written: Emi
   return { files, written, plan };
 }
 
-/** One renderer per generation: the plan and the files are made once, and the contract and notices read them. */
+/**
+ * One renderer per generation: the plan and the files are made once. The contract and the notices read the plan
+ * only, so they do not wait for the docs' example programs that MCP.md includes.
+ */
 export function contractRenderer(): SurfaceRenderer {
+  let plan: McpPlan | undefined;
   let rendered: ReturnType<typeof renderMcp> | undefined;
-  const render = (ctx: SurfaceContext) => (rendered ??= renderMcp(ctx));
+  const planned = (ctx: SurfaceContext) => (plan ??= planOf(ctx));
+  const render = (ctx: SurfaceContext) => (rendered ??= renderMcp(ctx, planned(ctx)));
   return {
     files: (ctx) => render(ctx).files,
     emitted: (ctx): EmittedSymbols => ({ target: "mcp", operations: render(ctx).written }),
     // The MCP half of surface-contract.json.
-    contract: (ctx): { mcp: McpContractSection } => ({ mcp: mcpContract(ctx.table, render(ctx).plan) }),
+    contract: (ctx): { mcp: McpContractSection } => ({ mcp: mcpContract(ctx.table, planned(ctx)) }),
     // The line `generate` prints about the kit's MCP server: its mode and the tool list's tokens.
-    notices: (ctx) => [mcpNotice(render(ctx).plan)],
+    notices: (ctx) => [mcpNotice(planned(ctx))],
   };
 }
