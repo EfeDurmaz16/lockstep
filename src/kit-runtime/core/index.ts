@@ -14,9 +14,9 @@ export { inputLabel, stripUndocumented, typesOf, validateInput, validateOutput }
 export type { RawArgs, Surface } from "./validate.js";
 export { schemaWriter, toJsonSchema, JSON_SCHEMA_DIALECT } from "./json-schema.js";
 export type { JsonSchema, SchemaCut, SchemaOptions } from "./json-schema.js";
-export { DEFAULT_PROFILE, originOf, readProfiles, redact, removeProfile, resolveTarget, writeProfile } from "./credentials.js";
+export { configDirOf, DEFAULT_PROFILE, originOf, readProfiles, redact, removeProfile, resolveTarget, writeProfile } from "./credentials.js";
 export type { CredentialSource, ResolvedTarget, StoredProfile, TargetInputs } from "./credentials.js";
-export { argsDigest, gate, typedExpectation } from "./safety.js";
+export { argsDigest, consentLevel, gate, isGated, typedExpectation } from "./safety.js";
 export type { ApprovalRequest, Consent, Decision } from "./safety.js";
 export { createDeadline, deadlineReasonOf } from "./deadline.js";
 export type { Deadline, DeadlineReason } from "./deadline.js";
@@ -25,6 +25,7 @@ export type { Collected, CollectDeps, CollectOutcome, PageTokenV1, PagingRequest
 export { FailureError, failureFor, fillFrom, isUnsafe, makeFailure, nextSteps, reasonForStatus, STATUS_REASON } from "./errors.js";
 export { MODEL_MAX_CHARS, REPLACEMENT, untrusted, untrustedDeep } from "./sanitize.js";
 export type { UntrustedOptions, UntrustedTarget } from "./sanitize.js";
+export { editDistance } from "./suggest.js";
 export { PROCESS_WARNINGS, WarningLog, warningsFor } from "./warnings.js";
 export type { WarningFacts } from "./warnings.js";
 export { credentialFor, DEFAULT_MAX_RETRIES, invoke } from "./invoke.js";

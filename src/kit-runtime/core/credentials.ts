@@ -12,6 +12,7 @@
  * Runs inside the customer's process: no import from the rest of src.
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { FailureError, makeFailure } from "./errors.js";
 import type { IdentityRow } from "./row.js";
@@ -55,6 +56,19 @@ function checkUrl(value: string, where: string): string {
   if (value.trim() === "") throw invalid(`${where} is set and empty; give a URL or unset it`);
   if (!originOf(value.trim())) throw invalid(`${where} is not an http or https URL`);
   return value.trim();
+}
+
+/**
+ * The kit's config directory, where `auth login` keeps profiles and the MCP server reads them: <PREFIX>_CONFIG_DIR,
+ * else %APPDATA%/<cli bin> on Windows, else $XDG_CONFIG_HOME/<cli bin> or ~/.config/<cli bin>. One rule for both
+ * fronts, so a credential the CLI stored is the one the MCP server finds. The environment is an argument: the core reads none itself.
+ */
+export function configDirOf(identity: Pick<IdentityRow, "cliEnv" | "bins">, env: Readonly<Record<string, string | undefined>>, platform: string = process.platform): string {
+  const explicit = env[identity.cliEnv.configDir];
+  if (explicit !== undefined && explicit.trim() !== "") return explicit;
+  if (platform === "win32" && env.APPDATA) return join(env.APPDATA, identity.bins.cli);
+  const xdg = env.XDG_CONFIG_HOME !== undefined && env.XDG_CONFIG_HOME.trim() !== "" ? env.XDG_CONFIG_HOME : undefined;
+  return join(xdg ?? join(env.HOME || homedir(), ".config"), identity.bins.cli);
 }
 
 /** Every profile in <configDir>/profiles.json; {} when the file does not exist. Throws config_invalid on a bad file. */

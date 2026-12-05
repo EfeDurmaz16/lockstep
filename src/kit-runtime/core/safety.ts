@@ -48,6 +48,20 @@ export interface ApprovalRequest {
 }
 export type Decision = { allow: true } | { allow: false; failure: Failure; request?: ApprovalRequest };
 
+/**
+ * Whether a call of this row needs consent (design-pr7 decision D3): its confirm level is not none, or it moves money
+ * or destroys something, even when a broken table says none. The one predicate every front and document reads.
+ */
+export function isGated(row: Pick<OperationRow, "safety">): boolean {
+  return row.safety.confirm !== "none" || row.safety.class === "money" || row.safety.class === "destructive";
+}
+
+/** The consent a call of this row needs: none, --yes (or an approval in MCP), or --yes and the typed text. */
+export function consentLevel(row: Pick<OperationRow, "safety">): ConfirmLevel {
+  if (!isGated(row)) return "none";
+  return row.safety.confirm === "typed" ? "typed" : "yes";
+}
+
 /** The text a destructive call on a whole collection asks to be typed: the last literal segment of its route. */
 export function typedExpectation(row: Pick<OperationRow, "path">): string {
   const segments = row.path.split("/").filter((segment) => segment !== "" && !/^\{[^}]*\}$/.test(segment));
@@ -77,9 +91,8 @@ export function gate(row: OperationRow, input: SdkCallInput, target: ResolvedTar
     return { allow: false, failure: makeFailure("unsupported", `${row.key} is not a read, and this session is in read-only mode`, { detail: { class: row.safety.class } }) };
   }
   // Fail closed on a row that says read or write but is gated anyway: the confirm level is what counts, and money and
-  // destructive always need consent even when a broken table says none.
-  const gated = row.safety.confirm !== "none" || row.safety.class === "money" || row.safety.class === "destructive";
-  if (!gated) return { allow: true };
+  // destructive always need consent even when a broken table says none (isGated).
+  if (!isGated(row)) return { allow: true };
   if (consent.preApproved(row)) return { allow: true };
   const request = approvalRequest(row, input, target);
   const what = row.safety.class === "money" ? "moves money" : "deletes or ends something that cannot be restored";
@@ -97,7 +110,7 @@ export function gate(row: OperationRow, input: SdkCallInput, target: ResolvedTar
       }),
     };
   }
-  const level: ConfirmLevel = row.safety.confirm === "none" ? "yes" : row.safety.confirm;
+  const level = consentLevel(row);
   if (consent.yes && (level !== "typed" || consent.typed === request.expect)) return { allow: true };
   const needs = level === "typed" ? `--yes and the confirmation text ${request.expect}` : "--yes";
   const wrongTyped = consent.typed !== undefined && level === "typed" && consent.typed !== request.expect;
