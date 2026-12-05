@@ -52,6 +52,24 @@ function changes(repoRoot: string, from: string, to: string): Change[] {
     });
 }
 
+/** A commit's parents (none for a root commit). */
+function parentsOf(repoRoot: string, commit: string): string[] {
+  const result = git(["rev-list", "--parents", "-n", "1", commit], repoRoot);
+  if (!result.ok) throw new Error(`git rev-list --parents ${commit} failed: ${result.stderr.trim()}`);
+  return result.stdout.trim().split(/\s+/).slice(1);
+}
+
+/**
+ * What one commit itself changed. A plain commit: its diff against its parent. A merge: only its resolution,
+ * the paths whose merged content differs from every parent (`git diff-tree --cc` semantics), so content a
+ * merge merely brings in from one side is judged where that side wrote it, not again in the merge.
+ */
+function ownChanges(repoRoot: string, commit: string, parents: readonly string[]): Change[] {
+  if (parents.length < 2) return changes(repoRoot, `${commit}^`, commit);
+  const perParent = parents.map((parent) => new Map(changes(repoRoot, parent, commit).map((change) => [change.path, change] as const)));
+  return [...perParent[0]!.values()].filter((change) => perParent.every((table) => table.has(change.path)));
+}
+
 function show(repoRoot: string, ref: string, path: string): string | undefined {
   const result = git(["show", `${ref}:${path}`], repoRoot);
   return result.ok ? result.stdout : undefined;
@@ -286,14 +304,19 @@ export function guardDiff(input: GuardInput): GuardResult {
     }
   }
 
-  // G4: with --pr N, a commit that adds a criterion for a row PR N owns and also touches a product file.
+  // G4: with --pr N, a commit that adds a criterion for a row PR N owns and also touches a product file. A merge
+  // commit is judged by its resolution only (ownChanges).
   if (input.pr !== undefined) {
     const commits = git(["rev-list", "--reverse", `${base}..${head}`], repoRoot).stdout.split("\n").filter(Boolean);
     for (const commit of commits) {
-      const touched = changes(repoRoot, `${commit}^`, commit);
+      // Founder decision 2026-12-02 ("Check only resolutions"): a merge is judged by its resolution alone.
+      const parents = parentsOf(repoRoot, commit);
+      const touched = ownChanges(repoRoot, commit, parents);
       if (!touched.some((change) => isProduct(change.path))) continue;
       for (const change of touched.filter((entry) => entry.status !== "D" && isCriterionFile(entry.path))) {
-        const added = criterionIds(show(repoRoot, commit, change.path)).filter((id) => !criterionIds(show(repoRoot, `${commit}^`, change.path)).includes(id));
+        // A criterion counts as added only when no parent had it.
+        const before = new Set((parents.length ? parents : [`${commit}^`]).flatMap((parent) => criterionIds(show(repoRoot, parent, change.path))));
+        const added = criterionIds(show(repoRoot, commit, change.path)).filter((id) => !before.has(id));
         for (const id of added) {
           const area = id.split("/")[0]!;
           const row = rubricRows(show(repoRoot, commit, `bench/data/rubrics/${area}.json`)).get(id);

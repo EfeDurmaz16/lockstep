@@ -2014,3 +2014,20 @@ Decided: an accept entry accepts a regression, or a changed kit set, only when i
 This is a convention gate, not authentication: anyone who can run the CLI can type `founder-default`. The rule that agents never write accept entries (the PR 6 brief) still carries the weight; what changes is that an agent draft labelled as a draft no longer passes silently.
 
 What would flip it: a signed or otherwise authenticated founder entry (then `by` stops being the check); a founder decision that named delegates may accept.
+
+## Guard rule G4 judges a merge commit by its resolution (2026-12-02)
+
+G4 (with `--pr N`, a commit may not add a criterion for a row PR N owns together with a product change) walked
+`base..head` and diffed every commit against its first parent. A merge of the base branch into a PR branch was
+then charged with everything the base branch carried. On PR 6, merges 92ecae43 and 0a8325c7 drew 22 G4 lines for
+criteria and product changes the PR did not write, while every plain commit passed.
+
+The founder decided it on 2026-12-02, in his words: "Check only resolutions". A merge commit is now judged only by
+what its resolution changed: the paths whose merged content differs from every parent (`git diff-tree --cc`
+semantics), and a criterion counts as added only when no parent held it. Plain commits are judged as before. G1
+and G8 compare the base with the head as one diff and walk no commits, so they did not change. The stick-change
+ledger entry carries `by: founder`.
+
+What it gives up: a mixed change that rides in through the other parent is judged where that parent wrote it, not
+in the merge; a guard run over that parent's branch is the place that catches it. What would flip it: a PR that
+smuggles an owned criterion and a product change through a merged side branch that no guard run covered.
