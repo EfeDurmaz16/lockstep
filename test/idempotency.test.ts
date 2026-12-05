@@ -310,34 +310,35 @@ print(json.dumps(out))`,
   it("never mints a key in either language, and documents the call that carries one", () => {
     const files = viewKit(ir, { sanitizeIds: true }).files;
     // design-pr6 6.8: "never mints" is wire behavior, proven by the vectors idempotency/unkeyed-post-sent-once and
-    // idempotency/undeclared-post-never-minted (a); the old JSDoc @example is gone with one-line method docs (b),
-    // so the README is the example a caller copies, and it carries the key the native way (b).
+    // idempotency/undeclared-post-never-minted (a). The contract README (campaign 2 PR 7) admits no untested fence,
+    // so it says how each surface passes the key in prose, and the reference page's TS example carries it (b).
     const readme = files["README.md"] ?? "";
-    expect(readme).toContain("## Idempotency");
+    expect(readme).toContain("### Idempotency");
     expect(readme).toContain("`Idempotency-Key` is required on 1 of the 1 write operations");
-    expect(readme).toContain('await client.payments.create({ "Idempotency-Key": orderId, amount: 2000 });');
-    expect(readme).toMatch(/payment = client\.payments\.create\(amount=\d+, idempotency_key=order_id\)/);
-    expect(readme).not.toContain('headers={"Idempotency-Key": order_id}');
+    expect(readme).toContain("never makes one up");
+    expect(readme).toContain('Pass it as `"Idempotency-Key"` in TypeScript, `idempotency_key=` in Python, `IdempotencyKey` in Go, `--idempotency-key` on the command line and the `Idempotency-Key` argument of the MCP tool.');
+    expect(readme).not.toContain('headers={"Idempotency-Key"');
+    expect(files["reference/payments.md"]).toContain('await client.payments.create({ "Idempotency-Key": "example", amount: 1 });');
   });
 
-  it("executes the generated Python idempotency example", async () => {
+  it("executes the Python spelling the README documents", async () => {
     const files = viewKit(ir, { sanitizeIds: true }).files;
     const readme = files["README.md"] ?? "";
-    const section = readme.slice(readme.indexOf("## Idempotency"));
-    const setup = readme.match(/<!-- setup -->\n```python\n([\s\S]*?)```/)?.[1];
-    const snippet = section.match(/```python\n([\s\S]*?)```/)?.[1];
-    expect(setup).toBeDefined();
-    expect(snippet).toBeDefined();
-    expect(snippet).not.toMatch(/# unrunnable/);
-    // The README's snippets run after its setup fence, the way a reader runs them.
-    const example = `${setup}\n${snippet}`;
+    const section = readme.slice(readme.indexOf("### Idempotency"));
+    // The keyword the README tells a Python caller to pass, run the way a reader would write the call.
+    const keyword = /`(\w+)=` in Python/.exec(section)?.[1];
+    expect(keyword).toBeDefined();
     const dir = mkdtempSync(join(tmpdir(), "lockstep-idem-docs-"));
     writeGenerated(dir, files);
     const bank = await startBank();
     try {
       const result = await runPy(
         dir,
-        example,
+        `from bank import BankClient
+client = BankClient()
+order_id = "order-1001"
+payment = client.payments.create(amount=2000, ${keyword}=order_id)
+print(json.dumps(payment.to_dict() if hasattr(payment, "to_dict") else payment))`,
         { BANK_BASE_URL: bank.url },
       );
       expect(result.status, result.stderr).toBe(0);
