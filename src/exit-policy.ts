@@ -71,16 +71,20 @@ export interface EngineResult {
 
 /** The commands to run next when audit could not judge, read from the reason the engine gave. */
 function auditNext(reason: string): string[] {
-  if (/token|credential|401|403/i.test(reason)) return ["export LOCKSTEP_TOKEN=<a token for this API>   (or the variable api.tokenEnv names)", "lockstep audit --base-url <sandbox url>"];
+  // Reachability first, and the status as a whole number: the reason quotes the base URL, and a port such as
+  // 34011 holds "401".
   if (/unreachable|cannot answer|not a URL/i.test(reason)) return ["check that --base-url is right and reachable from this machine", "lockstep audit --base-url <sandbox url>"];
+  if (/token|credential|\b(401|403)\b/i.test(reason)) return ["export LOCKSTEP_TOKEN=<a token for this API>   (or the variable api.tokenEnv names)", "lockstep audit --base-url <sandbox url>"];
   if (/client/i.test(reason)) return ["lockstep adapt <npm-or-pypi-package> --language ts|py   (drafts the client an audit loads)", "open the file each client's path names and check that it imports, then: lockstep audit"];
   if (/scenario/i.test(reason)) return ["lockstep propose   (writes scenarios/proposed.yaml; set scenarios: to it)", "lockstep audit"];
   return ["lockstep audit --base-url <sandbox url>", "lockstep help audit"];
 }
 
 function trustNext(reason: string): string[] {
-  if (/token|credential|401|403/i.test(reason)) return ["export LOCKSTEP_TOKEN=<a token for this API>", "lockstep trust --base-url <url>"];
+  // Reachability first, and the status as a whole number: the reason quotes the base URL, and a port such as
+  // 34011 holds "401".
   if (/unreachable|cannot answer|not a URL/i.test(reason)) return ["check that --base-url is right and reachable from this machine", "lockstep trust --base-url <url>"];
+  if (/token|credential|\b(401|403)\b/i.test(reason)) return ["export LOCKSTEP_TOKEN=<a token for this API>", "lockstep trust --base-url <url>"];
   return ["lockstep trust --base-url <url>   (default limit)", "lockstep audit   (scenarios create the ids that trust cannot invent)"];
 }
 
