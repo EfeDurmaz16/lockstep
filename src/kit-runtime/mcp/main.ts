@@ -9,20 +9,24 @@
  * Runs inside the customer's process: no import from the rest of src.
  */
 import { configDirOf, resolveTarget, type ResolvedTarget } from "../core/credentials.js";
-import { FailureError } from "../core/errors.js";
+import { FailureError, makeFailure } from "../core/errors.js";
 import type { Failure } from "../core/result.js";
-import type { ContractEvidenceFile, IdentityRow, TableSource } from "../core/row.js";
+import type { ContractEvidenceFile, IdentityRow, OperationRow, TableSource } from "../core/row.js";
 import type { SdkBridge } from "../core/sdk-bridge.js";
 import { createTsBridge, type TsClientLike } from "../core/ts-bridge.js";
 import { createApprovalDesk } from "./approval.js";
 import { createMcpApp, type McpApp } from "./app.js";
 import { MCP_FLAGS, resolveMcpConfig, type McpConfig, type McpKitDefaults } from "./config.js";
 import { conformanceFixtures } from "./conformance.js";
-import { serve, type ServerHandle, type ServerInfo } from "./server.js";
+import { metaToolNames } from "./search.js";
+import { serve, type HttpAuth, type ServerHandle, type ServerInfo } from "./server.js";
 import { traceHooks } from "./telemetry.js";
+import { createTokenVerifier, protectedResourceMetadata, requiredScopes } from "./verify-token.js";
 
 export interface McpDeps {
   table: TableSource;
+  /** fetch for the token check's calls to the issuer (JWKS, introspection); default the global fetch. */
+  fetch?: typeof fetch;
   /** The bridge to the kit's SDK; built from `client` when absent. */
   sdk?: SdkBridge;
   client?: TsClientLike;
@@ -66,6 +70,15 @@ export async function runMcp(io: { argv: string[]; env: Record<string, string | 
     if (error instanceof FailureError) return fail(error.failure);
     throw error;
   }
+  let auth: HttpAuth | undefined;
+  if (config.transport === "http" && config.authorization) {
+    try {
+      auth = httpAuth(deps.table, config, io.env, deps.fetch ?? fetch);
+    } catch (error) {
+      // A token check that cannot be built safely refuses to start: the server never serves a network unchecked.
+      return fail(makeFailure("config_invalid", error instanceof Error ? error.message : String(error)));
+    }
+  }
   const sdk = deps.sdk ?? (deps.client ? createTsBridge(deps.client, deps.table, { hooks: traceHooks() }) : undefined);
   if (!sdk) throw new Error("runMcp: give the kit's client or an SdkBridge");
   for (const notice of config.notices) log({ event: "notice", message: notice });
@@ -92,6 +105,7 @@ export async function runMcp(io: { argv: string[]; env: Record<string, string | 
     ...(config.host !== undefined ? { host: config.host } : {}),
     log,
     ...(config.conformance ? { fixtures: conformanceFixtures() } : {}),
+    ...(auth ? { auth } : {}),
   });
   if (handle.url) log({ event: "listening", url: handle.url });
   deps.started?.(handle, app, config);
@@ -105,4 +119,37 @@ export async function runMcp(io: { argv: string[]; env: Record<string, string | 
   process.off("SIGTERM", stop);
   await app.close();
   return 0;
+}
+
+/**
+ * The HTTP transport's token check (design-pr7 5.15) from the settings: the verifier, the RFC 9728 document, and the
+ * scopes each tools/call needs (the operation's own alternatives on top of the required ones). A call that names no
+ * operation (tools/list, whoami, search) needs the required scopes only. Throws when the settings cannot be checked
+ * safely (createTokenVerifier).
+ */
+export function httpAuth(table: TableSource, config: McpConfig, env: Record<string, string | undefined>, fetchImpl: typeof fetch): HttpAuth {
+  const authorization = config.authorization!;
+  const publicUrl = config.publicUrl ?? authorization.audience!;
+  const verifier = createTokenVerifier(authorization, { fetch: fetchImpl, now: () => Date.now(), env, publicUrl });
+  const baseline = [...(authorization.scopes ?? [])];
+  const meta = metaToolNames(table.identity);
+  let aliases: Promise<Map<string, OperationRow>> | undefined;
+  const aliasMap = async (): Promise<Map<string, OperationRow>> => {
+    const map = new Map<string, OperationRow>();
+    for await (const row of table.all()) for (const alias of row.mcp.aliases ?? []) if (!map.has(alias)) map.set(alias, row);
+    return map;
+  };
+  const rowOf = async (name: string): Promise<OperationRow | undefined> => (await table.byTool(name)) ?? (await (aliases ??= aliasMap())).get(name);
+  return {
+    verifier,
+    publicUrl,
+    metadata: protectedResourceMetadata(authorization, publicUrl, { name: table.identity.product }),
+    async scopesFor(tool, args) {
+      let row = tool ? await rowOf(tool) : undefined;
+      // The search surface runs an operation through its read and write tools, which name it in `tool`.
+      const named = typeof args === "object" && args !== null ? (args as Record<string, unknown>).tool : undefined;
+      if (!row && (tool === meta.read || tool === meta.write) && typeof named === "string") row = await rowOf(named);
+      return requiredScopes(row ?? { auth: { required: false } }, baseline);
+    },
+  };
 }

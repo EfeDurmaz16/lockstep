@@ -11,6 +11,7 @@ import type { Exchange } from "../src/wirekit/exchange.js";
 import { NonceLog, seal, unseal } from "../src/kit-runtime/mcp/gate.js";
 import { MAX_STREAM_EVENTS } from "../src/kit-runtime/mcp/app.js";
 import { HARBOR, writeMcpKit } from "./fixtures/kit-mcp/generate.js";
+import { jwt, signer, startAuthServer, type AuthServer } from "./fixtures/kit-mcp/issuer.js";
 import { listAll, MODERN, startKit, textOf, type KitClient, type KitClientOptions, type Reply } from "./fixtures/kit-mcp/client.js";
 
 const VAULT = resolve("test/fixtures/kit-mcp/vault.yaml");
@@ -272,16 +273,112 @@ describe("sealed approval state", () => {
   });
 });
 
-describe("the HTTP transport checks no token yet, so it serves loopback only", () => {
+describe("with no token check the HTTP transport serves loopback only", () => {
   it("refuses another host at start, by flag and by env, before it listens", async () => {
     const { spawnSync } = await import("node:child_process");
     const start = (args: string[], env: Record<string, string> = {}) => spawnSync(process.execPath, [VAULT_BIN, "--transport", "http", "--port", "0", ...args], { env: { PATH: process.env.PATH ?? "", ...vaultEnv(), ...env }, encoding: "utf8", timeout: 10_000 });
     for (const run of [start(["--host", "0.0.0.0"]), start([], { VAULT_MCP_HOST: "192.168.1.10" })]) {
       expect(run.status).toBe(2);
       expect(run.stderr).toContain('"event":"start-failed"');
-      expect(run.stderr).toContain("checks no bearer token yet");
+      expect(run.stderr).toContain("with no bearer token check");
       expect(run.stderr).not.toContain('"event":"listening"');
     }
+  });
+});
+
+/** Starts the Vault kit's MCP server over HTTP on 127.0.0.1 and returns its URL and its stderr so far. */
+async function httpVault(args: string[]): Promise<{ url: string; log: () => string; stop(): void }> {
+  const { spawn } = await import("node:child_process");
+  const child = spawn(process.execPath, [VAULT_BIN, "--transport", "http", "--host", "127.0.0.1", "--port", "0", ...args], { env: { PATH: process.env.PATH ?? "", ...vaultEnv() }, stdio: ["ignore", "pipe", "pipe"] });
+  let log = "";
+  const url = await new Promise<string>((resolveUrl, reject) => {
+    const timer = setTimeout(() => reject(new Error(`no listening line: ${log}`)), 10_000);
+    child.stderr.on("data", (chunk: Buffer) => {
+      log += chunk.toString("utf8");
+      const found = /"url":"([^"]+)"/.exec(log);
+      if (found) {
+        clearTimeout(timer);
+        resolveUrl(found[1]!);
+      }
+    });
+    child.once("exit", () => reject(new Error(`exited before listening: ${log}`)));
+  });
+  return { url, log: () => log, stop: () => child.kill() };
+}
+
+describe("behind the bearer token check (design-pr7 5.15)", () => {
+  const AUDIENCE = "https://vault-mcp.example.test/mcp";
+  let issuer: AuthServer;
+  const key = signer("rsa-http", "RS256");
+  const token = (claims: Record<string, unknown> = {}) => jwt(key, { iss: issuer.issuer, sub: "user-1", aud: AUDIENCE, exp: Math.floor(Date.now() / 1000) + 300, scope: "vault:read", ...claims });
+  beforeAll(async () => {
+    issuer = await startAuthServer();
+    issuer.keys.push(key.jwk);
+  });
+  afterAll(async () => {
+    await issuer?.close();
+  });
+
+  it("refuses a request with no token or a bad one, serves the resource metadata, and calls upstream with its own credential only", async () => {
+    const kit = await httpVault(["--auth-server", issuer.issuer, "--audience", AUDIENCE, "--auth-scopes", "vault:read"]);
+    try {
+      expect(kit.log()).toContain(`accepts bearer tokens from ${issuer.issuer} only`);
+      const post = (body: { method: string; params?: { name?: string; [key: string]: unknown }; [key: string]: unknown }, headers: Record<string, string> = {}) => fetch(kit.url, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": MODERN, "mcp-method": body.method, ...(body.params?.name ? { "mcp-name": body.params.name } : {}), ...headers },
+        body: JSON.stringify(body),
+      });
+      const envelope = { "io.modelcontextprotocol/protocolVersion": MODERN, "io.modelcontextprotocol/clientInfo": { name: "t", version: "1" }, "io.modelcontextprotocol/clientCapabilities": {} };
+      const list = { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: envelope } };
+      const bare = await post(list);
+      expect(bare.status).toBe(401);
+      const challenge = bare.headers.get("www-authenticate") ?? "";
+      expect(challenge).toMatch(/^Bearer /);
+      expect(challenge).toContain('resource_metadata="https://vault-mcp.example.test/.well-known/oauth-protected-resource/mcp"');
+      const wrongAudience = await post(list, { authorization: `Bearer ${token({ aud: "https://other.example.test/mcp" })}` });
+      expect(wrongAudience.status).toBe(401);
+      expect(wrongAudience.headers.get("www-authenticate")).toContain('error="invalid_token"');
+      const noScope = await post(list, { authorization: `Bearer ${token({ scope: "vault:other" })}` });
+      expect(noScope.status).toBe(403);
+      expect(noScope.headers.get("www-authenticate")).toContain('error="insufficient_scope"');
+      expect(noScope.headers.get("www-authenticate")).toContain("vault:read");
+      const metadata = await fetch(new URL("/.well-known/oauth-protected-resource/mcp", kit.url));
+      expect(metadata.status).toBe(200);
+      expect(await metadata.json()).toMatchObject({ resource: AUDIENCE, authorization_servers: [issuer.issuer], scopes_supported: ["vault:read"] });
+      const bearer = token();
+      const listed = await post(list, { authorization: `Bearer ${bearer}` });
+      expect(listed.status).toBe(200);
+      const { reply, sent } = await wire("http-token", async () => {
+        const response = await post({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "vault_items_list", arguments: {}, _meta: envelope } }, { authorization: `Bearer ${bearer}` });
+        expect(response.status).toBe(200);
+        const text = await response.text();
+        return JSON.parse(/^data: (.*)$/m.exec(text)?.[1] ?? text) as Reply;
+      });
+      expect(reply.error).toBeUndefined();
+      expect(sent.length).toBeGreaterThan(0);
+      for (const exchange of sent) {
+        const upstream = JSON.stringify(exchange.request.headers);
+        expect(upstream).toContain("test-key");
+        expect(upstream).not.toContain(bearer);
+      }
+    } finally {
+      kit.stop();
+    }
+  });
+
+  it("listens on another host only behind the token check, and needs an audience for it", async () => {
+    const { resolveMcpConfig } = await import("../src/kit-runtime/mcp/config.js");
+    const identity = { envPrefix: "VAULT" };
+    const lan = resolveMcpConfig(["--transport", "http", "--host", "0.0.0.0", "--auth-server", issuer.issuer, "--public-url", AUDIENCE], {}, identity);
+    expect("error" in lan ? lan.error.message : lan.host).toBe("0.0.0.0");
+    const unchecked = resolveMcpConfig(["--transport", "http", "--host", "0.0.0.0"], {}, identity);
+    expect("error" in unchecked && unchecked.error.reason).toBe("config_invalid");
+    const noAudience = resolveMcpConfig(["--transport", "http", "--auth-server", issuer.issuer], {}, identity);
+    expect("error" in noAudience ? noAudience.error.message : "").toContain("audience");
+    const plainIssuer = resolveMcpConfig(["--transport", "http", "--auth-server", "http://issuer.example.test", "--public-url", AUDIENCE], {}, identity);
+    expect("error" in plainIssuer ? plainIssuer.error.message : "").toContain("https");
+    const kitDefaults = resolveMcpConfig(["--transport", "http", "--public-url", AUDIENCE], {}, identity, { authorization: { servers: [issuer.issuer], scopes: ["vault:read"] } });
+    expect("error" in kitDefaults ? undefined : kitDefaults.authorization).toEqual({ servers: [issuer.issuer], scopes: ["vault:read"] });
   });
 });
 

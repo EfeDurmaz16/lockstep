@@ -32,8 +32,24 @@ import { UnknownToolError, type McpApp } from "./app.js";
 import type { Fixtures, FixtureContext, FixtureResult } from "./conformance.js";
 import { LOOPBACK_HOSTS } from "./config.js";
 import { eraFeatures, type EraFeatures } from "./era.js";
+import { bearerOf, checkScopes, isTokenFailure, resourceMetadataUrl, type TokenFailure, type TokenVerifier } from "./verify-token.js";
 
 export interface ServerInfo { name: string; version: string; title?: string; instructions?: string }
+
+/**
+ * The bearer token check of the HTTP transport (design-pr7 5.15). Every request needs a token the verifier accepts;
+ * a tools/call also needs the scopes of the operation it reaches. The token is never forwarded upstream: the API is
+ * called with the server's own credential.
+ */
+export interface HttpAuth {
+  readonly verifier: TokenVerifier;
+  /** This server's public URL: the resource of the metadata document, and where its URL is derived from. */
+  readonly publicUrl: string;
+  /** The RFC 9728 document served at resourceMetadataUrl(publicUrl). */
+  readonly metadata: Record<string, unknown>;
+  /** The scope alternatives a tools/call needs (requiredScopes), for the tool name and arguments it carries. */
+  scopesFor(tool: string, args: unknown): Promise<string[][]>;
+}
 
 export interface ServeOptions {
   transport: "stdio" | "http";
@@ -41,6 +57,8 @@ export interface ServeOptions {
   host?: string;
   log(event: Record<string, unknown>): void;
   fixtures?: Fixtures;
+  /** Absent: no token is checked, and the HTTP transport listens on a loopback address only. */
+  auth?: HttpAuth;
 }
 
 export interface ServerHandle {
@@ -172,7 +190,58 @@ export const LEGACY_SESSION_IDLE_MS = 30 * 60_000;
 
 class BodyTooLarge extends Error {}
 
-async function toRequest(incoming: IncomingMessage, origin: string, signal: AbortSignal): Promise<Request> {
+/** The tool name and arguments of a JSON-RPC tools/call body, or undefined for any other body. */
+function toolCallOf(body: Uint8Array | undefined): { name: string; args: unknown } | undefined {
+  if (!body?.length) return undefined;
+  let message: unknown;
+  try {
+    message = JSON.parse(Buffer.from(body).toString("utf8"));
+  } catch {
+    return undefined;
+  }
+  if (!isObject(message) || message.method !== "tools/call" || !isObject(message.params)) return undefined;
+  const name = message.params.name;
+  return typeof name === "string" ? { name, args: message.params.arguments } : undefined;
+}
+
+/** A 401 or 403 with the challenge that names the resource metadata (RFC 6750 3, RFC 9728 5.1). */
+function refusal(auth: HttpAuth, failure: TokenFailure | undefined): Response {
+  const status = failure?.status ?? 401;
+  const error = failure?.error ?? "invalid_token";
+  const message = failure === undefined ? "a bearer token is required" : failure.status === 403 ? `missing scope: ${failure.missing.join(" ")}` : failure.description;
+  return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32001, message: `${error}: ${message}` }, id: null }), {
+    status,
+    headers: { "content-type": "application/json", "www-authenticate": auth.verifier.challenge(failure, resourceMetadataUrl(auth.publicUrl)) },
+  });
+}
+
+/** The token check of one request: undefined when it may go on, else the response that refuses it. */
+async function authorize(auth: HttpAuth, request: Request, body: Uint8Array | undefined): Promise<Response | undefined> {
+  const header = request.headers.get("authorization");
+  const token = bearerOf(header ?? undefined);
+  if (token === undefined) return refusal(auth, header === null ? undefined : { status: 401, error: "invalid_token", description: "the Authorization header is not one bearer token" });
+  const verified = await auth.verifier.verify(token);
+  if (isTokenFailure(verified)) return refusal(auth, verified);
+  const call = toolCallOf(body);
+  const need = await auth.scopesFor(call?.name ?? "", call?.args);
+  const scoped = checkScopes(verified, need);
+  return isTokenFailure(scoped) ? refusal(auth, scoped) : undefined;
+}
+
+async function readBody(incoming: IncomingMessage): Promise<Uint8Array | undefined> {
+  const method = incoming.method ?? "GET";
+  if (method === "GET" || method === "HEAD") return undefined;
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of incoming) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_REQUEST_BYTES) throw new BodyTooLarge(`the request body is over ${MAX_REQUEST_BYTES} bytes`);
+    chunks.push(chunk as Buffer);
+  }
+  return new Uint8Array(Buffer.concat(chunks));
+}
+
+function toRequest(incoming: IncomingMessage, origin: string, signal: AbortSignal, body: Uint8Array | undefined): Request {
   const headers = new Headers();
   for (const [name, value] of Object.entries(incoming.headers)) {
     if (value === undefined) continue;
@@ -180,17 +249,6 @@ async function toRequest(incoming: IncomingMessage, origin: string, signal: Abor
     else headers.set(name, value);
   }
   const method = incoming.method ?? "GET";
-  let body: Uint8Array | undefined;
-  if (method !== "GET" && method !== "HEAD") {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for await (const chunk of incoming) {
-      size += (chunk as Buffer).length;
-      if (size > MAX_REQUEST_BYTES) throw new BodyTooLarge(`the request body is over ${MAX_REQUEST_BYTES} bytes`);
-      chunks.push(chunk as Buffer);
-    }
-    body = new Uint8Array(Buffer.concat(chunks));
-  }
   return new Request(new URL(incoming.url ?? "/", origin), { method, headers, ...(body ? { body } : {}), signal });
 }
 
@@ -291,20 +349,32 @@ export async function serve(app: McpApp, info: ServerInfo, options: ServeOptions
   const modern = createMcpHandler(() => factory(), { legacy: "reject", onerror });
   const legacy = legacySessions(factory, onerror);
   const host = options.host ?? "127.0.0.1";
-  // Fail closed: with no token check wired in (config.ts), a host other than loopback is never served.
-  if (!LOOPBACK_HOSTS.includes(host)) throw new Error(`the HTTP transport checks no bearer token yet and listens only on ${LOOPBACK_HOSTS.join(", ")}, not ${host}`);
+  const auth = options.auth;
+  const loopback = LOOPBACK_HOSTS.includes(host);
+  // Fail closed (design-pr7 5.15): a host other than loopback is served only behind the bearer token check.
+  if (!loopback && !auth) throw new Error(`the HTTP transport checks no bearer token, so it listens only on ${LOOPBACK_HOSTS.join(", ")}, not ${host}`);
+  // DNS rebinding: a server on a loopback address answers only loopback Host and Origin values; a server behind the
+  // token check also answers its public URL's.
+  const publicOrigin = auth ? new URL(auth.publicUrl) : undefined;
+  const allowedHosts = [...(loopback ? localhostAllowedHostnames() : [host]), ...(publicOrigin ? [publicOrigin.hostname] : [])];
+  const allowedOrigins = [...(loopback ? localhostAllowedOrigins() : []), ...(publicOrigin ? [publicOrigin.origin] : [])];
+  const metadataPath = auth ? new URL(resourceMetadataUrl(auth.publicUrl)).pathname : undefined;
   let origin = "";
   const http = createHttpServer((incoming, outgoing) => {
     const controller = new AbortController();
     outgoing.on("close", () => controller.abort());
     void (async () => {
       try {
-        const request = await toRequest(incoming, origin, controller.signal);
-        // DNS rebinding: a server on a loopback address answers only loopback Host and Origin values.
-        const refused = hostHeaderValidationResponse(request, localhostAllowedHostnames()) ?? originValidationResponse(request, localhostAllowedOrigins());
+        const body = await readBody(incoming);
+        const request = toRequest(incoming, origin, controller.signal, body);
+        const refused = hostHeaderValidationResponse(request, allowedHosts) ?? originValidationResponse(request, allowedOrigins);
         const path = new URL(request.url).pathname;
         const route = async (): Promise<Response> => ((await isLegacyRequest(request)) ? legacy.handle(request) : modern.fetch(request));
-        const response = refused ?? (path === "/mcp" || path === "/" ? await route() : new Response("not found", { status: 404 }));
+        const serveMcp = async (): Promise<Response> => (auth ? (await authorize(auth, request, body)) ?? (await route()) : await route());
+        const response = refused
+          ?? (metadataPath !== undefined && path === metadataPath && request.method === "GET"
+            ? new Response(JSON.stringify(auth!.metadata), { status: 200, headers: { "content-type": "application/json" } })
+            : path === "/mcp" || path === "/" ? await serveMcp() : new Response("not found", { status: 404 }));
         await sendResponse(response, outgoing);
       } catch (error) {
         if (error instanceof BodyTooLarge) {

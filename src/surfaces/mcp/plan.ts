@@ -68,6 +68,8 @@ export function mcpPlan(table: KitTable, contracts: ContractEvidenceFile | undef
     toolChars: list.toolChars,
     ...(config?.serverName ? { serverName: config.serverName } : {}),
     ...(config?.title ? { title: config.title } : {}),
+    // The issuers whose bearer tokens the HTTP transport accepts (design-pr7 5.15); flags may override them at start.
+    ...(config?.authorization ? { authorization: config.authorization } : {}),
   };
   const plan: McpPlan = { rows, list, mode, maxListTokens, types, ...(contracts ? { contracts } : {}), contractOf, describe, defaults };
   byKey.set(key, plan);

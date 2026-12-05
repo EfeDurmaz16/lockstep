@@ -14,6 +14,7 @@ import type { IdentityRow } from "../core/row.js";
 import type { McpPolicy } from "./gate.js";
 import type { OutputSchemas } from "./results.js";
 import { DEFAULT_MAX_LIST_TOKENS, type SurfaceMode } from "./search.js";
+import { isAllowedUrl, type AuthorizationConfig } from "./verify-token.js";
 
 export const DEFAULT_MAX_RESULT_TOKENS = 6000;
 export const DEFAULT_TIMEOUT_MS = 60_000;
@@ -35,6 +36,8 @@ export interface McpKitDefaults {
   /** The kit's server name, when lockstep.yaml names one. */
   serverName?: string;
   title?: string;
+  /** lockstep.yaml `mcp.authorization`: the issuers whose bearer tokens the HTTP transport accepts (verify-token.ts). */
+  authorization?: AuthorizationConfig;
 }
 
 export interface McpConfig {
@@ -53,19 +56,25 @@ export interface McpConfig {
   approvalPage: number | false;
   baseUrl?: string;
   profile?: string;
+  /**
+   * The bearer token check of the HTTP transport (design-pr7 5.15): the kit's lockstep.yaml `mcp.authorization`, with
+   * --auth-server, --audience and --auth-scopes on top. Absent: the HTTP transport checks no token and listens on a
+   * loopback address only.
+   */
+  authorization?: AuthorizationConfig;
   /** Lines to print on stderr at start: the allowed selectors, a disabled approval, a deprecated flag. */
   notices: string[];
   help: boolean;
 }
 
-/** The hosts the HTTP transport may listen on while it checks no token. */
+/** The hosts the HTTP transport may listen on when it checks no token. */
 export const LOOPBACK_HOSTS: readonly string[] = Object.freeze(["127.0.0.1", "localhost", "::1"]);
 
 export const MCP_FLAGS = Object.freeze([
   "--transport <stdio|http>", "--port <n>", "--host <host>", "--public-url <url>", "--read-only", "--toolsets <a,b>", "--tools <a,b>",
   "--allow-unapproved <selector>", "--approval <require|off>", "--approval-port <n>", "--no-approval-page", "--mode <auto|tools|search>",
   "--max-list-tokens <n>", "--max-result-tokens <n>", "--timeout-ms <n>", "--output-schemas <verified|always|never>", "--base-url <url>",
-  "--profile <name>", "--conformance", "--help",
+  "--profile <name>", "--auth-server <url>", "--audience <url>", "--auth-scopes <a,b>", "--conformance", "--help",
 ] as const);
 
 function list(text: string): string[] {
@@ -76,7 +85,7 @@ function list(text: string): string[] {
 export function resolveMcpConfig(argv: readonly string[], env: Record<string, string | undefined>, identity: Pick<IdentityRow, "envPrefix">, defaults: McpKitDefaults = {}): McpConfig | { error: Failure } {
   const flags = new Map<string, string[]>();
   const switches = new Set<string>();
-  const takesValue = new Set(["--transport", "--port", "--host", "--public-url", "--toolsets", "--tools", "--allow-unapproved", "--allow-destructive", "--approval", "--approval-port", "--mode", "--max-list-tokens", "--max-result-tokens", "--timeout-ms", "--output-schemas", "--base-url", "--profile"]);
+  const takesValue = new Set(["--transport", "--port", "--host", "--public-url", "--toolsets", "--tools", "--allow-unapproved", "--allow-destructive", "--approval", "--approval-port", "--mode", "--max-list-tokens", "--max-result-tokens", "--timeout-ms", "--output-schemas", "--base-url", "--profile", "--auth-server", "--audience", "--auth-scopes"]);
   const isSwitch = new Set(["--read-only", "--conformance", "--no-approval-page", "--help", "-h"]);
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]!;
@@ -163,13 +172,24 @@ export function resolveMcpConfig(argv: readonly string[], env: Record<string, st
   const toolsets = listOf("--toolsets", "TOOLSETS");
   const tools = listOf("--tools", "TOOLS");
   const host = one("--host", "HOST");
-  // No bearer token check is wired into the HTTP transport yet (design-pr7 5.15, verify-token.ts): it listens on a
-  // loopback address only, and another host is refused at start, so the server never answers a network unchecked.
-  if (host !== undefined && !LOOPBACK_HOSTS.includes(host)) {
-    return bad(`${where("--host", "HOST")} is ${JSON.stringify(host.slice(0, 60))}: this server checks no bearer token yet, so it listens only on ${LOOPBACK_HOSTS.join(", ")}`);
-  }
-  if (transport === "http") notices.push("the HTTP transport checks no token: it listens on loopback only, and any local process can call its tools");
   const publicUrl = one("--public-url", "PUBLIC_URL");
+  if (publicUrl !== undefined && !isAllowedUrl(publicUrl)) return bad(`${where("--public-url", "PUBLIC_URL")} must be an https URL (or http on a loopback host), got ${JSON.stringify(publicUrl.slice(0, 80))}`);
+  const authorization = authorizationOf(listOf("--auth-server", "AUTH_SERVERS"), one("--audience", "AUDIENCE"), listOf("--auth-scopes", "AUTH_SCOPES"), defaults.authorization);
+  if ("error" in authorization) return bad(authorization.error);
+  const auth = authorization.config;
+  // Design-pr7 5.15: with no token check the HTTP transport listens on a loopback address only, and says so; another
+  // host is refused at start, so the server never answers a network unchecked.
+  if (host !== undefined && !LOOPBACK_HOSTS.includes(host) && (transport !== "http" || !auth)) {
+    return bad(`${where("--host", "HOST")} is ${JSON.stringify(host.slice(0, 60))}: with no bearer token check (lockstep.yaml mcp.authorization or --auth-server) the server listens only on ${LOOPBACK_HOSTS.join(", ")}`);
+  }
+  if (transport === "http" && auth) {
+    if (auth.audience === undefined && publicUrl === undefined) return bad("the bearer token check needs the audience tokens are minted for: set --public-url (or --audience) to this server's public URL");
+    notices.push(`the HTTP transport accepts bearer tokens from ${auth.servers.join(", ")} only, for the audience ${auth.audience ?? publicUrl}`);
+  } else if (transport === "http") {
+    notices.push("the HTTP transport is unauthenticated: it listens on loopback only, and any local process can call its tools");
+  } else if (auth) {
+    notices.push("over stdio no bearer token is checked: the authorization settings apply to the HTTP transport");
+  }
   const baseUrl = flags.get("--base-url")?.at(-1);
   const profile = flags.get("--profile")?.at(-1);
   return {
@@ -193,7 +213,34 @@ export function resolveMcpConfig(argv: readonly string[], env: Record<string, st
     approvalPage: noPage ? false : approvalPort,
     ...(baseUrl !== undefined ? { baseUrl } : {}),
     ...(profile !== undefined ? { profile } : {}),
+    ...(auth ? { authorization: auth } : {}),
     notices,
     help: switches.has("--help"),
+  };
+}
+
+/**
+ * The token check's settings: the kit's lockstep.yaml `mcp.authorization` with the flags on top (issuers, audience,
+ * required scopes; introspection comes from the kit only, as it names env vars). Every issuer and the audience must be
+ * an https URL (or http on a loopback host); anything else is refused, never ignored.
+ */
+function authorizationOf(servers: string[] | undefined, audience: string | undefined, scopes: string[] | undefined, kit: AuthorizationConfig | undefined): { config?: AuthorizationConfig } | { error: string } {
+  const issuers = servers ?? (kit ? [...kit.servers] : undefined);
+  if (issuers === undefined) {
+    if (audience !== undefined || scopes !== undefined) return { error: "--audience and --auth-scopes need an issuer: set --auth-server or lockstep.yaml mcp.authorization.servers" };
+    return {};
+  }
+  if (!issuers.length) return { error: "--auth-server needs at least one issuer URL" };
+  for (const issuer of issuers) if (!isAllowedUrl(issuer)) return { error: `issuer ${JSON.stringify(issuer.slice(0, 80))} must be an https URL (or http on a loopback host)` };
+  const aud = audience ?? kit?.audience;
+  if (aud !== undefined && !isAllowedUrl(aud)) return { error: `the audience ${JSON.stringify(aud.slice(0, 80))} must be an https URL (or http on a loopback host)` };
+  const required = scopes ?? (kit?.scopes ? [...kit.scopes] : []);
+  return {
+    config: {
+      servers: issuers,
+      ...(required.length ? { scopes: required } : {}),
+      ...(aud !== undefined ? { audience: aud } : {}),
+      ...(kit?.introspection ? { introspection: kit.introspection } : {}),
+    },
   };
 }
