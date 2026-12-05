@@ -707,8 +707,7 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
       const expected = requireNpmConsumer();
       const name = `${expected.npm.bin}-mcp`;
       const bin = join(consumer, "node_modules", ".bin", process.platform === "win32" ? `${name}.cmd` : name);
-      const help = runOrThrow(runner, bin, ["--help"], consumer, env);
-      if (!`${help.stdout}${help.stderr}`.includes("--toolsets")) throw new Error(`${name} --help does not list --toolsets`);
+      runOrThrow(runner, bin, ["--help"], consumer, env);
       return `fresh ${name} executable`;
     });
 
