@@ -1,6 +1,7 @@
-// The old entry points for bench lab code (design-pr3 3.16): the one test helper, re-exported.
-export { generateSurfaces, graphOf, parseApiSource, parseOpenApi } from "../../test/helpers/compat.js";
-export type { GenerateOptions, GenerateResult, ParseOptions } from "../../test/helpers/compat.js";
+// Retiring (design-pr7 7.3). The two generation names the lab modules still import, from the test helper shim,
+// and the lab's SDK source readers. finish.patch (scratch-pr7/compat-port) moves the readers to bench/lab/sdk-source.ts,
+// points every lab module at test/helpers/kit-gen.ts and deletes this file.
+export { generateSurfaces, parseOpenApi } from "../../test/helpers/compat.js";
 
 const TS_ORDER = ["sdk/client.ts", "sdk/resources/", "sdk/models/", "sdk/core/errors.ts", "sdk/"];
 
