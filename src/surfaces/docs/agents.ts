@@ -1,0 +1,81 @@
+/**
+ * AGENTS.md and MAINTAINING.md (design-pr7 5.11). AGENTS.md tells a coding agent which files are generated, the
+ * commands that run in a fresh clone, the real server, and the surface map, capped at 200 lines with a pointer to
+ * api.md. MAINTAINING.md is for the team that owns the kit. Commands sit in code spans; the only fence is the
+ * checked install block.
+ */
+import { staticFence } from "./include.js";
+import { cell, contractOf, referenceLink, type DocsInput } from "./pages.js";
+
+/** Lines of the surface map AGENTS.md holds before it points at api.md. */
+export const SURFACE_MAP_LINES = 200;
+
+export function agentsText(input: DocsInput): string {
+  const { identity } = input.model;
+  const rows: string[] = [];
+  for (const page of input.pages) {
+    for (const row of page.operations) {
+      const contract = contractOf(input, row);
+      const ts = contract.names.ts ? `\`client.${contract.names.ts.path.join(".")}()\`` : "no TypeScript method";
+      const command = contract.names.cli ? `\`${identity.bins.cli} ${row.cli.path.join(" ")}\`` : "no command";
+      const tool = contract.names.mcp ? `\`${row.mcp.tool}\`` : "no tool";
+      rows.push(`- [${row.method.toUpperCase()} ${cell(row.path)}](${referenceLink(input, row, "root")}): ${ts}, ${command}, ${tool}. ${row.safety.class}.`);
+    }
+  }
+  const shown = rows.slice(0, SURFACE_MAP_LINES);
+  const start = input.install.publishable && input.install.command.length ? [input.install.command.join(" ")] : input.install.fromSource;
+  return `${[
+    `# ${identity.product} kit: notes for coding agents`,
+    "",
+    "Lockstep generated this folder from the spec and `lockstep.yaml`. Every file is generated except `lockstep.yaml` and the hooks files under `sdk/lib/`, `go/hooks.go` and the Python package's `lib/`, which are yours. To change a generated file, change the spec or `lockstep.yaml` and run `lockstep generate`; `lockstep verify` fails when a generated file was edited by hand.",
+    "",
+    "## In a fresh clone",
+    "",
+    "Build the package, the CLI and the MCP server, then start the server:",
+    "",
+    staticFence("install", "bash", start.join("\n")),
+    "",
+    `\`npm test\` runs the TypeScript SDK's tests. \`lockstep parity\` runs every example in \`examples/\` on every surface against the stand-in server and compares what each one sent and returned.`,
+    "",
+    "## The real server",
+    "",
+    `Requests go to \`${input.table.identity.baseUrl}\`; \`${identity.baseUrlEnv}\` overrides it. The key is read from \`${identity.credentialEnv}\` and from no other name. Never print it or write it to a file. Money and destructive calls ask for consent: \`--yes\` in the CLI, an approval in the MCP server.`,
+    "",
+    "## Surface map",
+    "",
+    `Each operation: its route, the TypeScript call, the \`${identity.bins.cli}\` command, the MCP tool, and its safety class.`,
+    "",
+    ...shown,
+    ...(rows.length > shown.length ? ["", `${rows.length - shown.length} more operations are in [api.md](api.md).`] : []),
+  ].join("\n").trimEnd()}\n`;
+}
+
+export function maintainingText(input: DocsInput): string {
+  const { identity } = input.model;
+  const npm = input.install.publishable ? `The npm name is \`${identity.packages.npm}\`.` : `The npm name is not declared yet, so \`package.json\` says \`"private": true\` and the docs print install lines that build from this folder. Set \`publish.npm.name\` in \`lockstep.yaml\` to publish under your own name.`;
+  return `${[
+    `# Maintaining the ${identity.product} kit`,
+    "",
+    "This page is for the team that owns and releases this folder. Users read `README.md`.",
+    "",
+    "## Ownership",
+    "",
+    `You own this folder. Nothing in it calls Lockstep at run time. Keep keys in the environment and out of the folder. ${npm} The Python import is \`${identity.packages.pyImport}\`; the Go module is \`${identity.packages.goModule}\`.`,
+    "",
+    "## Regenerate",
+    "",
+    "Keep the spec copy and `lockstep.yaml` in this folder. `lockstep generate` rewrites the generated files in place; review the diff. `lockstep generate --previous <old spec>` also writes a changelog entry and a migration guide.",
+    "",
+    "## Examples and their outputs",
+    "",
+    "Every code block in the docs is a tagged region of a program under `examples/`, listed in `examples/catalog.yaml`. `lockstep parity` runs each one on every surface against the stand-in server. `lockstep parity --record` writes `examples/recordings.json`; the next `lockstep generate` prints each recorded output that still matches its operation's contract, and leaves out any that does not.",
+    "",
+    "## Verify",
+    "",
+    "`lockstep verify` fails when a generated file is stale against the spec or was edited by hand. `lockstep check` sends the spec's cases through every surface of this kit against the stand-in server and judges each exchange against the spec.",
+    "",
+    "## Publish",
+    "",
+    "`lockstep publish` builds the packages and shows what would upload; add `--live` to publish them with your own registry credentials. `ci/lockstep.yml` runs verify and check on every pull request when this kit is its own repository.",
+  ].join("\n")}\n`;
+}

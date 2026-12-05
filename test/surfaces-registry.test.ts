@@ -18,6 +18,7 @@ import { TABLE_INDEX_FILE, type TableIndexFile } from "../src/kit-runtime/core/r
 import { LAYOUT, ownedBySurface } from "../src/surfaces/layout.js";
 import { ENABLED, needsAgentFiles, parseRendererOverride, RendererNotBuilt, selectRenderers, SURFACES } from "../src/surfaces/registry.js";
 import type { ApiIR } from "../src/ir.js";
+import { exampleFixture } from "./fixtures/examples/context.js";
 
 const ROOT = resolve(".");
 const HARBOR = join(ROOT, "examples/harbor/openapi.yaml");
@@ -117,9 +118,32 @@ describe("a contract renderer that is not built", () => {
     expect(existsSync(kit) ? readdirSync(kit) : []).toEqual([]);
   });
 
-  it("names the MCP and docs stages too", () => {
+  it("names the MCP stage too", () => {
     expect(() => kitFiles(generateKit(graph, inputs({}, { mcp: "contract" }), { view }))).toThrow(/mcp surface is not built yet \(stage m1-mcp-front/);
-    expect(() => kitFiles(generateKit(graph, inputs({}, { docs: "contract" }), { view }))).toThrow(/docs surface is not built yet \(stage d1-docs/);
+  });
+});
+
+describe("the contract docs renderer in a generation", () => {
+  it("writes the documents and the examples in the docs group, keeps the writers it does not replace, and leaves the SDK, CLI and MCP bytes alone", () => {
+    const legacy = filesByGroup(inputs());
+    const contract = filesByGroup(inputs({}, { docs: "contract" }));
+    expect(contract.error).toBeUndefined();
+    const docs = contract.groups.get("docs")!;
+    for (const path of ["README.md", "AGENTS.md", "MAINTAINING.md", "api.md", "llms.txt", "llms-full.txt", "openapi.overlay.yaml", "examples/catalog.yaml", "examples/ts/_adapter.ts", "examples/python/_adapter.py", "examples/go/go.mod", "CHANGELOG.md", "quickstart.mjs", "tests/smoke.mjs"]) {
+      expect(docs, path).toContain(path);
+    }
+    for (const group of ["ts", "python", "go", "cli", "mcp"]) {
+      const paths = legacy.groups.get(group);
+      expect(paths, group).toBeDefined();
+      expect(contract.groups.get(group), group).toEqual(paths);
+      for (const path of paths!) expect(contract.files.get(path), path).toBe(legacy.files.get(path));
+    }
+    // The pack programs are printed from the SDK groups' own EmitContexts (capturingPacks): the same text a fresh
+    // plan of each target prints.
+    const fixture = exampleFixture(HARBOR);
+    const programs = fixture.examples.files();
+    expect(programs.length).toBeGreaterThan(10);
+    for (const file of programs) expect(contract.files.get(file.path), file.path).toBe(file.text);
   });
 });
 
