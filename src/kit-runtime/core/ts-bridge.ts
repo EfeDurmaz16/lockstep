@@ -15,7 +15,7 @@
  * Runs inside the customer's process: no import from the rest of src.
  */
 import { deadlineReasonOf } from "./deadline.js";
-import { untrusted } from "./sanitize.js";
+import { redact, untrusted, urlSecrets } from "./sanitize.js";
 import type { OperationRow, OpKey, SdkDescriptorRow, TableSource } from "./row.js";
 import type { AttemptInfo, SdkBridge, SdkCallInput, SdkCallOptions, SdkFailure, SdkPage, SdkResponseMeta } from "./sdk-bridge.js";
 import { isPlainObject } from "./shapes.js";
@@ -266,11 +266,17 @@ function failureOf(cause: unknown, track: Track | undefined): SdkFailure {
 export function createTsBridge(client: TsClientLike, table: Pick<TableSource, "operation">, options: TsBridgeOptions = {}): SdkBridge {
   const own = (client as unknown as { options?: TsClientOptions }).options;
   const log = options.log;
-  const line = (message: string, ...rest: unknown[]): void => {
-    const extra = rest.length ? ` ${rest.map((item) => (typeof item === "string" ? item : JSON.stringify(item))).join(" ")}` : "";
-    log?.write(untrusted(`${message}${extra}`, "terminal", { maxChars: 2000 }));
+  // One logger per call: the SDK's own lines can carry the URL or an error that quotes it, so each line is redacted
+  // with the secrets of the call it belongs to.
+  const loggerFor = (call: SdkCallOptions): TsClientOptions["logger"] => {
+    if (!log) return undefined;
+    const secrets = [...(call.credential ? [call.credential.value] : []), ...Object.values(call.extraCredentials ?? {}), ...urlSecrets(call.baseUrl)];
+    const line = (message: string, ...rest: unknown[]): void => {
+      const extra = rest.length ? ` ${rest.map((item) => (typeof item === "string" ? item : JSON.stringify(item))).join(" ")}` : "";
+      log.write(untrusted(redact(`${message}${extra}`, secrets), "terminal", { maxChars: 2000 }));
+    };
+    return { error: line, warn: line, info: line, debug: line };
   };
-  const logger = log ? { error: line, warn: line, info: line, debug: line } : undefined;
   const baseFetch = options.fetch ?? own?.fetch ?? ((request: Request) => globalThis.fetch(request));
   const baseHooks = options.hooks ?? own?.hooks;
 
@@ -339,7 +345,7 @@ export function createTsBridge(client: TsClientLike, table: Pick<TableSource, "o
       hooks,
       sleep,
       logLevel: options.log?.level ?? "off",
-      ...(logger ? { logger } : {}),
+      ...(log ? { logger: loggerFor(call) } : {}),
     });
   };
 

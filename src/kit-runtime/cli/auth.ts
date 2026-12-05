@@ -10,6 +10,7 @@ import { removeProfile, writeProfile, type CredentialSource, type ResolvedTarget
 import { FailureError, makeFailure } from "../core/errors.js";
 import { invoke, type InvokeContext } from "../core/invoke.js";
 import type { CommandResult } from "../core/result.js";
+import { shownUrl } from "../core/sanitize.js";
 import type { OperationRow, TableSource } from "../core/row.js";
 
 /** A read with no required input that names the caller (me, user, whoami, account), else the first list with none. */
@@ -36,7 +37,7 @@ export async function authStatus(ctx: Omit<InvokeContext, "mode" | "dryRun" | "s
   const base: AuthStatus = {
     source: ctx.target.credential?.source ?? "none",
     env: identity.credentialEnv,
-    baseUrl: ctx.target.baseUrl,
+    baseUrl: shownUrl(ctx.target.baseUrl),
     ...(ctx.target.profile !== undefined ? { profile: ctx.target.profile } : {}),
     valid: "not-checked",
   };

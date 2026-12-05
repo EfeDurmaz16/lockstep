@@ -14,7 +14,7 @@ import type { ResolvedTarget } from "./credentials.js";
 import { makeFailure } from "./errors.js";
 import type { Failure } from "./result.js";
 import type { ConfirmLevel, OperationRow, SafetyClass } from "./row.js";
-import { untrusted } from "./sanitize.js";
+import { shownUrl, untrusted } from "./sanitize.js";
 import type { SdkCallInput } from "./sdk-bridge.js";
 import { canonicalJson } from "./shapes.js";
 
@@ -80,7 +80,7 @@ function approvalRequest(row: OperationRow, input: SdkCallInput, target: Resolve
     class: klass,
     reason: untrusted(row.safety.reason, "model", { maxChars: 300 }),
     confirm: row.safety.confirm,
-    summary: untrusted(`${row.method.toUpperCase()} ${row.path} on ${target.baseUrl} (${target.production ? "production" : "not production"})`, "model", { maxChars: 400 }),
+    summary: untrusted(`${row.method.toUpperCase()} ${row.path} on ${shownUrl(target.baseUrl)} (${target.production ? "production" : "not production"})`, "model", { maxChars: 400 }),
     argsDigest: argsDigest(row, input),
     ...(row.safety.confirm === "typed" ? { expect: typedExpectation(row) } : {}),
   };

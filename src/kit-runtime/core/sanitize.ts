@@ -207,3 +207,42 @@ export function redact(text: string, secrets: readonly string[]): string {
   for (const form of [...forms].sort((a, b) => b.length - a.length)) out = out.split(form).join(REDACTED);
   return out;
 }
+
+/** A query parameter name that carries a secret: a token, key, signature, password, session or credential. */
+const SECRET_QUERY_NAME = /token|secret|pass|session|key|sig|auth|credential|cookie/i;
+
+/**
+ * The secrets a URL carries itself: its user name and password, and each query value under a secret name, in the
+ * form the URL spells them and decoded. A base URL can hold any of these; every line that prints it redacts them.
+ */
+export function urlSecrets(url: string): string[] {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return [];
+  }
+  const out = new Set<string>();
+  const add = (value: string): void => {
+    if (!value) return;
+    out.add(value);
+    try {
+      out.add(decodeURIComponent(value));
+    } catch {
+      // A malformed escape: the raw form is already listed.
+    }
+  };
+  add(parsed.username);
+  add(parsed.password);
+  for (const [name, value] of parsed.searchParams) if (SECRET_QUERY_NAME.test(name)) add(value);
+  for (const part of parsed.search.replace(/^\?/, "").split("&")) {
+    const at = part.indexOf("=");
+    if (at > 0 && SECRET_QUERY_NAME.test(part.slice(0, at))) add(part.slice(at + 1));
+  }
+  return [...out];
+}
+
+/** A URL fit to print: every secret it carries itself replaced by "[redacted]". */
+export function shownUrl(url: string): string {
+  return redact(url, urlSecrets(url));
+}

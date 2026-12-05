@@ -6,6 +6,7 @@
  */
 import type { ResolvedTarget } from "../core/credentials.js";
 import type { IdentityRow } from "../core/row.js";
+import { shownUrl } from "../core/sanitize.js";
 import type { McpConfig } from "./config.js";
 import type { SurfaceMode } from "./search.js";
 import type { MetaToolDefinition } from "./search.js";
@@ -25,7 +26,7 @@ export function whoamiResult(identity: IdentityRow, target: ResolvedTarget, conf
     product: identity.product,
     kitVersion: identity.version,
     apiVersion: identity.apiVersion,
-    baseUrl: target.baseUrl,
+    baseUrl: shownUrl(target.baseUrl),
     baseUrlSource: target.baseUrlSource,
     production: target.production,
     credential: target.credential ? { env: target.credential.env, source: target.credential.source, set: true } : { env: identity.credentialEnv, set: false },

@@ -15,7 +15,7 @@ import { invoke, type InvokeContext } from "../core/invoke.js";
 import type { CommandResult, Failure, PlannedRequest, Warning } from "../core/result.js";
 import type { IdentityRow, InputRow, OperationRow, TableSource } from "../core/row.js";
 import type { ApprovalRequest, Consent } from "../core/safety.js";
-import { untrusted } from "../core/sanitize.js";
+import { shownUrl, untrusted } from "../core/sanitize.js";
 import { isPlainObject } from "../core/shapes.js";
 import type { SdkBridge } from "../core/sdk-bridge.js";
 import { typesOf } from "../core/validate.js";
@@ -203,11 +203,11 @@ async function authCommand(s: Session, words: readonly string[], globals: Global
       if (globals.tokenStdin || !s.io.stdin.isTTY) credential = readStdinText(s).split(/\r?\n/)[0] ?? "";
       else if (!canPrompt({ stdin: s.io.stdin, stderr: s.io.stderr, stdoutIsTty: s.stdoutIsTty }, { ...(s.agent !== undefined ? { agent: s.agent } : {}), noInput: globals.noInput })) {
         return fail(s, makeFailure("usage", `auth login cannot ask here: pipe the credential in with ${s.bin} auth login --token-stdin. Nothing was stored.`, { next: [{ text: `${s.bin} auth login --token-stdin` }] }), globals);
-      } else credential = await readHidden(s.io.stdin, s.io.stderr, `Paste the credential for ${target.baseUrl} (it is not shown): `);
+      } else credential = await readHidden(s.io.stdin, s.io.stderr, `Paste the credential for ${untrusted(shownUrl(target.baseUrl), "terminal")} (it is not shown): `);
       storeCredential(configDir, profile, credential, target);
       const file = join(configDir, "profiles.json");
-      if (jsonMode(s, globals)) out(s, `${jsonText({ stored: true, profile, file, origin: target.baseUrl }, 2)}\n`);
-      else err(s, `Stored the credential in profile ${untrusted(profile, "terminal")} (${untrusted(file, "terminal")}, readable by you only), for ${untrusted(target.baseUrl, "terminal")}.\n${s.identity.credentialEnv} still wins over it when set.\n`);
+      if (jsonMode(s, globals)) out(s, `${jsonText({ stored: true, profile, file, origin: shownUrl(target.baseUrl) }, 2)}\n`);
+      else err(s, `Stored the credential in profile ${untrusted(profile, "terminal")} (${untrusted(file, "terminal")}, readable by you only), for ${untrusted(shownUrl(target.baseUrl), "terminal")}.\n${s.identity.credentialEnv} still wins over it when set.\n`);
       return EXIT.ok;
     }
     if (sub === "status") {
@@ -321,7 +321,7 @@ function sourcesLine(s: Session, target: ResolvedTarget): string {
         ? `profile ${untrusted(target.profile ?? "default", "terminal")} (${s.identity.credentialEnv} not set)`
         : "stdin (--token-stdin)";
   const base = { flag: "--base-url", env: s.identity.baseUrlEnv, profile: `profile ${untrusted(target.profile ?? "default", "terminal")}`, spec: "the spec's default" }[target.baseUrlSource];
-  return `debug: credential from ${from}; base URL ${untrusted(target.baseUrl, "terminal")} from ${base}\n`;
+  return `debug: credential from ${from}; base URL ${untrusted(shownUrl(target.baseUrl), "terminal")} from ${base}\n`;
 }
 
 async function runOperation(s: Session, row: OperationRow, rest: readonly string[], viaAlias: readonly string[] | undefined): Promise<number> {
@@ -422,7 +422,7 @@ async function runOperation(s: Session, row: OperationRow, rest: readonly string
       }
     }
     if (debug) {
-      err(s, `debug: ${row.method.toUpperCase()} ${untrusted(target.baseUrl, "terminal")}${row.path}: ${result.ok ? "ok" : result.failure.reason}, status ${result.meta.status ?? "none"}, ${result.meta.attempts} attempt(s), ${Math.round(deadline.elapsedMs())} ms${result.meta.requestId ? `, request id ${untrusted(result.meta.requestId, "terminal")}` : ""}\n`);
+      err(s, `debug: ${row.method.toUpperCase()} ${untrusted(shownUrl(target.baseUrl), "terminal")}${row.path}: ${result.ok ? "ok" : result.failure.reason}, status ${result.meta.status ?? "none"}, ${result.meta.attempts} attempt(s), ${Math.round(deadline.elapsedMs())} ms${result.meta.requestId ? `, request id ${untrusted(result.meta.requestId, "terminal")}` : ""}\n`);
     }
     if (!result.ok) {
       if (USAGE_REASONS.has(result.failure.reason) && result.failure.sent === "none") {

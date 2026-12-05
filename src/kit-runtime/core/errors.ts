@@ -8,7 +8,7 @@
 import type { ResolvedTarget } from "./credentials.js";
 import type { Failure, FailureReason, FieldError, NextStep } from "./result.js";
 import type { IdentityRow, InputRow, OperationRow, OpKey, PathRow, TableSource } from "./row.js";
-import { redact, untrusted } from "./sanitize.js";
+import { redact, untrusted, urlSecrets } from "./sanitize.js";
 import type { SdkCallInput, SdkFailure } from "./sdk-bridge.js";
 import { isPlainObject } from "./shapes.js";
 
@@ -86,10 +86,10 @@ export function isUnsafe(row: Pick<OperationRow, "safety">): boolean {
   return row.safety.class !== "read";
 }
 
-/** Every credential value the target holds, for redaction. */
-export function targetSecrets(target: Pick<ResolvedTarget, "credential" | "extra"> | undefined): string[] {
+/** Every credential value the target holds, for redaction: the credential, the extra ones, and any the base URL carries. */
+export function targetSecrets(target: Pick<ResolvedTarget, "credential" | "extra"> & { baseUrl?: string } | undefined): string[] {
   if (!target) return [];
-  return [...(target.credential ? [target.credential.value] : []), ...Object.values(target.extra)];
+  return [...(target.credential ? [target.credential.value] : []), ...Object.values(target.extra), ...(target.baseUrl !== undefined ? urlSecrets(target.baseUrl) : [])];
 }
 
 function valueAt(value: unknown, path: PathRow): unknown {
