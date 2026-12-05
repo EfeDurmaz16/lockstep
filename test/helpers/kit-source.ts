@@ -27,25 +27,3 @@ export function goSdkSource(files: Readonly<Record<string, string>>): string {
     .map((path) => files[path])
     .join("\n");
 }
-
-/** One row of the code-mode catalog mcp.ts exports, as the search tool's `spec` receives it. */
-export interface McpCatalogEntry {
-  resource: string;
-  verb: string;
-  operation: string;
-  operationId: string;
-  method: string;
-  path: string;
-  summary: string;
-  pathParams: string[];
-  queryParams: string[];
-  body: string[];
-  binaryUpload: boolean;
-}
-
-/** The code-mode catalog mcp.ts exports, parsed, so an assertion reads entries and not their JSON layout. */
-export function readMcpCatalog(source: string): McpCatalogEntry[] {
-  const match = /export const catalog = (\[[\s\S]*?\]) as const;/.exec(source);
-  if (!match) throw new Error("mcp.ts exports no code-mode catalog");
-  return JSON.parse(match[1]!) as McpCatalogEntry[];
-}

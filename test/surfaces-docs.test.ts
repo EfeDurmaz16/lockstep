@@ -4,7 +4,6 @@
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { bind } from "../src/client/bind.js";
-import * as moved from "../src/llms-txt.js";
 import { minimalId } from "../src/surfaces/docs/pages.js";
 import { exampleIdOf, type RecordingFile } from "../src/examples/types.js";
 import { contractRenderer, renderDocs } from "../src/surfaces/docs/render.js";
@@ -104,9 +103,6 @@ describe("the documents", () => {
       const skill = /^skills\/([^/]+)\/SKILL\.md$/.exec(path);
       if (skill) expect(validateSkill(text, skill[1]!), path).toEqual([]);
     }
-    // src/llms-txt.ts re-exports the moved functions until stage x1-switch-cut deletes it.
-    expect(moved.parseLlmsTxt).toBe(parseLlmsTxt);
-    expect(moved.validateSkill).toBe(validateSkill);
   });
 
   it("cannot be handed a surface context without the example set", () => {

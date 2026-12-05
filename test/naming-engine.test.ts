@@ -343,8 +343,9 @@ client = ${client.python.clientClass}(api_key="k")
 print(json.dumps([type(client.inboxes.threads).__name__, callable(client.${py.join(".")})]))
 `);
     expect(reached).toEqual(["InboxesThreadsResource", true]);
-    const manifest = JSON.parse(files["surface-manifest.json"]!) as { namespaces?: Array<{ path: string[] }> };
-    expect(manifest.namespaces?.some((row) => row.path.join(".") === "inboxes.threads.emails")).toBe(true);
+    // The v1 manifest's namespace rows went with surface-manifest.json; the lockfile holds the namespace unit.
+    const lock = JSON.parse(files["lockstep.lock"]!) as { units: Record<string, unknown> };
+    expect(lock.units["ns:inboxes.threads.emails"]).toBeDefined();
   });
 
   it("is deterministic: the same spec plans and generates the same bytes twice", () => {
@@ -453,12 +454,12 @@ describe("naming engine: lockfile stability", () => {
     const lock = parseLock(JSON.parse(viewKit(api).files["lockstep.lock"]!));
     const grown = specView("naming.json", spec({ ...before, "PUT /widgets/{id}": { id: "replaceWidget" }, "POST /widgets/{id}/archive": {} }));
     const wide = viewKit(grown, { lockfile: lock }).files;
-    const names = (JSON.parse(wide["surface-manifest.json"]!) as { operations: Array<{ operationId: string; semantic: { ts: { resource: string; method: string } } }> }).operations;
-    const of = (id: string) => names.find((row) => row.operationId === id)!.semantic.ts;
-    expect(of("listWidgets")).toMatchObject({ resource: "widgets", method: "list" });
-    expect(of("deleteWidget")).toMatchObject({ resource: "widgets", method: "delete" });
-    expect(of("createWidgetItem")).toMatchObject({ resource: "widgets", method: "createItem" });
-    expect(of("replaceWidget")).toMatchObject({ resource: "widgets", method: "replace" });
+    const names = manifestOperations(wide);
+    const of = (id: string) => names.find((row) => row.operationId === id)!.ts?.path;
+    expect(of("listWidgets")).toEqual(["widgets", "list"]);
+    expect(of("deleteWidget")).toEqual(["widgets", "delete"]);
+    expect(of("createWidgetItem")).toEqual(["widgets", "createItem"]);
+    expect(of("replaceWidget")).toEqual(["widgets", "replace"]);
   });
 
   it("a nested kit regenerates byte for byte from its own lockfile", () => {
@@ -538,7 +539,8 @@ describe("lockstep names report", () => {
   it("reports the names the kit emits, read back from the surface plan", () => {
     const api = harbor();
     const report = buildNamesReport(api);
-    const manifest = JSON.parse(viewKit(api).files["surface-manifest.json"]!) as { operations: Array<{ semantic: { ts: { resource: string; method: string } } }> };
-    expect(report.rows.map((row) => row.emitted.ts)).toEqual(manifest.operations.map((row) => `${row.semantic.ts.resource}.${row.semantic.ts.method}`));
+    // surface-manifest.v2.json lists the operations in its own order, so the two are compared by operation key.
+    const emitted = Object.fromEntries(report.rows.map((row) => [`${row.httpMethod} ${row.path}`, row.emitted.ts]));
+    expect(emitted).toEqual(Object.fromEntries(manifestOperations(viewKit(api).files).map((row) => [row.key, row.ts?.path.join(".")])));
   });
 });

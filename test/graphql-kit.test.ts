@@ -25,7 +25,7 @@ describe("a GraphQL schema compiles to a kit", () => {
     const files = viewKit(ir, { sanitizeIds: true }).files;
     const dir = mkdtempSync(join(tmpdir(), "gqlkit-"));
     writeGenerated(dir, files);
-    expect(strictTypeErrors(dir, ["sdk.ts", "cli.ts", "mcp.ts"])).toEqual([]);
+    expect(strictTypeErrors(dir, ["sdk.ts", "agent/cli.ts", "agent/mcp-server.ts"])).toEqual([]);
     // GraphQL has no pager yet: the issue labels connection is one call, not a pageable list, on every surface.
     const labels = manifestOps(files).find((op) => op.key === "POST /graphql#issueLabels")!;
     expect(labels.pageable).toBe(false);

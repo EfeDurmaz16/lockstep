@@ -62,11 +62,11 @@ describe("the default TypeScript gate", () => {
     }
   }, 300_000);
 
-  it("names a planted error in an SDK module, a test, the CLI module, an MCP module and an edited runtime file", async () => {
+  it("names a planted error in an SDK module, a test, the CLI module, the MCP server module and an edited runtime file", async () => {
     appendFileSync(join(kit, "sdk/resources/orders.ts"), "\nexport const plantedSdk: number = \"not a number\";\n");
     appendFileSync(join(kit, "tests/ts/orders.test.ts"), "\nexport const plantedTest: number = \"not a number\";\n");
-    appendFileSync(join(kit, "cli.ts"), "\nexport const plantedCli: number = \"not a number\";\n");
-    appendFileSync(join(kit, "mcp-server.ts"), "\nexport const plantedMcp: number = \"not a number\";\n");
+    appendFileSync(join(kit, "agent/cli.ts"), "\nexport const plantedCli: number = \"not a number\";\n");
+    appendFileSync(join(kit, "agent/mcp-server.ts"), "\nexport const plantedMcp: number = \"not a number\";\n");
     appendFileSync(join(kit, "sdk/core/retry.ts"), "\nexport const plantedRuntime: number = \"not a number\";\n");
     const [sdk, surfaces] = await check();
     expect(sdk!.ok).toBe(false);
@@ -74,14 +74,14 @@ describe("the default TypeScript gate", () => {
     expect(sdk!.output).toMatch(/^tests\/ts\/orders\.test\.ts\(\d+,\d+\): error TS2322: /m);
     expect(sdk!.output).toMatch(/^sdk\/core\/retry\.ts\(\d+,\d+\): error TS2322: /m);
     expect(surfaces!.ok).toBe(false);
-    expect(surfaces!.output).toMatch(/^cli\.ts\(\d+,\d+\): error TS2322: /m);
-    expect(surfaces!.output).toMatch(/^mcp-server\.ts\(\d+,\d+\): error TS2322: /m);
+    expect(surfaces!.output).toMatch(/^agent\/cli\.ts\(\d+,\d+\): error TS2322: /m);
+    expect(surfaces!.output).toMatch(/^agent\/mcp-server\.ts\(\d+,\d+\): error TS2322: /m);
   }, 300_000);
 
   it("reports what tsc reports for the same files", async () => {
     // The spawned commands are the gate's own fallback (kitGateCommands): tsc -p tsconfig.sdk.json, and tsc over
     // the surfaces with the kit-surfaces flags.
-    for (const file of ["sdk/resources/customers.ts", "tests/ts/customers.test.ts", "mcp.ts"]) {
+    for (const file of ["sdk/resources/customers.ts", "tests/ts/customers.test.ts", "agent/mcp-server.ts"]) {
       appendFileSync(join(kit, file), "\nexport const plantedSame: number = \"not a number\";\n");
     }
     const commands = kitGateCommands(kit, {} as KitIdentity, "ts", "offline");

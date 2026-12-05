@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { formatInspect, generateAdapterPy, invoke, routesFromIr } from "../src/adapter.js";
 import { specView, viewKit } from "./helpers/kit-gen.js";
-import { readCliSpec } from "../src/cli-kit/emit.js";
+import { cliSurface, commandAt } from "./helpers/cli-surface.js";
 
 describe("published client adapter", () => {
   const ir = specView("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
@@ -100,10 +100,10 @@ paths:
     const files = viewKit(ir).files;
     expect(files["adapter.ts"]).toContain("customers:list");
     expect(files["adapter.py"]).toContain("customers:get");
-    const spec = readCliSpec(files["cli.ts"] ?? "");
-    expect(files["cli.ts"]).toContain("--help");
-    expect(spec?.commands.map((command) => command.key)).toContain("customers list");
-    expect(spec?.commands.find((command) => command.key === "customers list")?.options.map((option) => option.flag)).toContain("page");
+    // The contract CLI's command table; its help is the kit runtime's (test/kit-cli-front.test.ts).
+    const list = commandAt(cliSurface(files), "customers list");
+    expect(list).toBeDefined();
+    expect(list?.flags.map((flag) => flag.flag)).toContain("--page");
   });
 
   it("inspects Harbor as a table", () => {

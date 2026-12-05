@@ -198,6 +198,9 @@ function checkTable(p: Planned): void {
 async function checkFilesRoundTrip(name: string, table: KitTable): Promise<void> {
   const dir = join(scratch, name);
   for (const [path, text] of Object.entries(tableKitFiles(table))) {
+    // G6-09 (moved from mcp-catalog-size, whose code-mode catalog went with mcp.ts): a table file is one compact
+    // JSON line, so its size grows with the API and not with a pretty-printer's line per key.
+    expect(text.trimEnd().split("\n"), path).toHaveLength(1);
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
   }

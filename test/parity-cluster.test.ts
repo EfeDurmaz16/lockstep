@@ -2,6 +2,7 @@ import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { specView, viewKit } from "./helpers/kit-gen.js";
+import { tableRows } from "./helpers/cli-surface.js";
 import { nameOperation, scoreNamedPairs } from "../src/client/names/overlay.js";
 import type { SemanticPair } from "../src/semantic.js";
 
@@ -61,12 +62,13 @@ describe("P3 cluster A surface", () => {
   const files = viewKit(ir, { sanitizeIds: true }).files;
   const ts = tsSdkSource(files) ?? "";
   const py = pySdkSource(files) ?? "";
-  const mcp = files["mcp.ts"] ?? "";
+  // The table the CLI and the MCP server share keeps the spec's operationId for each tool (the code-mode catalog did).
+  const operationIds = tableRows(files).map((row) => row.operationId);
 
   it("names parameter objects, drops operationId from docs, and documents real example calls", () => {
     expect(ts).not.toMatch(/^\s+\* operationId:/m);
     expect(py).not.toMatch(/operationId:/);
-    expect(mcp).toContain("operationId");
+    expect(operationIds).toEqual(expect.arrayContaining(["getKeys"]));
     // The native methods (design-pr6 4.12): one named params object, a pager that walks every page.
     expect(ts).toMatch(/^  list\(params\?: KeysListParams/m);
     expect(ts).toMatch(/^  paginate\(params\?: KeysListParams/m);
@@ -81,11 +83,13 @@ describe("P3 cluster A surface", () => {
     // The only `key_1` is the reference store's first seeded key, used as the
     // documented path value; no identifier or body value carries a _1 suffix.
     expect(ts).not.toMatch(/name_1|key_1|keys_1/);
-    // Real example calls live in the README (the native SDK's doc comment is the summary and the route).
+    // Real example calls live in the docs (the native SDK's doc comment is the summary and the route): the README's
+    // golden path and one per operation on its reference page (design-pr7 5.11), each a tested example.
     const readme = files["README.md"] ?? "";
-    expect(readme).toContain('client.keys.get("key_1")');
+    const reference = files["reference/keys.md"] ?? "";
+    expect(reference).toMatch(/client\.keys\.get\("[a-z]+_\d+"\)/);
     expect(readme).toContain("client.keys.paginate()");
-    expect(readme).not.toContain("{ ... }");
+    expect(readme + reference).not.toContain("{ ... }");
     const getAt = ts.search(/^  get\(/m);
     const getDoc = ts.slice(ts.lastIndexOf("/**", getAt), getAt);
     expect(getDoc).toContain("Get a key");

@@ -65,14 +65,13 @@ describe("shipped proof-scope documentation", () => {
     const checkHelp = formatHelp("check");
     const generateHelp = formatHelp("generate");
 
-    expect(generatedReadme).toContain("Keep `schema.graphql` and `lockstep.yaml` in this folder");
-    expect(generatedReadme).toContain("`schema.graphql` is a copy of that input SDL");
-    expect(generatedReadme).toContain("```bash\nlockstep generate\n```");
+    // The contract MAINTAINING.md and AGENTS.md (design-pr7 5.11): commands sit in code spans, the only fence is install.
+    expect(generatedReadme).toContain("Keep `schema.graphql`, the copy of the spec this kit was generated from, and `lockstep.yaml` in this folder");
+    expect(generatedReadme).toContain("`lockstep generate` rewrites the generated files in place");
     expect(generatedReadme).not.toContain("`lockstep check schema.graphql`");
     expect(generatedReadme).not.toContain("restore `api.spec");
-    expect(generated["AGENTS.md"]).toContain("- Regenerate: `lockstep generate`");
-    expect(generated["AGENTS.md"]).toContain("update `schema.graphql`, regenerate, check");
-    expect(generatedReadme).toContain("A fresh temporary generation represents both in `lockstep check`");
+    expect(generated["AGENTS.md"]).toContain("change `schema.graphql` or `lockstep.yaml` and run `lockstep generate`");
+    expect(generatedReadme).toContain("`lockstep check` sends the spec's cases");
     expect(generatedReadme).not.toContain("both pass `lockstep check`");
     expect(generated["schema.graphql"]).toBe(source.endsWith("\n") ? source : `${source}\n`);
     expect(generated["openapi.yaml"]).toBeUndefined();

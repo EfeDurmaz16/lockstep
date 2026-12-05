@@ -53,7 +53,7 @@ export const calls = [client.widgets.get, client.widgets.update, client.widgets.
     expect(row.go).toMatchObject({ service: "Exchanges", method: "List" });
     const dir = writeKit(files, "exchanges");
     // The CLI calls the method the SDK has: the CLI module strict-compiles against the kit.
-    expect(strictTypeErrors(dir, ["cli.ts"])).toEqual([]);
+    expect(strictTypeErrors(dir, ["agent/cli.ts"])).toEqual([]);
     const server = await startReferenceServer(ir);
     try {
       const listed = await pyProbe(dir, `import json

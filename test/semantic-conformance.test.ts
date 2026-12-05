@@ -6,8 +6,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { readCliSpec } from "../src/cli-kit/emit.js";
-import { readMcpCatalog } from "./helpers/kit-source.js";
 import type { KitSubjectId } from "../src/subjects/types.js";
 import { readSurfaceManifest } from "../src/surface/manifest.js";
 import { header } from "../src/wirekit/exchange.js";
@@ -216,9 +214,10 @@ describe("generated semantic conformance", () => {
     const file = (name: string) => readFileSync(join(kit.kitDir, name), "utf8");
     expect(file("README.md")).toContain("client.purchases.list");
     expect(file("README.md")).not.toContain("client.orders.list");
-    expect(readCliSpec(file("cli.ts"))?.resources[0]?.name).toBe("purchases");
-    expect(readMcpCatalog(file("mcp.ts")).find((entry) => entry.operationId === "listOrders")?.resource).toBe("purchases");
-    expect(file("mcp.ts")).toContain("client.purchases.list");
+    // The CLI command and the MCP tool take the overlay's namespace too.
+    const surface = JSON.parse(file("cli-surface.json")) as { commands: Array<{ key: string; path: string[] }> };
+    expect(surface.commands.find((command) => command.key === row.key)?.path[0]).toBe("purchases");
+    expect(row.mcp?.mode === "tool" ? row.mcp.tool : undefined).toMatch(/_purchases_/);
   }, 120_000);
 
   it("reds deliberately broken semantic methods on every SDK", async () => {

@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
   CLI_BUILTINS,
-  CLI_GLOBAL_FLAGS,
   GENERATED_ERROR_TYPES,
   GENERATED_PY_RUNTIME_TYPES,
   GENERATED_TS_RUNTIME_TYPES,
@@ -22,7 +21,6 @@ import { CLI_COMMANDS, RESERVED_FLAGS } from "../src/client/cli-verbs.js";
 import { typePascalOf } from "../src/client/names/collisions.js";
 import { goExported, kebab, pyMember, snake, tsMember } from "../src/client/names/words.js";
 import * as ident from "../src/ident.js";
-import * as cliModel from "../src/cli-kit/model.js";
 import * as shared from "../src/legacy-emit/shared.js";
 import { SURFACE_NAMES } from "../src/surface/manifest.js";
 
@@ -95,8 +93,8 @@ describe("target registry", () => {
   test("every moved constant is still reachable from its old file, as the same object", () => {
     expect(ident.TS_TYPE_RESERVED).toBe(TS_TYPE_RESERVED);
     expect(ident.PY_TYPE_RESERVED).toBe(PY_TYPE_RESERVED);
-    expect(cliModel.CLI_BUILTINS).toBe(CLI_BUILTINS);
-    expect(cliModel.CLI_GLOBAL_FLAGS).toBe(CLI_GLOBAL_FLAGS);
+    // src/cli-kit/model.ts re-exported CLI_BUILTINS and CLI_GLOBAL_FLAGS; it was deleted at stage x1-switch-cut with
+    // the legacy CLI, and the registry is their only home (src/client/names/collisions.ts reads them from there).
     expect(shared.JS_CLIENT_MEMBERS).toBe(JS_CLIENT_MEMBERS);
     expect(shared.PY_CLIENT_MEMBERS).toBe(PY_CLIENT_MEMBERS);
     expect(shared.TS_OPERATION_CONTROL_NAMES).toBe(TS_OPERATION_CONTROL_NAMES);

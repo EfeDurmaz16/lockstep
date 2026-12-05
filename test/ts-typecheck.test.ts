@@ -8,7 +8,7 @@ import { editKit, engineCheck } from "./helpers/engine-check.js";
 import { specView, viewKit } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 
-const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
+const SURFACES = ["sdk.ts", "agent/cli.ts", "agent/mcp-server.ts"];
 
 // A property that is not on the type and a string assigned to a number: the two shapes
 // every type level bug in the generated SDK has taken. Neither one changes the emitted JS.

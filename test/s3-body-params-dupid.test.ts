@@ -47,7 +47,8 @@ const SPEC = JSON.stringify({
   },
 });
 
-const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
+// The kit CLI and MCP server modules (agent/), which import the SDK, compile beside it.
+const SURFACES = ["sdk.ts", "agent/cli.ts", "agent/mcp-server.ts"];
 
 function written(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-s3-dupid-"));

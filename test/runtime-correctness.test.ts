@@ -7,7 +7,6 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { specView, viewKit } from "./helpers/kit-gen.js";
-import { readMcpCatalog } from "./helpers/kit-source.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { pythonArgv } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
@@ -196,15 +195,16 @@ except sdk.AuthenticationError as error:
       });
     });
     try {
-      expect(kit.files["cli.ts"]).toContain("binary multipart uploads are not accepted as JSON");
-      expect(readMcpCatalog(kit.files["mcp.ts"] ?? "").map((entry) => [entry.operationId, entry.binaryUpload])).toEqual([["createFile", true]]);
-      expect(kit.files["mcp.ts"]).toContain("the worker bridge forwards their bytes unchanged");
-      // A binary upload has no output claim 4 can predict, so both fences carry the label.
-      expect(kit.files["README.md"]).toContain("```ts\n// unrunnable\n");
-      expect(kit.files["README.md"]).toContain("```python\n# unrunnable\n");
-      const classicMcp = viewKit(kit.ir, { sanitizeIds: true, mcpMode: "classic" }).files["mcp.ts"] ?? "";
-      expect(classicMcp).toContain("binary multipart uploads require the direct TypeScript or Python SDK");
-      expect(classicMcp).toContain("throw new Error");
+      // The CLI takes JSON, which carries no file: a binary multipart upload is refused before anything is sent (the
+      // legacy CLI said so in cli.ts; the code-mode bridge went with code mode). `bodies` ends with the SDK uploads only.
+      const identity = (JSON.parse(kit.files["agent/table/index.json"] ?? "{}") as { identity: { baseUrlEnv: string; bins: { cli: string } } }).identity;
+      const cli = await run(process.execPath, [join(kit.dir, `bin/${identity.bins.cli}.mjs`), "files", "create", "--data", JSON.stringify({ inline_file: "abc", referenced_file: "xyz", purpose: "archive" }), "--yes", "--json"], {
+        env: { PATH: process.env.PATH ?? "", HOME: kit.dir, [identity.baseUrlEnv]: server.url },
+      }).then(() => ({ code: 0, stderr: "" }), (error: { code: number; stderr: string }) => error);
+      expect(cli.code).toBe(2);
+      expect(JSON.parse(cli.stderr.trim().split("\n").at(-1) ?? "{}")).toMatchObject({ cause: "validation", sent: "none" });
+      // An upload has no example value to show, so the golden path leaves it out of the README quickstart.
+      expect(kit.files["README.md"]).toContain("This API has no operation the kit can call with the spec's own values");
 
       const mod = await import(pathToFileURL(kit.jsPath).href);
       const Client = mod[clientClassName(kit.ir)] as new (options: object) => { files: { create: (body: object) => Promise<unknown> } };

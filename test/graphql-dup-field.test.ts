@@ -6,6 +6,7 @@ import { parseGraphql } from "../src/graphql.js";
 import { viewKit } from "./helpers/kit-gen.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
+import { tableRows } from "./helpers/cli-surface.js";
 
 // Query.review and Mutation.review are legal SDL (separate root namespaces).
 // Every naming path must use the type-graph resource, or both ops collapse
@@ -37,7 +38,8 @@ export type Both = [TeamsReviewParams, UsersReviewParams];
 export type Root = import("./sdk.ts").RootReviewParams;
 `);
     expect(strictTypeErrors(kit, ["probe.ts"])).toEqual([]);
-    const mcp = files["mcp.ts"] ?? "";
-    expect(mcp).not.toContain('"root"');
+    // The MCP server lists its tools from the kit table: each review is its own resource's tool and toolset.
+    const tools = tableRows(files).map((row) => [row.mcp.toolset, row.cli.path.join(" ")]).sort();
+    expect(tools).toEqual([["teams", "teams review"], ["users", "users review"]]);
   });
 });

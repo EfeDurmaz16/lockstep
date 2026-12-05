@@ -23,6 +23,7 @@ import { graphOfView, legacyApi } from "../src/graph/legacy.js";
 import { generateKit, writeKit, type GeneratedKit } from "../src/kit/generate.js";
 import { resolveInputs } from "../src/kit/inputs.js";
 import { verifyKit } from "../src/verify.js";
+import { listAll, MODERN, startKit } from "./fixtures/kit-mcp/client.js";
 
 const FIXTURES = [
   "test/fixtures/nested-kits/stream-chain.yaml",
@@ -100,19 +101,30 @@ describe("a nested kit from the product inputs", () => {
     });
   }
 
-  it("lets --toolsets name a nested resource by its chain or by its flat namespace (OpenAI)", async () => {
+  // The legacy server's chain and flat-namespace selectors (`--toolsets chat.completions`, `chatCompletions`) went
+  // with dist/mcp-server.mjs: a contract tool's toolset is the first segment of its resource (design-pr7 section
+  // 6), so the top resource selects the nested chain and any other selector is refused with the toolsets that exist.
+  it("lists a nested resource's tools under its top resource's toolset (OpenAI)", async () => {
     const kit = scratch("toolsets");
     const { kit: generated } = generateInto(kit, FIXTURES[0]);
-    const server = (await import(pathToFileURL(join(kit, "dist", "mcp-server.mjs")).href)) as {
-      resolveConfig: (argv: string[], env: Record<string, string>) => unknown;
-      createState: (config: unknown) => { surface: { tools: { name: string }[] } };
-    };
-    const tools = (name: string) => server.createState(server.resolveConfig(["--mode", "tools", "--toolsets", name], {})).surface.tools.map((tool) => tool.name).sort();
-    const chain = tools("chat.completions");
+    const bin = join(kit, "bin", readdirSync(join(kit, "bin")).find((entry) => entry.endsWith("-mcp.mjs"))!);
     const expected = ["GET /chat/completions", "POST /chat/completions", "GET /chat/completions/{completion_id}"].map((key) => operation(generated.model, key).names.mcp!.path.at(-1)!).sort();
-    expect(chain.filter((name) => expected.includes(name))).toEqual(expected);
-    expect(tools("chatCompletions")).toEqual(chain);
-    expect(() => tools("chatCompletionz")).toThrow(/matches no operation/);
+    const env = { HOME: join(kit, "home") };
+    const client = await startKit(bin, { version: MODERN, args: ["--toolsets", "chat"], env });
+    try {
+      const names = (await listAll(client)).map((tool) => String(tool.name)).sort();
+      expect(names.filter((name) => expected.includes(name))).toEqual(expected);
+    } finally {
+      await client.close();
+    }
+    for (const selector of ["chat.completions", "chatCompletions"]) {
+      const run = spawnSync(process.execPath, [bin, "--toolsets", selector], { encoding: "utf8", input: "", env: { PATH: process.env.PATH ?? "", ...env }, timeout: 20_000 });
+      expect(run.status, run.stderr).not.toBe(0);
+      const failed = JSON.parse(run.stderr.trim().split("\n").at(-1)!) as { event: string; reason: string; message: string };
+      expect(failed).toMatchObject({ event: "start-failed", reason: "usage" });
+      expect(failed.message).toContain(`the toolset "${selector}" has no tools`);
+      expect(failed.message).toMatch(/the toolsets are .*\bchat\b/);
+    }
   });
 
   it("reaches a declared stream through the chain its siblings use (OpenAI)", () => {
@@ -142,7 +154,10 @@ describe("a nested kit from the product inputs", () => {
     expect(operation(kit.model, "POST /v2/inventory/batch-retrieve-changes").names.ts!.path.slice(0, 2)).toEqual(["inventory", "batchRetrieveChanges"]);
     expect(nested.names.ts!.aliases).toBeUndefined();
     expect(nested.names.python!.aliases).toBeUndefined();
-    expect(nested.names.cli!.aliases).toBeUndefined();
+    // The CLI does not take the dropped `inventory batch-retrieve-changes` either. Under the standard tree (D6) it
+    // keeps the flat `<group> <command>` the operation ran as before the tree, which no command or group owns.
+    expect(nested.names.cli!.path).toEqual(["inventory", "changes", "batch-retrieve"]);
+    expect(nested.names.cli!.aliases).toEqual([["inventory-changes", "batch-retrieve"]]);
   });
 
   it("plans the same aliases with and without the kit's own lock (Adyen Management)", () => {

@@ -27,7 +27,9 @@ import { emitContextOf, packOf } from "../src/emit/registry.js";
 import { indexGraph } from "../src/graph/index.js";
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
 import { inputsOf } from "../src/kit/inputs.js";
-import { buildMcpServerPlan, generateMcpServer } from "../src/mcp-server.js";
+import { strictTypeErrors } from "../src/typecheck.js";
+import { writeGenerated } from "../src/write.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const OK = '{ "200": { description: OK, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }';
@@ -149,12 +151,16 @@ describe("corpus shapes every pack can declare", () => {
     expect(text).not.toContain('"./.ts"');
   });
 
-  test("the MCP server types its calls by the client class, whatever the class is called (sentry `ApiClient`)", () => {
-    const spec = join(mkdtempSync(join(tmpdir(), "lockstep-corpus-mcp-")), "api.yaml");
-    writeFileSync(spec, VERSION);
-    const plan = buildMcpServerPlan(legacyApi(spec, { text: VERSION }), [], { version: "1", authSchemes: [] });
-    const text = generateMcpServer(plan, "ApiClient");
-    expect(text).not.toMatch(/type ApiClient = ApiClient;/);
-    expect(text).toContain("(client: ApiClient, a: Args, o: RequestOptions)");
+  // Ported at stage x1-switch-cut: the legacy server declared `type ApiClient = ...` beside the SDK's own class. The
+  // contract entry files declare no alias: the MCP entry imports the class by name and the CLI entry reaches it
+  // through the SDK namespace, so the check is now that both strict-compile when the client class is called ApiClient.
+  test("the MCP server and the CLI reach the client class whatever it is called (sentry `ApiClient`)", () => {
+    const text = VERSION.replace("title: Versioned", "title: Api");
+    const files = viewKit(specView("api.yaml", text)).files;
+    expect(files["agent/mcp-server.ts"]).toContain("new ApiClient(");
+    expect(files["agent/cli.ts"]).toContain("sdk.ApiClient(");
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-corpus-mcp-"));
+    writeGenerated(dir, files);
+    expect(strictTypeErrors(dir, ["agent/mcp-server.ts", "agent/cli.ts"])).toEqual([]);
   });
 });

@@ -8,7 +8,7 @@ describe("bench lab help", () => {
     const help = formatLabHelp();
     for (const name of [
       "campaign", "generation-lab", "learning-score", "kit-benchmark", "kit-panel", "dx-score", "incident-rules",
-      "compare-raw", "compare-b", "compare-mech", "compare-fresh", "mcp-bakeoff",
+      "compare-raw", "compare-b", "compare-mech", "compare-fresh",
       "types", "patrol", "polar-read", "polar-compare",
     ]) {
       expect(LAB_COMMANDS.some((command) => command.name === name), name).toBe(true);

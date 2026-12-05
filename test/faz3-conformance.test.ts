@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -154,26 +155,6 @@ describe("faz3 bug 2: paginator drives the declared continuation param, not a ph
   });
 });
 
-// Typecheck the generated CLI together with its SDK; return TS2345 (argument type) messages.
-function enumArgErrors(dir: string): string[] {
-  const program = ts.createProgram({
-    rootNames: [join(dir, "cli.ts")],
-    options: {
-      module: ts.ModuleKind.ESNext,
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-      allowImportingTsExtensions: true,
-      noEmit: true,
-      strict: true,
-      skipLibCheck: true,
-      target: ts.ScriptTarget.ES2022,
-    },
-  });
-  return ts
-    .getPreEmitDiagnostics(program)
-    .filter((d) => d.code === 2345)
-    .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
-}
-
 const enumPathSpec = {
   openapi: "3.0.0",
   info: { title: "Policy API", version: "1" },
@@ -191,9 +172,22 @@ const enumPathSpec = {
 };
 
 describe("faz3 bug 8: CLI validates an enum-typed path param instead of passing a raw string", () => {
-  it("compiles the generated CLI against the enum-literal SDK param", () => {
+  // The legacy cli.ts passed the argument to a typed SDK call, so the check was that it compiled. The kit CLI reads
+  // the kit table and validates every input before the SDK sees it: a value outside the enum is a usage error.
+  it("refuses a value outside the enum before sending, and takes a member", () => {
     const { dir } = buildClient("policy", enumPathSpec);
-    expect(enumArgErrors(dir)).toEqual([]);
+    const identity = (JSON.parse(readFileSync(join(dir, "agent/table/index.json"), "utf8")) as { identity: { baseUrlEnv: string; bins: { cli: string } } }).identity;
+    const cli = (...argv: string[]) => spawnSync(process.execPath, [join(dir, `bin/${identity.bins.cli}.mjs`), ...argv], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH ?? "", HOME: dir, [identity.baseUrlEnv]: "http://127.0.0.1:9" },
+    });
+    const bad = cli("policies", "delete", "project_grant", "--yes", "--dry-run", "--json");
+    expect(bad.status, bad.stderr).toBe(2);
+    expect(bad.stderr).toContain("project-grant");
+    expect(bad.stderr).toContain('"sent":"none"');
+    const good = cli("policies", "delete", "project-grant", "--yes", "--dry-run", "--json");
+    expect(good.status, good.stderr).toBe(0);
+    expect(good.stdout).toContain("/policies/project-grant");
   });
 });
 

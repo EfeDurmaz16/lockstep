@@ -1,0 +1,623 @@
+{
+  "bin": "harbor",
+  "title": "Harbor",
+  "version": "0.1.0",
+  "apiVersion": "2026-08",
+  "description": "Lockstep reference environment.",
+  "baseUrl": "http://127.0.0.1:8788",
+  "auth": "bearer",
+  "secretNames": [],
+  "env": {
+    "apiKey": "HARBOR_API_KEY",
+    "baseUrl": "HARBOR_BASE_URL",
+    "profile": "HARBOR_PROFILE",
+    "configDir": "HARBOR_CONFIG_DIR",
+    "debug": "HARBOR_DEBUG"
+  },
+  "resources": [
+    {
+      "name": "customers",
+      "summary": "customer records"
+    },
+    {
+      "name": "health",
+      "summary": "health records"
+    },
+    {
+      "name": "orders",
+      "summary": "order records"
+    },
+    {
+      "name": "shipments",
+      "summary": "shipment records"
+    }
+  ],
+  "commands": [
+    {
+      "key": "customers list",
+      "resource": "customers",
+      "name": "list",
+      "aliases": [],
+      "summary": "List customers",
+      "method": "GET",
+      "path": "/v1/customers",
+      "kind": "list",
+      "options": [],
+      "output": "list",
+      "columns": [
+        "id",
+        "name",
+        "email",
+        "created_at",
+        "phone"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "customers list",
+        "customers list --json --fields id,name"
+      ],
+      "auth": true
+    },
+    {
+      "key": "customers create",
+      "resource": "customers",
+      "name": "create",
+      "aliases": [],
+      "summary": "Create a customer",
+      "method": "POST",
+      "path": "/v1/customers",
+      "kind": "create",
+      "options": [
+        {
+          "flag": "email",
+          "wire": "email",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "bodyPath": [
+            "email"
+          ]
+        },
+        {
+          "flag": "name",
+          "wire": "name",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "bodyPath": [
+            "name"
+          ]
+        },
+        {
+          "flag": "phone",
+          "wire": "phone",
+          "in": "body",
+          "type": "string",
+          "nullable": true,
+          "bodyPath": [
+            "phone"
+          ]
+        }
+      ],
+      "body": {
+        "required": true,
+        "encoding": "json",
+        "fields": true,
+        "requiredFields": [
+          "email",
+          "name"
+        ]
+      },
+      "output": "object",
+      "columns": [
+        "id",
+        "name",
+        "email",
+        "created_at",
+        "phone"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "customers create --email user1@example.com --name name_1",
+        "customers create --data @customer.json --dry-run"
+      ],
+      "auth": true
+    },
+    {
+      "key": "customers get",
+      "resource": "customers",
+      "name": "get",
+      "aliases": [],
+      "summary": "Fetch a customer",
+      "method": "GET",
+      "path": "/v1/customers/{id}",
+      "kind": "get",
+      "options": [
+        {
+          "flag": "id",
+          "wire": "id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "positional": true
+        }
+      ],
+      "output": "object",
+      "columns": [
+        "id",
+        "name",
+        "email",
+        "created_at",
+        "phone"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "customers get customer_1",
+        "customers get customer_1 --json --fields id,name"
+      ],
+      "auth": true
+    },
+    {
+      "key": "customers update",
+      "resource": "customers",
+      "name": "update",
+      "aliases": [],
+      "summary": "Update a customer",
+      "method": "PATCH",
+      "path": "/v1/customers/{id}",
+      "kind": "update",
+      "options": [
+        {
+          "flag": "id",
+          "wire": "id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "positional": true
+        },
+        {
+          "flag": "email",
+          "wire": "email",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "bodyPath": [
+            "email"
+          ]
+        },
+        {
+          "flag": "name",
+          "wire": "name",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "bodyPath": [
+            "name"
+          ]
+        },
+        {
+          "flag": "phone",
+          "wire": "phone",
+          "in": "body",
+          "type": "string",
+          "nullable": true,
+          "bodyPath": [
+            "phone"
+          ]
+        }
+      ],
+      "body": {
+        "required": false,
+        "encoding": "json",
+        "fields": true,
+        "requiredFields": [
+          "email",
+          "name"
+        ]
+      },
+      "output": "object",
+      "columns": [
+        "id",
+        "name",
+        "email",
+        "created_at",
+        "phone"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "customers update customer_1 --email user1@example.com --name name_1",
+        "customers update customer_1 --data @customer.json --dry-run"
+      ],
+      "auth": true
+    },
+    {
+      "key": "health get",
+      "resource": "health",
+      "name": "get",
+      "aliases": [],
+      "summary": "Liveness",
+      "method": "GET",
+      "path": "/v1/health",
+      "kind": "action",
+      "options": [],
+      "output": "object",
+      "columns": [
+        "ok",
+        "version"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "health get",
+        "health get --json --fields ok,version"
+      ],
+      "auth": false
+    },
+    {
+      "key": "orders list",
+      "resource": "orders",
+      "name": "list",
+      "aliases": [],
+      "summary": "List orders",
+      "method": "GET",
+      "path": "/v1/orders",
+      "kind": "list",
+      "options": [
+        {
+          "flag": "cursor",
+          "wire": "cursor",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "flag": "page-size",
+          "wire": "limit",
+          "in": "query",
+          "type": "integer"
+        },
+        {
+          "flag": "status",
+          "wire": "status",
+          "in": "query",
+          "type": "string",
+          "enum": [
+            "draft",
+            "paid",
+            "shipped",
+            "cancelled"
+          ]
+        },
+        {
+          "flag": "sort",
+          "wire": "sort",
+          "in": "query",
+          "type": "string"
+        }
+      ],
+      "pager": {
+        "limitWire": "limit",
+        "cursorWire": "cursor",
+        "cursorPath": "next_cursor"
+      },
+      "output": "list",
+      "rowsPath": "data",
+      "columns": [
+        "id",
+        "status",
+        "total",
+        "created_at",
+        "customer_id"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "orders list",
+        "orders list --status draft --limit 5 --json --fields id,status"
+      ],
+      "auth": true
+    },
+    {
+      "key": "orders create",
+      "resource": "orders",
+      "name": "create",
+      "aliases": [],
+      "summary": "Create an order",
+      "method": "POST",
+      "path": "/v1/orders",
+      "kind": "create",
+      "options": [
+        {
+          "flag": "customer-id",
+          "wire": "customer_id",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "bodyPath": [
+            "customer_id"
+          ]
+        },
+        {
+          "flag": "status",
+          "wire": "status",
+          "in": "body",
+          "type": "string",
+          "enum": [
+            "draft",
+            "paid",
+            "shipped",
+            "cancelled"
+          ],
+          "bodyPath": [
+            "status"
+          ]
+        }
+      ],
+      "body": {
+        "required": true,
+        "encoding": "json",
+        "fields": true,
+        "requiredFields": [
+          "customer_id"
+        ]
+      },
+      "output": "object",
+      "columns": [
+        "id",
+        "status",
+        "total",
+        "created_at",
+        "customer_id"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "orders create --customer-id customer_id_1",
+        "orders create --data @order.json --dry-run"
+      ],
+      "auth": true
+    },
+    {
+      "key": "orders get",
+      "resource": "orders",
+      "name": "get",
+      "aliases": [],
+      "summary": "Fetch an order",
+      "method": "GET",
+      "path": "/v1/orders/{id}",
+      "kind": "get",
+      "options": [
+        {
+          "flag": "id",
+          "wire": "id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "positional": true
+        }
+      ],
+      "output": "object",
+      "columns": [
+        "id",
+        "status",
+        "total",
+        "created_at",
+        "customer_id"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "orders get order_1",
+        "orders get order_1 --json --fields id,status"
+      ],
+      "auth": true
+    },
+    {
+      "key": "orders list-items",
+      "resource": "orders",
+      "name": "list-items",
+      "aliases": [
+        "listItems"
+      ],
+      "summary": "List line items",
+      "method": "GET",
+      "path": "/v1/orders/{id}/items",
+      "kind": "list",
+      "options": [
+        {
+          "flag": "id",
+          "wire": "id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "positional": true
+        }
+      ],
+      "output": "list",
+      "columns": [
+        "id",
+        "quantity",
+        "sku",
+        "order_id"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "orders list-items order_1",
+        "orders list-items order_1 --json --fields id,quantity"
+      ],
+      "auth": true
+    },
+    {
+      "key": "orders add-item",
+      "resource": "orders",
+      "name": "add-item",
+      "aliases": [
+        "addItem"
+      ],
+      "summary": "Add a line item",
+      "method": "POST",
+      "path": "/v1/orders/{id}/items",
+      "kind": "create",
+      "options": [
+        {
+          "flag": "id",
+          "wire": "id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "positional": true
+        },
+        {
+          "flag": "sku",
+          "wire": "sku",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "bodyPath": [
+            "sku"
+          ]
+        },
+        {
+          "flag": "quantity",
+          "wire": "quantity",
+          "in": "body",
+          "type": "integer",
+          "required": true,
+          "bodyPath": [
+            "quantity"
+          ]
+        }
+      ],
+      "body": {
+        "required": true,
+        "encoding": "json",
+        "fields": true,
+        "requiredFields": [
+          "sku",
+          "quantity"
+        ]
+      },
+      "output": "object",
+      "columns": [
+        "id",
+        "quantity",
+        "sku",
+        "order_id"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "orders add-item order_1 --sku sku_1 --quantity 1",
+        "orders add-item order_1 --data @line-item.json --dry-run"
+      ],
+      "auth": true
+    },
+    {
+      "key": "shipments create",
+      "resource": "shipments",
+      "name": "create",
+      "aliases": [],
+      "summary": "Create a shipment",
+      "method": "POST",
+      "path": "/v1/shipments",
+      "kind": "create",
+      "options": [
+        {
+          "flag": "order-id",
+          "wire": "order_id",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "bodyPath": [
+            "order_id"
+          ]
+        },
+        {
+          "flag": "carrier",
+          "wire": "carrier",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "bodyPath": [
+            "carrier"
+          ]
+        }
+      ],
+      "body": {
+        "required": true,
+        "encoding": "json",
+        "fields": true,
+        "requiredFields": [
+          "order_id",
+          "carrier"
+        ]
+      },
+      "output": "object",
+      "columns": [
+        "id",
+        "created_at",
+        "order_id",
+        "carrier",
+        "tracking"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "shipments create --order-id order_id_1 --carrier carrier_1",
+        "shipments create --data @shipment.json --dry-run"
+      ],
+      "auth": true
+    },
+    {
+      "key": "shipments get",
+      "resource": "shipments",
+      "name": "get",
+      "aliases": [],
+      "summary": "Fetch a shipment",
+      "method": "GET",
+      "path": "/v1/shipments/{id}",
+      "kind": "get",
+      "options": [
+        {
+          "flag": "id",
+          "wire": "id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "positional": true
+        }
+      ],
+      "output": "object",
+      "columns": [
+        "id",
+        "created_at",
+        "order_id",
+        "carrier",
+        "tracking"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "shipments get shipment_1",
+        "shipments get shipment_1 --json --fields id,created_at"
+      ],
+      "auth": true
+    }
+  ]
+}

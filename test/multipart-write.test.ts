@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { specView } from "./helpers/kit-gen.js";
-import { kitCalls } from "../src/legacy-emit/docs.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { catalogEntries, examplePrograms } from "./helpers/kit-examples.js";
 import { editKit, engineCheck } from "./helpers/engine-check.js";
 
 // apimatic class: a spec whose only op takes a multipart body. A string-only
@@ -32,8 +32,8 @@ const ENUM_VS_EXAMPLE = JSON.stringify({
 
 describe("multipart writes are comparable", () => {
   it("passes all four claims on a multipart-only spec", async () => {
-    const ir = specView("m", MULTIPART_ONLY);
-    expect(kitCalls(ir)).toHaveLength(1);
+    // The kit's examples (examples/catalog.yaml) replaced the legacy kitCalls seeds at stage x1-switch-cut.
+    expect(catalogEntries(viewKit(specView("m", MULTIPART_ONLY), { sanitizeIds: true }).files)).toHaveLength(1);
     const report = await engineCheck(MULTIPART_ONLY);
     expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 120000);
@@ -41,8 +41,9 @@ describe("multipart writes are comparable", () => {
 
 describe("enum beats an out-of-enum example", () => {
   it("passes all four claims with the first enum member everywhere", async () => {
-    const ir = specView("r", ENUM_VS_EXAMPLE);
-    expect(JSON.stringify(kitCalls(ir))).not.toContain("mars-north-1");
+    const files = viewKit(specView("r", ENUM_VS_EXAMPLE), { sanitizeIds: true }).files;
+    expect(JSON.stringify(catalogEntries(files))).not.toContain("mars-north-1");
+    expect(JSON.stringify(examplePrograms(files))).not.toContain("mars-north-1");
     const report = await engineCheck(ENUM_VS_EXAMPLE);
     expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 120000);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { specView, viewKit } from "./helpers/kit-gen.js";
-import { kitCalls } from "../src/legacy-emit/docs.js";
+import { catalogEntries, examplePrograms } from "./helpers/kit-examples.js";
 import { engineCheck } from "./helpers/engine-check.js";
 
 // Adyen census class: a spec with no safe read at all. The comparable call
@@ -20,11 +20,13 @@ const POST_ONLY = JSON.stringify({
 describe("post-only specs stay verifiable", () => {
   it("falls back to a JSON write and passes check", async () => {
     const ir = specView("w", POST_ONLY);
-    const calls = kitCalls(ir);
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.body).toBeTruthy();
-    expect(calls[0]?.cliArgs).toContain("--data");
     const files = viewKit(ir, { sanitizeIds: true }).files;
+    // The kit's examples (examples/catalog.yaml) replaced the legacy kitCalls seeds at stage x1-switch-cut; the
+    // contract CLI takes a body's fields as flags, where the legacy CLI took --data.
+    const entries = catalogEntries(files);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.values.body).toBeTruthy();
+    expect(Object.entries(examplePrograms(files)).find(([path]) => path.startsWith("examples/cli/"))?.[1]).toContain("w transfers create --amount=1");
     expect(files["README.md"]).not.toContain("{ ... }");
     const report = await engineCheck(POST_ONLY);
     expect(report.ok, report.failures.join("\n") || report.text).toBe(true);

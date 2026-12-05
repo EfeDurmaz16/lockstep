@@ -76,6 +76,8 @@ interface ScoreCtx {
   agents: string;
   pkg?: Record<string, unknown>;
   ir?: ApiIR;
+  /** The SDK and CLI name of each operation, from a contract kit's surface-contract.json. */
+  names?: Array<{ key: string; ts?: unknown; cli?: unknown }>;
   caps: Caps;
   present: Set<DxSurface>;
 }
@@ -146,9 +148,13 @@ function readIf(root: string, rel: string, out: Record<string, string>, budget: 
 function loadText(root: string): Record<string, string> {
   const out: Record<string, string> = {};
   const budget = { bytes: 0 };
-  for (const rel of ["sdk.ts", "sdk.py", "cli.ts", "mcp.ts", "README.md", "readme.md", "ir.json", "AGENTS.md", "package.json"]) {
+  for (const rel of ["sdk.ts", "sdk.py", "cli.ts", "mcp.ts", "agent/cli.ts", "agent/mcp-server.ts", "README.md", "readme.md", "ir.json", "AGENTS.md", "package.json"]) {
     readIf(root, rel, out, budget);
   }
+  // Since PR 7 a kit's CLI and MCP server are agent/cli.ts and agent/mcp-server.ts over the shipped kit runtime: the
+  // CLI rules read the runtime's CLI sources beside the entry file.
+  const cliRuntime = join(root, "agent", "runtime", "cli");
+  if (existsSync(cliRuntime)) for (const rel of walkFiles(cliRuntime)) if (rel.endsWith(".ts")) readIf(root, `agent/runtime/cli/${rel}`, out, budget);
   const skillsRoot = join(root, "skills");
   if (existsSync(skillsRoot)) {
     for (const rel of walkFiles(skillsRoot)) readIf(root, `skills/${rel}`, out, budget);
@@ -198,6 +204,16 @@ function declaresNoAuthentication(text: string): boolean {
   ].some((pattern) => pattern.test(text));
 }
 
+/** Each operation's SDK and CLI name from a contract kit's surface-contract.json, or undefined. */
+function loadNames(root: string): ScoreCtx["names"] {
+  const contract = readJson(join(root, "surface-contract.json"));
+  if (!contract || !Array.isArray(contract.operations)) return undefined;
+  return contract.operations.filter(isRecord).map((row) => {
+    const names = isRecord(row.names) ? row.names : {};
+    return { key: String(row.key), ts: names.ts, cli: names.cli };
+  });
+}
+
 function loadIr(files: Record<string, string>): ApiIR | undefined {
   const raw = files["ir.json"];
   if (!raw) return undefined;
@@ -227,7 +243,12 @@ function capsFrom(ir: ApiIR | undefined, ts: string, py: string): Caps {
 }
 
 function detectKit(files: Record<string, string>): boolean {
-  return Boolean(files["sdk.ts"] && (files["cli.ts"] || files["mcp.ts"]));
+  return Boolean(files["sdk.ts"] && (files["cli.ts"] || files["mcp.ts"] || files["agent/cli.ts"] || files["agent/mcp-server.ts"]));
+}
+
+/** The kit's CLI sources: the legacy cli.ts, or the contract CLI's entry file and the runtime CLI it runs. */
+function isAgentCliPath(name: string): boolean {
+  return name === "agent/cli.ts" || name.startsWith("agent/runtime/cli/");
 }
 
 function presentSurfaces(kit: boolean, pkg: Record<string, unknown> | undefined, ts: string, py: string, cli: string, mcp: string, docs: string): Set<DxSurface> {
@@ -390,14 +411,14 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
         ? ok("env auth")
         : bad("constructor does not read env");
     case "CLI-01":
-      // A use, not a declaration: the cli-kit runtime exits 1 through CliFailure(EXIT.failure, ...).
-      return has(ctx.cli, /exit\(1\)|os\.Exit\(1\)|CliFailure\(EXIT\.failure,/) ? ok("non-zero on failure") : bad("no exit 1");
+      // A use, not a declaration: the kit runtime's CLI returns EXIT.failure (the legacy cli-kit threw CliFailure(EXIT.failure, ...)).
+      return has(ctx.cli, /exit\(1\)|os\.Exit\(1\)|CliFailure\(EXIT\.failure,|return EXIT\.failure;/) ? ok("non-zero on failure") : bad("no exit 1");
     case "CLI-02":
       return has(ctx.cli, /--json/) && has(ctx.cli, /stdout|process\.stdout|JSON\.stringify/)
         ? ok("json flag and stdout")
         : bad("no json-on-stdout");
     case "CLI-03":
-      return has(ctx.cli, /exit\(1\)|CliFailure\(EXIT\.failure,/) ? ok("error path exits 1") : bad("api errors may exit 0");
+      return has(ctx.cli, /exit\(1\)|CliFailure\(EXIT\.failure,|return EXIT\.failure;/) ? ok("error path exits 1") : bad("api errors may exit 0");
     case "CLI-04":
       return has(ctx.cli, /process\.env|--token|--config|LOCKSTEP_TOKEN|profile/)
         ? ok("env or profile")
@@ -407,6 +428,10 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
         ? ok("completion command")
         : bad("no completion");
     case "CLI-07": {
+      if (!ctx.ir && ctx.names) {
+        const missing = ctx.names.filter((row) => !row.ts || !row.cli).map((row) => row.key).slice(0, 3);
+        return missing.length ? bad(`no SDK or CLI name for ${missing.join(", ")}`) : ok("every operation has an SDK and a CLI name (surface-contract.json)");
+      }
       if (!ctx.ir) return has(ctx.cli, /resource/) ? ok("resource verbs") : bad("cannot prove resource=sdk names");
       const missing = ctx.ir.resources.filter((resource) => !ctx.cli.includes(resource.name)).slice(0, 3);
       return missing.length ? bad(`cli missing ${missing.map((item) => item.name).join(", ")}`) : ok("cli resources match");
@@ -576,17 +601,18 @@ export function scoreDirectory(root: string, options?: { specPath?: string; hous
   const pkg = readJson(join(abs, "package.json"));
   const kit = detectKit(files);
   const house = options?.house ?? kit;
-  const ts = joinMatching(files, (name) => /\.(ts|tsx|d\.ts|js|mjs)$/.test(name) && !/cli\.ts$|mcp\.ts$/.test(name));
+  const ts = joinMatching(files, (name) => /\.(ts|tsx|d\.ts|js|mjs)$/.test(name) && !/cli\.ts$|mcp\.ts$/.test(name) && !name.startsWith("agent/"));
   const py = joinMatching(files, (name) => name.endsWith(".py"));
-  const cli = files["cli.ts"] ?? joinMatching(files, isCliPath);
-  const mcp = files["mcp.ts"] ?? "";
+  const cli = files["cli.ts"] ?? (files["agent/cli.ts"] ? joinMatching(files, isAgentCliPath) : joinMatching(files, isCliPath));
+  const mcp = files["mcp.ts"] ?? files["agent/mcp-server.ts"] ?? "";
   const docs = joinMatching(files, (name) => /readme/i.test(name));
   const skills = joinMatching(files, (name) => name.startsWith("skills/") && name.endsWith(".md"));
   const agents = files["AGENTS.md"] ?? "";
   const ir = loadIr(files);
+  const names = loadNames(abs);
   const caps = capsFrom(ir, ts, py);
   const present = presentSurfaces(kit, pkg, ts, py, cli, mcp, docs);
-  const ctx: ScoreCtx = { root: abs, kit, ts, py, cli, mcp, docs, skills, agents, pkg, ir, caps, present };
+  const ctx: ScoreCtx = { root: abs, kit, ts, py, cli, mcp, docs, skills, agents, pkg, ir, ...(names ? { names } : {}), caps, present };
   const results = rules.map((rule) => {
     if (rule.kind === "house" && !house && rule.surface !== "MCP" && rule.surface !== "DOC") {
       return { id: rule.id, surface: rule.surface, kind: rule.kind, title: rule.title, status: "na" as const, detail: "house not scored on exemplars" };

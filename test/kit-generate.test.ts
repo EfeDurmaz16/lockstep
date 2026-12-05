@@ -145,9 +145,11 @@ describe.each(SPECS)("generateKit on %s", (id, path) => {
     const written = writeKit(generateKit(graphOfView(first.view), first.inputs, { view: first.view }), kit);
     expect(written.skipped).toEqual([]);
     const files = tree(kit);
-    for (const name of ["graph.ndjson", "surface-manifest.v2.json", "surface-contract.json", "surface-manifest.json", "lockstep.lock", "lockstep.yaml", "openapi.yaml"]) {
+    for (const name of ["graph.ndjson", "surface-manifest.v2.json", "surface-contract.json", "lockstep.lock", "lockstep.yaml", "openapi.yaml"]) {
       expect(files.has(name), `${id} ${name}`).toBe(true);
     }
+    // The v1 surface-manifest.json went with the legacy CLI and MCP renderers at stage x1-switch-cut.
+    expect(files.has("surface-manifest.json")).toBe(false);
     expect(files.has("ir.json")).toBe(false);
     expect(files.has("ir.skipped.txt")).toBe(false);
     expect(parseLock(JSON.parse(files.get("lockstep.lock")!)).format).toBe(2);

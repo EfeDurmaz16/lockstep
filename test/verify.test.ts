@@ -87,7 +87,7 @@ describe("lockstep verify", () => {
     // (module trees, package modules, go/, docs pages) has more of them than main's 19.
     const rewritten = rewrittenBy(e3(HARBOR_TEXT));
     expect(stale).toEqual(rewritten);
-    expect(stale).toEqual(expect.arrayContaining(["artifact-manifest.json", "lockstep.lock", "reference/customers.md", "sdk/models/customers.ts", "src/harbor/types/customers.py", "surface-manifest.json"]));
+    expect(stale).toEqual(expect.arrayContaining(["artifact-manifest.json", "lockstep.lock", "reference/customers.md", "sdk/models/customers.ts", "src/harbor/types/customers.py", "surface-manifest.v2.json", "agent/table/customers.json"]));
     expect(report.drift.every((row) => row.state === "stale" && row.cause === "spec")).toBe(true);
     expect(report.lockfile.status).toBe("stale");
     expect(report.fix).toEqual(["lockstep generate"]);

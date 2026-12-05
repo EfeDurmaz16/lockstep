@@ -6,7 +6,8 @@ import { strictTypeErrors } from "../src/typecheck.js";
 import { viewKit, specView } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 
-const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
+// The kit CLI and MCP server modules (agent/), which import the SDK, compile beside it.
+const SURFACES = ["sdk.ts", "agent/cli.ts", "agent/mcp-server.ts"];
 
 // (i) a cursor-paginated list op whose cursor param is numeric (offset), so the pager's
 // `cursor` variable is inferred narrow while looseNext returns string | number, and

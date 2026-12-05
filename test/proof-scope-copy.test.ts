@@ -86,10 +86,9 @@ describe("generated-kit proof scope copy", () => {
     const ir = specView("sample", spec);
     const readme = viewKit(ir, { specText: spec }).files["MAINTAINING.md"] ?? "";
 
-    expect(readme).toContain("four sampled checks");
-    expect(readme).toContain("sampled evidence about a fresh temporary regeneration, not the exact files in this folder");
-    expect(readme).toContain("A fresh temporary generation represents both in `lockstep check`");
-    expect(readme).toContain("When generation starts from an OpenAPI file");
+    // The contract MAINTAINING.md (design-pr7 5.11) says what verify and check do, as commands, with no proof claim.
+    expect(readme).toContain("`lockstep check` sends the spec's cases");
+    expect(readme).not.toMatch(/\bproo?f|\bprove[sn]?\b/i);
     expect(readme).not.toContain("This kit ships proof");
     expect(readme).not.toContain("both pass `lockstep check`");
   });
@@ -107,10 +106,9 @@ describe("generated-kit proof scope copy", () => {
     expect(files["schema.graphql"]).toBe(sdl);
     expect(files["openapi.yaml"]).toBeUndefined();
     expect(project).toContain("spec: ./schema.graphql");
-    expect(readme).toContain("Keep `schema.graphql` and `lockstep.yaml` in this folder");
-    expect(readme).toContain("`schema.graphql` is a copy of that input SDL");
+    expect(readme).toContain("Keep `schema.graphql`, the copy of the spec this kit was generated from, and `lockstep.yaml` in this folder");
     expect(readme).toContain("lockstep generate");
-    expect(agents).toContain("update `schema.graphql`, regenerate, check");
+    expect(agents).toContain("change `schema.graphql` or `lockstep.yaml` and run `lockstep generate`");
     expect(workflow).toMatch(/uses: EfeDurmaz16\/lockstep@[0-9a-f]{40} # lockstep-action/);
     expect(workflow).toContain('verify: "true"');
     expect(workflow).toContain('check: "true"');
@@ -119,12 +117,4 @@ describe("generated-kit proof scope copy", () => {
     expect(readme).not.toContain("When generation starts from an OpenAPI file");
   });
 
-  it("describes classic MCP as one dispatch branch per modeled operation", () => {
-    const spec = "openapi: 3.0.3\ninfo: { title: Classic, version: '1' }\npaths: {}\n";
-    const ir = specView("classic", spec);
-    const files = viewKit(ir, { mcpMode: "classic" }).files;
-
-    expect(files["AGENTS.md"]).toContain("one tool definition and dispatch branch per modeled operation");
-    expect(files["AGENTS.md"]).toContain("through shared `callTool`");
-  });
 });

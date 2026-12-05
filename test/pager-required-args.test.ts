@@ -13,7 +13,8 @@ import { indexGraph } from "../src/graph/index.js";
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
 import { inputsOf } from "../src/kit/inputs.js";
 
-const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
+// The kit CLI and MCP server modules (agent/), which import the SDK, compile beside it.
+const SURFACES = ["sdk.ts", "agent/cli.ts", "agent/mcp-server.ts"];
 
 // Two shapes that used to emit broken pagers, mirroring airbyte.local_config:
 //   (a) a POST list op with a REQUIRED body plus a cursor query param. A pager only

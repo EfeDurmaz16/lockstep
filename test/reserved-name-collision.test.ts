@@ -7,7 +7,8 @@ import { viewKit, specView } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 import { contractTypeNames, manifestOperations, pyProbe, tsProbe } from "./helpers/kit-probe.js";
 
-const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
+// The kit CLI and MCP server modules (agent/), which import the SDK, compile beside it.
+const SURFACES = ["sdk.ts", "agent/cli.ts", "agent/mcp-server.ts"];
 
 // A resource named `request` shadows the client's built-in `private async request<T>()`:
 // the accessor field duplicates the method (TS2300) and every `this.request(...)` call then

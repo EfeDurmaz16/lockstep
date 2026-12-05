@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "operations": [
+    {
+      "operationId": "listUsers",
+      "method": "GET",
+      "path": "/users",
+      "kind": "list",
+      "sourceResource": "users",
+      "raw": {
+        "ts": "listUsers",
+        "py": "listUsers"
+      },
+      "semantic": {
+        "ts": {
+          "resource": "users",
+          "method": "list",
+          "resourceClass": "UsersResource"
+        },
+        "py": {
+          "resource": "users",
+          "method": "list",
+          "resourceClass": "UsersResource",
+          "asyncResourceClass": "AsyncUsersResource",
+          "inputs": {
+            "path": [],
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "users",
+        "command": "list"
+      },
+      "mcp": {
+        "resource": "users",
+        "verb": "list"
+      },
+      "docs": {
+        "resource": "users",
+        "method": "list"
+      }
+    },
+    {
+      "operationId": "createUser",
+      "method": "POST",
+      "path": "/users",
+      "kind": "create",
+      "sourceResource": "users",
+      "raw": {
+        "ts": "createUser",
+        "py": "createUser"
+      },
+      "requestBody": {
+        "required": true,
+        "nullable": false
+      },
+      "semantic": {
+        "ts": {
+          "resource": "users",
+          "method": "create",
+          "resourceClass": "UsersResource"
+        },
+        "py": {
+          "resource": "users",
+          "method": "create",
+          "resourceClass": "UsersResource",
+          "asyncResourceClass": "AsyncUsersResource",
+          "inputs": {
+            "path": [],
+            "body": {
+              "kind": "fields",
+              "required": true,
+              "optional": false,
+              "extraBody": "extra_body",
+              "fields": [
+                {
+                  "wire": "email",
+                  "name": "email",
+                  "required": true
+                },
+                {
+                  "wire": "name",
+                  "name": "name",
+                  "required": true
+                }
+              ]
+            },
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "users",
+        "command": "create"
+      },
+      "mcp": {
+        "resource": "users",
+        "verb": "create"
+      },
+      "docs": {
+        "resource": "users",
+        "method": "create"
+      }
+    },
+    {
+      "operationId": "getUser",
+      "method": "GET",
+      "path": "/users/{id}",
+      "kind": "get",
+      "sourceResource": "users",
+      "raw": {
+        "ts": "getUser",
+        "py": "getUser"
+      },
+      "semantic": {
+        "ts": {
+          "resource": "users",
+          "method": "get",
+          "resourceClass": "UsersResource"
+        },
+        "py": {
+          "resource": "users",
+          "method": "get",
+          "resourceClass": "UsersResource",
+          "asyncResourceClass": "AsyncUsersResource",
+          "inputs": {
+            "path": [
+              {
+                "wire": "id",
+                "name": "id",
+                "required": true
+              }
+            ],
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "users",
+        "command": "get"
+      },
+      "mcp": {
+        "resource": "users",
+        "verb": "get"
+      },
+      "docs": {
+        "resource": "users",
+        "method": "get"
+      }
+    },
+    {
+      "operationId": "updateUser",
+      "method": "PATCH",
+      "path": "/users/{id}",
+      "kind": "update",
+      "sourceResource": "users",
+      "raw": {
+        "ts": "updateUser",
+        "py": "updateUser"
+      },
+      "requestBody": {
+        "required": false,
+        "nullable": false
+      },
+      "semantic": {
+        "ts": {
+          "resource": "users",
+          "method": "update",
+          "resourceClass": "UsersResource"
+        },
+        "py": {
+          "resource": "users",
+          "method": "update",
+          "resourceClass": "UsersResource",
+          "asyncResourceClass": "AsyncUsersResource",
+          "inputs": {
+            "path": [
+              {
+                "wire": "id",
+                "name": "id",
+                "required": true
+              }
+            ],
+            "body": {
+              "kind": "fields",
+              "required": false,
+              "optional": true,
+              "extraBody": "extra_body",
+              "bodySelector": {
+                "name": "body",
+                "accepts": [
+                  "object"
+                ]
+              },
+              "fields": [
+                {
+                  "wire": "email",
+                  "name": "email",
+                  "required": true
+                },
+                {
+                  "wire": "name",
+                  "name": "name",
+                  "required": true
+                }
+              ]
+            },
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "users",
+        "command": "update"
+      },
+      "mcp": {
+        "resource": "users",
+        "verb": "update"
+      },
+      "docs": {
+        "resource": "users",
+        "method": "update"
+      }
+    },
+    {
+      "operationId": "deleteUser",
+      "method": "DELETE",
+      "path": "/users/{id}",
+      "kind": "delete",
+      "sourceResource": "users",
+      "raw": {
+        "ts": "deleteUser",
+        "py": "deleteUser"
+      },
+      "semantic": {
+        "ts": {
+          "resource": "users",
+          "method": "delete",
+          "resourceClass": "UsersResource"
+        },
+        "py": {
+          "resource": "users",
+          "method": "delete",
+          "resourceClass": "UsersResource",
+          "asyncResourceClass": "AsyncUsersResource",
+          "inputs": {
+            "path": [
+              {
+                "wire": "id",
+                "name": "id",
+                "required": true
+              }
+            ],
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "users",
+        "command": "delete"
+      },
+      "mcp": {
+        "resource": "users",
+        "verb": "delete"
+      },
+      "docs": {
+        "resource": "users",
+        "method": "delete"
+      }
+    }
+  ]
+}

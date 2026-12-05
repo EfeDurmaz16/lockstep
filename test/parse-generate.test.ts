@@ -5,17 +5,10 @@ import { specView, viewKit } from "./helpers/kit-gen.js";
 import { listen, runPythonProbe, sendJson, writeNativeKit } from "./helpers/native-kit.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { validateValue } from "../src/legacy-emit/shared.js";
-import { readCliSpec } from "../src/cli-kit/emit.js";
+import { cliSurface, commandAt, tableRows } from "./helpers/cli-surface.js";
 import { contractTypeNames, manifestOperations, pyProbe, recordingServer, tsProbe, tsRun, writeKit } from "./helpers/kit-probe.js";
 
 const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
-
-/** The code-mode MCP catalog, parsed (its layout is the emitter's; the entries are what a model reads). */
-function mcpCatalog(files: Readonly<Record<string, string>>): Array<{ operationId?: string; resource?: string; verb?: string }> {
-  const match = (files["mcp.ts"] ?? "").match(/export const catalog = (\[[\s\S]*?\]) as const/);
-  if (!match) throw new Error("mcp.ts has no catalog export");
-  return JSON.parse(match[1]!) as Array<{ operationId?: string; resource?: string; verb?: string }>;
-}
 
 describe("parse widget OpenAPI", () => {
   const ir = specView("examples/widget/openapi.yaml", spec);
@@ -120,26 +113,23 @@ print("null")
       await server.close();
     }
     expect(files["go/client.go"]).toContain("type Client struct");
-    expect(files["cli.ts"]).toContain("users");
-    expect(files["cli.ts"]).toContain("--help");
-    expect(files["cli.ts"]).toContain("Resources");
-    expect(files["cli.ts"]).toContain("Examples");
-    expect(readCliSpec(files["cli.ts"] ?? "")?.resources.map((resource) => resource.name)).toEqual(["users"]);
-    expect(files["CLI.md"]).toContain("### users");
+    // The contract CLI's command table: one group, each command with a tested example (leaf help prints them).
+    const surface = cliSurface(files);
+    expect([...new Set(surface.commands.map((command) => command.path[0]))]).toEqual(["users"]);
+    expect(surface.commands.every((command) => (command.examples?.length ?? 0) > 0)).toBe(true);
+    expect(files["CLI.md"]).toContain("## widget users");
     expect(files["adapter.ts"]).toContain("listUsers");
-    expect(files["mcp.ts"]).toContain('"name": "search"');
-    expect(files["mcp.ts"]).toContain('"name": "execute"');
-    expect(mcpCatalog(files).some((entry) => entry.operationId === "getUser")).toBe(true);
-    expect(files["mcp.ts"]).not.toContain("list_resources");
+    // The MCP server lists a tool per operation from the kit table; the code-mode mcp.ts is gone (design-pr7 5.15).
+    expect(tableRows(files).find((row) => row.operationId === "getUser")?.mcp.tool).toBe("widget_users_get");
+    expect(files["mcp.ts"]).toBeUndefined();
     expect(files["skills/widget-users/SKILL.md"]).toContain("users get");
     expect(files["skills/widget-users/SKILL.md"]).toMatch(/^---\nname: widget-users\ndescription: /);
-    expect(files["README.md"]).toContain("import { WidgetClient }");
+    // The README's calls are includes of tested example programs (test/surfaces-docs.test.ts, the fence lint); these
+    // check what it names, not the legacy text.
     expect(files["README.md"]).not.toContain("LOCKSTEP_");
-    expect(files["README.md"]).toContain("new WidgetClient");
-    expect(files["README.md"]).toContain('client.users.create({ email: "ada@example.com", name: "Ada Lovelace" })');
-    expect(files["README.md"]).toContain("```json");
+    expect(files["README.md"]).toContain("new WidgetClient()");
     expect(files["README.md"]).not.toContain("\u2014");
-    expect(files["reference/users.md"]).toContain("## list");
+    expect(files["reference/users.md"]).toContain("## users.list");
   });
 
   it("types generated TypeScript request and resource namespaces", () => {
@@ -239,7 +229,7 @@ paths:
     const generated = viewKit(price).files;
     const agents = generated["AGENTS.md"] ?? "";
     expect(agents).not.toContain("## Pagination");
-    expect(generated["mcp.ts"]).not.toContain("Compose calls, paginate");
+    // MCP paging prose: test/surfaces-docs.test.ts names only the pagers the model planned.
   });
 
   it("reads a nested next_cursor in generated pagination helpers", async () => {
@@ -492,29 +482,22 @@ for name in types.__all__:
 print(json.dumps(found))
 `) as string[][];
     expect(literals).toContainEqual(["cancelled", "draft", "paid", "shipped"]);
-    const cli = readCliSpec(files["cli.ts"] ?? "");
-    const healthExamples = cli?.commands.find((command) => command.key === "health get")?.examples ?? [];
-    expect(healthExamples[0]).toBe("health get");
-    expect(healthExamples.some((example) => example.startsWith("health get --json"))).toBe(true);
+    const cli = cliSurface(files);
+    expect(commandAt(cli, "health get")?.examples?.[0]).toBe("harbor health get");
     const ts = manifestOperations(files).map((row) => row.ts?.path.join("."));
     expect(ts).toContain("orders.listItems");
     expect(ts).toContain("orders.addItem");
     expect(ts.some((path) => path?.startsWith("ordersItems."))).toBe(false);
-    const catalog = mcpCatalog(files);
-    expect(catalog.some((entry) => entry.resource === "orders")).toBe(true);
-    expect(catalog.map((entry) => entry.verb)).toEqual(expect.arrayContaining(["listItems", "addItem"]));
-    // Short verbs, in CLI casing: the SDK's listItems is list-items, positional id first.
-    expect(cli?.commands.filter((command) => command.resource === "orders").map((command) => command.name)).toEqual(["list", "create", "get", "list-items", "add-item"]);
-    expect(cli?.commands.find((command) => command.key === "orders get")?.options[0]).toMatchObject({ flag: "id", positional: true, required: true });
-    expect(files["mcp.ts"]).toContain('"name": "search"');
-    expect(files["mcp.ts"]).toContain('"name": "execute"');
-    expect(files["mcp.ts"]).toContain("isError: true");
-    expect(files["mcp.ts"]).toContain("export async function callTool");
-    expect(catalog.some((entry) => entry.operationId === "getCustomer")).toBe(true);
-    expect(files["mcp.ts"]).not.toContain("list_resources");
-    expect(files["mcp.ts"]).not.toContain('"name": "getCustomer"');
-    expect(files["AGENTS.md"]).toContain("lockstep check");
+    // Short verbs in CLI casing: the SDK's listItems is list-items; the id is positional.
+    expect(cli.commands.filter((command) => command.path[0] === "orders").map((command) => command.path.slice(1).join(" "))).toEqual(["list", "create", "get", "list-items", "add-item"]);
+    expect(commandAt(cli, "orders get")?.positionals).toEqual([{ field: "path:id", name: "id" }]);
+    // One MCP tool per operation, named from the same plan; no code-mode module.
+    const tools = tableRows(files).map((row) => row.mcp.tool);
+    expect(tools).toEqual(expect.arrayContaining(["harbor_orders_list_items", "harbor_orders_add_item", "harbor_customers_get"]));
+    expect(files["mcp.ts"]).toBeUndefined();
+    // The maintainer loop: AGENTS.md says how to regenerate and test; `lockstep check` runs in ci/lockstep.yml.
     expect(files["AGENTS.md"]).toContain("lockstep generate");
+    expect(files["AGENTS.md"]).toContain("lockstep parity");
     // The Python credential is the kit's own variable, read from the environment (vector auth/env-credential-read).
     const env = JSON.parse(files["surface-manifest.v2.json"]!).env.python as { credential: string };
     expect(env.credential).toBe("HARBOR_API_KEY");
@@ -647,11 +630,10 @@ print(json.dumps({"resource": type(client.token).__name__, "id": client.token.ge
     const files = viewKit(specView("grain", text), { specText: text }).files;
     const readme = files["README.md"] ?? "";
     const agents = files["AGENTS.md"] ?? "";
-    // The spec declares no scheme, so the docs say so (2026-08-24) and do not present a key as required.
+    // The spec declares no scheme, so the docs say so (2026-08-24) and do not present a key as required. The
+    // README keeps its Authentication section to say it.
     expect(readme).toContain("This API does not declare authentication.");
-    expect(readme).not.toContain("## Authentication");
     expect(agents).toContain("This API does not declare authentication.");
-    expect(files["MAINTAINING.md"]).toContain("This API does not declare authentication.");
     // Decision 3 (2026-11-22): every surface sends the one credential as a bearer only when it is set,
     // so the docs name that credential as optional.
     expect(readme).toContain("`GRAIN_GENERATED_SEED_API_KEY`");
@@ -660,8 +642,9 @@ print(json.dumps({"resource": type(client.token).__name__, "id": client.token.ge
     expect(readme).not.toContain("LOCKSTEP_TOKEN");
     expect(agents).not.toContain("LOCKSTEP_TOKEN");
     expect(files["lockstep.yaml"]).not.toContain("tokenEnv:");
-    expect(files["cli.ts"]).not.toContain("LOCKSTEP_");
-    expect(readCliSpec(files["cli.ts"] ?? "")?.auth).toBe("bearer");
+    // The CLI reads the kit's own credential variable, never a generator one.
+    expect(files["cli-surface.json"]).not.toContain("LOCKSTEP_");
+    expect(cliSurface(files).env.find((row) => row.purpose === "credential")?.name).toBe("GRAIN_GENERATED_SEED_API_KEY");
   });
 
   it("falls back to a dictionary for unresolved Python type names", async () => {
@@ -723,7 +706,7 @@ print(json.dumps(str(typing.get_type_hints(XResource.get)["return"])))
     expect(ir.auth).toBe("apiKey");
     expect(ir.authScheme).toEqual({ kind: "apiKey", in: "header", name: "X-API-Key" });
     const files = viewKit(ir).files;
-    expect(files["README.md"]).toContain("It is sent in the `X-API-Key` header.");
+    expect(files["README.md"]).toContain("sends it in the `X-API-Key` header.");
     // Class (b), over a real socket: both SDKs put the key in X-API-Key and send no Authorization header.
     const dir = writeKit(files, "apikey");
     const server = await recordingServer(() => ({ json: [] }));
@@ -817,23 +800,11 @@ describe("AGENTS.md surface map fidelity", () => {
   it("follows the naming overlay so renamed namespaces stay findable", () => {
     const ir = specView("harbor", harborText);
     const agents = viewKit(ir, { sanitizeIds: true, naming: { resources: { orders: "purchases" } } }).files["AGENTS.md"] ?? "";
-    expect(agents).toContain("- purchases:");
-    expect(agents).not.toContain("- orders:");
+    expect(agents).toContain("`client.purchases.list()`");
+    expect(agents).not.toContain("`client.orders.");
   });
-
-  it("mirrors real pager signatures instead of a fixed (query?)", () => {
-    const ir = specView("harbor", harborText);
-    const agents = viewKit(ir, { sanitizeIds: true }).files["AGENTS.md"] ?? "";
-    // Harbor's PATCH omits requestBody.required, which OpenAPI defaults to optional,
-    // so the surface map advertises the body slot as optional.
-    expect(agents).toMatch(/- customers: list\(\), create\(body\), get\(id\), update\(id, body\?\)/);
-    expect(agents).not.toMatch(/- customers:.*paginate/);
-    expect(agents).toMatch(/- orders:.*paginate\(query\?, opts\?\) \[async iterator\]/);
-    const required = JSON.stringify({
-      openapi: "3.0.3", info: { title: "R", version: "1" }, servers: [{ url: "https://r.example" }],
-      paths: { "/rows": { get: { operationId: "listRows", parameters: [{ name: "start", in: "query", required: true, schema: { type: "string" } }, { name: "cursor", in: "query", schema: { type: "string" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { data: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } }, next_cursor: { type: "string" } } } } } } } } } },
-    });
-    const req = viewKit(specView("r", required), { sanitizeIds: true }).files["AGENTS.md"] ?? "";
-    expect(req).toMatch(/paginate\w*\(query, opts\?\) \[async iterator\]/);
-  });
+  // "mirrors real pager signatures" pinned the legacy map's signature text. The contract map names each call and
+  // links its reference section; the pager names are checked by test/surfaces-docs.test.ts (paging sentences name
+  // only planned pagers) and every shown call compiles under the fence lint (test/examples-render.test.ts).
 });
+
