@@ -31,6 +31,7 @@
   "files": [
     "bin/lockstep.mjs",
     "dist/src",
+    "dist/kit-runtime-bundle.json",
     "src/data/precision.json",
     "src/data/runtime-ts-dist.json",
     "runtime/contract.json",
@@ -75,7 +76,7 @@
     "release:dry-run": "pnpm build && node scripts/release.mjs",
     "release:pack": "node release/pack.mjs",
     "release:image": "node release/image.mjs",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/build-kit-runtime.mjs",
     "build:bench": "tsc -p tsconfig.bench.json",
     "bench": "node dist/bench/cli.js",
     "bench:stage": "tsc -p tsconfig.bench.json && node dist/bench/cli.js stage",
