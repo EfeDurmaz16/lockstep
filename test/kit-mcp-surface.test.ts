@@ -1,0 +1,319 @@
+// The MCP server the contract renderer writes (stage m1-mcp-front), run from the generated kit's own launcher over
+// real stdio, against the recording server as the HTTP oracle: every request a call causes is on the wire or it was
+// not sent.
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startRecordingServer, type RecordingServer } from "../src/wirekit/server.js";
+import type { Exchange } from "../src/wirekit/exchange.js";
+import { NonceLog, seal, unseal } from "../src/kit-runtime/mcp/gate.js";
+import { MAX_STREAM_EVENTS } from "../src/kit-runtime/mcp/app.js";
+import { HARBOR, writeMcpKit } from "./fixtures/kit-mcp/generate.js";
+import { listAll, MODERN, startKit, textOf, type KitClient, type KitClientOptions, type Reply } from "./fixtures/kit-mcp/client.js";
+
+const VAULT = resolve("test/fixtures/kit-mcp/vault.yaml");
+const scratch = mkdtempSync(join(tmpdir(), "lockstep-kit-mcp-"));
+const vaultDir = join(scratch, "vault");
+const harborDir = join(scratch, "harbor");
+const VAULT_BIN = join(vaultDir, "bin/vault-mcp.mjs");
+const HARBOR_BIN = join(harborDir, "bin/harbor-mcp.mjs");
+let server: RecordingServer;
+const open: KitClient[] = [];
+
+beforeAll(async () => {
+  writeMcpKit(VAULT, vaultDir);
+  writeMcpKit(HARBOR, harborDir);
+  server = await startRecordingServer();
+}, 120_000);
+
+afterAll(async () => {
+  await Promise.all(open.map((client) => client.close()));
+  await server?.close();
+  rmSync(scratch, { recursive: true, force: true });
+});
+
+function vaultEnv(): Record<string, string> {
+  return { VAULT_API_KEY: "test-key", VAULT_BASE_URL: server.url, HOME: join(scratch, "home") };
+}
+
+async function vault(options: Partial<KitClientOptions> = {}): Promise<KitClient> {
+  const client = await startKit(VAULT_BIN, { version: MODERN, env: vaultEnv(), ...options });
+  open.push(client);
+  return client;
+}
+
+/** One call inside a window of the recording server, and what it put on the wire. */
+async function wire(id: string, call: () => Promise<Reply>): Promise<{ reply: Reply; sent: Exchange[] }> {
+  server.openWindow(id);
+  try {
+    const reply = await call();
+    return { reply, sent: await server.closeWindow({ maxWaitMs: 500 }) };
+  } catch (error) {
+    await server.closeWindow({ maxWaitMs: 0 });
+    throw error;
+  }
+}
+
+function call(client: KitClient, name: string, args: Record<string, unknown>, extra: Record<string, unknown> = {}): Promise<Reply> {
+  return client.request("tools/call", { name, arguments: args, ...extra });
+}
+
+function files(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) files(path, out);
+    else out.push(path);
+  }
+  return out;
+}
+
+describe("the kit's MCP server starts from its own files", () => {
+  it("serves with the vendored package and no node_modules above the kit", async () => {
+    expect(existsSync(join(vaultDir, "agent/runtime/node_modules/@modelcontextprotocol/server/package.json"))).toBe(true);
+    for (let dir = dirname(vaultDir); dir !== dirname(dir); dir = dirname(dir)) expect(existsSync(join(dir, "node_modules")), dir).toBe(false);
+    const client = await vault({ version: "2025-11-25" });
+    const tools = await listAll(client);
+    expect(tools.map((tool) => tool.name)).toContain("vault_items_list");
+  });
+
+  it("holds no hand-written mcp.ts and no LOCKSTEP_ variable", () => {
+    for (const dir of [vaultDir, harborDir]) {
+      const all = files(dir);
+      expect(all.filter((path) => path.endsWith("/mcp.ts"))).toEqual([]);
+      expect(all.filter((path) => readFileSync(path, "utf8").includes("LOCKSTEP_")).map((path) => path.slice(dir.length))).toEqual([]);
+    }
+  });
+});
+
+describe("what each protocol revision sees", () => {
+  it("gives a 2025-03-26 client no title and no outputSchema, and a 2025-11-25 client both", async () => {
+    const old = await listAll(await startKit(HARBOR_BIN, { version: "2025-03-26", env: { HARBOR_API_KEY: "k", HARBOR_BASE_URL: server.url } }).then((client) => (open.push(client), client)));
+    expect(old.length).toBeGreaterThan(5);
+    for (const tool of old) {
+      expect(tool, String(tool.name)).not.toHaveProperty("title");
+      expect(tool, String(tool.name)).not.toHaveProperty("outputSchema");
+    }
+    const current = await listAll(await startKit(HARBOR_BIN, { version: "2025-11-25", env: { HARBOR_API_KEY: "k", HARBOR_BASE_URL: server.url } }).then((client) => (open.push(client), client)));
+    expect(current.map((tool) => tool.name)).toEqual(old.map((tool) => tool.name));
+    expect(current.filter((tool) => typeof tool.title !== "string").map((tool) => tool.name)).toEqual([]);
+    expect(current.filter((tool) => typeof tool.outputSchema !== "object").map((tool) => tool.name)).toEqual(["harbor_whoami"]);
+  });
+
+  it("lists exactly the snapshot it shipped (mcp/tools.snapshot.json)", async () => {
+    const snapshot = JSON.parse(readFileSync(join(harborDir, "mcp/tools.snapshot.json"), "utf8")) as { tools: Array<Record<string, unknown>> };
+    const live = await listAll(await startKit(HARBOR_BIN, { version: MODERN, env: { HARBOR_API_KEY: "k", HARBOR_BASE_URL: server.url } }).then((client) => (open.push(client), client)));
+    const pick = (tool: Record<string, unknown>) => ({ name: tool.name, title: tool.title, description: tool.description, inputSchema: tool.inputSchema, outputSchema: tool.outputSchema, annotations: tool.annotations });
+    const fromSnapshot = snapshot.tools.map(pick);
+    const operations = live.filter((tool) => fromSnapshot.some((entry) => entry.name === tool.name)).map(pick);
+    expect(operations).toEqual(fromSnapshot);
+    expect(live.length - operations.length).toBe(1);
+  });
+});
+
+describe("calls", () => {
+  it("answers an unknown tool with -32602 and the nearest names", async () => {
+    const reply = await call(await vault(), "vault_item_list", {});
+    expect(reply.error?.code).toBe(-32602);
+    expect((reply.error?.data as { suggestions?: string[] }).suggestions).toContain("vault_items_list");
+  });
+
+  it("does not list a raw text body operation and refuses it as unknown", async () => {
+    const client = await vault();
+    expect((await listAll(client)).map((tool) => tool.name)).not.toContain("vault_notes_create");
+    const { reply, sent } = await wire("notes", () => call(client, "vault_notes_create", { body: "hello" }));
+    expect(reply.error?.code).toBe(-32602);
+    expect(sent).toEqual([]);
+  });
+
+  it("refuses an argument past a bound with its path and sends nothing", async () => {
+    const client = await vault();
+    for (const [name, args, path] of [
+      ["vault_items_create", { body: { name: "box", options: { retries: 9 } } }, "options/retries"],
+      ["vault_items_create", { body: { name: "box", options: { label: "x".repeat(11) } } }, "options/label"],
+      ["vault_items_list", { limit: 1000 }, "limit"],
+    ] as const) {
+      const { reply, sent } = await wire(`bound-${path}`, () => call(client, name, args));
+      expect(reply.result?.isError, textOf(reply)).toBe(true);
+      expect(textOf(reply)).toContain(path);
+      expect(sent).toEqual([]);
+    }
+  });
+
+  it("keeps a drifted response inside the declared outputSchema, as unvalidated", async () => {
+    const client = await vault({ args: ["--output-schemas", "always"] });
+    const tools = await listAll(client);
+    const schema = tools.find((tool) => tool.name === "vault_items_get")?.outputSchema as Record<string, unknown>;
+    expect(schema).toBeDefined();
+    const validate = new Ajv2020({ strict: false, allErrors: true }).compile(schema);
+    server.load({ steps: [{ match: { method: "GET", path: "/items/it_1" }, respond: [{ status: 200, body: { json: { id: "it_1", name: "box", size: 3 } } }] }, { match: { method: "GET", path: "/items/it_2" }, respond: [{ status: 200, body: { json: { id: 7, size: "big" } } }] }] });
+    const good = await call(client, "vault_items_get", { id: "it_1" });
+    expect(validate(good.result?.structuredContent), JSON.stringify(validate.errors)).toBe(true);
+    expect(good.result?.structuredContent).toMatchObject({ result: { id: "it_1" } });
+    const drifted = await call(client, "vault_items_get", { id: "it_2" });
+    const content = drifted.result?.structuredContent as Record<string, unknown>;
+    expect(content).not.toHaveProperty("result");
+    expect(content.unvalidated).toEqual({ id: 7, size: "big" });
+    expect(Array.isArray(content.drift) && content.drift.length > 0).toBe(true);
+    expect(validate(content), JSON.stringify(validate.errors)).toBe(true);
+    server.reset();
+  });
+
+  it("drains a stream into events and cuts it at the event cap", async () => {
+    const client = await vault();
+    const events = (count: number): string => Array.from({ length: count }, (_, index) => `id: ${index}\nevent: tick\ndata: {"n":${index}}\n\n`).join("");
+    server.load({ steps: [{ match: { method: "GET", path: "/events" }, respond: [{ status: 200, headers: { "content-type": "text/event-stream" }, body: { text: events(3) } }, { status: 200, headers: { "content-type": "text/event-stream" }, body: { text: events(MAX_STREAM_EVENTS + 50) } }] }] });
+    const short = await call(client, "vault_events_list", {});
+    expect(short.result?.isError, textOf(short)).not.toBe(true);
+    expect(JSON.stringify(short.result?.structuredContent)).toContain('"n":2');
+    const long = await call(client, "vault_events_list", {});
+    const text = JSON.stringify(long.result?.structuredContent);
+    expect(text).toContain(`"n":${MAX_STREAM_EVENTS - 1}`);
+    expect(text).not.toContain(`"n":${MAX_STREAM_EVENTS}}`);
+    expect(text).toContain("truncated");
+    server.reset();
+  });
+
+  it("answers an old tool name through its alias with a warning", async () => {
+    const tablePath = join(vaultDir, "agent/table/items.json");
+    const original = readFileSync(tablePath, "utf8");
+    const table = JSON.parse(original) as { operations: Array<{ mcp: { tool: string; aliases?: string[] } }> };
+    table.operations.find((row) => row.mcp.tool === "vault_items_list")!.mcp.aliases = ["vault_list_items"];
+    writeFileSync(tablePath, JSON.stringify(table));
+    try {
+      const client = await vault();
+      server.load({ steps: [{ match: { method: "GET", path: "/items" }, respond: [{ status: 200, body: { json: { data: [] } } }] }] });
+      const reply = await call(client, "vault_list_items", {});
+      expect(reply.result?.isError, textOf(reply)).not.toBe(true);
+      const warnings = JSON.stringify((reply.result?.structuredContent as { warnings?: unknown }).warnings ?? []);
+      expect(warnings).toContain("vault_list_items is an old name for vault_items_list");
+    } finally {
+      writeFileSync(tablePath, original);
+      server.reset();
+    }
+  });
+});
+
+describe("approval: money and delete never run on the model's say-so", () => {
+  const approval = (approve: boolean) => ({ action: "accept", content: { approve } });
+
+  it("asks through the client (2026-07-28), sends nothing on decline, once on approve, and refuses reused state", async () => {
+    const client = await vault({ capabilities: { elicitation: {} } });
+    server.load({ steps: [{ match: { method: "DELETE", path: "/items/it_1" }, respond: [{ status: 204 }] }] });
+    const ask = await wire("ask", () => call(client, "vault_items_delete", { id: "it_1" }));
+    expect(ask.sent).toEqual([]);
+    expect(ask.reply.result?.resultType).toBe("input_required");
+    const state = ask.reply.result?.requestState as string;
+    const key = Object.keys(ask.reply.result?.inputRequests as Record<string, unknown>)[0]!;
+    const declined = await wire("decline", () => call(client, "vault_items_delete", { id: "it_1" }, { inputResponses: { [key]: approval(false) }, requestState: state }));
+    expect(declined.reply.result?.isError).toBe(true);
+    expect(textOf(declined.reply)).toContain("declined");
+    expect(declined.sent).toEqual([]);
+
+    const again = await call(client, "vault_items_delete", { id: "it_1" });
+    const fresh = again.result?.requestState as string;
+    const approved = await wire("approve", () => call(client, "vault_items_delete", { id: "it_1" }, { inputResponses: { [key]: approval(true) }, requestState: fresh }));
+    expect(approved.reply.result?.isError, textOf(approved.reply)).not.toBe(true);
+    expect(approved.sent.map((exchange) => `${exchange.request.method} ${exchange.request.path}`)).toEqual(["DELETE /items/it_1"]);
+    const reused = await wire("reuse", () => call(client, "vault_items_delete", { id: "it_1" }, { inputResponses: { [key]: approval(true) }, requestState: fresh }));
+    expect(reused.reply.result?.isError).toBe(true);
+    expect(reused.sent).toEqual([]);
+    const otherArgs = await call(client, "vault_items_delete", { id: "it_1" });
+    const moved = await wire("other-args", () => call(client, "vault_items_delete", { id: "it_2" }, { inputResponses: { [key]: approval(true) }, requestState: otherArgs.result?.requestState }));
+    expect(moved.reply.result?.isError).toBe(true);
+    expect(moved.sent).toEqual([]);
+    server.reset();
+  });
+
+  it("asks a 2025-11-25 client with an elicitation request and sends nothing when the human declines", async () => {
+    const client = await vault({ version: "2025-11-25", capabilities: { elicitation: {} }, answer: (method) => (method === "elicitation/create" ? { action: "decline" } : {}) });
+    const { reply, sent } = await wire("legacy-decline", () => call(client, "vault_payments_create", { body: { amount: 500, currency: "EUR" } }));
+    expect(client.serverRequests.map((request) => request.method)).toEqual(["elicitation/create"]);
+    expect(reply.result?.isError).toBe(true);
+    expect(sent).toEqual([]);
+  });
+
+  it("refuses without a form or page, and no tool argument grants consent", async () => {
+    const client = await vault({ args: ["--no-approval-page"] });
+    for (const args of [{ body: { amount: 500, currency: "EUR" } }, { body: { amount: 500, currency: "EUR" }, approval_id: "made-up" }, { body: { amount: 500, currency: "EUR" }, approve: true }]) {
+      const { reply, sent } = await wire(`refuse-${Object.keys(args).length}`, () => call(client, "vault_payments_create", args));
+      expect(reply.error !== undefined || reply.result?.isError === true, JSON.stringify(reply)).toBe(true);
+      expect(sent).toEqual([]);
+    }
+  });
+
+  it("hands out the loopback approval page and still sends nothing until a human approves", async () => {
+    const client = await vault();
+    const { reply, sent } = await wire("page", () => call(client, "vault_items_delete", { id: "it_9" }));
+    expect(reply.result?.isError).toBe(true);
+    expect(textOf(reply)).toMatch(/http:\/\/127\.0\.0\.1:\d+\//);
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("sealed approval state", () => {
+  const key = new Uint8Array(32).fill(7);
+  const state = { tool: "vault_items_delete", argsDigest: "sha256:abc", exp: Date.now() + 60_000, nonce: "n1" };
+
+  it("opens only the exact text it minted, before expiry, once", () => {
+    const text = seal(state, key);
+    expect(unseal(text, key, Date.now())).toMatchObject({ tool: "vault_items_delete" });
+    const [version, payload, mac] = text.split(".") as [string, string, string];
+    const forged = Buffer.from(JSON.stringify({ ...state, tool: "vault_payments_create" })).toString("base64url");
+    expect(unseal(`${version}.${forged}.${mac}`, key, Date.now())).toBeUndefined();
+    expect(unseal(`${text}!!`, key, Date.now())).toBeUndefined();
+    expect(unseal(`${version}.${payload}.${mac}=`, key, Date.now())).toBeUndefined();
+    expect(unseal(text, new Uint8Array(32).fill(8), Date.now())).toBeUndefined();
+    expect(unseal(text, key, state.exp + 1)).toBeUndefined();
+    const used = new NonceLog();
+    expect(unseal(text, key, Date.now(), used)).toBeDefined();
+    expect(unseal(text, key, Date.now(), used)).toBeUndefined();
+  });
+});
+
+describe("2025-era clients over HTTP keep a session", () => {
+  it("opens a session, answers in it, refuses an unknown session and an oversized body", async () => {
+    const { spawn } = await import("node:child_process");
+    const child = spawn(process.execPath, [VAULT_BIN, "--transport", "http", "--host", "127.0.0.1", "--port", "0"], { env: { PATH: process.env.PATH ?? "", ...vaultEnv() }, stdio: ["ignore", "pipe", "pipe"] });
+    try {
+      let log = "";
+      const url = await new Promise<string>((resolveUrl, reject) => {
+        const timer = setTimeout(() => reject(new Error(`no listening line: ${log}`)), 10_000);
+        child.stderr.on("data", (chunk: Buffer) => {
+          log += chunk.toString("utf8");
+          const found = /"url":"([^"]+)"/.exec(log);
+          if (found) {
+            clearTimeout(timer);
+            resolveUrl(found[1]!);
+          }
+        });
+      });
+      const post = async (body: unknown, headers: Record<string, string> = {}) => {
+        const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
+        const text = await response.text();
+        const data = /^data: (.*)$/m.exec(text)?.[1] ?? text;
+        let json: Reply | undefined;
+        try {
+          json = data ? (JSON.parse(data) as Reply) : undefined;
+        } catch {
+          json = undefined;
+        }
+        return { status: response.status, session: response.headers.get("mcp-session-id"), json };
+      };
+      const init = await post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "t", version: "1" } } });
+      expect(init.status).toBe(200);
+      expect(init.session).toMatch(/^[0-9a-f-]{36}$/);
+      const headers = { "mcp-session-id": init.session!, "mcp-protocol-version": "2025-11-25" };
+      await post({ jsonrpc: "2.0", method: "notifications/initialized" }, headers);
+      const list = await post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, headers);
+      expect((list.json?.result?.tools as unknown[]).length).toBeGreaterThan(3);
+      const stranger = await post({ jsonrpc: "2.0", id: 3, method: "tools/list" }, { ...headers, "mcp-session-id": "00000000-0000-4000-8000-000000000000" });
+      expect(stranger.status).toBe(404);
+      const big = await post(`{"jsonrpc":"2.0","id":4,"method":"tools/list","params":{"pad":"${"x".repeat(4 * 1024 * 1024 + 10)}"}}`, headers);
+      expect(big.status).toBe(413);
+    } finally {
+      child.kill();
+    }
+  });
+});

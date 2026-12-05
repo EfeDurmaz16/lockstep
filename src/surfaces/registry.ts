@@ -9,6 +9,7 @@
  * folder; never src/graph, src/source, src/ir.ts or src/legacy-emit (design-pr7 decision 2).
  */
 import type { EmittedSymbols } from "../client/bind.js";
+import type { SurfaceContractSections } from "../client/manifest.js";
 import type { ClientModel } from "../client/model.js";
 import type { ExampleSet } from "../examples/render.js";
 import type { ExampleCatalog } from "../examples/types.js";
@@ -33,6 +34,8 @@ export interface SurfaceContext {
   readonly table: KitTable;
   readonly catalog: ExampleCatalog;
   readonly inputs: GenerationInputs;
+  /** Which renderer writes each surface in this generation (selectRenderers of the inputs' overrides). */
+  readonly renderers: RendererChoice;
   /** The generation's examples: programs, the text the docs include, the current recordings (src/examples/render.ts). */
   readonly examples: ExampleSet;
   /** The spec's info.description, which the README quotes under Overview. */
@@ -42,6 +45,10 @@ export interface SurfaceRenderer {
   files(ctx: SurfaceContext): Iterable<KitFile>;
   /** What the renderer wrote, for bind (src/client/bind.ts). */
   emitted(ctx: SurfaceContext): EmittedSymbols;
+  /** Its section of surface-contract.json (design-pr7 4.8): the CLI's and the MCP server's. */
+  contract?(ctx: SurfaceContext): SurfaceContractSections;
+  /** Lines `generate` prints about what it rendered (the MCP server's mode and token count). */
+  notices?(ctx: SurfaceContext): readonly string[];
 }
 
 /** The contract renderer of each surface. Which renderer a kit gets is `selectRenderers`. */
@@ -66,16 +73,6 @@ export function selectRenderers(overrides: RendererOverrides = {}): RendererChoi
 /** True when the shared agent files (agent/runtime/**, agent/table/**) are part of the kit. */
 export function needsAgentFiles(choice: RendererChoice): boolean {
   return choice.cli === "contract" || choice.mcp === "contract";
-}
-
-/** A contract renderer that its stage has not built yet. Thrown before anything is written. */
-export class RendererNotBuilt extends Error {
-  readonly surface: SurfaceId;
-  constructor(surface: SurfaceId, stage: string) {
-    super(`the contract renderer of the ${surface} surface is not built yet (stage ${stage} builds it). Generate without --renderer ${surface}=contract, or with --renderer ${surface}=legacy.`);
-    this.name = "RendererNotBuilt";
-    this.surface = surface;
-  }
 }
 
 /**

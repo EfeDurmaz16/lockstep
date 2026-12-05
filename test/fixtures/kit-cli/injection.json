@@ -1,0 +1,23 @@
+{
+  "about": "Strings an API can send back that a terminal would act on (escape sequences, C1 controls, bidi overrides). Hand-written for test/kit-cli-front.test.ts.",
+  "strings": [
+    "\u001b[31mred\u001b[0m",
+    "\u001b]0;pwned title\u0007",
+    "\u001b]52;c;cGF5bG9hZA==\u0007",
+    "\u001b]8;;https://evil.example\u001b\\link\u001b]8;;\u001b\\",
+    "\u009b31mC1 CSI",
+    "\u009d0;C1 OSC\u009c",
+    "before\rafter",
+    "bell\u0007bell",
+    "back\bspace",
+    "nul\u0000byte",
+    "\u202eevil.exe\u202c",
+    "\u2066isolate\u2069",
+    "zero\u200bwidth",
+    "line\u2028separator",
+    "\u001bc reset terminal",
+    "\u001b[2J\u001b[H clear screen",
+    "\u001bP+q544e\u001b\\ DCS query",
+    "tab\tand\nnewline"
+  ]
+}

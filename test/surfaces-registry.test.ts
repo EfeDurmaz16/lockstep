@@ -1,22 +1,22 @@
-// The surface registry and its wiring (design-pr7 4.10 and 7.1 steps 1 and 2, stage T0): the switch files say
-// legacy, so every kit is today's bytes and the legacy groups write only their surface's paths; a contract
-// renderer that is not built stops a generation with a clear error before anything is written, after the shared
-// agent files rendered from the bundle and the table; the hidden --renderer flag parses; the surface manifest and
-// contract take the contract renderers' parts only when asked; the evidence inputs are read when a kit has them.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// The surface registry and its wiring (design-pr7 4.10 and 7.1 steps 1 and 2): the switch files say legacy, so
+// every kit is today's bytes and the legacy groups write only their surface's paths; the contract CLI and MCP
+// renderers write only theirs, after the shared agent files rendered from the bundle and the table, and fill their
+// sections of the surface contract; the hidden --renderer flag parses; the surface manifest and contract take the
+// contract renderers' parts only when asked; the evidence inputs are read when a kit has them.
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { planClient } from "../src/client/plan.js";
-import { surfaceContractOf, surfaceManifestOf, type CliContractSection, type McpContractSection } from "../src/client/manifest.js";
+import { surfaceContractOf, surfaceManifestOf, SURFACE_CONTRACT_FILE, type CliContractSection, type McpContractSection, type SurfaceContractV2 } from "../src/client/manifest.js";
 import { rendererOverrides } from "../src/commands/generate.js";
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
-import { generateKit, kitFiles, writeKit } from "../src/kit/generate.js";
+import { generateKit } from "../src/kit/generate.js";
 import { loadKitRuntimeBundle } from "../src/kit/agent-runtime.js";
 import { inputsOf, resolveInputs, type GenerationInputs } from "../src/kit/inputs.js";
 import { TABLE_INDEX_FILE, type TableIndexFile } from "../src/kit-runtime/core/row.js";
-import { LAYOUT, ownedBySurface } from "../src/surfaces/layout.js";
-import { ENABLED, needsAgentFiles, parseRendererOverride, RendererNotBuilt, selectRenderers, SURFACES } from "../src/surfaces/registry.js";
+import { cliBinPath, LAYOUT, mcpBinPath, ownedBySurface } from "../src/surfaces/layout.js";
+import { ENABLED, needsAgentFiles, parseRendererOverride, selectRenderers, SURFACES } from "../src/surfaces/registry.js";
 import type { ApiIR } from "../src/ir.js";
 import { exampleFixture } from "./fixtures/examples/context.js";
 
@@ -101,25 +101,50 @@ describe("legacy renderers", () => {
   });
 });
 
-describe("a contract renderer that is not built", () => {
-  it("stops the generation with the stage that builds it, after the shared agent files, and writes nothing", () => {
-    const run = filesByGroup(inputs({}, { cli: "contract" }));
-    expect(run.error).toBeInstanceOf(RendererNotBuilt);
-    expect((run.error as Error).message).toMatch(/cli surface is not built yet \(stage c1-cli-front builds it\)/);
-    // The agent group rendered first: the bundle byte for byte, its stamp and the table.
-    const bundle = loadKitRuntimeBundle(ROOT);
-    for (const [path, body] of Object.entries(bundle.files)) expect(run.files.get(`${LAYOUT.agent.runtime}/${path}`)).toBe(body);
-    expect(JSON.parse(run.files.get(LAYOUT.agent.runtimeStamp)!)).toEqual({ schema: bundle.schema, version: bundle.version, digest: bundle.digest });
-    const index = JSON.parse(run.files.get(`${LAYOUT.agent.table}/${TABLE_INDEX_FILE}`)!) as TableIndexFile;
-    expect(index.order.length).toBe(planClient(graph, inputs().client).operations.size);
+describe("the contract CLI and MCP renderers in a generation", () => {
+  const legacy = filesByGroup(inputs());
+  const contract = filesByGroup(inputs({}, { cli: "contract", mcp: "contract" }));
+  const identity = planClient(graph, inputs().client).identity;
 
-    const kit = join(scratch, "not-built");
-    expect(() => writeKit(generateKit(graph, inputs({}, { cli: "contract" }), { view }), kit)).toThrow(RendererNotBuilt);
-    expect(existsSync(kit) ? readdirSync(kit) : []).toEqual([]);
+  it("render the shared agent files first, then CLI and MCP groups that write only their own paths", () => {
+    expect(contract.error).toBeUndefined();
+    // The agent group: the bundle byte for byte, its stamp and the table.
+    const bundle = loadKitRuntimeBundle(ROOT);
+    for (const [path, body] of Object.entries(bundle.files)) expect(contract.files.get(`${LAYOUT.agent.runtime}/${path}`)).toBe(body);
+    expect(JSON.parse(contract.files.get(LAYOUT.agent.runtimeStamp)!)).toEqual({ schema: bundle.schema, version: bundle.version, digest: bundle.digest });
+    const index = JSON.parse(contract.files.get(`${LAYOUT.agent.table}/${TABLE_INDEX_FILE}`)!) as TableIndexFile;
+    expect(index.order.length).toBe(planClient(graph, inputs().client).operations.size);
+    const order = [...contract.groups.keys()];
+    expect(order.indexOf("agent")).toBeLessThan(order.indexOf("cli"));
+    for (const surface of ["cli", "mcp"] as const) {
+      const paths = contract.groups.get(surface)!;
+      for (const path of paths) expect(ownedBySurface(surface, identity, path), `${surface} wrote ${path}`).toBe(true);
+    }
+    expect(contract.groups.get("cli")).toEqual([LAYOUT.cli.entry, cliBinPath(identity), LAYOUT.cli.doc, LAYOUT.cli.surface]);
+    const mcp = contract.groups.get("mcp")!;
+    for (const path of [LAYOUT.mcp.entry, mcpBinPath(identity), LAYOUT.mcp.snapshot, LAYOUT.mcp.doc]) expect(mcp, path).toContain(path);
+    expect(mcp.some((path) => path.startsWith(`${LAYOUT.mcp.vendor}/@modelcontextprotocol/server/`))).toBe(true);
+    // No registry manifest: the project declared no npm name (D9).
+    expect(mcp).not.toContain(LAYOUT.mcp.serverJson);
+    for (const path of [LAYOUT.cli.legacyModule, LAYOUT.mcp.legacyServer, LAYOUT.mcp.legacyCodeMode]) expect(contract.files.has(path), path).toBe(false);
   });
 
-  it("names the MCP stage too", () => {
-    expect(() => kitFiles(generateKit(graph, inputs({}, { mcp: "contract" }), { view }))).toThrow(/mcp surface is not built yet \(stage m1-mcp-front/);
+  it("leave the SDK bytes alone, fill both sections of the surface contract and print the MCP mode", () => {
+    for (const group of ["ts", "python", "go"]) {
+      expect(contract.groups.get(group), group).toEqual(legacy.groups.get(group));
+      for (const path of legacy.groups.get(group)!) expect(contract.files.get(path), path).toBe(legacy.files.get(path));
+    }
+    const surfaceContract = JSON.parse(contract.files.get(SURFACE_CONTRACT_FILE)!) as SurfaceContractV2;
+    const legacyContract = JSON.parse(legacy.files.get(SURFACE_CONTRACT_FILE)!) as SurfaceContractV2;
+    expect(surfaceContract.cli.commands.length).toBeGreaterThan(0);
+    expect(surfaceContract.mcp?.tools.length).toBeGreaterThan(0);
+    expect(legacyContract.cli).toEqual({ commands: [], exitCodes: [], env: [] });
+    // The same CLI section the kit's cli-surface.json carries.
+    const cliSurface = JSON.parse(contract.files.get(LAYOUT.cli.surface)!) as { commands: Array<{ key: string; path: string[] }> };
+    expect(surfaceContract.cli.commands.map((command) => [command.key, command.path])).toEqual(cliSurface.commands.map((command) => [command.key, command.path]));
+    const notices = generateKit(graph, inputs({}, { mcp: "contract" }), { view }).notices;
+    expect(notices.length).toBe(1);
+    expect(notices[0]).toMatch(/tokens/);
   });
 });
 
@@ -205,10 +230,16 @@ describe("import rules (design-pr7 decisions 2 and 3)", () => {
     }
   });
 
-  it("lets the kit runtime import Node built-ins and its own folder only", () => {
+  it("lets the kit runtime import Node built-ins and its own folder only, and the MCP server package from its one module", () => {
     const dir = join(ROOT, "src/kit-runtime");
+    const server = join(dir, "mcp/server.ts");
     for (const { file, from } of importsUnder(dir)) {
       if (from.startsWith("node:")) continue;
+      // Decision D2: the official server package, imported by src/kit-runtime/mcp/server.ts alone.
+      if (from === "@modelcontextprotocol/server" || from === "@modelcontextprotocol/server/stdio") {
+        expect(file, `${file} imports ${from}`).toBe(server);
+        continue;
+      }
       expect(from.startsWith("."), `${file} imports the package ${from}`).toBe(true);
       expect(resolve(dirname(file), from).startsWith(`${dir}/`), `${file} imports ${from} from outside src/kit-runtime`).toBe(true);
     }

@@ -2495,3 +2495,17 @@ the table format for large APIs.
   same MAC.
 - Not met, and not this stage's to fix: GitHub's `agent/table` is 7.56 MB against the 3 MB budget (the T0 entry
   above); the MCP entry adds 2.3 KB.
+
+### What the PR 7 integrate-g3 stage changed when it joined C1, M1, M2 and P1
+
+- One gating rule: `isGated` and `consentLevel` in `src/kit-runtime/core/safety.ts`. `gate()`, the CLI's help, agent
+  schema and cli-surface.json, the MCP tool annotations and descriptions, and CLI.md and MCP.md all read it. Before,
+  the CLI and the MCP front each had their own copy.
+- One config directory rule: `configDirOf` in `src/kit-runtime/core/credentials.ts`. The MCP server used to look
+  under the API slug while `auth login` wrote under the CLI bin, so a profile the CLI saved was not found by the MCP
+  server.
+- An alias warning names the alias on the surface that was called (the MCP tool name or the CLI words).
+- `surface-contract.json` takes its CLI and MCP sections from the contract renderers that wrote them; a legacy
+  surface leaves its section empty.
+- `src/kit-runtime/mcp/server.ts` (the HTTP transport) and `src/kit-runtime/mcp/approval.ts` (the loopback approval
+  page) are on the lint's server allowlist, in a stick-only commit with its ledger entry, for founder review.

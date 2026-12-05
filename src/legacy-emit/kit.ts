@@ -34,7 +34,7 @@ import type { ApiIR } from "../ir.js";
 import type { PublishConfig } from "../project.js";
 import { formatLock, LOCKFILE_NAME, type LockV2 } from "../lock/v2.js";
 import { bind, type EmittedSymbols } from "../client/bind.js";
-import { surfaceContractOf, surfaceManifestOf, SURFACE_CONTRACT_FILE } from "../client/manifest.js";
+import { surfaceContractOf, surfaceManifestOf, SURFACE_CONTRACT_FILE, type SurfaceContractSections } from "../client/manifest.js";
 import { SURFACE_MANIFEST_V2_FILE } from "../surface/manifest.js";
 import type { McpMode } from "../kit/options.js";
 import type { ReleaseState } from "../kit/release.js";
@@ -58,6 +58,7 @@ import { buildKitTable } from "../kit-table/build.js";
 import { tableKitFiles } from "../kit-table/write.js";
 import type { KitTable } from "../kit-runtime/core/row.js";
 import { LAYOUT } from "../surfaces/layout.js";
+import { installPlan } from "../surfaces/mcp/install.js";
 import { needsAgentFiles, selectRenderers, SURFACES, type SurfaceContext, type SurfaceId, type SurfaceRenderer } from "../surfaces/registry.js";
 
 /** Everything one kit is rendered from. Built by generateKit (src/kit/generate.ts) from the generation inputs. */
@@ -285,9 +286,10 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   let context: SurfaceContext | undefined;
   // Built when a contract renderer first asks: a generation with the legacy renderers never builds the table.
   // The example catalog, and the programs the language packs print while each SDK group's EmitContext is alive
-  // (design-pr7 S6-5): only when the docs come from the contract renderer.
+  // (design-pr7 S6-5): only when the docs or the CLI come from a contract renderer (CLI.md, cli-surface.json and leaf
+  // help include tested examples too).
   let examples: { catalog: ExampleCatalog; programs: PackPrograms } | undefined;
-  if (renderers.docs === "contract") {
+  if (renderers.docs === "contract" || renderers.cli === "contract") {
     const catalog = buildCatalog(planned.model);
     examples = { catalog, programs: packPrograms(planned.model, catalog) };
   }
@@ -301,13 +303,21 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       table: kitTable,
       catalog,
       inputs: build.inputs,
+      renderers,
       examples: exampleSet(planned.model, kitTable, catalog, deps, build.inputs.recordings),
       ...(build.graph.api.description !== undefined ? { description: build.graph.api.description } : {}),
     });
   };
-  // One renderer per surface for the generation; its account of what it wrote joins the collectors for bind.
+  // One renderer per surface for the generation; its account of what it wrote joins the collectors for bind, and its
+  // contract section and notices are read from the same instance.
+  const instances = new Map<SurfaceId, SurfaceRenderer>();
+  const rendererOf = (surface: SurfaceId): SurfaceRenderer => {
+    let renderer = instances.get(surface);
+    if (!renderer) instances.set(surface, (renderer = SURFACES[surface]()));
+    return renderer;
+  };
   const contractGroup = (surface: SurfaceId) => (): Record<string, string> => {
-    const renderer = SURFACES[surface]();
+    const renderer = rendererOf(surface);
     const files = rendererFiles(surface, renderer, surfaceContext());
     emitted.push(renderer.emitted(surfaceContext()));
     return files;
@@ -481,9 +491,13 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     return {
       "surface-manifest.json": `${JSON.stringify({ version: surfacePlan.version, operations: surfacePlan.operations, ...(surfacePlan.namespaces ? { namespaces: surfacePlan.namespaces } : {}) }, null, 2)}\n`,
       [SURFACE_MANIFEST_V2_FILE]: `${JSON.stringify(surfaceManifestOf(planned.model, planned.graph, emitted, renderers.mcp === "contract" ? { mcpRenderer: "contract" } : undefined), null, 2)}\n`,
-      [SURFACE_CONTRACT_FILE]: `${JSON.stringify(surfaceContractOf(planned.model), null, 2)}\n`,
+      [SURFACE_CONTRACT_FILE]: `${JSON.stringify(surfaceContractOf(planned.model, contractSections()), null, 2)}\n`,
     };
   });
+  // The CLI and MCP sections of surface-contract.json come from their contract renderers; a legacy surface leaves its own empty.
+  const contractSections = (): SurfaceContractSections => Object.assign({}, ...(["cli", "mcp"] as const)
+    .filter((surface) => renderers[surface] === "contract")
+    .map((surface) => rendererOf(surface).contract?.(surfaceContext()) ?? {}));
   const release = group("release", () => ({
     "ci/lockstep.yml": renderReleaseWorkflow({
       publish: options.publish ?? {},
@@ -495,6 +509,8 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       auth: authOf(api).kind !== "none",
       credentialEnv: identity.credentialEnv,
       baseUrlEnv: identity.baseUrlEnv,
+      // The packed-kit CLI and MCP jobs, only for a surface a contract renderer writes (src/surfaces/kit-ci.ts).
+      ...(needsAgentFiles(renderers) ? { agentSurfaces: { identity, plan: installPlan(identity, build.inputs.options.registries), renderers: { cli: renderers.cli, mcp: renderers.mcp } } } : {}),
     }),
     "ci/canonicalize-npm.mjs": renderCanonicalNpmScript(),
     ...(projectText !== undefined ? { "lockstep.yaml": projectText } : {}),
@@ -525,7 +541,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   return {
     groups: [...ordered, releaseManifests],
     notices: () => {
-      if (renderers.mcp === "contract") return [];
+      if (renderers.mcp === "contract") return rendererOf("mcp").notices?.(surfaceContext()) ?? [];
       if (!mcpPlan) mcp.files();
       return mcpPlan!.notices;
     },

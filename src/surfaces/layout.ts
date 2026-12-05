@@ -38,6 +38,8 @@ export const LAYOUT = Object.freeze({
     dir: "mcp",
     snapshot: "mcp/tools.snapshot.json",
     serverJson: "mcp/server.json",
+    /** The official MCP server package and what it imports, vendored beside the kit runtime that loads it (D2). */
+    vendor: "agent/runtime/node_modules",
     /** The legacy MCP server and code-mode modules. */
     legacyServer: "mcp-server.ts",
     legacyCodeMode: "mcp.ts",
@@ -95,7 +97,7 @@ export function surfacePaths(surface: SurfaceId, identity: Pick<KitIdentity, "bi
     case "cli":
       return { exact: [LAYOUT.cli.legacyModule, cliBinPath(identity), LAYOUT.cli.doc, LAYOUT.cli.entry, LAYOUT.cli.surface], under: [], prefixes: [] };
     case "mcp":
-      return { exact: [LAYOUT.mcp.legacyCodeMode, LAYOUT.mcp.legacyServer, mcpBinPath(identity), LAYOUT.mcp.doc, LAYOUT.mcp.entry], under: [LAYOUT.mcp.dir], prefixes: [] };
+      return { exact: [LAYOUT.mcp.legacyCodeMode, LAYOUT.mcp.legacyServer, mcpBinPath(identity), LAYOUT.mcp.doc, LAYOUT.mcp.entry], under: [LAYOUT.mcp.dir, LAYOUT.mcp.vendor], prefixes: [] };
     case "docs":
       return {
         exact: [LAYOUT.docs.readme, LAYOUT.docs.agents, LAYOUT.docs.llms, LAYOUT.docs.llmsFull, LAYOUT.docs.api, LAYOUT.docs.changelog, LAYOUT.docs.migration, LAYOUT.docs.overlay, LAYOUT.docs.maintaining, ...LAYOUT.docs.kitTests],
