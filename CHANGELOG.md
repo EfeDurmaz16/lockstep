@@ -4,6 +4,20 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 
 ## [Unreleased]
 
+### Agent surfaces from the same contract (breaking)
+
+- A kit's CLI and MCP server are generated from one kit table (`agent/table/`) and one runtime (`agent/runtime/`), the same rows that write help, completion, `CLI.md`, `MCP.md` and the skills. The launchers are `bin/<name>.mjs` and `bin/<name>-mcp.mjs`; their sources are `agent/cli.ts` and `agent/mcp-server.ts`. `cli.ts`, `mcp.ts`, `mcp-server.ts`, `dist/cli.mjs`, `dist/mcp.mjs` and `dist/mcp-server.mjs` are gone. The package exports `.`, `./core` and `./resources/*`.
+- CLI names are nested groups from the resource tree with the standard verb per kind (`orders items list`). Every older spelling still runs as a hidden alias that warns once. A kit whose lock pins names keeps them until its `lockstep.yaml` says `cli: { verbs: standard }`.
+- CLI output: a list under `--json` prints `{data, next}`, and `--raw` prints the API body. Piped output is TSV when no agent is detected and JSON when one is. `--limit` caps rows on the client (default 30) and `--page-size` sets the API's page size.
+- Money and destructive operations need consent on every front: `--yes` in the CLI (a typed confirmation for a destructive call on a whole collection), a human's approval in the MCP server. An environment variable, a config value or a piped `y` never counts. `--allow-unapproved <selector>` or `mcp.allowDestructive` lets named operations run without approval in MCP, and the server prints them at start.
+- MCP code mode (`search` plus `execute` over the SDK in a worker) and classic mode are removed. The server runs on the official MCP server package (`@modelcontextprotocol/server` 2.4.0, pinned), copied into each kit so it starts with no install. It lists one tool per operation while the list fits a 12,000 token budget, else four search tools, and serves MCP 2026-07-28 down to 2025-03-26 over stdio or Streamable HTTP. A result is `{ result }` or `{ unvalidated, drift }`, with `page` and `truncated` when they apply. `generate.mcp` and `--mcp` are still parsed and change nothing; `mcp.searchThreshold`, `mcp.destructive` and `mcp.groups` are not read. See `docs/mcp-server.md`.
+- The MCP HTTP transport listens on a loopback address unless a bearer token check is configured (`mcp.authorization` or `--auth-server`). It never forwards the inbound token to the API.
+- Every fenced block in a kit's documents is an include of a tested example under `examples/` or a marked static block; generation stops on any other fence. `lockstep parity` sends every tested example through every surface and compares the requests.
+- The README leads with a quickstart from the golden path (no made-up required header), lists what the kit does not cover, prints from-source install lines until `publish.npm.name` is set (the kit's `package.json` says `private: true` until then), and links `MIGRATION.md`. An example value of a secret-named field reads `your-<name>`.
+- `examples/`, `agent/` and the documents ship inside the npm package.
+- `surface-manifest.json` (v1) is no longer written; `surface-manifest.v2.json` replaces it.
+- The contributor lab `pnpm bench lab mcp-bakeoff` is deleted with code mode.
+
 ### SDKs on native runtimes (breaking)
 
 - The TypeScript, Python and Go SDKs are now thin code over a runtime that each kit vendors byte for byte (`sdk/core`, `src/<pkg>/_runtime`, `go/internal/runtime`), stamped in `.lockstep/runtime.json`. Each method is one operation descriptor and one runtime call. Retries, timeouts, redirects, decode, pagination, streams, uploads, errors, logging, hooks and the tracer bridge behave the same in the three languages, checked by the shared vectors in `runtime/vectors`. See `docs/typescript-sdk.md`, `docs/python-sdk.md` and `docs/go-sdk.md`.
