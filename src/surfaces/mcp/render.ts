@@ -23,7 +23,7 @@ import type { McpKitDefaults } from "../../kit-runtime/mcp/config.js";
 import { assertFences, lintFactsOf } from "../docs/lint.js";
 import { staticFence } from "../docs/include.js";
 import { LAYOUT, mcpBinPath } from "../layout.js";
-import { launcherOf } from "../launcher.js";
+import { startLauncher } from "../launcher.js";
 import type { SurfaceContext, SurfaceRenderer } from "../registry.js";
 import { mcpContract } from "./contract.js";
 import { mcpDocText } from "./doc.js";
@@ -75,11 +75,6 @@ export function entryText(facts: EntryFacts): string {
   ].join("\n");
 }
 
-/** bin/<bins.mcp>.mjs: the entry compiled to ESM, behind a shebang (src/surfaces/launcher.ts). */
-export function launcherText(entry: string): string {
-  return launcherOf(entry, "mcp-server.mts");
-}
-
 /**
  * The "## Install" section of MCP.md from the install plan (design-pr7 5.13): the start line (the registry command
  * when the project declared its npm name, else the from-source lines), one line per client that takes one (Claude
@@ -124,6 +119,9 @@ export function renderMcp(ctx: SurfaceContext, plan: McpPlan = planOf(ctx)): { f
     defaults: plan.defaults,
     ...(plan.contracts ? { contracts: plan.contracts } : {}),
   });
+  // bin/<bins.mcp>.mjs, the entry compiled to ESM (src/surfaces/launcher.ts). The compile starts here and is waited
+  // for when the file is written, so it runs while the rest of the kit renders.
+  const launcher = startLauncher(entry, "mcp-server.mts");
   const facts = lintFactsOf(ctx);
   const install = facts.install;
   const doc = mcpDocText({ table, plan, examples, install: installSection(install, facts.clients!) });
@@ -134,7 +132,7 @@ export function renderMcp(ctx: SurfaceContext, plan: McpPlan = planOf(ctx)): { f
   const registry = serverJson(identity, install, repository !== undefined ? { repository } : {});
   const files = [
     kitFile(LAYOUT.mcp.entry, entry),
-    kitFile(mcpBinPath(identity), launcherText(entry)),
+    { path: mcpBinPath(identity), text: launcher },
     kitFile(LAYOUT.mcp.snapshot, snapshotText(snapshotFile(table, plan))),
     kitFile(LAYOUT.mcp.doc, doc),
     ...(registry !== undefined ? [kitFile(LAYOUT.mcp.serverJson, registry)] : []),

@@ -12,7 +12,7 @@
 import type { EmittedSymbols } from "../../client/bind.js";
 import type { KitFile } from "../../kit/generate.js";
 import { cliBinPath, LAYOUT } from "../layout.js";
-import { launcherOf } from "../launcher.js";
+import { startLauncher } from "../launcher.js";
 import type { SurfaceContext, SurfaceRenderer } from "../registry.js";
 import { assertFences, lintFactsOf } from "../docs/lint.js";
 import { cliContract, cliSurfaceFile } from "./contract.js";
@@ -51,17 +51,19 @@ process.exitCode = await runCli({ argv: process.argv.slice(2), env: process.env,
 `;
 }
 
-/** The entry compiled to ESM for bin/ (src/surfaces/launcher.ts): the SDK from dist/. */
-export function cliLauncher(entry: string): string {
-  return launcherOf(entry, "cli.mts", { "../sdk/index.ts": "../dist/sdk/index.mjs" });
+/** The entry compiled to ESM for bin/ (src/surfaces/launcher.ts), the SDK from dist/: started now, waited for when the returned function runs. */
+function cliLauncher(entry: string): () => string {
+  return startLauncher(entry, "cli.mts", { "../sdk/index.ts": "../dist/sdk/index.mjs" });
 }
 
 export function contractRenderer(): SurfaceRenderer {
   return {
     *files(ctx: SurfaceContext): Iterable<KitFile> {
       const entry = cliEntry(ctx);
+      // The compile starts here, so it runs while the rest of the kit renders.
+      const launcher = cliLauncher(entry);
       yield { path: LAYOUT.cli.entry, text: () => entry };
-      yield { path: cliBinPath(ctx.model.identity), text: () => cliLauncher(entry) };
+      yield { path: cliBinPath(ctx.model.identity), text: launcher };
       yield {
         path: LAYOUT.cli.doc,
         text: () => {
