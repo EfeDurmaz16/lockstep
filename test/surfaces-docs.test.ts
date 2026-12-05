@@ -194,7 +194,7 @@ describe("the install plan (decision D9)", () => {
     const published = exampleFixture(HARBOR, { registries: { npm: true, pypi: true } });
     const plan = installPlan(published.model.identity, { npm: true, pypi: true });
     const { npm, pypi } = published.model.identity.packages;
-    expect(plan.command).toEqual(["npx", "-y", npm, published.model.identity.bins.mcp]);
+    expect(plan.command).toEqual(["npx", "-y", "-p", npm, published.model.identity.bins.mcp]);
     expect(plan.packages).toEqual([`npm install ${npm}`, `pip install ${pypi}`]);
     const readme = filesOf(published).get("README.md")!;
     const allowed = installLines(plan);

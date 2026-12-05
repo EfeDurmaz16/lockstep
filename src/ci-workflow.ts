@@ -2,6 +2,9 @@ import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PublishConfig } from "./project.js";
 import { ARTIFACT_NODE_VERSION, ARTIFACT_NPM_VERSION, ARTIFACT_PYTHON_BUILD_VERSION } from "./artifact-toolchain.js";
+import type { KitIdentity } from "./client/model.js";
+import { cliTestJob, KIT_CI_PINS, mcpJob, type KitCiPins } from "./surfaces/kit-ci.js";
+import type { InstallPlan } from "./surfaces/mcp/install.js";
 
 /**
  * The one workflow renderer. Every GitHub Actions file Lockstep writes comes
@@ -260,7 +263,8 @@ function lockstepStep(options: LockstepStepOptions): StepSpec {
   };
 }
 
-function shellWord(value: string): string {
+/** An argv word that needs no quoting stays bare; anything else is single quoted. */
+export function shellWord(value: string): string {
   if (/^[A-Za-z0-9._/@:+=-]+$/.test(value)) return value;
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
@@ -594,6 +598,26 @@ export interface ReleaseWorkflowOptions {
   /** The kit's own credential and base URL variables: the nightly job reads these, not Lockstep-named ones. */
   credentialEnv?: string;
   baseUrlEnv?: string;
+  /** The CLI and MCP renderers in effect. A contract renderer adds its surface's packed-kit job; legacy adds nothing. */
+  agentSurfaces?: AgentSurfaceJobs;
+}
+
+export interface AgentSurfaceJobs {
+  identity: Pick<KitIdentity, "bins" | "packages" | "credentialEnv" | "baseUrlEnv" | "extraCredentialEnv">;
+  /** The MCP install plan the kit's documents print (src/surfaces/mcp/install.ts). */
+  plan: InstallPlan;
+  renderers: { cli: string; mcp: string };
+  pins?: KitCiPins;
+}
+
+/** The packed-kit jobs (src/surfaces/kit-ci.ts) for the surfaces whose renderer is a contract renderer. */
+function agentSurfaceJobs(options: AgentSurfaceJobs | undefined): JobSpec[] {
+  if (!options) return [];
+  const actions = { checkout: ACTION.checkout, setupNode: ACTION.setupNode, nodeVersion: ARTIFACT_NODE_VERSION };
+  return [
+    ...(options.renderers.cli === "contract" ? [cliTestJob(options.identity, actions)] : []),
+    ...(options.renderers.mcp === "contract" ? [mcpJob(options.identity, options.plan, options.pins ?? KIT_CI_PINS, actions)] : []),
+  ];
 }
 
 function lineIf(condition: unknown, lines: string[]): string[] {
@@ -877,6 +901,7 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
         pin: options.lockstepAction, trust: true, audit: false, auth: Boolean(options.auth),
         ...(options.credentialEnv && options.baseUrlEnv ? { tokenEnv: options.credentialEnv, baseUrlEnv: options.baseUrlEnv } : { tokenEnv: "LOCKSTEP_TOKEN" }),
       }),
+      ...agentSurfaceJobs(options.agentSurfaces),
       { raw: release },
     ],
   });
