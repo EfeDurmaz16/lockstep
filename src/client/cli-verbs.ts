@@ -79,6 +79,8 @@ export interface CliTreeRow {
   readonly resource: readonly string[];
   /** The route is shared with other operations (GraphQL, a dispatch): the path says nothing about the operation. */
   readonly shared?: boolean;
+  /** lockstep.yaml names the resource (`names:` or the older `naming:` overlay): its groups are that name, as on every other target. */
+  readonly configured?: boolean;
 }
 
 export interface CliPlace {
@@ -150,6 +152,11 @@ export function cliTree(rows: readonly CliTreeRow[], taken: ReadonlyMap<Operatio
   const drafts: Draft[] = rows.filter((row) => !taken.has(row.key)).map((row) => {
     if (row.shared) return { row, groups: row.resource.map(cliWord), verb: row.verb.map(cliWord).join("-") || "call", rule: "canonical" };
     const segments = segmentsOf.get(row.key)!;
+    if (row.configured) {
+      const shape = shapeOf(segments);
+      if (!KIND_VERBS.has(row.kind)) return { row, groups: row.resource.map(cliWord), verb: row.verb.map(cliWord).join("-") || "call", rule: "canonical" };
+      return { row, groups: row.resource.map(cliWord), verb: row.kind === "update" && row.method === "put" && methodsAt.get(shape)?.has("patch") ? "replace" : row.kind, rule: "kind" };
+    }
     const literals = segments.filter((segment) => !isParam(segment)).map(cliWord);
     const last = segments.at(-1);
     const shape = shapeOf(segments);

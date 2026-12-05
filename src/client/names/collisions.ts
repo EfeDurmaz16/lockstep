@@ -575,6 +575,7 @@ function standardCliLadder(
       verb: name.verb,
       resource: name.resourcePath,
       ...(row.graphql || routes.get(`${row.method} ${row.path}`)! > 1 ? { shared: true } : {}),
+      ...(name.rules.resource === "config" || name.rules.resource === "config.legacy" ? { configured: true } : {}),
     };
   });
   const placed = cliTree(treeRows, taken);
