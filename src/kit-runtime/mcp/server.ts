@@ -30,6 +30,7 @@ import {
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { UnknownToolError, type McpApp } from "./app.js";
 import type { Fixtures, FixtureContext, FixtureResult } from "./conformance.js";
+import { LOOPBACK_HOSTS } from "./config.js";
 import { eraFeatures, type EraFeatures } from "./era.js";
 
 export interface ServerInfo { name: string; version: string; title?: string; instructions?: string }
@@ -290,7 +291,8 @@ export async function serve(app: McpApp, info: ServerInfo, options: ServeOptions
   const modern = createMcpHandler(() => factory(), { legacy: "reject", onerror });
   const legacy = legacySessions(factory, onerror);
   const host = options.host ?? "127.0.0.1";
-  const local = ["127.0.0.1", "localhost", "::1"].includes(host);
+  // Fail closed: with no token check wired in (config.ts), a host other than loopback is never served.
+  if (!LOOPBACK_HOSTS.includes(host)) throw new Error(`the HTTP transport checks no bearer token yet and listens only on ${LOOPBACK_HOSTS.join(", ")}, not ${host}`);
   let origin = "";
   const http = createHttpServer((incoming, outgoing) => {
     const controller = new AbortController();
@@ -299,7 +301,7 @@ export async function serve(app: McpApp, info: ServerInfo, options: ServeOptions
       try {
         const request = await toRequest(incoming, origin, controller.signal);
         // DNS rebinding: a server on a loopback address answers only loopback Host and Origin values.
-        const refused = local ? hostHeaderValidationResponse(request, localhostAllowedHostnames()) ?? originValidationResponse(request, localhostAllowedOrigins()) : undefined;
+        const refused = hostHeaderValidationResponse(request, localhostAllowedHostnames()) ?? originValidationResponse(request, localhostAllowedOrigins());
         const path = new URL(request.url).pathname;
         const route = async (): Promise<Response> => ((await isLegacyRequest(request)) ? legacy.handle(request) : modern.fetch(request));
         const response = refused ?? (path === "/mcp" || path === "/" ? await route() : new Response("not found", { status: 404 }));

@@ -58,6 +58,9 @@ export interface McpConfig {
   help: boolean;
 }
 
+/** The hosts the HTTP transport may listen on while it checks no token. */
+export const LOOPBACK_HOSTS: readonly string[] = Object.freeze(["127.0.0.1", "localhost", "::1"]);
+
 export const MCP_FLAGS = Object.freeze([
   "--transport <stdio|http>", "--port <n>", "--host <host>", "--public-url <url>", "--read-only", "--toolsets <a,b>", "--tools <a,b>",
   "--allow-unapproved <selector>", "--approval <require|off>", "--approval-port <n>", "--no-approval-page", "--mode <auto|tools|search>",
@@ -160,6 +163,12 @@ export function resolveMcpConfig(argv: readonly string[], env: Record<string, st
   const toolsets = listOf("--toolsets", "TOOLSETS");
   const tools = listOf("--tools", "TOOLS");
   const host = one("--host", "HOST");
+  // No bearer token check is wired into the HTTP transport yet (design-pr7 5.15, verify-token.ts): it listens on a
+  // loopback address only, and another host is refused at start, so the server never answers a network unchecked.
+  if (host !== undefined && !LOOPBACK_HOSTS.includes(host)) {
+    return bad(`${where("--host", "HOST")} is ${JSON.stringify(host.slice(0, 60))}: this server checks no bearer token yet, so it listens only on ${LOOPBACK_HOSTS.join(", ")}`);
+  }
+  if (transport === "http") notices.push("the HTTP transport checks no token: it listens on loopback only, and any local process can call its tools");
   const publicUrl = one("--public-url", "PUBLIC_URL");
   const baseUrl = flags.get("--base-url")?.at(-1);
   const profile = flags.get("--profile")?.at(-1);

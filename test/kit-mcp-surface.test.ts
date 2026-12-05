@@ -272,6 +272,19 @@ describe("sealed approval state", () => {
   });
 });
 
+describe("the HTTP transport checks no token yet, so it serves loopback only", () => {
+  it("refuses another host at start, by flag and by env, before it listens", async () => {
+    const { spawnSync } = await import("node:child_process");
+    const start = (args: string[], env: Record<string, string> = {}) => spawnSync(process.execPath, [VAULT_BIN, "--transport", "http", "--port", "0", ...args], { env: { PATH: process.env.PATH ?? "", ...vaultEnv(), ...env }, encoding: "utf8", timeout: 10_000 });
+    for (const run of [start(["--host", "0.0.0.0"]), start([], { VAULT_MCP_HOST: "192.168.1.10" })]) {
+      expect(run.status).toBe(2);
+      expect(run.stderr).toContain('"event":"start-failed"');
+      expect(run.stderr).toContain("checks no bearer token yet");
+      expect(run.stderr).not.toContain('"event":"listening"');
+    }
+  });
+});
+
 describe("2025-era clients over HTTP keep a session", () => {
   it("opens a session, answers in it, refuses an unknown session and an oversized body", async () => {
     const { spawn } = await import("node:child_process");

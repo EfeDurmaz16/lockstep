@@ -2509,3 +2509,7 @@ the table format for large APIs.
   surface leaves its section empty.
 - `src/kit-runtime/mcp/server.ts` (the HTTP transport) and `src/kit-runtime/mcp/approval.ts` (the loopback approval
   page) are on the lint's server allowlist, in a stick-only commit with its ledger entry, for founder review.
+- The MCP server's HTTP transport listens on a loopback address only, and `--host` or `<PREFIX>_MCP_HOST` naming any
+  other host fails at start. The token verifier (`verify-token.ts`) is built and tested but not yet called by the
+  transport, so serving a network would serve it unchecked. Design 5.15 lets another host bind once a token check
+  is configured; that waits for the verifier to be wired in.
