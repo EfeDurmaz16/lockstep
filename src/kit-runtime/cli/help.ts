@@ -208,6 +208,38 @@ export function leafHelp(identity: IdentityRow, row: OperationRow, types: TypeLo
   return `${lines.join("\n")}\n`;
 }
 
+/**
+ * Help for a builtin command (`auth --help`, `auth login --help`, `help auth`): what it does and its usage lines.
+ * Printing it runs nothing, so `auth login --help` never reads stdin or stores a credential.
+ */
+export function builtinHelp(identity: IdentityRow, name: string): string | undefined {
+  const bin = identity.bins.cli;
+  const pages: Record<string, string[]> = {
+    auth: [
+      `Store, check or remove the credential. ${identity.credentialEnv} wins over a stored one.`,
+      "",
+      "Usage:",
+      `  ${bin} auth login [--token-stdin] [--profile <name>]   store a credential typed at a hidden prompt, or one line of stdin`,
+      `  ${bin} auth status [--profile <name>]                  where the credential comes from, checked with a read`,
+      `  ${bin} auth logout [--profile <name>]                  remove a stored profile`,
+    ],
+    context: [
+      "Values that fill the same argument on every command that takes it.",
+      "",
+      "Usage:",
+      `  ${bin} context show              each value and where it comes from`,
+      `  ${bin} context set <name>=<value>`,
+      `  ${bin} context clear [<name>]`,
+    ],
+    completion: ["A completion script for your shell.", "", "Usage:", `  ${bin} completion bash|zsh|fish|powershell`],
+    schema: ["A command's input and output as JSON Schema.", "", "Usage:", `  ${bin} schema <group> ... <command>`],
+    search: ["Find a command by words in its name or summary.", "", "Usage:", `  ${bin} search <words>`],
+    version: ["The CLI's version and the API version it was built for.", "", "Usage:", `  ${bin} version [--json]`],
+  };
+  const page = pages[name];
+  return page ? `${page.join("\n")}\n` : undefined;
+}
+
 export function exitCodesHelp(): string {
   return `${["Exit codes:", ...EXIT_CODES.map((row) => `  ${pad(String(row.code), 6)} ${row.meaning}`)].join("\n")}\n`;
 }

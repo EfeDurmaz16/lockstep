@@ -25,7 +25,7 @@ import { authStatus, forgetCredential, readHidden, storeCredential } from "./aut
 import { completeWords, completionScript, SHELLS, type Shell } from "./complete.js";
 import { canPrompt, confirmRequest } from "./confirm.js";
 import { resolveContext, setContext } from "./context.js";
-import { commandTree, environmentHelp, environmentRows, EXIT, EXIT_CODES, exitCodesHelp, GLOBAL_FLAGS, globalFlagsHelp, groupHelp, leafHelp, rootHelp } from "./help.js";
+import { builtinHelp, commandTree, environmentHelp, environmentRows, EXIT, EXIT_CODES, exitCodesHelp, GLOBAL_FLAGS, globalFlagsHelp, groupHelp, leafHelp, rootHelp } from "./help.js";
 import { emptyGlobals, globalTakesValue, isGlobalFlag, parseGlobals, parseLeaf, type GlobalFlags } from "./parse.js";
 import { commandLine, jsonText, outputMode, pickFields, renderFailure, renderResult, renderWarning } from "./render.js";
 import { trapSignals } from "./signals.js";
@@ -176,7 +176,15 @@ async function helpFor(s: Session, words: readonly string[], globals: GlobalFlag
     out(s, await groupHelp(s.identity, resolved.node, s.deps.table, { all: globals.all }));
     return EXIT.ok;
   }
-  if (resolved.kind === "unknown") return fail(s, unknownCommand(s, resolved.at, resolved.word, resolved.suggestions), globals);
+  if (resolved.kind === "unknown") {
+    // `help auth`: a builtin's page, unless an API group of the same name took the word.
+    const page = words.length === 1 ? builtinHelp(s.identity, words[0]!) : undefined;
+    if (page !== undefined) {
+      out(s, page);
+      return EXIT.ok;
+    }
+    return fail(s, unknownCommand(s, resolved.at, resolved.word, resolved.suggestions), globals);
+  }
   const row = await s.deps.table.operation(resolved.op);
   if (!row) return fail(s, makeFailure("internal", `the kit table has no operation ${resolved.op}`), globals);
   const types = await typesOf(s.deps.table, row);
@@ -520,6 +528,12 @@ export async function runCli(io: CliIo, deps: CliDeps): Promise<number> {
         }
         if (flags.length) return await fail(s, makeFailure("usage", `unknown flag ${flags[0]!.split("=")[0]}${closest(flags[0]!.replace(/^--/, ""), GLOBAL_FLAGS.map((flag) => flag.flag.slice(2))).map((name) => ` (did you mean --${name}?)`)[0] ?? ""}. Nothing was sent.`), globals);
         return await helpFor(s, [], globals);
+      }
+      // --help on a builtin prints its help and runs nothing (auth login --help must not read stdin).
+      const builtinPage = globals.help && builtin !== "help" ? builtinHelp(identity, builtin) : undefined;
+      if (builtinPage !== undefined) {
+        out(s, builtinPage);
+        return EXIT.ok;
       }
       if (flags.length && builtin !== "auth" && builtin !== "context") return await fail(s, makeFailure("usage", `unknown flag ${flags[0]!.split("=")[0]} for ${s.bin} ${builtin}. Nothing was sent.`), globals);
       switch (builtin) {
