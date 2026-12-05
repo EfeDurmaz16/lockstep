@@ -7,7 +7,8 @@
 //
 // --tag exports the tagged tree with `git archive` (tracked files only). --source copies a directory
 // that has no git, leaving out .git, node_modules and the top-level dist. Both then run the same
-// steps in a scratch folder: stamp the version into the exported package.json, build there with the
+// steps in a scratch folder: stamp the version into the exported package.json (and drop its prepare script,
+// which only builds a git checkout), build there with the
 // toolchain of the checkout that holds this script (node_modules is linked in for the build and
 // unlinked before packing), check that `lockstep --version` prints the stamped version, write
 // dist/src/build-info.json ({ version, commit }: what a kit's artifact-manifest.json records as its
@@ -119,6 +120,9 @@ function stampVersion(pkg, version) {
   if (manifest.name !== "lockstep") throw new Error(`${file} names package ${manifest.name}, not lockstep`);
   const was = manifest.version;
   manifest.version = version;
+  // prepare builds a git checkout of the package. The tarball ships dist/ built, and npm 10 runs prepare on
+  // `npm pack` even with --ignore-scripts, where node_modules is already unlinked and tsc is missing.
+  if (manifest.scripts?.prepare !== undefined) delete manifest.scripts.prepare;
   writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
   return was;
 }
