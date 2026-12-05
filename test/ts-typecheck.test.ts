@@ -118,16 +118,17 @@ describe("generated TypeScript is typechecked, not transpiled", () => {
     expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 180_000);
 
-  it("strict compiles every fixture and example kit except the known failures", () => {
-    const red: string[] = [];
-    const fixed: string[] = [];
+  // One test per spec, not one loop over all of them: the TypeScript compiler is synchronous, and the 46 strict
+  // compiles in one test held the worker's event loop 61 to 74 s on a CI runner, past the 60 s vitest gives its
+  // worker RPC ("Timeout calling onTaskUpdate", see test/helpers/yield-between-tests.ts). The loop turns between tests.
+  describe("strict compiles every fixture and example kit except the known failures", () => {
     for (const spec of corpusSpecs()) {
-      const errors = strictTypeErrors(written(generateSurfaces(parseOpenApi(spec.id, readFileSync(spec.path, "utf8")), { sanitizeIds: true }).files), SURFACES);
-      const known = KNOWN_STRICT_FAILURES[spec.id];
-      if (errors?.length && !known) red.push(`${spec.id}: ${errors[0]?.file}:${errors[0]?.line} ${errors[0]?.message}`);
-      if (!errors?.length && known) fixed.push(`${spec.id} now compiles, drop it from KNOWN_STRICT_FAILURES (${known})`);
+      it(spec.id, () => {
+        const errors = strictTypeErrors(written(generateSurfaces(parseOpenApi(spec.id, readFileSync(spec.path, "utf8")), { sanitizeIds: true }).files), SURFACES);
+        const known = KNOWN_STRICT_FAILURES[spec.id];
+        if (known) expect(errors?.length, `${spec.id} now compiles, drop it from KNOWN_STRICT_FAILURES (${known})`).toBeTruthy();
+        else expect(errors?.map((row) => `${row.file}:${row.line} ${row.message}`) ?? []).toEqual([]);
+      }, 60_000);
     }
-    expect(red, red.join("\n")).toEqual([]);
-    expect(fixed, fixed.join("\n")).toEqual([]);
-  }, 180_000);
+  });
 });
