@@ -15,7 +15,11 @@ export interface KitStats {
   configured_endpoints: number;
   spec_hash: string;
   config_hash: string;
-  lockstep_version: string;
+  /**
+   * The generator contract, not its version: the version string appears in a kit only inside artifact-manifest.json
+   * (design-pr8 2.8), so a Lockstep upgrade that renders the same bytes changes no other file.
+   */
+  lockstep_contract: number;
   runtime_version: string;
   targets: Record<SdkTarget, { operations: number; omitted: number }>;
 }
@@ -54,7 +58,7 @@ export function kitStats(model: ClientModel, inputs: GenerationInputs, results: 
     configured_endpoints: total,
     spec_hash: inputs.spec.digest,
     config_hash: configHash(model, inputs, projectText),
-    lockstep_version: inputs.generator.version,
+    lockstep_contract: inputs.generator.contract,
     runtime_version: inputs.runtimes.packs.ts.version,
     targets,
   };
