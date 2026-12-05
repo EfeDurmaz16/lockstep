@@ -85,6 +85,17 @@ export function pickFields(value: unknown, fields: readonly string[] | undefined
   return out;
 }
 
+/** The --fields paths no item of the value has: a typo there would print empty rows and say nothing. */
+export function unmatchedFields(items: readonly unknown[], fields: readonly string[] | undefined): string[] {
+  if (!fields?.length || !items.length) return [];
+  const has = (item: unknown, field: string): boolean => {
+    let at: unknown = item;
+    for (const part of field.split(".")) at = isPlainObject(at) ? at[part] : undefined;
+    return at !== undefined;
+  };
+  return fields.filter((field) => !items.some((item) => has(item, field)));
+}
+
 /** The columns of a list: the row's chosen columns, else the scalar fields of the first items, at most 6. */
 function columnsOf(items: readonly unknown[], row: Pick<OperationRow, "cli">, fields: readonly string[] | undefined): string[] {
   if (fields?.length) return [...fields];

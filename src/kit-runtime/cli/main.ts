@@ -27,7 +27,7 @@ import { canPrompt, confirmRequest } from "./confirm.js";
 import { resolveContext, setContext } from "./context.js";
 import { builtinHelp, commandTree, environmentHelp, environmentRows, EXIT, EXIT_CODES, exitCodesHelp, GLOBAL_FLAGS, globalFlagsHelp, groupHelp, leafHelp, rootHelp } from "./help.js";
 import { emptyGlobals, globalTakesValue, isGlobalFlag, parseGlobals, parseLeaf, type GlobalFlags } from "./parse.js";
-import { commandLine, jsonText, outputMode, pickFields, renderFailure, renderResult, renderWarning } from "./render.js";
+import { commandLine, jsonText, listItems, outputMode, pickFields, renderFailure, renderResult, renderWarning, unmatchedFields } from "./render.js";
 import { trapSignals } from "./signals.js";
 import { closest, commandsFromTable, nodeAt, resolveCommand, treeOf, type CommandSource, type GroupNode } from "./tree.js";
 
@@ -449,6 +449,12 @@ async function runOperation(s: Session, row: OperationRow, rest: readonly string
     if (row.response.kind === "bytes" && !json && (result.data instanceof Uint8Array || result.data instanceof ArrayBuffer)) {
       s.io.stdout.write(result.data instanceof ArrayBuffer ? new Uint8Array(result.data) : result.data);
       return EXIT.ok;
+    }
+    if (globals.fields?.length && !globals.raw && !globals.quiet) {
+      const items = listItems(row, result.data) ?? (Array.isArray(result.data) ? result.data : [result.data]);
+      const missing = unmatchedFields(items, globals.fields);
+      const message = `--fields ${missing.map((field) => untrusted(field, "terminal", { maxChars: 80 })).join(",")} matched no field of the result`;
+      if (missing.length) err(s, json ? `${jsonText({ warning: { kind: "fields", message } })}\n` : `warning: ${message}\n`);
     }
     // Rows --jsonl already printed page by page are not printed again.
     if (!(onRows && mode === "collect" && streamed === (Array.isArray(result.data) ? result.data.length : -1))) {
