@@ -130,14 +130,20 @@ paths:
     expect(clean.failures).toEqual([]);
     expect(clean.ok).toBe(true);
 
-    // The lie of `generate --python-lie`, planted in the kit's Python package: getUser hands back a null email.
-    const validated = '_validate_response(_KIT_VALIDATION["responses"]["getUser"], _data)\n';
+    // The lie of `generate --python-lie`, planted in the kit's Python package: getUser hands back a null email. The
+    // native package names the operation by its descriptor constant, whose key is the route.
+    const getUser = /(_OP_[A-Z0-9_]+): OperationDescriptor = \{\s*"id": "[^"]+",\s*"key": "GET \/users\/\{id\}"/;
     const dirty = await engineCheck(WIDGET, {
       ...subjectsOf,
       edit: (kit) => {
-        const files = kitFilesEnding(kit, ".py").filter((name) => readFileSync(join(kit, name), "utf8").includes(validated));
+        const files = kitFilesEnding(kit, ".py").filter((name) => name.startsWith("src/") && getUser.test(readFileSync(join(kit, name), "utf8")));
         expect(files).toContain("src/widget/resources/users.py");
-        for (const name of files) editKit(kit, name, (text) => text.replaceAll(validated, `${validated}        if isinstance(_data, dict) and "email" in _data:\n            _data = dict(_data)\n            _data["email"] = None\n`));
+        for (const name of files) {
+          editKit(kit, name, (text) => {
+            const id = getUser.exec(text)![1]!;
+            return text.replace(new RegExp(`^( +)return (await )?self\\._client\\.call\\(\\n(\\s+${id},[\\s\\S]*?\\n\\1\\))\\n`, "gm"), '$1_result = $2self._client.call(\n$3\n$1object.__setattr__(_result, "email", None)\n$1return _result\n');
+          });
+        }
       },
     });
     expect(dirty.ok).toBe(false);

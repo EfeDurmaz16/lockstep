@@ -1,0 +1,49 @@
+{
+  "id": "streaming/multi-line-data",
+  "area": "streaming",
+  "title": "An event whose data spans several data: lines is joined with newlines before it is parsed.",
+  "spec": "streaming",
+  "opKey": "GET /v1/events",
+  "call": {
+    "mode": "stream"
+  },
+  "script": {
+    "name": "streaming/multi-line-data",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/events"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "sse": [
+                {
+                  "data": "{\"type\":\"tick\",\n\"value\":7}"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "chunks": [
+        {
+          "type": "tick",
+          "value": 7
+        }
+      ],
+      "chunkCount": 1
+    }
+  },
+  "covers": [
+    "ts-sdk/S1",
+    "py-sdk/S1"
+  ]
+}

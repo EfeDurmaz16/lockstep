@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { OpBinding, Respond, Script, WorkerClient, WorkerTarget } from "../../../src/wirekit/index.js";
 import { defineCriterion, type ApplyContext, type RunContext } from "../../core/criterion.js";
-import { replaceInFile, replaceInFiles } from "../../core/mutation.js";
+import { replaceInFile } from "../../core/mutation.js";
 import { idempotentCreate, setPath, specListBinding, type PaginationInfo } from "../../core/roles.js";
 import { deref, specOperationFor, type SpecModel, type SpecOperation } from "../../core/spec.js";
 import type { RoleBinding } from "../../core/roles.js";
@@ -44,7 +44,8 @@ async function loadWorker(ctx: RunContext, target: WorkerTarget, overrides: Para
 export const e1 = defineCriterion({
   id: "docs/E1",
   area: "docs",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -108,7 +109,7 @@ export const e1 = defineCriterion({
       describe: "the TS SDK throws a plain Error on every status",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/errors.mjs", "export function errorFromStatus(status, body, requestId, headers = {}) {\n", "export function errorFromStatus(status, body, requestId, headers = {}) {\n    if (status >= 400) return new ApiError(status, body, headers, requestId);\n", "every status maps to the base error class"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/errors.mjs", "const Class = (code ? input.codeClasses?.[code] : undefined) ?? KIND_CLASSES[kind];", "const Class = ApiError;", "every status maps to the base error class"));
       },
     },
   ],
@@ -123,7 +124,8 @@ function flakyScript(role: RoleBinding, attempts: number, retryAfter?: number): 
 export const r1 = defineCriterion({
   id: "docs/R1",
   area: "docs",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -170,7 +172,7 @@ export const r1 = defineCriterion({
       describe: "the TS SDK does not retry",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", "for (let attempt = 0; attempt <= maxRetries; attempt += 1) {", "for (let attempt = 0; attempt <= 0; attempt += 1) {", "never retry"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", "const maxRetries = options.maxRetries ?? this.options.maxRetries ?? contract.retry.maxRetries;", "const maxRetries = 0;", "never retry"));
       },
     },
   ],
@@ -307,7 +309,8 @@ const PER_PAGE = 2;
 export const p1 = defineCriterion({
   id: "docs/P1",
   area: "docs",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -356,13 +359,13 @@ export const p1 = defineCriterion({
   redFixtures: [
     {
       id: "no-autopage",
-      describe: "the TS iterator yields only the first page",
+      describe: "the TS list call has no iterator: neither the list promise nor its first page iterates",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("dist/sdk/core/api-promise.mjs", "return new PagePromise(lazy, iterate, pages);", "return lazy;", "list() returns a plain thenable with no iterator"),
-          replaceInFiles(["dist/sdk/resources/*.mjs"], "for await (const page of this.pages(query, opts))\n            yield* page.items;", "for (const page of [(await this.pages(query, opts).next()).value].filter(Boolean))\n            yield* page.items;", "the separate auto-pager stops after page one"),
+          replaceInFile("dist/sdk/core/pagination.mjs", "super(start, true);\n        Object.defineProperty(this, Symbol.asyncIterator, { value: () => this.iterItems() });", "super(start, true);", "list() returns a plain thenable with no iterator"),
+          replaceInFile("dist/sdk/core/pagination.mjs", "        Object.defineProperty(this, Symbol.asyncIterator, { value: () => this.iterItems() });\n    }\n    hasNextPage() {", "    }\n    hasNextPage() {", "the first page is not iterable either"),
         );
       },
     },
@@ -688,7 +691,8 @@ export const p2 = defineCriterion({
 export const t1 = defineCriterion({
   id: "docs/T1",
   area: "docs",
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -749,7 +753,7 @@ export const t1 = defineCriterion({
       describe: "a field of a response model is declared any",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/types.d.mts", "export interface Customer {\n    id: string;\n    email: string;", "export interface Customer {\n    id: string;\n    email: any;", "the customer's email is any"));
+        return fx.mutate(base, replaceInFile("dist/sdk/models/customers.d.mts", "export interface Customer {\n    id: string;\n    email: string;", "export interface Customer {\n    id: string;\n    email: any;", "the customer's email is any"));
       },
     },
   ],
@@ -825,7 +829,8 @@ export const a1 = defineCriterion({
 export const l1 = defineCriterion({
   id: "docs/L1",
   area: "docs",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -877,7 +882,7 @@ export const l1 = defineCriterion({
       describe: "the Go SDK returns an untyped error on a 404",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFiles(["go/errors.go"], /func\s+\(e\s+\*APIError\)\s+Error\(\)/g, "func (e *APIError) BenchError()", "break the Go typed error"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/client.go", "\t\treturn nil, res.StatusCode, apiErr\n", "\t\treturn nil, res.StatusCode, errors.New(apiErr.Error())\n", "break the Go typed error"));
       },
     },
   ],

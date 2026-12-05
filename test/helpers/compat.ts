@@ -20,6 +20,8 @@ import { DEFAULT_PYTHON_FLOOR } from "../../src/python-floor.js";
 import { contentDigest } from "../../src/source/document.js";
 import type { NamingOverlay } from "../../src/client/names/overlay.js";
 import { generateKit, kitFiles } from "../../src/kit/generate.js";
+import { loadRuntimePacks } from "../../src/emit/vendor.js";
+import { packageRoot } from "../../src/package-root.js";
 import { startReferenceServer as startStandIn, type ServeHandle } from "../../src/serve.js";
 
 export type { GenerateOptions, GenerateResult } from "../../src/legacy-emit/plan.js";
@@ -59,6 +61,7 @@ export function compatInputsOf(api: ApiIR, options: GenerateOptions = {}, graph 
       ...(errors && Object.keys(errors).length ? { errorNames: { ...errors } } : {}),
     },
     generator: generatorIdentity(options.lockstepAction),
+    runtimes: loadRuntimePacks(packageRoot()),
   };
 }
 
@@ -133,6 +136,16 @@ export function graphOf(api: ApiIR): ApiGraph {
  */
 export function buildSurfacePlan(api: ApiIR, sanitize = true, naming?: NamingOverlay): SurfacePlan {
   return legacyNames(api, { sanitizeIds: sanitize, ...(naming ? { naming } : {}) }).surface;
+}
+
+/**
+ * A copy of `api` with the graph it was built from left behind (the non-enumerable origin), so a test that edits
+ * the IR generates every kit from the edit: the native packs read the graph, which graphOfView then up-converts
+ * from this IR as it does for an ir.json. Without it an IR edit reaches only the reference server and the HTTP
+ * baseline, and the kit stays honest.
+ */
+export function detachedIr(api: ApiIR): ApiIR {
+  return structuredClone(api);
 }
 
 /**

@@ -1,0 +1,136 @@
+{
+  "id": "pagination/next-url-three-pages",
+  "area": "pagination",
+  "title": "A list with a next URL in the body follows it for three pages and stops when next is null.",
+  "spec": "pagination-next-url",
+  "opKey": "GET /v1/next-url",
+  "call": {
+    "mode": "iterate"
+  },
+  "script": {
+    "name": "pagination/next-url-three-pages",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/next-url",
+          "query": {
+            "after": "^u4$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "u5"
+                  }
+                ],
+                "next": null
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/next-url",
+          "query": {
+            "after": "^u2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "u3"
+                  },
+                  {
+                    "id": "u4"
+                  }
+                ],
+                "next": "/v1/next-url?after=u4"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/next-url"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "u1"
+                  },
+                  {
+                    "id": "u2"
+                  }
+                ],
+                "next": "/v1/next-url?after=u2"
+              }
+            }
+          }
+        ],
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 3,
+    "requests": [
+      {
+        "path": "/v1/next-url"
+      },
+      {
+        "path": "/v1/next-url",
+        "query": {
+          "after": "u2"
+        }
+      },
+      {
+        "path": "/v1/next-url",
+        "query": {
+          "after": "u4"
+        }
+      }
+    ],
+    "result": {
+      "items": [
+        {
+          "id": "u1"
+        },
+        {
+          "id": "u2"
+        },
+        {
+          "id": "u3"
+        },
+        {
+          "id": "u4"
+        },
+        {
+          "id": "u5"
+        }
+      ],
+      "itemCount": 5,
+      "pages": 3
+    }
+  },
+  "covers": [
+    "ts-sdk/P3",
+    "go-sdk/P1"
+  ]
+}

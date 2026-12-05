@@ -130,6 +130,9 @@ export const BOOLEAN_FLAGS = new Set([
   "--explain",
   "--fresh", "--why", "--md", "--strict",
   "--skip-go-gate",
+  // generate's kit gates (src/emit/gates.ts): every language, or a list as --skip-gates=ts,python,go; --gate=fast names
+  // the compile gates explicitly, --gate=full adds the test runners.
+  "--skip-gates", "--gate=fast", "--gate=full",
   "--no-registry",
   "--fail-on-auth", "--require-live",
   // Hidden: `inspect --graph` prints the model block alone, with graphBytes.
@@ -146,7 +149,7 @@ export function rejectUnknownFlags(command: string, argv: string[], helpHint = `
       i += 1;
       continue;
     }
-    if (value === "-h" || BOOLEAN_FLAGS.has(value)) continue;
+    if (value === "-h" || BOOLEAN_FLAGS.has(value) || value.startsWith("--skip-gates=")) continue;
     if (value.startsWith("--")) {
       process.stderr.write(`unknown flag ${value} for ${command}. Run ${helpHint}.\n`);
       process.exit(2);
@@ -171,6 +174,8 @@ export function rejectFlagsOutside(command: string, argv: string[], specs: reado
       continue;
     }
     if (value === "-h" || value === "--help" || booleans.has(value)) continue;
+    // `--skip-gates=ts,go`: the languages are checked by gateTargets (src/emit/gate-flags.ts).
+    if (booleans.has("--skip-gates") && value.startsWith("--skip-gates=")) continue;
     if (value.startsWith("--")) {
       process.stderr.write(`unknown flag ${value} for ${command}. Run lockstep help ${command}.\n`);
       process.exit(2);

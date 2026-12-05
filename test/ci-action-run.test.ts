@@ -76,12 +76,14 @@ describe("rendered workflows on a clean runner", () => {
     expect(result.ok).toBe(false);
     const verify = step(result, "lockstep verify");
     expect(verify.exitCode).toBe(1);
-    expect(verify.output).toMatch(/sdk\.ts\s+stale\s+spec changed since generation/);
+    // sdk.ts re-exports the module tree (D4); the customer model and resource files change with the spec.
+    expect(verify.output).toMatch(/sdk\/models\/customers\.ts\s+stale\s+spec changed since generation/);
     expect(verify.output).toContain("::error title=lockstep verify::");
     expect(step(result, "lockstep check").status).not.toBe("skipped");
     // The integrated Harbor kit has more files than main's 42; the count is not the point here.
     expect(result.summary).toMatch(/### Lockstep verify: \d+ of \d+ files drifted/);
-    expect(result.summary).toContain("| `sdk.py` | stale |");
+    // sdk.py re-exports the package (D4) and does not change with the spec; the package's type module does.
+    expect(result.summary).toMatch(/\| `src\/harbor\/types\/[a-z_]+\.py` \| stale \|/);
   }, 180_000);
 
   it("fails the job on a verify or check input that is not exactly true or false, instead of skipping the gate", async () => {
@@ -102,7 +104,8 @@ describe("rendered workflows on a clean runner", () => {
     const result = await runWorkflowJob({ workflow, job: "nightly", workspace: kit, actionPath: ROOT, event: "schedule" });
     expect(result.ok).toBe(false);
     const require = step(result, "Require the API secrets");
-    expect(require.output).toContain("set GitHub secret LOCKSTEP_TOKEN");
+    // A kit's nightly job names the kit's own credential variable (cold-start/CS-06).
+    expect(require.output).toContain("set GitHub secret HARBOR_API_KEY");
     expect(step(result, "Compare the spec with the live API (GET only)").status).toBe("skipped");
   }, 60_000);
 
@@ -117,7 +120,7 @@ describe("rendered workflows on a clean runner", () => {
         workspace: kit,
         actionPath: ROOT,
         event: "schedule",
-        secrets: { LOCKSTEP_TOKEN: server.token, LOCKSTEP_BASE_URL: server.url },
+        secrets: { HARBOR_API_KEY: server.token, HARBOR_BASE_URL: server.url },
       });
       expect(result.ok, transcript(result)).toBe(true);
       const trust = step(result, "Compare the spec with the live API (GET only)");

@@ -1,0 +1,624 @@
+[
+  {
+    "id": "unit/webhook-sha512-valid",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha512",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "af9f29ee6fc46348dafd959d81044058516932ec87fb42dcf6f208390692aa9ddc042516764d4cf65977b37ddba925f7a5ea602c32afdbe913728525ac22d64d",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": true
+    }
+  },
+  {
+    "id": "unit/webhook-sha512-wrong-secret",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha512",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "1e2bac97248e9da8ea4e44528ec0ea11d4f34badc7ff4108f72f17020d100be5a91e9cc1f6e5335f6bd6e7d1a06e34d52d9da6996fd26dffc63e2d0182b5b9d5",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  },
+  {
+    "id": "unit/webhook-sha512-given-a-sha256-digest",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha512",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "490243c7cfa8e138db6220956dc7627e3c858a7a1833c1d6b0a57901db048c9c",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  },
+  {
+    "id": "unit/webhook-sha256-under-a-sha512-digest",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "af9f29ee6fc46348dafd959d81044058516932ec87fb42dcf6f208390692aa9ddc042516764d4cf65977b37ddba925f7a5ea602c32afdbe913728525ac22d64d",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  },
+  {
+    "id": "unit/webhook-prefix-valid",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "prefix": "v1=",
+      "headers": {
+        "x-hook-signature": "v1=490243c7cfa8e138db6220956dc7627e3c858a7a1833c1d6b0a57901db048c9c",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": true
+    }
+  },
+  {
+    "id": "unit/webhook-prefix-missing",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "prefix": "v1=",
+      "headers": {
+        "x-hook-signature": "490243c7cfa8e138db6220956dc7627e3c858a7a1833c1d6b0a57901db048c9c",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  },
+  {
+    "id": "unit/webhook-prefix-other-algorithm",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "prefix": "sha256=",
+      "headers": {
+        "x-hook-signature": "sha1=da9b0a2ce8f550cd1bf9de87bdf158ec1a14b0ca",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  },
+  {
+    "id": "unit/webhook-prefix-empty-digest",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "prefix": "v1=",
+      "headers": {
+        "x-hook-signature": "v1=",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  },
+  {
+    "id": "unit/webhook-prefix-not-stripped-without-declaration",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "sha256=490243c7cfa8e138db6220956dc7627e3c858a7a1833c1d6b0a57901db048c9c",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  },
+  {
+    "id": "unit/webhook-sha512-prefix-valid",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha512",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "prefix": "sha512=",
+      "headers": {
+        "x-hook-signature": "sha512=af9f29ee6fc46348dafd959d81044058516932ec87fb42dcf6f208390692aa9ddc042516764d4cf65977b37ddba925f7a5ea602c32afdbe913728525ac22d64d",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": true
+    }
+  },
+  {
+    "id": "unit/webhook-declared-tolerance-honored",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 600,
+      "headers": {
+        "x-hook-signature": "dc4ca1bd5d4f844fface8f89e73af30765eb4152d8f4087d77ed168de1140702",
+        "x-hook-timestamp": "1767225100"
+      }
+    },
+    "expect": {
+      "valid": true
+    }
+  },
+  {
+    "id": "unit/webhook-declared-tolerance-exceeded",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 60,
+      "headers": {
+        "x-hook-signature": "822831f9d6adca6b8fa78aa3287601d8feff431c94b96941d745b397459605c5",
+        "x-hook-timestamp": "1767225539"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "timestamp"
+    }
+  },
+  {
+    "id": "unit/webhook-declared-tolerance-future",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 60,
+      "headers": {
+        "x-hook-signature": "649a9b76385c55b1216f88a9449f859d8985e023b8f1a067c3024abffd35d787",
+        "x-hook-timestamp": "1767225661"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "timestamp"
+    }
+  },
+  {
+    "id": "unit/webhook-timestamp-with-a-sign",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "8c59d45d0f19dd612e7ac10e08574416bb4e935452d6be361e05463d4744ec09",
+        "x-hook-timestamp": "+1767225600"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "timestamp"
+    }
+  },
+  {
+    "id": "unit/webhook-timestamp-not-a-number",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "cddf0799a1e19b3335dc2dddc23e9630c8c8da6377ded82296e77e3e0bd10c48",
+        "x-hook-timestamp": "soon"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "timestamp"
+    }
+  },
+  {
+    "id": "unit/webhook-missing-timestamp-header",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "490243c7cfa8e138db6220956dc7627e3c858a7a1833c1d6b0a57901db048c9c"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "missing-header"
+    }
+  },
+  {
+    "id": "unit/webhook-missing-signature-header",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "missing-header"
+    }
+  },
+  {
+    "id": "unit/webhook-repeated-signature-header",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": [
+          "0000000000000000000000000000000000000000000000000000000000000000",
+          "490243c7cfa8e138db6220956dc7627e3c858a7a1833c1d6b0a57901db048c9c"
+        ],
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "missing-header"
+    }
+  },
+  {
+    "id": "unit/webhook-repeated-timestamp-header",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "490243c7cfa8e138db6220956dc7627e3c858a7a1833c1d6b0a57901db048c9c",
+        "x-hook-timestamp": [
+          "1767225600",
+          "1767225600"
+        ]
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "missing-header"
+    }
+  },
+  {
+    "id": "unit/webhook-empty-secret",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "193bbeecd9df47a2bc2f02f8578bd3708af4e894d1e13f00a236e94454752ba4",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  },
+  {
+    "id": "unit/webhook-template-names-the-body-twice",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "15c97f8dfd6586bca43cf1b6b7782ced706b155a6ae6aa6da348c7379d080f1f",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": true
+    }
+  },
+  {
+    "id": "unit/webhook-template-names-the-timestamp-twice",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{body}|{timestamp}|{timestamp}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "ff59183353afe18fcb03977a8f078524225c69444c01f45d0f383a421f4c38b6",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": true
+    }
+  },
+  {
+    "id": "unit/webhook-upper-case-hex",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "490243C7CFA8E138DB6220956DC7627E3C858A7A1833C1D6B0A57901DB048C9C",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": true
+    }
+  },
+  {
+    "id": "unit/webhook-mixed-case-header-names",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "X-Hook-Signature": "490243c7cfa8e138db6220956dc7627e3c858a7a1833c1d6b0a57901db048c9c",
+        "X-HOOK-TIMESTAMP": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": true
+    }
+  },
+  {
+    "id": "unit/webhook-not-hex",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  },
+  {
+    "id": "unit/webhook-truncated",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":4200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "490243c7cfa8e138db6220956dc7627e",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  },
+  {
+    "id": "unit/webhook-tampered-body",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hook_vector_secret_512",
+      "signatureHeader": "x-hook-signature",
+      "timestampHeader": "x-hook-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "body": "{\"type\":\"order.paid\",\"data\":{\"id\":\"ord_1\",\"total\":42}}",
+      "nowS": 1767225600,
+      "toleranceS": 300,
+      "headers": {
+        "x-hook-signature": "490243c7cfa8e138db6220956dc7627e3c858a7a1833c1d6b0a57901db048c9c",
+        "x-hook-timestamp": "1767225600"
+      }
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  }
+]

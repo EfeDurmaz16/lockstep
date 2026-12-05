@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { packageRoot } from "../package-root.js";
+import type { TsChecks } from "../emit/ts-check.js";
 import type { RuntimeContext } from "../runtime/context.js";
 import { COMMANDS } from "./index.js";
 
@@ -25,6 +26,8 @@ export interface CommandContext {
   stderr: NodeJS.WriteStream;
   /** The environment view, credentials, network, child processes and workspace, built once at the CLI entry. */
   runtime: RuntimeContext;
+  /** generate's checker processes when the CLI entry started them (src/emit/ts-check-entry.ts), or why it could not. */
+  tsChecks?: TsChecks | string;
 }
 
 export interface CommandModule {
@@ -46,6 +49,8 @@ export interface Command {
   rawAfterDoubleDash?: boolean;
   /** The command reads a source with the reader's worker: the CLI entry starts that worker before anything else loads. */
   readsSource?: boolean;
+  /** The command runs the TypeScript gate's checker processes: the CLI entry starts them before the runtime loads. */
+  startsTypecheck?: boolean;
   /** Left out of help --all. */
   hidden?: boolean;
   load: () => Promise<CommandModule>;
@@ -72,8 +77,14 @@ export function commandUsage(entry: Command): string {
   return [`lockstep ${entry.name}${aliases}`, `  ${entry.summary}`, ...(flags.length ? ["", "Flags:", ...flags] : []), "", "Run lockstep help --all for every command.", ""].join("\n");
 }
 
-function context(command: string, argv: string[], runtime: RuntimeContext): CommandContext {
-  return { command, argv, stdout: process.stdout, stderr: process.stderr, runtime };
+function context(command: string, argv: string[], runtime: RuntimeContext, options: DispatchOptions = {}): CommandContext {
+  return { command, argv, stdout: process.stdout, stderr: process.stderr, runtime, ...(options.tsChecks !== undefined ? { tsChecks: options.tsChecks } : {}) };
+}
+
+export interface DispatchOptions {
+  runtime?: RuntimeContext;
+  /** Checker processes the CLI entry started for generate; handed to the command it dispatches. */
+  tsChecks?: TsChecks | string;
 }
 
 /** The context handed in, or one built from the process when a library caller or a test calls dispatch directly. */
@@ -91,7 +102,7 @@ function exitOf(returned: number | void): number {
 
 /** Returns the exit code. Never calls process.exit itself except through a command that already did. Without
  *  `options.runtime` the command gets a context built from the process (src/cli.ts always passes one). */
-export async function dispatch(argv: readonly string[], options: { runtime?: RuntimeContext } = {}): Promise<number> {
+export async function dispatch(argv: readonly string[], options: DispatchOptions = {}): Promise<number> {
   const [command, ...rest] = argv;
   if (command === "--version" || command === "-V") {
     process.stdout.write(`lockstep ${lockstepVersion()}\n`);
@@ -124,12 +135,12 @@ export async function dispatch(argv: readonly string[], options: { runtime?: Run
   }
   const { rejectFlagsOutside, rejectUnknownFlags, usage } = await import("./flags.js");
   const entry = findCommand(command);
-  if (entry?.flags === "own") return exitOf(await (await entry.load()).run(context(command, args, await runtimeFor(options))));
+  if (entry?.flags === "own") return exitOf(await (await entry.load()).run(context(command, args, await runtimeFor(options), options)));
   if (entry?.rawAfterDoubleDash) {
     // record runs the customer's test command after "--"; its flags are not ours to check.
     const split = args.indexOf("--");
     rejectUnknownFlags(command, split === -1 ? args : args.slice(0, split));
-    return exitOf(await (await entry.load()).run(context(command, args, await runtimeFor(options))));
+    return exitOf(await (await entry.load()).run(context(command, args, await runtimeFor(options), options)));
   }
   if (entry && Array.isArray(entry.flags)) rejectFlagsOutside(command, args, entry.flags);
   else rejectUnknownFlags(command, args);
@@ -137,7 +148,7 @@ export async function dispatch(argv: readonly string[], options: { runtime?: Run
   const { fetchRemoteDocsFor, looksLikeSpec, prefetchSpecs } = await import("./spec-load.js");
   await prefetchSpecs(command, args);
   if (args.includes("--fetch-refs")) await fetchRemoteDocsFor(args);
-  if (entry) return exitOf(await (await entry.load()).run(context(command, args, await runtimeFor(options))));
+  if (entry) return exitOf(await (await entry.load()).run(context(command, args, await runtimeFor(options), options)));
   if (looksLikeSpec(command)) {
     const { runSpec } = await import("./shared.js");
     return exitOf(await runSpec(command, await runtimeFor(options)));

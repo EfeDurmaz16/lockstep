@@ -1,79 +1,38 @@
-import { fidelityLines } from "../fidelity.js";
-import { graphOfView } from "../graph/legacy.js";
-import { join } from "node:path";
-import { beginGoGate, reportGoGateResult } from "../go/gate.js";
-import { ledgerCounts } from "../client/ledger.js";
-import { applyKit, applyLines, conflictLines, customSummary } from "../kit/apply.js";
-import { isStatePath } from "../kit/ownership.js";
-import { generateKit, StrictError } from "../kit/generate.js";
+/**
+ * `lockstep generate`. The checker processes of the TypeScript gate start first: at the CLI entry
+ * (src/emit/ts-check-entry.ts), else here, before the generation modules load (about 45 ms on a fast machine), so
+ * their warm-up overlaps that load too; the rest is src/commands/generate-kit.ts.
+ */
+import { gateTargets } from "../emit/gate-flags.js";
+import { startTsChecks } from "../emit/ts-check.js";
+import { startTranspileWorkers } from "../ts-transpile.js";
 import { exitAfterOutput } from "./exit.js";
-import { arg } from "./flags.js";
 import type { CommandContext } from "./registry.js";
-import { commandGeneration, generateOutOf, projectOf, reportKitCompile, sources, specFrom, warnIfStub } from "./shared.js";
 
 /**
- * `lockstep generate`: resolveInputs, the graph, generateKit, applyKit (design-pr3 3.15, design-pr8 3.10). A
- * format 1 lock is migrated to format 2 on the way in, and its notes print once, before anything is written.
- * Hand edits to generated files are kept and sealed; a conflict is listed and exits 1 after writing.
- * `--pristine` drops every sealed edit; `--dry-run` prints what would change and writes nothing.
+ * Transpile workers generate runs. One: its compiles fit in the time the main thread renders the other groups.
+ * Paired, 7 rounds: two or three workers were no faster on petstore (0.73 s, 0.72 s against 0.72 s) or GitHub
+ * (6.17 s against 6.01 s) and each added about 90 MB of peak memory.
  */
-export async function run({ argv, runtime }: CommandContext): Promise<void> {
-  const outcome = await generateAndWrite(argv, runtime);
-  if (outcome !== "ok") return exitAfterOutput(1);
-  if (argv.includes("--dry-run")) return;
-  const out = generateOutOf(argv, projectOf(argv));
-  // The compile and Go gates run after generation returned: the spec view and the kit are garbage by then, and
-  // the in-process strict typecheck (which collects first) reuses their heap instead of growing past it.
-  // The Go gate is begun first and read last: the Go toolchain runs in its own processes while this one
-  // typechecks, and its line prints where it always did. A large module is not begun early (beginGoGate).
-  const goGate = argv.includes("--skip-go-gate") ? undefined : beginGoGate(join(out, "go"));
-  reportKitCompile(out);
-  warnIfStub(argv);
-  if (goGate) reportGoGateResult(await goGate.finish());
-}
+const TRANSPILE_WORKERS = 1;
 
-/** Generate and apply the kit, print what generation reports: "strict" when --strict refused it, "conflict" when a merge left a conflict. */
-async function generateAndWrite(argv: string[], runtime: CommandContext["runtime"]): Promise<"ok" | "strict" | "conflict"> {
-  const project = projectOf(argv);
-  const file = specFrom(argv, project);
-  const out = generateOutOf(argv, project);
-  const specText = sources.read(file);
-  // --previous is retired (design-pr8 4.3): a release is recorded by `lockstep bump --write`, and generate renders
-  // CHANGELOG.md and MIGRATION.md from it. The flag is still accepted so old scripts run; it changes nothing.
-  if (arg("--previous", argv)) process.stderr.write("generate --previous is retired and was not read: use lockstep bump --write to record the release (it writes .lockstep/release.json), then lockstep generate.\n");
-  const { inputs, view, loaded } = commandGeneration(argv, project, out, file, specText, {
-    pythonLie: argv.includes("--python-lie"),
-    strict: argv.includes("--strict"),
-  });
-  for (const note of inputs.lockNotes) process.stderr.write(`${note}\n`);
-  let kit;
+export async function run(context: CommandContext): Promise<void> {
+  const targets = gateTargets(context.argv);
+  if ("error" in targets) {
+    process.stderr.write(`${targets.error}\n`);
+    return exitAfterOutput(2);
+  }
+  // The typecheck processes load the compiler and parse the standard library while the kit is generated. The CLI
+  // entry started them already (src/emit/ts-check-entry.ts); a library caller or a test gets them started here.
+  const tsChecks = targets.targets.includes("ts") ? (context.tsChecks ?? startTsChecks(context.runtime.spawn)) : undefined;
+  // The transpile workers load the compiler meanwhile too, and compile the kit's modules beside generation.
+  const stopTranspiles = startTranspileWorkers(TRANSPILE_WORKERS);
   try {
-    // The capability ledger (design-pr3 4.15): --strict refuses a kit in which a target omits something the spec
-    // declares, and writes nothing.
-    kit = generateKit(graphOfView(view), inputs, loaded);
-  } catch (error) {
-    if (!(error instanceof StrictError)) throw error;
-    process.stderr.write(`${error.message}\n`);
-    return "strict";
+    const { generate } = await import("./generate-kit.js");
+    await generate(context, targets.targets, tsChecks);
+  } finally {
+    // A no-op once the gates ran; stops the processes when generation threw before it reached them.
+    if (tsChecks && typeof tsChecks !== "string") tsChecks.close();
+    stopTranspiles?.();
   }
-  const dryRun = argv.includes("--dry-run");
-  const result = await applyKit(kit, out, runtime, { pristine: argv.includes("--pristine"), dryRun, ...(inputs.project ? { project: inputs.project } : {}) });
-  if (dryRun) {
-    process.stdout.write(`dry run: would write ${result.written.length} files and remove ${result.removed.length} in ${out}\n`);
-    for (const path of result.written) process.stdout.write(`  write  ${path}\n`);
-    for (const path of result.removed) process.stdout.write(`  remove ${path}\n`);
-    const summary = customSummary(result);
-    if (summary) process.stdout.write(`${summary}\n`);
-    for (const line of conflictLines(result)) process.stdout.write(`${line}\n`);
-  } else {
-    const [wrote, ...rest] = applyLines(result, out);
-    process.stdout.write(`${wrote}\n`);
-    if (argv.includes("--pristine") && result.removed.some(isStatePath)) rest.splice(rest[0]?.startsWith("removed ") ? 1 : 0, 0, "--pristine: dropped every sealed edit and custom delete");
-    for (const line of rest) process.stdout.write(`${line}\n`);
-  }
-  for (const line of ledgerCounts(kit.ledger)) process.stdout.write(`ledger ${line}\n`);
-  for (const line of fidelityLines(view)) process.stdout.write(`${line}\n`);
-  for (const notice of kit.notices) process.stderr.write(`${notice}\n`);
-  return result.conflicts.length ? "conflict" : "ok";
 }
-

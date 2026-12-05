@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fixedGeneratorRef, GENERATOR_CONTRACT } from "../src/generator-identity.js";
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
-import { kitFiles, generateKit } from "../src/kit/generate.js";
+import { generateKit } from "../src/kit/generate.js";
 import { inputDigests, inputsFingerprint, inputsOf } from "../src/kit/inputs.js";
 import { ARTIFACT_MANIFEST_FILE, gitBlobId, manifestFile, readArtifactManifest, renderArtifactManifest, type ArtifactManifestV2 } from "../src/kit/manifest.js";
 import { treeOfFiles } from "../src/kit/tree.js";
@@ -14,15 +14,22 @@ import { parseArtifactManifest } from "../src/release-artifacts.js";
 const HARBOR = resolve("examples/harbor/openapi.yaml");
 const V1 = (name: string): string => readFileSync(resolve(`test/fixtures/manifest-v1/${name}/artifact-manifest.json`), "utf8");
 
-function harborFiles(): Record<string, string> {
+/** Harbor's kit files, and the user-owned ones (hooks stubs, design-pr6) the record does not list. */
+function harborFiles(): { files: Record<string, string>; userOwned: Set<string> } {
   const text = readFileSync(HARBOR, "utf8");
   const inputs = { ...inputsOf({}, { cwd: resolve("."), project: null, specOverride: HARBOR, specText: text, sanitizeIds: true }), generator: fixedGeneratorRef() };
   const view = legacyApi(HARBOR, { text });
-  return kitFiles(generateKit(graphOfView(view), inputs, { view }));
+  const files: Record<string, string> = {};
+  const userOwned = new Set<string>();
+  for (const file of generateKit(graphOfView(view), inputs, { view }).files()) {
+    files[file.path] = file.text();
+    if (file.ownership === "user") userOwned.add(file.path);
+  }
+  return { files, userOwned };
 }
 
 describe("artifact-manifest.json format 2", () => {
-  const files = harborFiles();
+  const { files, userOwned } = harborFiles();
   const manifest = JSON.parse(files[ARTIFACT_MANIFEST_FILE]!) as ArtifactManifestV2;
 
   it("records the generator, the graph, the input digests and every other file with its git blob id", () => {
@@ -31,7 +38,9 @@ describe("artifact-manifest.json format 2", () => {
     expect(manifest.generator.contract).toBe(GENERATOR_CONTRACT);
     expect(manifest.graph).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(manifest.inputs.fingerprint).toBe(inputsFingerprint(manifest.inputs));
-    expect(manifest.files.map((file) => file.path)).toEqual(Object.keys(files).filter((path) => path !== ARTIFACT_MANIFEST_FILE).sort());
+    // Every file but the record and the user-owned hooks stubs, which are the user's once written.
+    expect(userOwned.size).toBeGreaterThan(0);
+    expect(manifest.files.map((file) => file.path)).toEqual(Object.keys(files).filter((path) => path !== ARTIFACT_MANIFEST_FILE && !userOwned.has(path)).sort());
     expect(manifest.files.some((file) => file.path === "release-manifest.json")).toBe(true);
     for (const file of manifest.files) expect(file).toEqual(manifestFile(file.path, files[file.path]!));
     // git's own blob id for the same bytes.
@@ -42,7 +51,7 @@ describe("artifact-manifest.json format 2", () => {
   }, 60_000);
 
   it("digests the inputs as the kit holds them, so the record of the record's own files is a fixed point", () => {
-    const again = renderArtifactManifest({ files: Object.entries(files).map(([path, text]) => ({ path, text })), graph: manifest.graph }, {
+    const again = renderArtifactManifest({ files: Object.entries(files).filter(([path]) => !userOwned.has(path)).map(([path, text]) => ({ path, text })), graph: manifest.graph }, {
       ...inputsOf({}, { cwd: resolve("."), project: null, specOverride: HARBOR, specText: readFileSync(HARBOR, "utf8"), sanitizeIds: true }),
       generator: fixedGeneratorRef(),
     });

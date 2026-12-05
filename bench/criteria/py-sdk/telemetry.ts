@@ -4,7 +4,7 @@
 // V1 __version__ equals the distribution's version and feeds the user agent.
 import { join } from "node:path";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
-import { replaceInFile } from "../../core/mutation.js";
+import { replaceInFile, replaceInFiles } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { requestHeader } from "../../core/wire.js";
 import { NO_EGRESS } from "./auth.js";
@@ -85,7 +85,7 @@ function attemptHeader(wire: Array<{ request: { headers: Array<[string, string]>
 export const l1 = defineCriterion({
   id: "py-sdk/L1",
   area: "py-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -131,7 +131,7 @@ export const l1 = defineCriterion({
       describe: "the user agent names neither the package nor its version",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("src/harbor/_constants.py", '_USER_AGENT = "Harbor/Python " + __version__', '_USER_AGENT = "python-sdk"', "an anonymous user agent"));
+        return fx.mutate(base, replaceInFile("src/harbor/_runtime/_constants.py", /"userAgent": "[^"]*",/, '"userAgent": "python-sdk",', "an anonymous user agent"));
       },
     },
   ],
@@ -142,7 +142,7 @@ const SECRET = "bench-secret-l2-41ac";
 export const l2 = defineCriterion({
   id: "py-sdk/L2",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -193,7 +193,7 @@ export const l2 = defineCriterion({
       describe: "the SDK never logs a request",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("src/harbor/_base_client.py", "if _logger.isEnabledFor(logging.DEBUG):", "if False:", "no request log line"));
+        return fx.mutate(base, replaceInFiles(["src/harbor/_runtime/_async/_client.py", "src/harbor/_runtime/_sync/_client.py"], 'self._logger.debug("%s %s -> %d', '(lambda *_args: None)("%s %s -> %d', "no request log line"));
       },
     },
   ],
@@ -202,7 +202,7 @@ export const l2 = defineCriterion({
 export const l3 = defineCriterion({
   id: "py-sdk/L3",
   area: "py-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -238,7 +238,7 @@ export const l3 = defineCriterion({
       describe: "the SDK never reads the request id header",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("src/harbor/_base_client.py", "request_id = response.headers.get(_REQUEST_ID_HEADER)", "request_id = None", "no request id"));
+        return fx.mutate(base, replaceInFile("src/harbor/_runtime/_response.py", "        if value:\n            return value\n    return None", "        if False:\n            return value\n    return None", "no request id"));
       },
     },
   ],

@@ -1,0 +1,121 @@
+{
+  "id": "oauth/401-drops-token-and-retries-once",
+  "area": "oauth",
+  "title": "A 401 on a call with a cached token drops the token, fetches a new one and retries the call once.",
+  "spec": "oauth",
+  "opKey": "GET /v1/items",
+  "client": {
+    "credentials": {
+      "clientId": "cid_1",
+      "clientSecret": "csec_1"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/oauth/token",
+          "bodyContains": "grant_type=client_credentials"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "access_token": "tok_1",
+                "token_type": "bearer",
+                "expires_in": 3600
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "access_token": "tok_2",
+                "token_type": "bearer",
+                "expires_in": 3600
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items",
+          "header": {
+            "authorization": "^Bearer tok_1$"
+          }
+        },
+        "respond": [
+          {
+            "status": 401,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_401",
+                  "message": "status 401"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 4,
+    "requests": [
+      {
+        "path": "/oauth/token"
+      },
+      {
+        "path": "/v1/items",
+        "headers": {
+          "authorization": "Bearer tok_1"
+        }
+      },
+      {
+        "path": "/oauth/token"
+      },
+      {
+        "path": "/v1/items",
+        "headers": {
+          "authorization": "Bearer tok_2"
+        }
+      }
+    ],
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/A2",
+    "go-sdk/A3",
+    "py-sdk/A3"
+  ]
+}

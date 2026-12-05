@@ -1,0 +1,916 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lockstep.dev/schemas/vectors/v1.json",
+  "title": "Lockstep behavior vector file",
+  "description": "Generated from src/vectors/types.ts by scripts/pr6/vectors-schema.mjs. Do not edit. A file under runtime/vectors/<dir>/ holds one Vector, an array of them, or { vectors: [...] }; runtime/vectors/pure/*.json holds an array of PureCase. src/vectors/load.ts checks the cross-file rules (unique id, id starts with its area, the spec file exists).",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/Vector"
+    },
+    {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Vector"
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "vectors"
+      ],
+      "properties": {
+        "$schema": {
+          "type": "string"
+        },
+        "vectors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vector"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PureCase"
+      }
+    }
+  ],
+  "$defs": {
+    "CallOptions": {
+      "type": "object",
+      "properties": {
+        "idempotencyKey": {
+          "type": "string"
+        },
+        "maxRetries": {
+          "type": "number"
+        },
+        "timeoutMs": {
+          "description": "The SDK's own per-request timeout option, when it has one.",
+          "type": "number"
+        },
+        "headers": {
+          "description": "Per-request extra headers through the SDK's own option.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ErrorKind": {
+      "description": "Language-neutral error kinds. A vector expects a kind; each runtime maps a kind to its own class or predicate.",
+      "type": "string",
+      "enum": [
+        "timeout",
+        "decode",
+        "stream",
+        "bad-request",
+        "authentication",
+        "permission-denied",
+        "not-found",
+        "conflict",
+        "unprocessable",
+        "rate-limit",
+        "server",
+        "api",
+        "connection",
+        "aborted",
+        "redirect-refused",
+        "missing-credential",
+        "validation"
+      ]
+    },
+    "PureCase": {
+      "description": "One case of runtime/vectors/pure/<kind>.json: no socket; each runtime checks it with its own test runner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "path",
+            "query",
+            "webhook",
+            "redact",
+            "backoff"
+          ]
+        },
+        "input": {},
+        "expect": {}
+      },
+      "required": [
+        "id",
+        "kind",
+        "input",
+        "expect"
+      ],
+      "additionalProperties": false
+    },
+    "RequestExpect": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string"
+        },
+        "path": {
+          "description": "Exact, without query.",
+          "type": "string"
+        },
+        "query": {
+          "description": "Exact decoded query pairs, order ignored. `null` means the key must be absent.",
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        },
+        "headers": {
+          "description": "Lower-case header name to an exact value, a RegExp source in slashes with optional flags (\"/^Bearer /\", \"/sdk/i\"), or null for \"must be absent\".",
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "body": {
+          "description": "JSON body compared deeply; or exact text; or a multipart summary.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "json": {}
+              },
+              "required": [
+                "json"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "form": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "form"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "multipart": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "filename": {
+                        "type": "string"
+                      },
+                      "contentType": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "bytes": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "multipart"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "empty": {
+                  "const": true
+                }
+              },
+              "required": [
+                "empty"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Respond": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "number"
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        },
+        "body": {
+          "description": "Absent means empty.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "json": {}
+              },
+              "required": [
+                "json"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "base64": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "base64"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "sse": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "event": {
+                        "type": "string"
+                      },
+                      "data": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "delayMs": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "data"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "sse"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "empty": {
+                  "const": true
+                }
+              },
+              "required": [
+                "empty"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "delayMs": {
+          "description": "Before the first byte of this response.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "Script": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "steps": {
+          "description": "First matching step with capacity left wins.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Step"
+          }
+        },
+        "fallback": {
+          "description": "Used when no step matches. Default: 501 with header x-wirekit-unmatched: 1 and an empty body.",
+          "$ref": "#/$defs/Respond"
+        }
+      },
+      "required": [
+        "steps"
+      ],
+      "additionalProperties": false
+    },
+    "SdkConfig": {
+      "type": "object",
+      "properties": {
+        "apiVersion": {
+          "description": "Overrides TransportPlan.apiVersion. `false` turns the lift off.",
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "header": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "header",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "requestIdHeaders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "platformHeaders": {
+          "description": "Default true.",
+          "type": "boolean"
+        },
+        "streamDialect": {
+          "type": "string",
+          "enum": [
+            "default",
+            "openai",
+            "anthropic"
+          ]
+        },
+        "errorDocUrl": {
+          "type": "string"
+        },
+        "otel": {
+          "description": "Emit the OpenTelemetry bridge files. Default false: no file, no import, no dependency.",
+          "type": "boolean"
+        },
+        "int64": {
+          "description": "TypeScript int64 representation. Default \"string-when-unsafe\" (cut C4).",
+          "type": "string",
+          "enum": [
+            "string-when-unsafe",
+            "bigint-when-unsafe"
+          ]
+        },
+        "strictResponses": {
+          "description": "Python: validate responses strictly by default. Default false (lenient).",
+          "type": "boolean"
+        },
+        "tests": {
+          "description": "Default true: emit per-method tests.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Step": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "match": {
+          "$ref": "#/$defs/StepMatch"
+        },
+        "respond": {
+          "description": "The n-th request that matches this step gets respond[min(n, respond.length - 1)].",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Respond"
+          }
+        },
+        "delayMs": {
+          "description": "Added to every response of this step.",
+          "type": "number"
+        },
+        "fault": {
+          "description": "Applied instead of respond[n] to the attempts listed in faultOn (default: attempt 0 only).",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "reset"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "hang"
+                },
+                "ms": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "kind",
+                "ms"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "truncate"
+                },
+                "afterBytes": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "kind",
+                "afterBytes"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "slow-body"
+                },
+                "chunkBytes": {
+                  "type": "number"
+                },
+                "intervalMs": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "kind",
+                "chunkBytes",
+                "intervalMs"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "faultOn": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "times": {
+          "description": "Stop matching after this many requests; later requests fall through to the next step.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "match",
+        "respond"
+      ],
+      "additionalProperties": false
+    },
+    "StepMatch": {
+      "description": "A response script for the recording server. Plain JSON on purpose: it lives in bench data and fixtures, so it holds no RegExp objects and no functions. Patterns are RegExp source strings, compiled by the server when the script is loaded.",
+      "type": "object",
+      "properties": {
+        "method": {
+          "description": "Upper case; absent matches any.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Exact path, without query.",
+          "type": "string"
+        },
+        "pathPattern": {
+          "description": "RegExp source, tested against the path without query.",
+          "type": "string"
+        },
+        "query": {
+          "description": "Key to RegExp source; every listed key must be present and match.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "header": {
+          "description": "Lower-case name to RegExp source.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "bodyContains": {
+          "description": "Substring of the UTF-8 body.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Vector": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "\"<area>/<slug>\", unique.",
+          "type": "string"
+        },
+        "area": {
+          "$ref": "#/$defs/VectorArea"
+        },
+        "title": {
+          "description": "One sentence a buyer can check.",
+          "type": "string"
+        },
+        "spec": {
+          "description": "File name under runtime/vectors/specs, without extension.",
+          "type": "string"
+        },
+        "opKey": {
+          "type": "string",
+          "pattern": "^\\S+ \\S.*$"
+        },
+        "call": {
+          "type": "object",
+          "properties": {
+            "args": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "object",
+                  "additionalProperties": {}
+                },
+                "query": {
+                  "type": "object",
+                  "additionalProperties": {}
+                },
+                "headers": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "cookies": {
+                  "type": "object",
+                  "additionalProperties": {}
+                },
+                "body": {}
+              },
+              "additionalProperties": false
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "call",
+                "iterate",
+                "stream",
+                "raw"
+              ]
+            },
+            "limit": {
+              "type": "number"
+            },
+            "options": {
+              "$ref": "#/$defs/CallOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "client": {
+          "description": "Client construction. `credentials: {}` plus `env` tests env reading; `options` are constructor options in neutral spelling (maxRetries, timeoutMs, defaultHeaders, defaultQuery, apiVersion, logLevel), mapped by each host. Credential names are neutral camelCase (apiKey); the runner spells them for each target.",
+          "type": "object",
+          "properties": {
+            "credentials": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "env": {
+              "type": "object",
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "options": {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          },
+          "additionalProperties": false
+        },
+        "config": {
+          "description": "Config of the fixture kit beyond the spec: the lockstep.yaml `sdk:` and `auth:` blocks for this vector's kit.",
+          "type": "object",
+          "properties": {
+            "sdk": {
+              "$ref": "#/$defs/SdkConfig"
+            },
+            "authFallback": {
+              "type": "string",
+              "enum": [
+                "bearer",
+                "none"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "script": {
+          "$ref": "#/$defs/Script"
+        },
+        "secondScript": {
+          "description": "A second server some vectors redirect to; its base URL is substituted for \"{{second}}\" in the script.",
+          "$ref": "#/$defs/Script"
+        },
+        "expect": {
+          "$ref": "#/$defs/VectorExpect"
+        },
+        "expectWhenMinting": {
+          "description": "Overrides `expect` in when-declared mode. Absent: the same expectation holds in both modes.",
+          "$ref": "#/$defs/VectorExpect"
+        },
+        "targets": {
+          "description": "Default: all four.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VectorTarget"
+          }
+        },
+        "covers": {
+          "description": "Rubric rows and divergence rows this vector is the proof of (\"ts-sdk/S1\", \"div/3\").",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "area",
+        "title",
+        "spec",
+        "opKey",
+        "call",
+        "script",
+        "expect"
+      ],
+      "additionalProperties": false
+    },
+    "VectorArea": {
+      "type": "string",
+      "enum": [
+        "auth",
+        "oauth",
+        "request",
+        "retry",
+        "idempotency",
+        "timeout",
+        "pagination",
+        "streaming",
+        "decode",
+        "errors",
+        "upload",
+        "security",
+        "options",
+        "compat"
+      ]
+    },
+    "VectorExpect": {
+      "type": "object",
+      "properties": {
+        "attempts": {
+          "description": "Number of exchanges in the call's window.",
+          "type": "number"
+        },
+        "requests": {
+          "description": "Compared in order with the first requests of the window; fewer entries than exchanges is allowed.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequestExpect"
+          }
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "description": "Subset match: every key given must be equal; extra keys in the actual value are allowed."
+            },
+            "items": {
+              "type": "array",
+              "items": {}
+            },
+            "itemCount": {
+              "type": "number"
+            },
+            "pages": {
+              "type": "number"
+            },
+            "chunks": {
+              "type": "array",
+              "items": {}
+            },
+            "chunkCount": {
+              "type": "number"
+            },
+            "bytesBase64": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/ErrorKind"
+            },
+            "status": {
+              "type": "number"
+            },
+            "code": {
+              "type": "string"
+            },
+            "requestId": {
+              "type": "string"
+            },
+            "retryable": {
+              "type": "boolean"
+            },
+            "messageIncludes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "messageExcludes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        "timing": {
+          "description": "Wall time of the call, for backoff and timeout cases. Bounds are wide (jitter, slow machines).",
+          "type": "object",
+          "properties": {
+            "minMs": {
+              "type": "number"
+            },
+            "maxMs": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "sameHeaderAcrossAttempts": {
+          "description": "The named request header is present on every attempt and equal across attempts; `pattern` (RegExp source) when given must match it.",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "pattern": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "secondOriginRequests": {
+          "description": "Requests of the window that reached the second recording server (cross-origin redirect cases).",
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "VectorTarget": {
+      "type": "string",
+      "enum": [
+        "ts",
+        "python",
+        "python-async",
+        "go"
+      ]
+    }
+  }
+}

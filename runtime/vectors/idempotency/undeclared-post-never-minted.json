@@ -1,0 +1,66 @@
+{
+  "id": "idempotency/undeclared-post-never-minted",
+  "area": "idempotency",
+  "title": "A POST on an operation that declares no idempotency header is never given a minted key and is sent once.",
+  "spec": "retry",
+  "opKey": "POST /v1/notes",
+  "call": {
+    "args": {
+      "body": {
+        "text": "a"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/notes"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "server",
+      "status": 503
+    },
+    "requests": [
+      {
+        "headers": {
+          "idempotency-key": null
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/R3",
+    "py-sdk/R2",
+    "go-sdk/R3",
+    "div/3"
+  ]
+}

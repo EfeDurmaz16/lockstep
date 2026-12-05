@@ -1,14 +1,19 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { buildSurfacePlan } from "./helpers/compat.js";
 import { spawnSyncPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
+import { manifestOps } from "./helpers/kit-wire.js";
 
-const PY_ENV = { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" };
+const PY_ENV = { ...process.env, UV_CACHE_DIR: process.env.UV_CACHE_DIR ?? "/tmp/lockstep-uv-cache" };
 
 const ADVERSARIAL_SPEC = JSON.stringify({
   openapi: "3.0.3",
@@ -184,6 +189,49 @@ const ADVERSARIAL_SPEC = JSON.stringify({
   },
 });
 
+/** Writes the kit and returns its Python source root (src/), the import root of the kit's own package. */
+function pythonKit(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), "lockstep-native-adversarial-py-"));
+  writeGenerated(dir, files);
+  return join(dir, "src");
+}
+
+/**
+ * Runs Python lines with the kit's package importable and a local HTTP server: `url` is its base URL, `seen` the
+ * requests it got (method, path, body, content type), `answers` the bodies it sends next (default `{}`).
+ */
+function pythonOnServer(src: string, body: readonly string[]) {
+  const probe = [
+    "import json, sys, threading",
+    "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
+    "sys.path.insert(0, sys.argv[1])",
+    "seen = []",
+    "answers = []",
+    "class Handler(BaseHTTPRequestHandler):",
+    "    def record(self):",
+    "        length = int(self.headers.get('content-length', '0'))",
+    "        seen.append({'method': self.command, 'path': self.path, 'body': self.rfile.read(length), 'type': self.headers.get('content-type')})",
+    "        payload = answers.pop(0) if answers else b'{}'",
+    "        self.send_response(200)",
+    "        self.send_header('content-type', 'application/json')",
+    "        self.send_header('content-length', str(len(payload)))",
+    "        self.end_headers()",
+    "        self.wfile.write(payload)",
+    "    do_POST = record",
+    "    do_GET = record",
+    "    def log_message(self, *args):",
+    "        pass",
+    "server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)",
+    "threading.Thread(target=server.serve_forever, daemon=True).start()",
+    "url = f'http://127.0.0.1:{server.server_port}'",
+    "try:",
+    ...body.map((line) => `    ${line}`),
+    "finally:",
+    "    server.shutdown()",
+  ].join("\n");
+  return spawnSyncPython(["-c", probe, src], { encoding: "utf8", env: PY_ENV });
+}
+
 function everyPublicObjectFrozen(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return true;
   if (!Object.isFrozen(value)) return false;
@@ -203,29 +251,67 @@ describe("adversarial native SDK surfaces", () => {
         expect.objectContaining({ wire: "name", name: "name" }),
       ]),
     });
-    expect(generateSurfaces(ir).files["sdk.py"]).toContain("extra_body: Union[dict[str, object], _NotGiven] = NOT_GIVEN");
+    // The native method takes the declared fields as keywords and extra_body as a request option
+    // (design-pr6 4.12 make_options); both reach the wire in one body.
+    const src = pythonKit(generateSurfaces(ir).files);
+    const result = pythonOnServer(src, [
+      "import inspect",
+      "import harbor",
+      "params = inspect.signature(harbor.HarborClient(api_key='k').customers.create).parameters",
+      "assert params['email'].kind is inspect.Parameter.KEYWORD_ONLY and 'name' in params",
+      "client = harbor.HarborClient(api_key='k', base_url=url, max_retries=0)",
+      "client.customers.create(email='ada@example.com', name='Ada', extra_body={'vip': True})",
+      "assert json.loads(seen[-1]['body']) == {'email': 'ada@example.com', 'name': 'Ada', 'vip': True}, seen[-1]",
+    ]);
+    expect(result.status, String(result.stderr || result.stdout)).toBe(0);
   });
 
-  it("allocates one collision-free type namespace and reserves transport parameters", () => {
+  it("allocates one collision-free type namespace and reserves transport parameters", async () => {
     const ir = parseOpenApi("adversarial", ADVERSARIAL_SPEC);
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
     const dir = mkdtempSync(join(tmpdir(), "lockstep-native-adversarial-"));
     writeGenerated(dir, files);
 
     expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
-    expect(files["sdk.ts"]).toMatch(/opts_2: string/);
-    expect(files["sdk.ts"]).toContain("opts?: RequestOptions");
-    expect(files["sdk.py"]).toMatch(/def get\(self, timeout_2: str, user_id: str, \*/);
-    expect(files["sdk.py"]).toMatch(/timeout: Optional\[float\] = None/);
+    // A path parameter named after a transport control (timeout, opts) takes another name, so the control stays the
+    // runtime's: the calls below pass the path value and the request option side by side, over a real socket.
+    const seen: string[] = [];
+    const server = createServer((request, response) => {
+      seen.push(`${request.method} ${request.url}`);
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end("{}");
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      const mod = await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href) as Record<string, new (options: object) => Record<string, Record<string, (...args: unknown[]) => Promise<unknown>>>>;
+      const client = new mod.AdversarialClient!({ baseUrl: url, maxRetries: 0 });
+      await client.files!.create!("wire-opts", { known: "typed" }, { timeout: 5_000 });
+      await client.ordersItems!.get!("wire-timeout", "wire-user", { timeout: 5_000 });
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+    expect(seen).toEqual(["POST /files/wire-opts", "GET /orders-items/wire-timeout/wire-user"]);
+    const py = pythonOnServer(join(dir, "src"), [
+      "import adversarial_api",
+      "client = adversarial_api.AdversarialClient(base_url=url, max_retries=0)",
+      "client.orders_items.get('wire-timeout', 'wire-user', timeout=5.0)",
+      "client.files.create('wire-opts', known='typed', timeout=5.0)",
+      "assert [row['path'] for row in seen] == ['/orders-items/wire-timeout/wire-user', '/files/wire-opts'], seen",
+    ]);
+    expect(py.status, String(py.stderr || py.stdout)).toBe(0);
 
     const plan = buildSurfacePlan(ir);
     const orders = plan.operations.find((row) => row.operationId === "getOrdersItems")!;
     const asyncOrders = plan.operations.find((row) => row.operationId === "listAsyncOrdersItems")!;
-    expect(orders.semantic.ts.resourceClass).not.toBe("OrdersItemsResource");
+    // One TypeScript namespace: the package root exports the resource class under the plan's name, and the schema
+    // that shares that name is exported under another one (a repeated export would fail the strict tsc above).
+    const root = await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href) as Record<string, unknown>;
+    expect(typeof root[orders.semantic.ts.resourceClass]).toBe("function");
     // Python schema types carry a Type suffix, so a schema named after a resource
     // class no longer forces a rename. The invariant is that one name is never
     // declared twice in the module, not that this particular name moved.
-    expect((files["sdk.py"] ?? "").match(/^class OrdersItemsResource\b/gm) ?? []).toHaveLength(1);
+    expect((pySdkSource(files) ?? "").match(/^class OrdersItemsResource\b/gm) ?? []).toHaveLength(1);
     expect(new Set([
       orders.semantic.py.resourceClass,
       orders.semantic.py.asyncResourceClass,
@@ -236,54 +322,46 @@ describe("adversarial native SDK surfaces", () => {
 
   it("round-trips Pydantic collision fields, preserves nullable responses, and keeps open bodies whole", () => {
     const ir = parseOpenApi("adversarial", ADVERSARIAL_SPEC);
-    const file = join(mkdtempSync(join(tmpdir(), "lockstep-native-adversarial-py-")), "sdk.py");
-    writeFileSync(file, generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "");
+    const src = pythonKit(generateSurfaces(ir, { sanitizeIds: true }).files);
     const plan = buildSurfacePlan(ir);
     const createMethod = plan.operations.find((row) => row.operationId === "createFile")!.semantic.py.method;
     const metadata = plan.operations.find((row) => row.operationId === "replaceMetadata")!;
-    const probe = [
-      "import importlib.util, inspect, sys",
-      "spec = importlib.util.spec_from_file_location('sdk', sys.argv[1])",
-      "sdk = importlib.util.module_from_spec(spec)",
-      "sys.modules['sdk'] = sdk",
-      "spec.loader.exec_module(sdk)",
-      "model = next(value for name, value in vars(sdk).items() if name.endswith('ResponseModel') and isinstance(value, type) and any(field.alias == 'model_config' for field in getattr(value, 'model_fields', {}).values()))",
-      "payload = {'model_config': 'cfg', 'model_dump': 'dump', 'model_validate': 'validate', 'dict': 'dict', 'update_forward_refs': 'refs', 'items': [1, 2]}",
-      "value = model.model_validate(payload)",
-      "assert callable(value.model_dump) and callable(model.model_validate)",
-      "assert value.model_dump(by_alias=True) == payload",
-      "assert value['model_config'] == 'cfg' and value.items == [1, 2]",
-      "client = sdk.AdversarialClient('https://example.test')",
-      "assert sum(1 for name, value in vars(sdk).items() if name == 'OrdersItemsResource') <= 1",
-      "assert hasattr(client.raw, 'getOrdersItems')",
-      "client.raw.getOrdersItems = lambda *args, **kwargs: None",
+    const payload = { model_config: "cfg", model_dump: "dump", model_validate: "validate", dict: "dict", update_forward_refs: "refs", items: [1, 2] };
+    const result = pythonOnServer(src, [
+      "import inspect",
+      "import adversarial_api",
+      `payload = json.loads(${JSON.stringify(JSON.stringify(payload))})`,
+      "client = adversarial_api.AdversarialClient(base_url=url, max_retries=0)",
+      "answers.append(json.dumps(payload).encode())",
+      "value = client.orders_items.get('wire-timeout', 'wire-user')",
+      // Fields named after pydantic members do not shadow them, and round-trip by wire name.
+      "assert callable(value.model_dump) and callable(type(value).model_validate)",
+      "assert value.to_dict() == payload and value.items == [1, 2]",
+      "assert type(value).model_validate(payload).model_dump(by_alias=True) == payload",
+      // A nullable response stays null.
+      "answers.append(b'null')",
       "assert client.orders_items.get('wire-timeout', 'wire-user') is None",
-      "captured = {}",
-      "def create_file(*args, **kwargs):",
-      "    captured['body'] = args[1]",
-      "    return {}",
-      "client.raw.createFile = create_file",
-      `getattr(client.files, ${JSON.stringify(createMethod)})('wire-opts', known='typed', extra_body={'known': 'shadowed', 'extra': 7})`,
-      "assert captured['body'] == {'known': 'typed', 'extra': 7}",
+      `getattr(client.files, ${JSON.stringify(createMethod)})('wire-opts', known='typed', extra_body={'extra': 7})`,
+      "assert json.loads(seen[-1]['body']) == {'known': 'typed', 'extra': 7}, seen[-1]",
+      // extra_body is the runtime's escape hatch and wins over a declared field it repeats (design-pr6 4.12, as openai-python).
+      `getattr(client.files, ${JSON.stringify(createMethod)})('wire-opts', known='typed', extra_body={'known': 'shadowed'})`,
+      "assert json.loads(seen[-1]['body']) == {'known': 'shadowed'}, seen[-1]",
       `create_params = inspect.signature(getattr(type(client.files), ${JSON.stringify(createMethod)})).parameters`,
-      "assert 'known' in create_params and 'extra_body' in create_params and 'body' not in create_params",
-      "metadata_body = {}",
-      "client.raw.replaceMetadata = lambda body, *args, **kwargs: metadata_body.update(body) or {}",
+      "assert 'known' in create_params and 'body' not in create_params",
+      // A free-form body is one value: the whole body keyword.
       `getattr(client.${metadata.semantic.py.resource}, ${JSON.stringify(metadata.semantic.py.method)})(body={'free': 9})`,
-      "assert metadata_body == {'free': 9}",
+      "assert json.loads(seen[-1]['body']) == {'free': 9}, seen[-1]",
       `metadata_params = inspect.signature(getattr(type(client.${metadata.semantic.py.resource}), ${JSON.stringify(metadata.semantic.py.method)})).parameters`,
       "assert 'body' in metadata_params and 'extra_body' not in metadata_params",
-    ].join("\n");
-    const result = spawnSyncPython(["-c", probe, file], { encoding: "utf8", env: PY_ENV });
+    ]);
     expect(result.status, String(result.stderr || result.stdout)).toBe(0);
   });
 
-  it("serializes JSON_NULL distinctly from omitted nullable bodies on semantic and raw calls", () => {
+  it("serializes JSON_NULL distinctly from omitted nullable bodies through the whole-body option", async () => {
     const ir = parseOpenApi("adversarial", ADVERSARIAL_SPEC);
     const plan = buildSurfacePlan(ir);
     const required = plan.operations.find((row) => row.operationId === "sendNullableBody")!;
     const optional = plan.operations.find((row) => row.operationId === "optionalNullableBody")!;
-    const requiredEmpty = plan.operations.find((row) => row.operationId === "sendNullableEmpty")!;
     const optionalRequired = plan.operations.find((row) => row.operationId === "optionalNullableRequired")!;
     const optionalObject = plan.operations.find((row) => row.operationId === "optionalObjectBody")!;
     const parsedRequired = ir.resources.flatMap((resource) => resource.operations).find((op) => op.id === "sendNullableBody")!;
@@ -309,7 +387,11 @@ describe("adversarial native SDK surfaces", () => {
       optional: true,
       bodySelector: { name: "body", accepts: ["object"] },
     });
-    const ts = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "";
+    // design-pr6 6.8 (b): a native method takes its body fields as one params object, and a whole body that the
+    // fields cannot say (JSON null, {}) goes through the runtime's body option (TypeScript RequestOptions.body with
+    // JSON_NULL, Python body=JSON_NULL); there is no client.raw. Omitted, null and {} stay three requests.
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const ts = tsSdkSource(files);
     // Operations live on their resource class under the semantic method name, so each
     // signature is read inside its own class: method names repeat across resources.
     const classBlock = (resourceClass: string): string => {
@@ -318,126 +400,109 @@ describe("adversarial native SDK surfaces", () => {
       return ts.slice(start, ts.indexOf("\n}\n", start));
     };
     const requiredBlock = classBlock(required.semantic.ts.resourceClass);
-    expect(requiredBlock).toMatch(new RegExp(`^  ${required.semantic.ts.method}\\(body: [^)]+\\)`, "m"));
-    expect(requiredBlock).not.toMatch(new RegExp(`^  ${required.semantic.ts.method}\\(body\\?:`, "m"));
-    expect(classBlock(optional.semantic.ts.resourceClass)).toMatch(new RegExp(`^  ${optional.semantic.ts.method}\\(body\\?:`, "m"));
-    const file = join(mkdtempSync(join(tmpdir(), "lockstep-native-json-null-")), "sdk.py");
-    writeFileSync(file, generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "");
-    const probe = [
-      "import importlib.util, inspect, json, sys, threading",
-      "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
-      "spec = importlib.util.spec_from_file_location('sdk', sys.argv[1])",
-      "sdk = importlib.util.module_from_spec(spec)",
-      "sys.modules['sdk'] = sdk",
-      "spec.loader.exec_module(sdk)",
-      "seen = []",
-      "class Handler(BaseHTTPRequestHandler):",
-      "    def record(self):",
-      "        length = int(self.headers.get('content-length', '0'))",
-      "        seen.append((self.command, self.rfile.read(length), self.headers.get('content-type')))",
-      "        payload = b'{}'",
-      "        self.send_response(200)",
-      "        self.send_header('content-type', 'application/json')",
-      "        self.send_header('content-length', str(len(payload)))",
-      "        self.end_headers()",
-      "        self.wfile.write(payload)",
-      "    do_POST = record",
-      "    do_GET = record",
-      "    def log_message(self, *args):",
-      "        pass",
-      "server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)",
-      "thread = threading.Thread(target=server.serve_forever, daemon=True)",
-      "thread.start()",
-      "try:",
-      "    client = sdk.AdversarialClient(f'http://127.0.0.1:{server.server_port}')",
-      `    semantic_required = getattr(client.${required.semantic.py.resource}, ${JSON.stringify(required.semantic.py.method)})`,
-      `    semantic_optional = getattr(client.${optional.semantic.py.resource}, ${JSON.stringify(optional.semantic.py.method)})`,
-      `    semantic_empty = getattr(client.${requiredEmpty.semantic.py.resource}, ${JSON.stringify(requiredEmpty.semantic.py.method)})`,
-      `    semantic_optional_required = getattr(client.${optionalRequired.semantic.py.resource}, ${JSON.stringify(optionalRequired.semantic.py.method)})`,
-      `    semantic_optional_object = getattr(client.${optionalObject.semantic.py.resource}, ${JSON.stringify(optionalObject.semantic.py.method)})`,
-      "    semantic_body = inspect.signature(semantic_required).parameters['body']",
-      "    raw_body = inspect.signature(client.raw.sendNullableBody).parameters['body']",
-      "    assert semantic_body.default is sdk.NOT_GIVEN and 'dict[str, object]' in str(semantic_body.annotation)",
-      "    assert raw_body.default is inspect.Parameter.empty and 'JsonNull' in str(raw_body.annotation) and 'None' not in str(raw_body.annotation)",
-      "    raw_optional_nullable_body = inspect.signature(client.raw.optionalNullableBody).parameters['body']",
-      "    assert raw_optional_nullable_body.default is sdk.NOT_GIVEN and 'JsonNull' in str(raw_optional_nullable_body.annotation) and 'None' not in str(raw_optional_nullable_body.annotation)",
-      "    optional_object_body = inspect.signature(semantic_optional_object).parameters['body']",
-      "    assert optional_object_body.default is sdk.NOT_GIVEN and 'None' not in str(optional_object_body.annotation)",
-      "    raw_optional_object_body = inspect.signature(client.raw.optionalObjectBody).parameters['body']",
-      "    assert raw_optional_object_body.default is sdk.NOT_GIVEN and 'None' not in str(raw_optional_object_body.annotation)",
-      "    semantic_required(body=sdk.JSON_NULL)",
-      "    client.raw.sendNullableBody(body=sdk.JSON_NULL)",
-      "    semantic_required(value='semantic')",
-      "    client.raw.sendNullableBody(body={'value': 'raw'})",
-      "    before_invalid = len(seen)",
-      "    for invalid in (lambda: semantic_required(), lambda: client.raw.sendNullableBody(body=None)):",
-      "        try:",
-      "            invalid()",
-      "            raise AssertionError('invalid required object reached HTTP')",
-      "        except TypeError:",
-      "            pass",
-      "    assert len(seen) == before_invalid",
-      "    # A body missing spec-required fields is sent as given, like the TypeScript surface and HTTP; no client-side gate.",
-      "    semantic_required(body={})",
-      "    assert seen[-1][1] == b'{}'",
+    expect(requiredBlock).toMatch(new RegExp(`^  ${required.semantic.ts.method}\\(params: [^)]+\\)`, "m"));
+    expect(requiredBlock).not.toMatch(new RegExp(`^  ${required.semantic.ts.method}\\(params\\?:`, "m"));
+    expect(classBlock(optional.semantic.ts.resourceClass)).toMatch(new RegExp(`^  ${optional.semantic.ts.method}\\(params\\?:`, "m"));
+
+    const ops = manifestOps(files);
+    const tsPath = (operationId: string): string[] => [...ops.find((op) => op.operationId === operationId)!.ts.path];
+    const pyPath = (operationId: string): string => ops.find((op) => op.operationId === operationId)!.python.path.join(".");
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-native-json-null-"));
+    writeGenerated(dir, files);
+    const seen: Array<[string, string, string | undefined]> = [];
+    const server = createServer((request, response) => {
+      const chunks: Buffer[] = [];
+      request.on("data", (chunk: Buffer) => chunks.push(chunk));
+      request.on("end", () => {
+        seen.push([request.method ?? "", Buffer.concat(chunks).toString("utf8"), request.headers["content-type"]]);
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end("{}");
+      });
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      const mod = await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href) as Record<string, unknown>;
+      const Client = mod.AdversarialClient as new (options: object) => Record<string, unknown>;
+      const client = new Client({ baseUrl: url, maxRetries: 0 });
+      const call = (operationId: string, ...args: unknown[]): Promise<unknown> => {
+        const path = tsPath(operationId);
+        const owner = path.slice(0, -1).reduce<Record<string, unknown>>((at, part) => at[part] as Record<string, unknown>, client);
+        return (owner[path.at(-1)!] as (...values: unknown[]) => Promise<unknown>).call(owner, ...args);
+      };
+      const NULL = { body: mod.JSON_NULL };
+      await call("sendNullableBody", { value: "semantic" });
+      await call("sendNullableBody", {}, NULL);
+      await call("optionalNullableBody");
+      await call("optionalNullableBody", undefined, NULL);
+      await call("optionalNullableBody", undefined, { body: {} });
+      await call("optionalNullableBody", { value: "semantic-optional" });
+      // A body missing a spec-required field is sent as given; the server decides.
+      await call("optionalNullableRequired", { note: "missing-theme" });
+      await call("optionalObjectBody");
+      await call("optionalObjectBody", undefined, { body: {} });
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+    const json = "application/json";
+    expect(seen).toEqual([
+      ["POST", JSON.stringify({ value: "semantic" }), json],
+      ["POST", "null", json],
+      ["POST", "", undefined],
+      ["POST", "null", json],
+      ["POST", "{}", json],
+      ["POST", JSON.stringify({ value: "semantic-optional" }), json],
+      ["POST", JSON.stringify({ note: "missing-theme" }), json],
+      ["POST", "", undefined],
+      ["POST", "{}", json],
+    ]);
+
+    const result = pythonOnServer(join(dir, "src"), [
+      "import adversarial_api",
+      "client = adversarial_api.AdversarialClient(base_url=url, max_retries=0)",
+      "def method(path):",
+      "    owner = client",
+      "    for part in path.split('.')[:-1]:",
+      "        owner = getattr(owner, part)",
+      "    return getattr(owner, path.split('.')[-1])",
+      `required = method(${JSON.stringify(pyPath("sendNullableBody"))})`,
+      `optional = method(${JSON.stringify(pyPath("optionalNullableBody"))})`,
+      `optional_required = method(${JSON.stringify(pyPath("optionalNullableRequired"))})`,
+      `optional_object = method(${JSON.stringify(pyPath("optionalObjectBody"))})`,
+      "required(value='semantic')",
+      // The declared field stays keyword-required; the body option replaces the fields it was given (design-pr6 4.12).
+      "required(value='replaced', body=adversarial_api.JSON_NULL)",
+      // A required body cannot be left out, and None is not JSON null: neither reaches the wire.
+      "before = len(seen)",
+      "for invalid in (lambda: required(), lambda: required(body=None)):",
       "    try:",
-      "        client.raw.sendNullableBody()",
-      "        raise AssertionError('required raw body was omitted')",
+      "        invalid()",
+      "        raise AssertionError('an invalid required body reached HTTP')",
       "    except TypeError:",
       "        pass",
-      "    try:",
-      "        client.raw.sendNullableBody(body=sdk.NOT_GIVEN)",
-      "        raise AssertionError('required raw body accepted NOT_GIVEN')",
-      "    except TypeError:",
-      "        pass",
-      "    semantic_empty()",
-      "    semantic_optional()",
-      "    client.raw.optionalNullableBody()",
-      "    semantic_optional(body=sdk.JSON_NULL)",
-      "    client.raw.optionalNullableBody(body=sdk.JSON_NULL)",
-      "    semantic_optional(body={})",
-      "    client.raw.optionalNullableBody(body={})",
-      "    semantic_optional(value='semantic-optional')",
-      "    client.raw.optionalNullableBody(body={'value': 'raw-optional'})",
-      "    before_optional_invalid = len(seen)",
-      "    for invalid in (lambda: client.raw.optionalNullableBody(body=None), lambda: client.raw.optionalObjectBody(body=None)):",
-      "        try:",
-      "            invalid()",
-      "            raise AssertionError('invalid optional object reached HTTP')",
-      "        except TypeError:",
-      "            pass",
-      "    assert len(seen) == before_optional_invalid",
-      "    # Partial optional bodies are sent as given, like the TypeScript surface; the server decides.",
-      "    semantic_optional_required(note='missing-theme')",
-      "    assert json.loads(seen[-1][1]) == {'note': 'missing-theme'}",
-      "    semantic_optional_required(body={'note': 'missing-theme'})",
-      "    assert json.loads(seen[-1][1]) == {'note': 'missing-theme'}",
-      "    semantic_optional_required(theme='dark')",
-      "    semantic_optional_object()",
-      "    client.raw.optionalObjectBody()",
-      "    semantic_optional_object(body={})",
-      "    client.raw.optionalObjectBody(body={})",
-      "finally:",
-      "    server.shutdown()",
+      "assert len(seen) == before",
+      "optional()",
+      "optional(body=adversarial_api.JSON_NULL)",
+      "optional(body={})",
+      "optional(value='semantic-optional')",
+      // Python keeps a member the body schema requires keyword-required (TypeScript sends a partial body as given).
+      "optional_required(theme='dark')",
+      "optional_object()",
+      "optional_object(body={})",
+      "got = [(row['method'], row['body'], row['type']) for row in seen]",
       "expected = [",
-      "    ('POST', b'null', 'application/json'), ('POST', b'null', 'application/json'),",
-      "    ('POST', b'{\"value\": \"semantic\"}', 'application/json'),",
-      "    ('POST', b'{\"value\": \"raw\"}', 'application/json'),",
-      "    ('POST', b'{}', 'application/json'), ('POST', b'{}', 'application/json'),",
-      "    ('POST', b'', None), ('POST', b'', None),",
-      "    ('POST', b'null', 'application/json'), ('POST', b'null', 'application/json'),",
-      "    ('POST', b'{}', 'application/json'), ('POST', b'{}', 'application/json'),",
-      "    ('POST', b'{\"value\": \"semantic-optional\"}', 'application/json'),",
-      "    ('POST', b'{\"value\": \"raw-optional\"}', 'application/json'),",
-      "    ('POST', b'{\"note\": \"missing-theme\"}', 'application/json'),",
-      "    ('POST', b'{\"note\": \"missing-theme\"}', 'application/json'),",
-      "    ('POST', b'{\"theme\": \"dark\"}', 'application/json'),",
-      "    ('POST', b'', None), ('POST', b'', None),",
-      "    ('POST', b'{}', 'application/json'), ('POST', b'{}', 'application/json'),",
+      "    ('POST', b'{\"value\":\"semantic\"}', 'application/json'),",
+      "    ('POST', b'null', 'application/json'),",
+      "    ('POST', b'', None),",
+      "    ('POST', b'null', 'application/json'),",
+      "    ('POST', b'{}', 'application/json'),",
+      "    ('POST', b'{\"value\":\"semantic-optional\"}', 'application/json'),",
+      "    ('POST', b'{\"theme\":\"dark\"}', 'application/json'),",
+      "    ('POST', b'', None),",
+      "    ('POST', b'{}', 'application/json'),",
       "]",
-      "assert seen == expected, (seen, expected)",
-    ].join("\n");
-    const result = spawnSyncPython(["-c", probe, file], { encoding: "utf8", env: PY_ENV });
+      "assert [(m, json.loads(b) if b else b, t) for m, b, t in got] == [(m, json.loads(b) if b else b, t) for m, b, t in expected], got",
+    ]);
     expect(result.status, String(result.stderr || result.stdout)).toBe(0);
   });
 

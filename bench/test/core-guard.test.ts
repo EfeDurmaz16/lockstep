@@ -109,6 +109,35 @@ describe("bench guard", () => {
     expect(guard(base, 6).reasons.some((reason) => reason.startsWith("G4:"))).toBe(false);
   });
 
+  // Founder decision 2026-12-02 ("Check only resolutions"): a merge is judged by what its resolution changed.
+  it("G4: passes a merge that only brings in an owned criterion its other parent already holds", () => {
+    const start = setup();
+    git("checkout", "-q", "-b", "side");
+    write("bench/criteria/ts-sdk/z9.ts", criterion(1, "ts-sdk/Z9"));
+    write("src/routes/fleet.ts", "export interface Finding { a: 2 }\n");
+    const main = commit("the base branch adds the criterion and a product change");
+    git("checkout", "-q", "-b", "feature", start);
+    write("src/thing.ts", "export const thing = 3;\n");
+    commit("product only");
+    git("merge", "-q", "--no-edit", "side");
+    expect(guard(main, 5).reasons.filter((reason) => reason.startsWith("G4:"))).toEqual([]);
+  });
+
+  it("G4: rejects a merge whose resolution adds an owned criterion together with a product change", () => {
+    const start = setup();
+    git("checkout", "-q", "-b", "side");
+    write("src/routes/fleet.ts", "export interface Finding { a: 2 }\n");
+    const main = commit("the base branch changes the product");
+    git("checkout", "-q", "-b", "feature", start);
+    write("src/thing.ts", "export const thing = 3;\n");
+    commit("product only");
+    git("merge", "-q", "--no-commit", "side");
+    write("bench/criteria/ts-sdk/z9.ts", criterion(1, "ts-sdk/Z9"));
+    write("src/thing.ts", "export const thing = 4;\n");
+    commit("merge resolution that writes the criterion and the product");
+    expect(guard(main, 5).reasons.some((reason) => reason.startsWith("G4:") && reason.includes("ts-sdk/Z9"))).toBe(true);
+  });
+
   it("G5: rejects a dropped row without a row-drop entry and a changed rule", () => {
     const base = setup();
     write("bench/data/rubrics/ts-sdk.json", rubric(6, "do less"));

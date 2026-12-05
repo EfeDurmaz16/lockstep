@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GENERATOR_CONTRACT, type GeneratorRef } from "../src/generator-identity.js";
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
-import { generateKit, kitFiles, writeKit } from "../src/kit/generate.js";
+import { generateKit, writeKit } from "../src/kit/generate.js";
 import { resolveInputs } from "../src/kit/inputs.js";
 import { formatRelease, RELEASE_FILE, RELEASE_SCHEMA } from "../src/kit/release.js";
 import { formatVerify, formatVerifyMarkdown, verifyExitCode, verifyKit, type SealView, type VerifyReportV2 } from "../src/kit/verify.js";
@@ -45,10 +45,16 @@ beforeAll(() => {
 it("a fresh generation's record names the sha256 of every file it writes", () => {
   const inputs = resolveInputs(clean, { cwd: clean, project: null, specOverride: join(clean, "openapi.yaml"), sanitizeIds: true });
   const view = legacyApi(join(clean, "openapi.yaml"), { text: inputs.spec.text });
-  const files = kitFiles(generateKit(graphOfView(view), inputs, { view }));
+  const files: Record<string, string> = {};
+  const userOwned = new Set<string>();
+  for (const file of generateKit(graphOfView(view), inputs, { view }).files()) {
+    files[file.path] = file.text();
+    if (file.ownership === "user") userOwned.add(file.path);
+  }
   const record = JSON.parse(files["artifact-manifest.json"]!) as { files: { path: string; sha256: string }[] };
   const sha = (text: string) => createHash("sha256").update(text).digest("hex");
-  expect(record.files.map((file) => file.path).sort()).toEqual(Object.keys(files).filter((path) => path !== "artifact-manifest.json").sort());
+  // The user-owned hooks stubs are the user's once written: the record does not list them.
+  expect(record.files.map((file) => file.path).sort()).toEqual(Object.keys(files).filter((path) => path !== "artifact-manifest.json" && !userOwned.has(path)).sort());
   for (const file of record.files) expect(file.sha256, file.path).toBe(sha(files[file.path]!));
 });
 
@@ -97,7 +103,7 @@ describe("verify v2", () => {
     { plant: "tamper-mcpts", file: "mcp.ts", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
     { plant: "tamper-readme", file: "README.md", kind: "edit", find: "customers", replace: "customerz", state: "edited" },
     { plant: "tamper-gopath", file: "go/customers.go", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
-    { plant: "tamper-dist", file: "dist/sdk.mjs", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
+    { plant: "tamper-dist", file: "dist/sdk/resources/customers.mjs", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
     { plant: "tamper-planted", file: "src/harbor/_planted.py", kind: "add", state: "untracked" },
     { plant: "tamper-deleted", file: "go/health.go", kind: "delete", state: "missing" },
   ];
@@ -120,7 +126,8 @@ describe("verify v2", () => {
       if (tamper.plant === "tamper-spec") {
         expect(report.inputsChanged).toEqual(["spec"]);
         expect(report.rows.find((row) => row.path === "openapi.yaml")).toMatchObject({ state: "stale", detail: "spec changed since generation" });
-        expect(report.rows.find((row) => row.path === "sdk.ts")).toMatchObject({ state: "stale" });
+        // sdk.ts re-exports the sdk/ tree (design-pr6 D4): the customer model is where the new field shows.
+        expect(report.rows.find((row) => row.path === "sdk/models/customers.ts")).toMatchObject({ state: "stale" });
         expect(report.rows.every((row) => row.state === "stale")).toBe(true);
       }
       if (tamper.state === "edited") {

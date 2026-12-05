@@ -411,8 +411,8 @@
       "key": "polar",
       "pin": "gate",
       "url": "https://api.polar.sh/openapi.json",
-      "sha256": "83b54674a6790d8802d3fd5819b84a90d18da6bc628277753be4225c0df78111",
-      "bytes": 1240654,
+      "sha256": "d1c9af420d02f50f06be7598a40867d4d1e223cf1bd1d5862d04e2291f163618",
+      "bytes": 1244722,
       "format": "json",
       "openapi": "3.1.0",
       "specOps": 178

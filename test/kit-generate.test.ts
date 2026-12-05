@@ -9,6 +9,7 @@ import fs, { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, statS
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { legacyApi, graphOfView } from "../src/graph/legacy.js";
 import { generateKit, kitFiles, writeKit } from "../src/kit/generate.js";
@@ -158,7 +159,7 @@ describe.each(SPECS)("generateKit on %s", (id, path) => {
     expect(tree(kit)).toEqual(files);
   });
 
-  it("leaves a kit-root lockstep.yaml with publish: and naming: blocks as the user wrote it, uses it, and verifies green", () => {
+  it("leaves a kit-root lockstep.yaml with publish: and naming: blocks as the user wrote it, uses it, and verifies green", async () => {
     const kit = scratch(id);
     copyFileSync(spec, join(kit, "openapi.yaml"));
     const project = [
@@ -187,7 +188,10 @@ describe.each(SPECS)("generateKit on %s", (id, path) => {
       expect(readFileSync(join(kit, "lockstep.yaml"), "utf8")).toBe(project);
     }
     expect(JSON.parse(readFileSync(join(kit, "package.json"), "utf8")).name).toBe(`@acme/${id}-sdk`);
-    expect(readFileSync(join(kit, "sdk.ts"), "utf8")).toContain("MissingError");
+    // naming.errors renames the error class at the package root: the compiled entry exports it under that name.
+    const entry = (await import(pathToFileURL(join(kit, "dist/sdk/index.mjs")).href)) as Record<string, unknown>;
+    expect(typeof entry.MissingError).toBe("function");
+    expect(entry.NotFoundError).toBeUndefined();
     const report = verifyKit({ kitDir: kit, cwd: kit, project: loaded, specOverride: loaded.spec! });
     expect(report.rows).toEqual([]);
     expect(report.ok).toBe(true);

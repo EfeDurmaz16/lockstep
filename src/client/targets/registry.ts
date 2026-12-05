@@ -182,18 +182,42 @@ export const STDLIB_IMPORTS = new Set([
 export const RESERVED_LOCALS = new Set(["ctx", "opts", "params", "body", "out", "err", "r", "s", "q", "h", "res", "req"]);
 
 /** Instance members the emitted JS client owns. A resource accessor may not shadow one. Moved from src/legacy-emit/shared.ts. */
-export const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close", "call", "execute", "withOptions", "checkResponse", "responseValidator"]);
 /**
- * Instance members the emitted Python client owns (the request method is `_request`, so it is safe).
- * A resource named like one takes a suffix: an instance attribute would shadow the method.
- * Moved from src/legacy-emit/shared.ts.
+ * Members the native TypeScript runtime's BaseClient declares (runtime/ts/src/client.ts), public, protected and
+ * private alike: a TypeScript `private` member still clashes with a subclass member of the same name, so no root
+ * resource or root operation may take one.
  */
-export const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "with_options", "copy", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id"]);
+export const TS_RUNTIME_CLIENT_MEMBERS: readonly string[] = Object.freeze([
+  "constructor", "baseUrl", "options", "constants", "extras", "shared", "credentials", "logger", "init", "withOptions", "call", "stream",
+  "callOrStream", "list", "request", "warnOnce", "flagOn", "prepare", "handle", "handleOf", "decode", "reopen", "timeoutOf", "fetchOnce",
+  "buildUrl", "baseHeaders", "send", "noticeDeprecation", "attempt", "follow",
+]);
+export const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close", "call", "execute", "withOptions", "checkResponse", "responseValidator", ...TS_RUNTIME_CLIENT_MEMBERS]);
+/** Members the native Python runtime client declares itself (runtime/python/lockstep_runtime/_async/_client.py). */
+export const PY_RUNTIME_OWN_MEMBERS: readonly string[] = Object.freeze(["constants", "call", "list", "stream", "request", "warn_renamed", "error_classes"]);
+/**
+ * Every public member of the native Python client (AsyncAPIClient and its generated SyncAPIClient twin in
+ * runtime/python/lockstep_runtime): a resource named like one takes a suffix, since the instance attribute would
+ * shadow it. Exactly the runtime's members and nothing more: a resource named `copy` or `timeout` keeps its name,
+ * because the native client has no such member. The request method is `request`; the rest are private.
+ */
+export const PY_CLIENT_MEMBERS: ReadonlySet<string> = Object.freeze(new Set([
+  "base_url", "with_options", "with_raw_response", "with_streaming_response", "close", ...PY_RUNTIME_OWN_MEMBERS,
+])) as ReadonlySet<string>;
+/** The client members the PR 6 Python runtime owns (design-pr6 A7); one set with PY_CLIENT_MEMBERS. */
+export const PY_RUNTIME_CLIENT_MEMBERS: ReadonlySet<string> = PY_CLIENT_MEMBERS;
+export const GO_RUNTIME_CLIENT_MEMBERS: ReadonlySet<string> = Object.freeze(new Set(["WithOptions"])) as ReadonlySet<string>;
+/**
+ * Exported package-level names the Go client file declares itself (src/emit/go/client.ts and index.ts): the SDK
+ * version constant and the constructor. A schema type or an error code may not take one (polar's `Version`).
+ */
+export const GO_PACKAGE_OWN_NAMES: ReadonlySet<string> = Object.freeze(new Set(["Version", "NewClient"])) as ReadonlySet<string>;
 /** Parameter names a generated TypeScript method owns. Moved from src/legacy-emit/shared.ts. */
 export const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts", "urlPath"]);
 /** Parameter names a generated Python method owns. Moved from src/legacy-emit/shared.ts. */
 export const PY_OPERATION_CONTROL_NAMES = new Set([
   "self", "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id", "with_response",
+  "extra_headers", "extra_query", "page_token",
 ]);
 /** Members a pydantic model owns; a generated field may not take one. Moved from src/legacy-emit/shared.ts. */
 export const PYDANTIC_MODEL_RESERVED = new Set([
@@ -222,7 +246,7 @@ export const GENERATED_PY_RUNTIME_TYPES = [
   "Sleep", "AsyncSleep", "AuthProviderError", "UnprocessableEntityError",
 ];
 /** Module-level names besides the runtime types that a TypeScript schema type may not take (schemaAliases). */
-export const TS_MODULE_TYPE_NAMES: readonly string[] = Object.freeze(["Upload", "UploadValue", "RequestOptions"]);
+export const TS_MODULE_TYPE_NAMES: readonly string[] = Object.freeze(["Upload", "UploadValue", "RequestOptions", "JsonNull", "JSON_NULL"]);
 /** Module-level names besides the runtime types that a Python schema type may not take (pySchemaAliases). */
 export const PY_MODULE_TYPE_NAMES: readonly string[] = Object.freeze(["RawAPI", "AsyncRawAPI", "Upload", "_NotGiven", "NOT_GIVEN", "JsonNull", "JSON_NULL"]);
 /** Module-level names a resource class may not take, beside the schema types and the runtime types (surfaceResourceClassNames). */
@@ -247,7 +271,8 @@ const set = <T>(values: readonly T[]): ReadonlySet<T> => Object.freeze(new Set(v
 /**
  * TypeScript (src/legacy-emit/ts.ts, ts-runtime.ts).
  * auth: the runtime's AuthSchemeSpec has bearer, basic, and apiKey in header, query or cookie; no OAuth2 flow is run.
- * bodies: json, form and multipart (`Upload` for binary parts). The v1 IR refuses every other request media type at parse.
+ * bodies: json, form and multipart (`Upload` for binary parts), and the native runtime's raw bodies: text sent as a
+ *   string, bytes (octet-stream and other byte media) sent as given.
  * responses: tsResponseKind gives json, sse, binary (a `Response`) and text; 204, 205 and a declared empty success return
  *   nothing; `streamJson` answers JSON unless the caller asks for the stream. No JSON Lines framing.
  * paging: the list walkers in ts.ts follow a cursor, `has_more` plus the last row's id, a page number and an offset, and a
@@ -258,7 +283,7 @@ const set = <T>(values: readonly T[]): ReadonlySet<T> => Object.freeze(new Set(v
  */
 const TS_CAPABILITIES: Capabilities = Object.freeze({
   auth: set(["bearer", "basic", "apiKey.header", "apiKey.query", "apiKey.cookie"] as const),
-  bodies: set(["json", "form", "multipart"] as const),
+  bodies: set(["json", "form", "multipart", "bytes", "text"] as const),
   responses: set(["json", "empty", "bytes", "text", "sse", "jsonOrSse"] as const),
   paging: set(["cursor", "afterId", "page", "offset", "nextUrl"] as const),
   paramStyles: set(["simple", "form"] as const),
@@ -269,7 +294,8 @@ const TS_CAPABILITIES: Capabilities = Object.freeze({
 
 /**
  * Python (src/legacy-emit/py.ts, src/py-sdk/runtime.ts).
- * auth: BearerAuth, BasicAuth and ApiKeyAuth in header, query or cookie. bodies: json, form, multipart with `Upload`.
+ * auth: BearerAuth, BasicAuth and ApiKeyAuth in header, query or cookie. bodies: json, form, multipart with `Upload`,
+ *   and raw text and bytes bodies (the native runtime).
  * responses: bytes for a binary media type (pyBinarySuccess), the declared type for text and JSON, events for SSE,
  *   JSON beside a stream when `streamJson`. paging: cursor, has_more plus last id (_has_more_next), page, offset and a
  *   same-origin body `next` link (_continuation_query). paramStyles, statusRanges: as TypeScript.
@@ -277,7 +303,7 @@ const TS_CAPABILITIES: Capabilities = Object.freeze({
  */
 const PY_CAPABILITIES: Capabilities = Object.freeze({
   auth: set(["bearer", "basic", "apiKey.header", "apiKey.query", "apiKey.cookie"] as const),
-  bodies: set(["json", "form", "multipart"] as const),
+  bodies: set(["json", "form", "multipart", "bytes", "text"] as const),
   responses: set(["json", "empty", "bytes", "text", "sse", "jsonOrSse"] as const),
   paging: set(["cursor", "afterId", "page", "offset", "nextUrl"] as const),
   paramStyles: set(["simple", "form"] as const),
@@ -289,7 +315,8 @@ const PY_CAPABILITIES: Capabilities = Object.freeze({
 /**
  * Go (src/go/emit.ts, src/go/runtime.ts).
  * auth: GoAuthSchemeSpec has bearer, basic and apiKey in header, query or cookie. bodies: json, form and multipart
- *   (encodeMultipart writes text parts; no io.Reader upload yet, DECISIONS 2026-11-17).
+ *   (encodeMultipart writes text parts; no io.Reader upload yet, DECISIONS 2026-11-17), and raw bodies: a string for
+ *   text, an io.Reader for bytes (the native runtime).
  * responses: a struct or value for JSON, none for 204 and 205, a `Stream` for SSE, a download for any non-JSON media
  *   type. Text is read as a download (bytes), and an operation that answers JSON beside its stream is only streamed,
  *   so neither text nor jsonOrSse is in the set.
@@ -300,7 +327,7 @@ const PY_CAPABILITIES: Capabilities = Object.freeze({
  */
 const GO_CAPABILITIES: Capabilities = Object.freeze({
   auth: set(["bearer", "basic", "apiKey.header", "apiKey.query", "apiKey.cookie"] as const),
-  bodies: set(["json", "form", "multipart"] as const),
+  bodies: set(["json", "form", "multipart", "bytes", "text"] as const),
   responses: set(["json", "empty", "bytes", "sse"] as const),
   paging: set(["cursor", "page", "offset"] as const),
   paramStyles: set(["simple", "form"] as const),
@@ -335,7 +362,8 @@ const CLI_CAPABILITIES: Capabilities = Object.freeze({
  */
 const MCP_CAPABILITIES: Capabilities = Object.freeze({
   auth: TS_CAPABILITIES.auth,
-  bodies: TS_CAPABILITIES.bodies,
+  // The tools are emitted from the legacy view, which knows json, form and multipart bodies only.
+  bodies: set(["json", "form", "multipart"] as const),
   responses: TS_CAPABILITIES.responses,
   paging: TS_CAPABILITIES.paging,
   paramStyles: TS_CAPABILITIES.paramStyles,
@@ -348,7 +376,7 @@ const MCP_CAPABILITIES: Capabilities = Object.freeze({
  * Docs (src/legacy-emit/docs.ts, src/kit-docs.ts). Examples are written against the TypeScript SDK, Python and the
  * CLI, so docs carry what TypeScript carries; the README has a Webhooks section. Anchors are flat (`inboxes-list-threads`).
  */
-const DOCS_CAPABILITIES: Capabilities = Object.freeze({ ...TS_CAPABILITIES, nestedResources: false });
+const DOCS_CAPABILITIES: Capabilities = Object.freeze({ ...TS_CAPABILITIES, bodies: MCP_CAPABILITIES.bodies, nestedResources: false });
 
 /* ------------------------------------------------------------------------
  * Profiles.
@@ -411,7 +439,7 @@ const PY_PROFILE: TargetProfile = Object.freeze({
   casing: casingTable("snake", { package: "snake" }),
   verbs: Object.freeze({}),
   reserved: PY_RESERVED_ALL,
-  runtimeNames: Object.freeze({ client: PY_CLIENT_MEMBERS, params: PY_OPERATION_CONTROL_NAMES, types: PY_TYPE_RESERVED, model: PYDANTIC_MODEL_RESERVED }),
+  runtimeNames: Object.freeze({ client: PY_RUNTIME_CLIENT_MEMBERS, params: PY_OPERATION_CONTROL_NAMES, types: PY_TYPE_RESERVED, model: PYDANTIC_MODEL_RESERVED }),
   joiner: ".",
   capabilities: PY_CAPABILITIES,
   spell(words: readonly string[], role: NameRole): string {
@@ -437,7 +465,7 @@ const GO_PROFILE: TargetProfile = Object.freeze({
   casing: casingTable("pascal", { param: "camel", package: "lower" }),
   verbs: Object.freeze({}),
   reserved: GO_RESERVED_ALL,
-  runtimeNames: Object.freeze({ params: RESERVED_LOCALS }),
+  runtimeNames: Object.freeze({ client: GO_RUNTIME_CLIENT_MEMBERS, params: RESERVED_LOCALS, types: GO_PACKAGE_OWN_NAMES }),
   joiner: "",
   capabilities: GO_CAPABILITIES,
   spell(words: readonly string[], role: NameRole): string {

@@ -1,0 +1,62 @@
+{
+  "id": "upload/octet-stream-body",
+  "area": "upload",
+  "title": "A raw application/octet-stream body is sent as the exact bytes with that content type.",
+  "spec": "upload",
+  "opKey": "PUT /v1/objects/{object_key}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "object_key": "k1"
+      },
+      "body": {
+        "$file": {
+          "base64": "cmF3LWJ5dGVzLTEyMw==",
+          "as": "bytes"
+        }
+      }
+    }
+  },
+  "script": {
+    "name": "upload/octet-stream-body",
+    "steps": [
+      {
+        "match": {
+          "method": "PUT",
+          "path": "/v1/objects/k1"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "file_1",
+                "bytes": 5
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "method": "PUT",
+        "path": "/v1/objects/k1",
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "body": {
+          "text": "raw-bytes-123"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "go-sdk/S2",
+    "ts-sdk/W1"
+  ]
+}

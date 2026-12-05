@@ -1,0 +1,107 @@
+openapi: 3.1.0
+info:
+  title: Vcompat
+  version: 1.0.0
+  description: Vector fixture for deprecation signals. The nested gadgets route gets a flat deprecated alias from the planner.
+servers:
+  - url: https://api.example.test
+security:
+  - bearerAuth: []
+paths:
+  /v1/items:
+    get:
+      operationId: listItems
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/old-items:
+    get:
+      operationId: listOldItems
+      deprecated: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/accounts:
+    get:
+      summary: List accounts
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/accounts/{account_id}/gadgets:
+    get:
+      summary: List the gadgets of an account
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+    post:
+      summary: Create a gadget
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/accounts/{account_id}/gadgets/{gadget_id}:
+    get:
+      summary: Get a gadget
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: gadget_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+components:
+  schemas:
+    Thing:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      additionalProperties: true
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer

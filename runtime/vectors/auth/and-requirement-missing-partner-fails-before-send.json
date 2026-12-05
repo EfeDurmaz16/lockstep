@@ -1,0 +1,50 @@
+{
+  "id": "auth/and-requirement-missing-partner-fails-before-send",
+  "area": "auth",
+  "title": "An operation that needs two credentials fails before sending when only one other credential is set.",
+  "spec": "auth",
+  "opKey": "GET /v1/tenant",
+  "client": {
+    "credentials": {
+      "apiKey": "vk_test"
+    },
+    "env": {
+      "VAUTH_TENANT_KEY": null
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/tenant"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 0,
+    "error": {
+      "kind": "missing-credential"
+    }
+  },
+  "covers": [
+    "ts-sdk/A1",
+    "go-sdk/A1",
+    "py-sdk/A1"
+  ]
+}

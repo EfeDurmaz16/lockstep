@@ -284,6 +284,12 @@ export interface NightlyOptions {
   auth: boolean;
   /** Environment variable the audit reads the token from. */
   tokenEnv: string;
+  /**
+   * A generated kit's own base URL variable. With it the job reads the kit's variables only (tokenEnv and this,
+   * from secrets of the same names), so the kit carries no Lockstep-named variable; `lockstep trust` reads the
+   * token from the project's api.tokenEnv.
+   */
+  baseUrlEnv?: string;
   /** Project file, relative to the working directory, when not lockstep.yaml. */
   config?: string;
   workingDirectory?: string;
@@ -291,15 +297,21 @@ export interface NightlyOptions {
 
 function nightlySteps(options: NightlyOptions & { pin?: string; command?: string }): StepSpec[] {
   const command = options.command ?? "lockstep";
-  const env: Record<string, string> = {
-    LOCKSTEP_BASE_URL: "${{ secrets.LOCKSTEP_BASE_URL }}",
-    LOCKSTEP_TOKEN: "${{ secrets.LOCKSTEP_TOKEN }}",
-    ...(options.tokenEnv !== "LOCKSTEP_TOKEN" ? { [options.tokenEnv]: "${{ secrets.LOCKSTEP_TOKEN }}" } : {}),
-  };
+  const own = options.baseUrlEnv;
+  const secretOf = (name: string): string => "${{ secrets." + name + " }}";
+  const env: Record<string, string> = own
+    ? { [own]: secretOf(own), [options.tokenEnv]: secretOf(options.tokenEnv) }
+    : {
+        LOCKSTEP_BASE_URL: "${{ secrets.LOCKSTEP_BASE_URL }}",
+        LOCKSTEP_TOKEN: "${{ secrets.LOCKSTEP_TOKEN }}",
+        ...(options.tokenEnv !== "LOCKSTEP_TOKEN" ? { [options.tokenEnv]: "${{ secrets.LOCKSTEP_TOKEN }}" } : {}),
+      };
   const configArgs = options.config ? ` --config ${shellWord(options.config)}` : "";
   const steps: StepSpec[] = [];
-  if (options.auth) steps.push(requireSecretsStep([{ env: "LOCKSTEP_TOKEN", secret: "LOCKSTEP_TOKEN" }]));
-  const baseUrl = 'if [ -n "${LOCKSTEP_BASE_URL:-}" ]; then set -- "$@" --base-url "$LOCKSTEP_BASE_URL"; fi';
+  const tokenSecret = own ? options.tokenEnv : "LOCKSTEP_TOKEN";
+  if (options.auth) steps.push(requireSecretsStep([{ env: tokenSecret, secret: tokenSecret }]));
+  const urlEnv = own ?? "LOCKSTEP_BASE_URL";
+  const baseUrl = 'if [ -n "${' + urlEnv + ':-}" ]; then set -- "$@" --base-url "$' + urlEnv + '"; fi';
   if (options.trust) {
     steps.push({
       name: "Compare the spec with the live API (GET only)",
@@ -580,8 +592,11 @@ export interface ReleaseWorkflowOptions {
   source?: "openapi.yaml" | "schema.graphql";
   /** Lockstep action pin (`owner/repo@sha`). Defaults to the generator's pin. */
   lockstepAction?: string;
-  /** The API declares auth, so the nightly job requires LOCKSTEP_TOKEN. */
+  /** The API declares auth, so the nightly job requires the token secret. */
   auth?: boolean;
+  /** The kit's own credential and base URL variables: the nightly job reads these, not Lockstep-named ones. */
+  credentialEnv?: string;
+  baseUrlEnv?: string;
 }
 
 function lineIf(condition: unknown, lines: string[]): string[] {
@@ -873,7 +888,10 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     permissions: { contents: "read" },
     jobs: [
       verifyJob({ pin: options.lockstepAction, verify: true, check: true }),
-      nightlyJob({ pin: options.lockstepAction, trust: true, audit: false, auth: Boolean(options.auth), tokenEnv: "LOCKSTEP_TOKEN" }),
+      nightlyJob({
+        pin: options.lockstepAction, trust: true, audit: false, auth: Boolean(options.auth),
+        ...(options.credentialEnv && options.baseUrlEnv ? { tokenEnv: options.credentialEnv, baseUrlEnv: options.baseUrlEnv } : { tokenEnv: "LOCKSTEP_TOKEN" }),
+      }),
       { raw: release },
     ],
   });

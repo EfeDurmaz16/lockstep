@@ -1,0 +1,57 @@
+# Development project for the Lockstep Python runtime. It is never published:
+# the runtime is vendored into each generated kit as <import>/_runtime/.
+[project]
+name = "lockstep-runtime-dev"
+version = "1.0.0"
+description = "Development environment of the Lockstep Python runtime (not published)"
+requires-python = ">=3.9"
+# The same ranges a generated kit declares (src/package-artifacts.ts).
+dependencies = [
+  "httpx>=0.27.0",
+  "pydantic>=2.11,<2.14",
+  "typing-extensions>=4.10",
+]
+
+[dependency-groups]
+dev = [
+  "pytest==8.3.5",
+  "ruff==0.11.13",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py39"
+line-length = 160
+extend-exclude = []
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "PL", "RUF"]
+ignore = [
+  "E501",     # long signatures are kept on one line, as in the kit
+  "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR2004",
+  "UP006", "UP007", "UP035", "UP045",   # floor 3.9: Optional and Union, pydantic evaluates annotations
+  "RUF022",
+  "PLR1714",  # moved predicates are kept as written
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The async source splits import blocks with unasync markers; the generated twin keeps renamed
+# imports where they were, and its `for ... yield` stays the twin of `async for`.
+"lockstep_runtime/_async/*.py" = ["I001"]
+"lockstep_runtime/_sync/*.py" = ["I001", "UP028"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["lockstep_runtime"]
+
+# Pyright runs from the repository root (`pnpm exec pyright -p runtime/python`), pinned there.
+[tool.pyright]
+include = ["lockstep_runtime", "tests", "scripts"]
+strict = ["lockstep_runtime"]
+pythonVersion = "3.9"

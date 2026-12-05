@@ -1,0 +1,44 @@
+{
+  "id": "security/path-encoded-dot-dot-refused",
+  "area": "security",
+  "title": "A path value of '%2e%2e' (an encoded '..') is refused before any request is sent.",
+  "spec": "security",
+  "opKey": "GET /v1/files/{id}",
+  "call": {
+    "args": {
+      "path": {
+        "id": "%2e%2e"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "pathPattern": "^/v1/files/"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 0,
+    "error": {
+      "kind": "validation"
+    }
+  },
+  "covers": [
+    "ts-sdk/A4",
+    "go-sdk/T7"
+  ]
+}

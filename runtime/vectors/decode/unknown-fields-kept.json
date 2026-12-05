@@ -1,0 +1,61 @@
+{
+  "id": "decode/unknown-fields-kept",
+  "area": "decode",
+  "title": "Fields the spec does not declare are kept on the returned object, not dropped.",
+  "spec": "decode",
+  "opKey": "GET /v1/widgets/{widget_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "widget_id": "w_1"
+      }
+    }
+  },
+  "script": {
+    "name": "decode/unknown-fields-kept",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets/w_1"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "w_1",
+                "name": "Gear",
+                "status": "active",
+                "owner": "u_1",
+                "count": 3,
+                "color": "blue",
+                "tags": [
+                  "a"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "value": {
+        "id": "w_1",
+        "color": "blue",
+        "tags": [
+          "a"
+        ]
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/T3",
+    "go-sdk/T4",
+    "py-sdk/T1"
+  ]
+}

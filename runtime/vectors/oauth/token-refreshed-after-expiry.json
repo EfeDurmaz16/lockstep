@@ -1,0 +1,97 @@
+{
+  "id": "oauth/token-refreshed-after-expiry",
+  "area": "oauth",
+  "title": "A token that expires within 30 seconds is fetched again before the next call.",
+  "spec": "oauth",
+  "opKey": "GET /v1/items",
+  "client": {
+    "credentials": {
+      "clientId": "cid_1",
+      "clientSecret": "csec_1"
+    }
+  },
+  "call": {
+    "args": {},
+    "then": [
+      {}
+    ]
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/oauth/token",
+          "bodyContains": "grant_type=client_credentials"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "access_token": "tok_1",
+                "token_type": "bearer",
+                "expires_in": 10
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "access_token": "tok_2",
+                "token_type": "bearer",
+                "expires_in": 10
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 4,
+    "requests": [
+      {
+        "path": "/oauth/token"
+      },
+      {
+        "path": "/v1/items",
+        "headers": {
+          "authorization": "Bearer tok_1"
+        }
+      },
+      {
+        "path": "/oauth/token"
+      },
+      {
+        "path": "/v1/items",
+        "headers": {
+          "authorization": "Bearer tok_2"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/A2",
+    "go-sdk/A3",
+    "py-sdk/A3"
+  ]
+}

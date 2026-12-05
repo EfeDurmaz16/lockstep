@@ -14,6 +14,20 @@ const SURFACE_MANIFEST_FLAGS: readonly FlagSpec[] = [
   { name: "--allow-private-spec-url", kind: "boolean" },
 ];
 
+const VECTORS_FLAGS: readonly FlagSpec[] = [
+  { name: "--subject", kind: "value", summary: "kit (default) or runtime" },
+  { name: "--target", kind: "value", summary: "ts,python,python-async,go (default all four)" },
+  { name: "--mint", kind: "value", summary: "never,when-declared (default both)" },
+  { name: "--area", kind: "value", summary: "only these areas, comma separated" },
+  { name: "--id", kind: "value", summary: "only this vector id" },
+  { name: "--cache-dir", kind: "value", summary: "where generated kits and host builds are kept (default .vector-cache)" },
+  { name: "--descriptors", kind: "value", summary: "export: write descriptors.lock.json to this file" },
+  { name: "--kit", kind: "value", summary: "descriptors: the generated kit to read" },
+  { name: "--config", kind: "value", summary: "descriptors: lockstep.yaml to read, as generate takes it" },
+  { name: "--json", kind: "boolean", summary: "print lockstep.vectors/v1 JSON" },
+  { name: "--pure", kind: "boolean", summary: "also run the pure cases through each runtime's own tests" },
+];
+
 const READ_FLAGS: readonly FlagSpec[] = [
   { name: "--spec", kind: "value", summary: "the reference: an OpenAPI file (repeat for an API split over several files)" },
   { name: "--docs", kind: "value", summary: "the reference: a docs URL or folder, instead of --spec" },
@@ -214,7 +228,11 @@ const GENERATE_FLAGS: readonly FlagSpec[] = [
   { name: "--previous", kind: "value", summary: "the previous spec, for the changelog and migration notes" },
   { name: "--strict", kind: "boolean", summary: "refuse a kit in which a target omits what the spec declares" },
   { name: "--python-lie", kind: "boolean" },
-  { name: "--skip-go-gate", kind: "boolean", summary: "do not run gofmt, go vet, go build and go test on the Go SDK" },
+  { name: "--skip-go-gate", kind: "boolean", summary: "do not run gofmt, go vet, go build and go test on the Go SDK (as --skip-gates=go)" },
+  { name: "--skip-gates", kind: "boolean", summary: "run no kit gate; --skip-gates=ts,python,go skips the languages named" },
+  { name: "--gate=offline", kind: "boolean", summary: "the default kit gate level: no network" },
+  { name: "--gate=fast", kind: "boolean", summary: "the kit gates at level fast" },
+  { name: "--gate=full", kind: "boolean", summary: "the kit gates at level full" },
   { name: "--allow-stub", kind: "boolean" },
   { name: "--pristine", kind: "boolean", summary: "drop custom code and write what the generator writes" },
   { name: "--dry-run", kind: "boolean", summary: "print what would change and write nothing" },
@@ -249,7 +267,7 @@ export const COMMANDS: readonly Command[] = [
   // Provider loop
   { name: "inspect", group: "provider", summary: "read the model", flags: legacy, load: lazy(() => import("./inspect.js")) },
   { name: "names", group: "provider", summary: "every operation, its name, the rule that chose it", flags: legacy, load: lazy(() => import("./names.js")) },
-  { name: "generate", group: "provider", summary: "kit: SDKs, CLI, mcp.ts, docs, CI, project file", flags: GENERATE_FLAGS, load: lazy(() => import("./generate.js")) },
+  { name: "generate", group: "provider", summary: "kit: SDKs, CLI, mcp.ts, docs, CI, project file", flags: GENERATE_FLAGS, startsTypecheck: true, load: lazy(() => import("./generate.js")) },
   { name: "verify", group: "provider", summary: "drift gate: fail when the committed kit is stale", flags: VERIFY_FLAGS, load: lazy(() => import("./verify.js")) },
   { name: "publish", group: "provider", summary: "prove then upload; dry run unless --live", flags: PUBLISH_FLAGS, load: lazy(() => import("./publish.js")) },
   { name: "polish", group: "provider", summary: "prose-only docs into lockstep.lock", flags: legacy, load: lazy(() => import("./polish.js")) },
@@ -298,5 +316,6 @@ export const COMMANDS: readonly Command[] = [
   { name: "ingest", group: "infra", summary: "spec to ir.json", flags: legacy, load: lazy(() => import("./ingest.js")) },
   { name: "stats", group: "infra", summary: "counts for one spec or IR", flags: legacy, load: lazy(() => import("./stats.js")) },
   { name: "surface-manifest", group: "infra", summary: "surface manifest v2: every operation's binding on every surface", flags: SURFACE_MANIFEST_FLAGS, load: lazy(() => import("./surface-manifest.js")) },
+  { name: "vectors", group: "infra", hidden: true, summary: "Run the shared behavior vectors against generated kits or the runtimes", flags: VECTORS_FLAGS, load: lazy(() => import("./vectors.js")) },
   { name: "version", group: "infra", summary: "print the Lockstep version", flags: [], load: lazy(() => import("./version.js")) },
 ];

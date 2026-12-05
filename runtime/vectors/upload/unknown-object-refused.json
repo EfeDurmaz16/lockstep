@@ -1,0 +1,50 @@
+{
+  "id": "upload/unknown-object-refused",
+  "area": "upload",
+  "title": "A plain object where a file is expected is refused with a validation error before any request is sent.",
+  "spec": "upload",
+  "opKey": "POST /v1/files",
+  "call": {
+    "mode": "call",
+    "args": {
+      "body": {
+        "file": {
+          "name": "notes.txt",
+          "data": "hello"
+        },
+        "purpose": "assistants"
+      }
+    }
+  },
+  "script": {
+    "name": "upload/unknown-object-refused",
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/files"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "file_1",
+                "bytes": 5
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 0,
+    "error": {
+      "kind": "validation"
+    }
+  },
+  "covers": [
+    "ts-sdk/S3"
+  ]
+}

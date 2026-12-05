@@ -67,7 +67,8 @@ describe("dispatch keys gate the route and the diff", () => {
     // Planted: the TypeScript client sends the operation without its X-Amz-Target constant.
     const dropped = await engineCheck(HEADER_DISPATCH, {
       subjects: ["ts"],
-      edit: (kit) => editKit(kit, "dist/sdk/resources/root.mjs", (text) => text.replace('headers: { "X-Amz-Target": "Svc.CreateWidget" }', "headers: {}")),
+      // The native descriptor carries the constant (dispatch.headers) and the runtime sends it; the plant empties it.
+      edit: (kit) => editKit(kit, "dist/sdk/resources/root.mjs", (text) => text.replace('"dispatch": { "headers": { "X-Amz-Target": "Svc.CreateWidget" } }', '"dispatch": { "headers": {} }')),
     });
     expect(dropped.ok).toBe(false);
     expect(dropped.failures).toContain("LS-REQ-HEADER-MISSING sdk:typescript POST /");

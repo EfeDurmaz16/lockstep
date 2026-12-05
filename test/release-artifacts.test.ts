@@ -168,7 +168,7 @@ describe("generated release authority", () => {
     const built = spawnSync("uv", ["build", "--offline", "--out-dir", pythonOut], {
       cwd: kit,
       encoding: "utf8",
-      env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" },
+      env: { ...process.env, UV_CACHE_DIR: process.env.UV_CACHE_DIR ?? "/tmp/lockstep-uv-cache" },
     });
     expect(built.status, built.stderr).toBe(0);
     const archiveNames = readdirSync(pythonOut);
@@ -210,7 +210,7 @@ describe("generated release authority", () => {
     const built = spawnSync("uv", ["build", "--offline", "--out-dir", pythonOut], {
       cwd: kit,
       encoding: "utf8",
-      env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" },
+      env: { ...process.env, UV_CACHE_DIR: process.env.UV_CACHE_DIR ?? "/tmp/lockstep-uv-cache" },
     });
     expect(built.status, built.stderr).toBe(0);
     const archiveNames = readdirSync(pythonOut);

@@ -13,7 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import type { ProjectConfig } from "../project.js";
 import type { RuntimeContext } from "../runtime/context.js";
 import { atomicWriteGenerated, ensureSafeDirectory } from "../safe-write.js";
-import { kitFiles, type GeneratedKit } from "./generate.js";
+import { type GeneratedKit, type RenderedKitFile, type WriteKitHooks } from "./generate.js";
 import { ARTIFACT_MANIFEST_FILE, parseArtifactManifestJson, readArtifactManifest } from "./manifest.js";
 import { gitMergeFile, mergeKit, type MergeOutcome, type MergePlan, type ThreeWay } from "./merge.js";
 import { CUSTOM_FILE, formatSeal, isStatePath, ownershipOf, PRISTINE_DIR, readSeal } from "./ownership.js";
@@ -36,6 +36,18 @@ export interface ApplyOptions {
   project?: ProjectConfig;
   /** Test seam: the three-way merge. Default git merge-file through runtime.spawn. */
   merge?: ThreeWay;
+  /** generate starts its kit gates as each emitter group renders, before anything is written (see WriteKitHooks). */
+  hooks?: WriteKitHooks;
+}
+
+/** Whether `rel` names an entry of any kind (a file, a link, a folder) inside `outDir`. */
+function presentWithin(outDir: string, rel: string): boolean {
+  try {
+    lstatSync(join(outDir, rel));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function byPath(left: string, right: string): number {
@@ -78,7 +90,18 @@ export function planPaths(plan: MergePlan, sealText: string | undefined, sealOnD
 
 /** generate's writer. Writes nothing when the plan is empty. `pristine: true` drops every sealed edit (generate --pristine). */
 export async function applyKit(kit: GeneratedKit, outDir: string, runtime: RuntimeContext, options: ApplyOptions = {}): Promise<ApplyResult> {
-  const files = kitFiles(kit);
+  const files: Record<string, string> = {};
+  const rendered = new Map<string, RenderedKitFile>();
+  const afterGroup = options.hooks?.afterGroup;
+  const userOwned: string[] = [];
+  for (const file of kit.files(afterGroup ? (group) => afterGroup(group, rendered) : undefined)) {
+    files[file.path] = file.text();
+    if (file.ownership === "user") userOwned.push(file.path);
+    if (afterGroup) rendered.set(file.path, { text: files[file.path]!, userOwned: file.ownership === "user" });
+  }
+  // A file of ownership "user" (a hooks stub, design-pr6) is written only when absent: the record does not list it,
+  // so once it exists it is the user's, never merged, replaced or removed (textAfterWrite reads it the same way).
+  for (const path of userOwned) if (presentWithin(outDir, path)) delete files[path];
   const recordText = files[ARTIFACT_MANIFEST_FILE];
   if (recordText === undefined) throw new Error(`applyKit: the kit has no ${ARTIFACT_MANIFEST_FILE}`);
   const manifest = parseArtifactManifestJson(JSON.parse(recordText)).manifest;

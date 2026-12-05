@@ -1,0 +1,59 @@
+{
+  "id": "pagination/cursor-has-more-false-stops",
+  "area": "pagination",
+  "title": "A cursor list stops when has_more is false even though next_cursor still holds a value.",
+  "spec": "pagination",
+  "opKey": "GET /v1/cursor-items",
+  "call": {
+    "mode": "iterate"
+  },
+  "script": {
+    "name": "pagination/cursor-has-more-false-stops",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i1"
+                  },
+                  {
+                    "id": "i2"
+                  }
+                ],
+                "next_cursor": "c-stale",
+                "has_more": false
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "items": [
+        {
+          "id": "i1"
+        },
+        {
+          "id": "i2"
+        }
+      ],
+      "itemCount": 2,
+      "pages": 1
+    }
+  },
+  "covers": [
+    "ts-sdk/P3",
+    "go-sdk/P3"
+  ]
+}

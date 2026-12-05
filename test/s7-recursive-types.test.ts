@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -62,15 +62,20 @@ const SPEC = JSON.stringify({
 
 describe("s7: recursive discriminated hierarchies strict-compile", () => {
   const surfaces = generateSurfaces(parseOpenApi("containers.json", SPEC));
-  const sdk = surfaces.files["sdk.ts"] ?? "";
 
   it("merges allOf(base, own) instead of emitting a union cycle", () => {
-    expect(sdk).not.toMatch(/=\s*Container \|/);
-    // The subtype carries the base's own fields, its own fields, and the stamped discriminator.
-    expect(sdk).toContain("vpcId?");
-    expect(sdk).toContain('providerName: "AWS"');
-    expect(sdk).toContain("id?: string");
-    expect(sdk).toContain("export type Container = AwsContainer | GcpContainer");
+    // Through the compiler: the subtype carries the base's own fields, its own fields and the stamped
+    // discriminator, and the base is the union of its subtypes.
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-s7-probe-"));
+    writeGenerated(dir, surfaces.files);
+    writeFileSync(join(dir, "probe.ts"), `import type { AwsContainer, Container, GcpContainer } from "./sdk.ts";
+const aws: AwsContainer = { providerName: "AWS", vpcId: "v", id: "i" };
+export const base: Container = aws;
+export const union: (AwsContainer | GcpContainer)[] = [base];
+// @ts-expect-error the AWS subtype stamps its discriminator
+export const wrong: AwsContainer = { providerName: "GCP" };
+`);
+    expect(strictTypeErrors(dir, ["probe.ts"])).toEqual([]);
   });
 
   it("strict-compiles with zero errors", () => {

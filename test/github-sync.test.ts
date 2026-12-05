@@ -27,6 +27,11 @@ async function fleet(options: Parameters<typeof startFake>[0] = {}, fleetText?: 
   return { fake, dir, args: [harbor(2).path, "--base-spec", harbor(1).path, "--fleet", writeFleet(dir, fleetText), "--out", join(dir, "out")] };
 }
 
+/** The TypeScript SDK's source as one text: the sdk/ module tree (sdk.ts only re-exports it). */
+function sdkText(files: Record<string, string>): string {
+  return Object.entries(files).filter(([path]) => path.startsWith("sdk/")).map(([, text]) => text).join("\n");
+}
+
 describe("lockstep sync", () => {
   it("opens one pull request and one issue, then sends nothing on a rerun", async () => {
     const { fake, dir, args } = await fleet();
@@ -44,12 +49,13 @@ describe("lockstep sync", () => {
     // The branch holds the kit v2 generates at the bumped version, one commit on top of main.
     const onBranch = fake.filesOn(SDK, BRANCH);
     expect(JSON.parse(onBranch[".lockstep/release.json"]!).version).toBe("0.2.0");
-    expect(onBranch["sdk.ts"]).toContain("listShipments");
+    // v2's new list: the branch's surface contract carries GET /v1/shipments.
+    expect((JSON.parse(onBranch["surface-contract.json"] ?? "{}") as { operations: { key: string }[] }).operations.map((row) => row.key)).toContain("GET /v1/shipments");
     expect(onBranch["openapi.yaml"]).toBe(harbor(2).text);
     expect(onBranch["CHANGELOG.md"]).toContain("## [0.2.0]");
     expect(onBranch["CHANGELOG.md"]).toContain("## [0.1.0]");
     expect(fake.commitOn(SDK, BRANCH)?.parents).toEqual([fake.branchSha(SDK, "main")]);
-    expect(fake.filesOn(SDK, "main")["sdk.ts"]).not.toContain("listShipments");
+    expect(sdkText(fake.filesOn(SDK, "main"))).not.toContain("listShipments");
 
     fake.clearRequests();
     const second = await run("sync", [...args, "--write"], { cwd: dir, fake });
@@ -75,7 +81,7 @@ describe("lockstep sync", () => {
     expect(fake.branchSha(SDK, BRANCH)).not.toBe(firstTip);
     // Still one commit on top of main, not a stack.
     expect(fake.commitOn(SDK, BRANCH)?.parents).toEqual([fake.branchSha(SDK, "main")]);
-    expect(fake.filesOn(SDK, BRANCH)["sdk.ts"]).toContain("nickname");
+    expect(sdkText(fake.filesOn(SDK, BRANCH))).toContain("nickname");
     expect(third.stdout).toContain(`updated pull request #${number}`);
   });
 

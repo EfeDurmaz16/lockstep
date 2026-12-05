@@ -1,0 +1,56 @@
+{
+  "id": "request/query-zero-and-false-sent",
+  "area": "request",
+  "title": "Query values 0 and false are sent, not dropped as empty.",
+  "spec": "request",
+  "opKey": "GET /v1/search",
+  "call": {
+    "args": {
+      "query": {
+        "limit": 0,
+        "archived": false
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/search"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/search",
+        "query": {
+          "limit": "0",
+          "archived": "false",
+          "cursor": null
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/W1",
+    "py-sdk/W1",
+    "go-sdk/W1",
+    "go-sdk/T3"
+  ]
+}

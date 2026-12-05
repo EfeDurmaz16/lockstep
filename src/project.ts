@@ -12,6 +12,7 @@ import type { GenerateStyle, McpMode } from "./kit/options.js";
 import { parseMcpServerConfig, type McpServerConfig } from "./mcp-server-config.js";
 import type { PaginationFact, PaginationScheme, ParamSlot, ValuePath } from "./graph/types.js";
 import type { Severity } from "./findings/types.js";
+import { parseSdkConfig, type SdkConfig } from "./emit/config.js";
 
 export interface ProjectEvolve {
   before?: string;
@@ -52,6 +53,8 @@ export interface ProjectConfig {
   release?: ReleaseSettings;
   /** `ownership:` files in the kit folder that belong to the user, never to the generator (design-pr8 2.9). */
   ownership?: OwnershipSettings;
+  /** `sdk:` transport and emitter settings of the generated SDKs (src/emit/config.ts). */
+  sdk?: SdkConfig;
 }
 
 /** A semver level. The change engine (src/change/model.ts) names this type `Level`. */
@@ -125,6 +128,7 @@ type RawProject = {
   auth?: unknown;
   release?: unknown;
   ownership?: unknown;
+  sdk?: unknown;
 };
 
 const CONFIG_NAMES = ["lockstep.yaml", "lockstep.yml", "lockstep.json"] as const;
@@ -215,6 +219,7 @@ export function loadProjectFile(path: string): ProjectConfig {
     publish: parsePublishConfig(raw.publish),
     ...clientSettingsFrom(raw),
     ...releaseSettingsFrom(raw),
+    ...sdkSettingsFrom(raw),
     style: {
       fullDocs: raw.generate?.fullDocs,
       conventionalOrder: raw.generate?.conventionalOrder,
@@ -334,6 +339,11 @@ function clientSettingsFrom(raw: RawProject): Pick<ProjectConfig, "hints" | "saf
     ...(idempotency ? { idempotency } : {}),
     ...(auth ? { auth } : {}),
   };
+}
+
+function sdkSettingsFrom(raw: RawProject): Pick<ProjectConfig, "sdk"> {
+  const sdk = parseSdkConfig(raw.sdk);
+  return sdk ? { sdk } : {};
 }
 
 /** `hints: off` or `hints: on`; YAML 1.1 readers also write the booleans. */

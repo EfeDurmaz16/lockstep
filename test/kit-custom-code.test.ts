@@ -1,7 +1,7 @@
 // Custom code that survives regeneration (design-pr8 3.10, stage K2): the custom-kit fixture through the 20
 // scripted spec edits of bench/data/labels/surface/custom-code/plan.json (read only), one generate after each.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -113,17 +113,19 @@ function applyPlanEdit(spec: Spec, edit: PlanEdit): void {
 }
 
 /** What the hand edit changes inside the method body: list() sends limit 50 unless the caller sets one. */
-const EDIT_BEFORE = " query, idempotent: true,";
-const EDIT_AFTER = " query: { limit: 50, ...query }, idempotent: true,";
+const EDIT_BEFORE = " { params: params ?? {} },";
+const EDIT_AFTER = " { params: { limit: 50, ...params } },";
 
 /**
- * The planted overlap this test adds (step "13b"): the edited operation's operationId changes, so the generated
- * line the hand edit sits on changes too (`check: "listNotes"`). Plan step 13 (a new optional query parameter on
- * the edited operation) does not touch that line in this emitter: the TypeScript method passes `query` through
- * and the parameter lands in sdk/types.ts only, so a correct merge of step 13 is clean (reported to the label owner).
+ * The planted overlap this test adds (step "13b"): the edited operation's response becomes a named schema, so the
+ * generated line the hand edit sits on changes too (`call<NoteList>`). Plan step 13 (a new optional query
+ * parameter on the edited operation) does not touch that line in this emitter: the TypeScript method passes
+ * `params` through and the parameter lands in the params type and the descriptor above it, so a correct merge of
+ * step 13 is clean (reported to the label owner).
  */
 function plantOverlap(spec: Spec): void {
-  spec.paths["/notes"]!.get.operationId = "listNotesBench";
+  spec.components.schemas.NoteList = { type: "array", items: { $ref: "#/components/schemas/Note" } };
+  spec.paths["/notes"]!.get.responses["200"].content["application/json"].schema = { $ref: "#/components/schemas/NoteList" };
 }
 
 /** The user's resolution of a marked conflict: every block keeps both sides, the generated lines with the hand edit applied. */
@@ -207,11 +209,11 @@ describe("custom code survives regeneration (plan.json, 20 spec edits)", () => {
     const conflicted = observed.filter((row) => row.conflicts.length);
     expect(conflicted.map((row) => row.step)).toEqual([`${plan.overlap.step}b`]);
     expect(conflicted[0]!.conflicts).toEqual([handEdit.path]);
-    // Plan step 13 merged cleanly: the new parameter lands in sdk/types.ts and the edited file kept the edit as it was.
+    // Plan step 13 merged cleanly: the new parameter lands in the edited file's params type, apart from the edit.
     const thirteen = observed.find((row) => row.step === `${plan.overlap.step}`)!;
     expect(thirteen.conflicts).toEqual([]);
-    expect(thirteen.written).toContain("sdk/types.ts");
-    expect(thirteen.outcome).toBe("kept-custom");
+    expect(thirteen.written).toContain(handEdit.path);
+    expect(thirteen.outcome).toBe("merged");
     // Every step kept the edit as it was, merged it onto new bytes, or (13b) conflicted and was resolved.
     for (const row of observed) expect(["kept-custom", "merged", "conflict"], row.step).toContain(row.outcome);
 
@@ -245,7 +247,8 @@ describe("custom code survives regeneration (plan.json, 20 spec edits)", () => {
     expect(pristine.removed).toEqual([CUSTOM_FILE, `.lockstep/pristine/${handEdit.path}`]);
     expect(verify(kit).state).toBe("clean");
     expect(readFileSync(join(kit, helper.path), "utf8")).toBe(helper.text);
-    expect(existsSync(join(kit, ".lockstep"))).toBe(false);
+    // Only the runtime stamp (design-pr6) stays in .lockstep/: no seal, no saved pristine copy.
+    expect(readdirSync(join(kit, ".lockstep"))).toEqual(["runtime.json"]);
   }, 120_000);
 
   it("a conflict with no base leaves the new bytes beside the file until the user resolves it", async () => {

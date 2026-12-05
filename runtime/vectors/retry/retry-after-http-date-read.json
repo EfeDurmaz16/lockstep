@@ -1,0 +1,60 @@
+{
+  "id": "retry/retry-after-http-date-read",
+  "area": "retry",
+  "title": "A Retry-After given as an HTTP date in the past is read and the call retries without failing.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "headers": {
+              "retry-after": "Wed, 21 Oct 2015 07:28:00 GMT"
+            },
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    },
+    "timing": {
+      "maxMs": 15000
+    }
+  },
+  "covers": [
+    "ts-sdk/R2",
+    "go-sdk/R2"
+  ]
+}

@@ -26,6 +26,7 @@ import type { LockfileV1 } from "./lock/v1-types.js";
 import { GRAPH_FILE } from "./graph/serialize.js";
 import { graphOfView, legacyApi } from "./graph/legacy.js";
 import { loadProjectFile, type ProjectConfig } from "./project.js";
+import { RUNTIME_STAMP_FILE, userOwnedOfStamp } from "./emit/vendor.js";
 import { irSha256Of, parseArtifactManifest } from "./release-artifacts.js";
 import { gatePublicSdkSurface } from "./sdk-quality-surface.js";
 import { legacyNamesOfKit } from "./legacy-emit/adapter.js";
@@ -757,7 +758,8 @@ function evaluateKit(
       if (text === undefined) throw new Error("artifact-manifest.json is missing");
       const artifact = parseArtifactManifest(JSON.parse(text));
       if (artifact.irSha256 !== irSha256Of(api)) throw new Error("artifact manifest IR hash differs from parsed IR");
-      const expectedTree = firstTree.filter((file) => file.path !== "artifact-manifest.json");
+      const owned = userOwnedOfStamp(firstFiles[RUNTIME_STAMP_FILE], artifact.files.find((row) => row.path === RUNTIME_STAMP_FILE)?.sha256);
+      const expectedTree = firstTree.filter((file) => file.path !== "artifact-manifest.json" && !owned.has(file.path));
       const diff = treeDifference(artifact.files, expectedTree);
       if (diff.added.length || diff.deleted.length || diff.mutated.length) throw new Error(`artifact manifest differs from tree: ${differenceEvidence(diff)}`);
       manifests ??= { generatedLockSha256: "", surfaceManifestSha256: "", artifactManifestSha256: "" };

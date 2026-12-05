@@ -16,7 +16,8 @@ export const s1 = defineCriterion({
   id: "ts-sdk/S1",
   area: "ts-sdk",
   // v2: the consumer imports the client as its declarations export it (clientImport).
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -88,7 +89,7 @@ export const s1 = defineCriterion({
       describe: "the SSE reader hands each event's data over as raw text",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "file:bench/criteria/ts-sdk/red/stream.yaml" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/sse.mjs", "return JSON.parse(raw);", "return raw;", "do not parse event data"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/streaming.mjs", "        return parseJson(data);\n", "        return data;\n", "do not parse event data"));
       },
     },
   ],

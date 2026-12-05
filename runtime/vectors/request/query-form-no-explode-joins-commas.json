@@ -1,0 +1,54 @@
+{
+  "id": "request/query-form-no-explode-joins-commas",
+  "area": "request",
+  "title": "A form array with explode false is sent as one comma-joined value (ids=1,2).",
+  "spec": "request",
+  "opKey": "GET /v1/search",
+  "call": {
+    "args": {
+      "query": {
+        "ids": [
+          "1",
+          "2"
+        ]
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/search"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "query": {
+          "ids": "1,2"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/W1",
+    "py-sdk/W1",
+    "go-sdk/W1",
+    "go-sdk/T2"
+  ]
+}

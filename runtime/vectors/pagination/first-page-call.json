@@ -1,0 +1,53 @@
+{
+  "id": "pagination/first-page-call",
+  "area": "pagination",
+  "title": "Calling a list without iterating returns the first page with its rows and sends one request.",
+  "spec": "pagination",
+  "opKey": "GET /v1/cursor-items",
+  "call": {
+    "mode": "call"
+  },
+  "script": {
+    "name": "pagination/first-page-call",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i1"
+                  },
+                  {
+                    "id": "i2"
+                  }
+                ],
+                "next_cursor": "c2",
+                "has_more": true
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "value": {
+        "has_more": true
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/P2",
+    "py-sdk/P1",
+    "go-sdk/P2"
+  ]
+}

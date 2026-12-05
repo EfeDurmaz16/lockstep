@@ -1,0 +1,58 @@
+{
+  "id": "decode/null-for-non-nullable-strict-raises",
+  "area": "decode",
+  "title": "With strict responses on, a null in a never-null field (owner) raises a validation error instead of being kept.",
+  "spec": "decode",
+  "opKey": "GET /v1/widgets/{widget_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "widget_id": "w_1"
+      }
+    }
+  },
+  "script": {
+    "name": "decode/null-for-non-nullable-strict-raises",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets/w_1"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "w_1",
+                "name": "Gear",
+                "status": "active",
+                "owner": null,
+                "count": 3
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "validation"
+    }
+  },
+  "covers": [
+    "py-sdk/T4"
+  ],
+  "config": {
+    "sdk": {
+      "strictResponses": true
+    }
+  },
+  "targets": [
+    "python",
+    "python-async"
+  ]
+}

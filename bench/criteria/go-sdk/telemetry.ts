@@ -26,7 +26,7 @@ function applies(ctx: ApplyContext): true | { na: string } {
 export const tl1 = defineCriterion({
   id: "go-sdk/TL1",
   area: "go-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -79,7 +79,7 @@ export const tl1 = defineCriterion({
       describe: "the User-Agent is the generator's frozen string",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/client.go", /var userAgent = .*$/m, 'var userAgent = "lockstep-generated/0.1" + runtime.Version()[:0]', "a generator user agent"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/constants.go", /UserAgent:(\s+)"[^"]*",/, 'UserAgent:$1"lockstep-generated/0.1",', "a generator user agent"));
       },
     },
     {
@@ -87,7 +87,7 @@ export const tl1 = defineCriterion({
       describe: "the User-Agent names the SDK and the Go runtime but not the SDK version",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/client.go", /var userAgent = "Harbor\/Go [^"]*"/, 'var userAgent = "Harbor/Go"', "drop the SDK version from the User-Agent"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/constants.go", /UserAgent:(\s+)"([^"/]+)\/[^"]*",/, 'UserAgent:$1"$2",', "drop the SDK version from the User-Agent"));
       },
     },
   ],
@@ -101,7 +101,7 @@ export const tl1 = defineCriterion({
 export const tl2 = defineCriterion({
   id: "go-sdk/TL2",
   area: "go-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -146,7 +146,7 @@ export const tl2 = defineCriterion({
       describe: "the error never reads a request ID header",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/errors.go", /var requestIDHeaders = \[\]string\{[^}]*\}/, "var requestIDHeaders = []string{}", "read no request ID header"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/constants.go", /RequestIDHeaders: \[\]string\{[^}]*\}/, "RequestIDHeaders: []string{}", "read no request ID header"));
       },
     },
   ],
@@ -157,7 +157,7 @@ const LOG_SECRET = "bench-canary-SECRET-tl3";
 export const tl3 = defineCriterion({
   id: "go-sdk/TL3",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -195,7 +195,7 @@ export const tl3 = defineCriterion({
       describe: "the debug log records the API key",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/client.go", '\t\tslog.String("method", r.method),\n', '\t\tslog.String("method", r.method),\n\t\tslog.String("key", c.apiKey),\n', "log the API key"));
+        return fx.mutate(base, replaceInFile("go/internal/runtime/log.go", '\t\tslog.String("method", strings.ToUpper(op.Method)),\n', '\t\tslog.String("method", strings.ToUpper(op.Method)),\n\t\tslog.String("key", cfg.apiKey),\n', "log the API key"));
       },
     },
   ],

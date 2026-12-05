@@ -1,0 +1,91 @@
+openapi: 3.1.0
+info:
+  title: Vopts
+  version: 1.2.3
+  description: Vector fixture for client and per-call options. Every operation sends one required X-Vopts-Version value, so the planner lifts it to the apiVersion option.
+servers:
+  - url: https://api.example.test
+security:
+  - bearerAuth: []
+paths:
+  /v1/widgets:
+    get:
+      operationId: listWidgets
+      parameters:
+        - name: X-Vopts-Version
+          in: header
+          required: true
+          schema:
+            type: string
+            enum:
+              - 2024-06-01
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+    post:
+      operationId: createWidget
+      parameters:
+        - name: X-Vopts-Version
+          in: header
+          required: true
+          schema:
+            type: string
+            enum:
+              - 2024-06-01
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/widgets/{id}:
+    get:
+      operationId: getWidget
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Vopts-Version
+          in: header
+          required: true
+          schema:
+            type: string
+            enum:
+              - 2024-06-01
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+components:
+  schemas:
+    Thing:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      additionalProperties: true
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer

@@ -1,0 +1,57 @@
+{
+  "id": "retry/per-request-max-retries-zero",
+  "area": "retry",
+  "title": "maxRetries 0 on one call sends a single attempt.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {},
+    "options": {
+      "maxRetries": 0
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "server",
+      "status": 503
+    }
+  },
+  "covers": [
+    "ts-sdk/R1",
+    "go-sdk/R4",
+    "py-sdk/C4"
+  ]
+}

@@ -1,8 +1,12 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { kitIdentity } from "../src/client/identity.js";
+import { strictTypeErrors } from "../src/typecheck.js";
+import { writeGenerated } from "../src/write.js";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { generateSurfaces, graphOf, parseOpenApi } from "./helpers/compat.js";
 
 function tsErrors(source: string): string[] {
   const file = ts.createSourceFile("sdk.ts", source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
@@ -18,16 +22,24 @@ function tsErrors(source: string): string[] {
 }
 
 describe("union-typed named TypeScript types", () => {
-  it("does not emit an interface for a oneOf object|array request body", () => {
+  it("types a oneOf object|array request body as the union, so both shapes compile", () => {
     const ir = parseOpenApi(
       "union-body",
       readFileSync(resolve("test/fixtures/union-body.yaml"), "utf8"),
     );
-    const sdk = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    // Scoped to one declaration. A lazy span across the whole file matches any earlier
-    // interface paired with a later union, which is a different fact.
-    expect(sdk).not.toMatch(/export interface \w+Body \{(?:(?!\nexport )[\s\S])*?\n\} \| /);
-    expect(sdk).toMatch(/export type \w+Body = \{/);
-    expect(tsErrors(sdk)).toEqual([]);
+    const files = generateSurfaces(ir).files;
+    expect(tsErrors(files["sdk/resources/restrictions.ts"] ?? "")).toEqual([]);
+    // Through the compiler: an object with results and a bare array are both accepted, a string is not.
+    const dir = mkdtempSync(join(tmpdir(), "union-body-"));
+    writeGenerated(dir, files);
+    const client = kitIdentity(graphOf(ir)).clientClass.ts;
+    writeFileSync(join(dir, "probe.ts"), `import { ${client} } from "./sdk.ts";
+const client = new ${client}({ apiKey: "k" });
+export const object = client.restrictions.replace({ body: { results: [{ id: "a" }], size: 1 } });
+export const array = client.restrictions.replace({ body: [{ id: "a" }] });
+// @ts-expect-error a string is neither branch
+export const wrong = client.restrictions.replace({ body: "x" });
+`);
+    expect(strictTypeErrors(dir, ["probe.ts"])).toEqual([]);
   });
 });

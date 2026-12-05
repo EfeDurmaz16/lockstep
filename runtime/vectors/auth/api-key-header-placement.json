@@ -1,0 +1,52 @@
+{
+  "id": "auth/api-key-header-placement",
+  "area": "auth",
+  "title": "An API key scheme in a header is sent in the header the spec names.",
+  "spec": "auth",
+  "opKey": "GET /v1/header",
+  "client": {
+    "credentials": {
+      "headerKey": "hk_1"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/header"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "x-api-key": "hk_1",
+          "authorization": null
+        }
+      }
+    ]
+  },
+  "covers": [
+    "py-sdk/A3",
+    "go-sdk/A2",
+    "ts-sdk/A2"
+  ]
+}

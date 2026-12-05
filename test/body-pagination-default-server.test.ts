@@ -1,9 +1,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, graphOf, parseOpenApi } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
@@ -29,17 +28,24 @@ async function requestBody(request: IncomingMessage): Promise<Record<string, unk
   return JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
 }
 
+/** The kit's compiled TypeScript entry (design-pr6 1.3); sdk.ts is a re-export of the module tree. */
 function transpile(dir: string): string {
-  const source = readFileSync(join(dir, "sdk.ts"), "utf8");
-  const output = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-    fileName: "sdk.ts",
-  }).outputText;
-  const file = join(dir, "sdk.mjs");
-  writeFileSync(file, output);
-  return file;
+  return join(dir, "dist/sdk/index.mjs");
 }
 
+/** The kit's surface manifest row for an operation id. */
+function manifestRow(files: Record<string, string>, operationId: string): { pageable: boolean } | undefined {
+  const manifest = JSON.parse(files["surface-manifest.v2.json"] ?? "{}") as { operations: Array<{ operationId: string; pageable: boolean }> };
+  return manifest.operations.find((row) => row.operationId === operationId);
+}
+
+/*
+ * design-pr6 6.8: these cases drove the old clients (things.paginate(body), client.raw.getDefault, positional
+ * Python bodies, row["id"], sdk._BASE_URL_ENV, LOCKSTEP_BASE_URL). Rewritten on the native kits (b): a list method
+ * is its own pager taking its body fields, rows are models, the base URL variable is the kit's own. The sdk text
+ * checks for a missing paginateSingles read the manifest (b). A first page request sends no page number unless the
+ * caller gives one (design 5.4: n is the page sent, step.start when none), so the servers read an absent page as 1.
+ */
 function python(dir: string, code: string, env: NodeJS.ProcessEnv = process.env): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
     const child = spawnPython(["-c", code], { cwd: dir, env: { ...env, PYTHONDONTWRITEBYTECODE: "1" } });
@@ -245,27 +251,27 @@ describe("body pagination and client server defaults", () => {
       expect(single?.pagination).toBeUndefined();
       const files = generateSurfaces(ir).files;
       expect(generateSurfaces(parseOpenApi("body-pages.json", spec(server.url))).files).toEqual(files);
-      expect(files["sdk.ts"]).not.toContain("paginateSingles");
-      expect(files["sdk.py"]).not.toContain("paginate_singles");
+      expect(manifestRow(files, "listSingles")?.pageable).toBe(false);
+      expect(manifestRow(files, "listThings")?.pageable).toBe(true);
       const dir = mkdtempSync(join(tmpdir(), "lockstep-body-pages-"));
       writeGenerated(dir, files);
       expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
 
       const mod = await import(`${pathToFileURL(transpile(dir)).href}?v=${Date.now()}`) as Record<string, new (options?: { baseUrl?: string }) => {
-        things: { paginate(body: { filter: string; page?: number; limit?: number }, opts?: { timeout?: number }): AsyncIterable<{ id: string }> };
+        things: { list(params: { filter: string; page?: number; limit?: number }, opts?: { timeout?: number }): AsyncIterable<{ id: string }> };
       }>;
       const Client = mod[clientClassName(ir)]!;
       const input = { filter: "keep", limit: 2 };
       const tsRows: string[] = [];
-      for await (const row of new Client().things.paginate(input, { timeout: 1_000 })) tsRows.push(row.id);
+      for await (const row of new Client().things.list(input, { timeout: 1_000 })) tsRows.push(row.id);
       expect(tsRows).toEqual(["one", "two", "three"]);
       expect(input).toEqual({ filter: "keep", limit: 2 });
 
-      const py = await python(dir, `import asyncio, json, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nbody = {"filter": "keep", "limit": 2}\nsync_rows = [row["id"] for row in sdk.${clientClassName(ir)}().things.paginate(body, timeout=1.0)]\nasync def main():\n    client = sdk.Async${clientClassName(ir)}()\n    rows = [row["id"] async for row in client.things.paginate(body, timeout=1.0)]\n    await client.aclose()\n    return rows\nprint(json.dumps({"sync": sync_rows, "async": asyncio.run(main()), "body": body}))\n`, { ...process.env, LOCKSTEP_BASE_URL: "" });
+      const py = await python(dir, `import asyncio, json, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nsync_rows = [row.id for row in sdk.${clientClassName(ir)}().things.list(filter="keep", limit=2, timeout=1.0)]\nasync def main():\n    client = sdk.Async${clientClassName(ir)}()\n    rows = [row.id async for row in client.things.list(filter="keep", limit=2, timeout=1.0)]\n    await client.close()\n    return rows\nprint(json.dumps({"sync": sync_rows, "async": asyncio.run(main())}))\n`);
       expect(py.status, py.stderr).toBe(0);
-      expect(JSON.parse(py.stdout)).toEqual({ sync: ["one", "two", "three"], async: ["one", "two", "three"], body: input });
+      expect(JSON.parse(py.stdout)).toEqual({ sync: ["one", "two", "three"], async: ["one", "two", "three"] });
       expect(bodies.every((body) => body.filter === "keep" && body.limit === 2)).toBe(true);
-      expect(new Set(bodies.map((body) => Number(body.page)))).toEqual(new Set([1, 2]));
+      expect(new Set(bodies.map((body) => Number(body.page ?? 1)))).toEqual(new Set([1, 2]));
 
       // The walk over the reference server that stood here is gone (test/MIGRATION-pr5.md): the stand-in
       // gives a list role to GET collections only, so a POST list with its page in the body is answered
@@ -282,13 +288,13 @@ describe("body pagination and client server defaults", () => {
       if (request.url === "/string-things/list") {
         const body = await requestBody(request);
         bodyRequests.push(body);
-        if (typeof body.page !== "string" || (body.limit !== undefined && typeof body.limit !== "string")) {
+        if ((body.page !== undefined && typeof body.page !== "string") || (body.limit !== undefined && typeof body.limit !== "string")) {
           response.writeHead(422, { "content-type": "application/json" });
           response.end(JSON.stringify({ error: "page and any declared limit must be strings" }));
           return;
         }
         response.writeHead(200, { "content-type": "application/json" });
-        response.end(JSON.stringify({ things: [{ id: `body-${body.page}` }], pagination: { currentPage: 1, totalPages: 1 } }));
+        response.end(JSON.stringify({ things: [{ id: `body-${body.page ?? "1"}` }], pagination: { currentPage: 1, totalPages: 1 } }));
         return;
       }
       const url = new URL(request.url ?? "/", "http://local");
@@ -316,38 +322,38 @@ describe("body pagination and client server defaults", () => {
       expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
 
       const mod = await import(`${pathToFileURL(transpile(dir)).href}?v=${Date.now()}`) as Record<string, new () => {
-        stringThings: { paginate(body: { filter: string; page?: string; limit?: string }, opts?: { timeout?: number }): AsyncIterable<{ id: string }> };
-        controlled: { paginate(query: { scope: string; page?: number; limit?: number }, opts?: { maxRetries?: number; timeout?: number; signal?: AbortSignal }): AsyncIterable<{ id: string }> };
+        stringThings: { list(params: { filter: string; page?: string; limit?: string }, opts?: { timeout?: number }): AsyncIterable<{ id: string }> };
+        controlled: { list(params: { scope: string; page?: number; limit?: number }, opts?: { maxRetries?: number; timeout?: number; signal?: AbortSignal }): AsyncIterable<{ id: string }> };
       }>;
       const Client = mod[clientClassName(ir)]!;
       const client = new Client();
       const bodyRows: string[] = [];
-      for await (const row of client.stringThings.paginate({ filter: "kept", limit: "2" }, { timeout: 10_000 })) bodyRows.push(row.id);
+      for await (const row of client.stringThings.list({ filter: "kept", limit: "2" }, { timeout: 10_000 })) bodyRows.push(row.id);
       expect(bodyRows).toEqual(["body-1"]);
       const bodyWithoutLimitRows: string[] = [];
-      for await (const row of client.stringThings.paginate({ filter: "ts-none", page: undefined, limit: undefined })) bodyWithoutLimitRows.push(row.id);
+      for await (const row of client.stringThings.list({ filter: "ts-none", page: undefined, limit: undefined })) bodyWithoutLimitRows.push(row.id);
       expect(bodyWithoutLimitRows).toEqual(["body-1"]);
       const controlledRows: string[] = [];
-      for await (const row of client.controlled.paginate({ scope: "ts", limit: 1 }, { maxRetries: 1, timeout: 10_000 })) controlledRows.push(row.id);
+      for await (const row of client.controlled.list({ scope: "ts", limit: 1 }, { maxRetries: 1, timeout: 10_000 })) controlledRows.push(row.id);
       expect(controlledRows).toEqual(["ts"]);
       const controller = new AbortController();
       controller.abort("stop");
       let aborted = "";
       try {
-        for await (const _row of client.controlled.paginate({ scope: "aborted" }, { signal: controller.signal })) void _row;
+        for await (const _row of client.controlled.list({ scope: "aborted" }, { signal: controller.signal })) void _row;
       } catch (cause) {
         aborted = cause instanceof Error ? cause.message : String(cause);
       }
       expect(aborted).toMatch(/aborted/i);
 
-      const py = await python(dir, `import asyncio, json, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nclient = sdk.${clientClassName(ir)}()\nbody = {"filter": "kept", "limit": "2"}\nbody_rows = [row["id"] for row in client.string_things.paginate(body, timeout=10.0)]\nbody_without_limit_rows = [row["id"] for row in client.string_things.paginate({"filter": "py-none", "page": None, "limit": None})]\nsync_rows = [row["id"] for row in client.controlled.paginate({"scope": "py-sync", "limit": 1}, max_retries=1, timeout=10.0)]\nclient.close()\nasync def main():\n    async_client = sdk.Async${clientClassName(ir)}()\n    rows = [row["id"] async for row in async_client.controlled.paginate({"scope": "py-async", "limit": 1}, max_retries=1, timeout=10.0)]\n    await async_client.aclose()\n    return rows\nprint(json.dumps({"body": body_rows, "body_without_limit": body_without_limit_rows, "sync": sync_rows, "async": asyncio.run(main())}))\n`);
+      const py = await python(dir, `import asyncio, json, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nclient = sdk.${clientClassName(ir)}()\nbody_rows = [row.id for row in client.string_things.list(filter="kept", limit="2", timeout=10.0)]\nbody_without_limit_rows = [row.id for row in client.string_things.list(filter="py-none")]\nsync_rows = [row.id for row in client.controlled.list(scope="py-sync", limit=1, max_retries=1, timeout=10.0)]\nclient.close()\nasync def main():\n    async_client = sdk.Async${clientClassName(ir)}()\n    rows = [row.id async for row in async_client.controlled.list(scope="py-async", limit=1, max_retries=1, timeout=10.0)]\n    await async_client.close()\n    return rows\nprint(json.dumps({"body": body_rows, "body_without_limit": body_without_limit_rows, "sync": sync_rows, "async": asyncio.run(main())}))\n`);
       expect(py.status, py.stderr).toBe(0);
       expect(JSON.parse(py.stdout)).toEqual({ body: ["body-1"], body_without_limit: ["body-1"], sync: ["py-sync"], async: ["py-async"] });
       expect(bodyRequests.length).toBe(4);
-      expect(bodyRequests.every((body) => typeof body.page === "string" && (body.limit === undefined || typeof body.limit === "string"))).toBe(true);
+      expect(bodyRequests.every((body) => (body.page === undefined || typeof body.page === "string") && (body.limit === undefined || typeof body.limit === "string"))).toBe(true);
       expect(bodyRequests.filter((body) => body.filter === "ts-none" || body.filter === "py-none")).toEqual([
-        { filter: "ts-none", page: "1" },
-        { filter: "py-none", page: "1" },
+        { filter: "ts-none" },
+        { filter: "py-none" },
       ]);
       expect(attempts.get("ts:1")).toBe(2);
       expect(attempts.get("py-sync:1")).toBe(2);
@@ -373,22 +379,25 @@ describe("body pagination and client server defaults", () => {
       const dir = mkdtempSync(join(tmpdir(), "lockstep-server-default-"));
       writeGenerated(dir, generateSurfaces(ir).files);
       const mod = await import(`${pathToFileURL(transpile(dir)).href}?v=${Date.now()}`) as Record<string, new (options?: { baseUrl?: string }) => {
-        raw: { getDefault(): Promise<{ origin: string }> };
+        default_: { get(): Promise<{ origin: string }> };
       }>;
       const Client = mod[clientClassName(ir)]!;
       // The env var carries the API's name, never the generator's.
       envName = kitIdentity(graphOf(ir)).baseUrlEnv;
+      expect(envName).toMatch(/^[A-Z0-9_]+_BASE_URL$/);
       previous = process.env[envName];
       delete process.env[envName];
-      expect((await new Client().raw.getDefault()).origin).toBe("spec");
+      // The TypeScript resource is default_ (a reserved word as a member name), the Python one default.
+      expect((await new Client().default_.get()).origin).toBe("spec");
       process.env[envName] = envServer.url;
-      expect((await new Client().raw.getDefault()).origin).toBe("env");
-      expect((await new Client({ baseUrl: explicitServer.url }).raw.getDefault()).origin).toBe("explicit");
+      expect((await new Client().default_.get()).origin).toBe("env");
+      expect((await new Client({ baseUrl: explicitServer.url }).default_.get()).origin).toBe("explicit");
+      delete process.env[envName];
 
-      // Python reads the customer's own variable (<PREFIX>_BASE_URL), never the harness's.
-      const py = await python(dir, `import json, os, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nos.environ.pop(sdk._BASE_URL_ENV, None)\nos.environ["LOCKSTEP_BASE_URL"] = ${JSON.stringify(envServer.url)}\na = sdk.${clientClassName(ir)}().raw.getDefault()["origin"]\nos.environ[sdk._BASE_URL_ENV] = ${JSON.stringify(envServer.url)}\nb = sdk.${clientClassName(ir)}().raw.getDefault()["origin"]\nc = sdk.${clientClassName(ir)}(${JSON.stringify(explicitServer.url)}).raw.getDefault()["origin"]\nprint(json.dumps([a, b, c, sdk._BASE_URL_ENV]))\n`);
+      // Python reads the customer's own variable, never the harness's.
+      const py = await python(dir, `import json, os, sys\nsys.path.insert(0, ${JSON.stringify(dir)})\nimport sdk\nname = ${JSON.stringify(envName)}\nos.environ.pop(name, None)\nos.environ["LOCKSTEP_BASE_URL"] = ${JSON.stringify(envServer.url)}\na = sdk.${clientClassName(ir)}().default.get().origin\nos.environ[name] = ${JSON.stringify(envServer.url)}\nb = sdk.${clientClassName(ir)}().default.get().origin\nc = sdk.${clientClassName(ir)}(base_url=${JSON.stringify(explicitServer.url)}).default.get().origin\nprint(json.dumps([a, b, c]))\n`);
       expect(py.status, py.stderr).toBe(0);
-      expect(JSON.parse(py.stdout)).toEqual(["spec", "env", "explicit", expect.stringMatching(/^[A-Z0-9_]+_BASE_URL$/)]);
+      expect(JSON.parse(py.stdout)).toEqual(["spec", "env", "explicit"]);
     } finally {
       if (envName) {
         if (previous === undefined) delete process.env[envName];

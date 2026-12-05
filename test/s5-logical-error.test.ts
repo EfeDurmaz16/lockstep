@@ -1,13 +1,6 @@
-import { createServer } from "node:http";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { clientClassName } from "../src/legacy-emit/plan.js";
-import { writeGenerated } from "../src/write.js";
+import { pyKit, recorder, tsKit } from "./helpers/kit-wire.js";
 
 // A 200 response whose schema is the Slack-style ok/error envelope: required boolean `ok`.
 const SPEC = JSON.stringify({
@@ -37,36 +30,19 @@ const SPEC = JSON.stringify({
   },
 });
 
-async function build(): Promise<string> {
-  const dir = mkdtempSync(join(tmpdir(), "lockstep-s5-"));
-  writeGenerated(dir, generateSurfaces(parseOpenApi("chat.json", SPEC)).files);
-  const js = ts.transpileModule(readFileSync(join(dir, "sdk.ts"), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-    fileName: "sdk.ts",
-  }).outputText;
-  writeFileSync(join(dir, "sdk.js"), js);
-  return join(dir, "sdk.js");
-}
-
 describe("S5: a 200 logical-error envelope throws instead of returning", () => {
   it("returns the body on ok:true and throws on ok:false", async () => {
-    const jsPath = await build();
+    const files = generateSurfaces(parseOpenApi("chat.json", SPEC)).files;
     let reply = '{"ok":true,"channel":"c1"}';
-    const server = createServer((_req, res) => {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(reply);
-    });
-    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-    const port = (server.address() as { port: number }).port;
+    const server = await recorder(() => ({ type: "application/json", body: reply }));
     try {
-      const mod = (await import(pathToFileURL(jsPath).href)) as Record<string, unknown>;
-      const Client = mod[clientClassName(parseOpenApi("chat.json", SPEC))] as new (o: { baseUrl: string }) => {
-        post: { create: () => Promise<unknown> };
-      };
-      const client = new Client({ baseUrl: `http://127.0.0.1:${port}` });
+      const Client = await tsKit(files);
+      const client = new Client({ baseUrl: server.url, maxRetries: 0 }) as unknown as { post: { create: () => Promise<unknown> } };
 
       // ok:true comes back as the body.
       expect(await client.post.create()).toEqual({ ok: true, channel: "c1" });
+      const okPython = await pyKit(files, server.url, ["assert client.post.create().to_dict() == {'ok': True, 'channel': 'c1'}"]);
+      expect(okPython.status, okPython.output).toBe(0);
 
       // ok:false is a logical failure: it must throw, not return.
       reply = '{"ok":false,"error":"channel_not_found"}';
@@ -74,8 +50,19 @@ describe("S5: a 200 logical-error envelope throws instead of returning", () => {
         name: "LogicalError",
         body: { ok: false, error: "channel_not_found" },
       });
+      const failedPython = await pyKit(files, server.url, [
+        "from sdk import LogicalError",
+        "try:",
+        "    client.post.create()",
+        "except LogicalError as error:",
+        "    assert error.body == {'ok': False, 'error': 'channel_not_found'}, error.body",
+        "    assert error.code == 'channel_not_found'",
+        "else:",
+        "    raise AssertionError('ok:false returned instead of raising')",
+      ]);
+      expect(failedPython.status, failedPython.output).toBe(0);
     } finally {
-      await new Promise<void>((r) => server.close(() => r()));
+      await server.close();
     }
   }, 60_000);
 });

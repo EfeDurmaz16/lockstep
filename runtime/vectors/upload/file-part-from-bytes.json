@@ -1,0 +1,65 @@
+{
+  "id": "upload/file-part-from-bytes",
+  "area": "upload",
+  "title": "Raw bytes given as the file are sent as a multipart file part with the exact byte count.",
+  "spec": "upload",
+  "opKey": "POST /v1/files",
+  "call": {
+    "mode": "call",
+    "args": {
+      "body": {
+        "file": {
+          "$file": {
+            "base64": "iVBORw0KGgr//gCAwyg=",
+            "as": "bytes"
+          }
+        },
+        "purpose": "assistants"
+      }
+    }
+  },
+  "script": {
+    "name": "upload/file-part-from-bytes",
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/files"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "file_1",
+                "bytes": 5
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "body": {
+          "multipart": [
+            {
+              "name": "file",
+              "bytes": 14
+            },
+            {
+              "name": "purpose",
+              "text": "assistants"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/S3"
+  ]
+}

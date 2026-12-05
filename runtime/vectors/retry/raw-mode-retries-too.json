@@ -1,0 +1,49 @@
+{
+  "id": "retry/raw-mode-retries-too",
+  "area": "retry",
+  "title": "A raw-response call is retried like a normal call.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {},
+    "mode": "raw"
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2
+  },
+  "covers": [
+    "ts-sdk/R1"
+  ]
+}

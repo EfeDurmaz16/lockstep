@@ -1,0 +1,46 @@
+{
+  "id": "options/platform-headers-sent",
+  "area": "options",
+  "title": "Requests carry the x-vopts-client-lang and x-vopts-client-package-version platform headers by default.",
+  "spec": "options",
+  "opKey": "GET /v1/widgets",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "x-vopts-client-lang": "/^[a-z]+/",
+          "x-vopts-client-package-version": "1.2.3"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/O1",
+    "py-sdk/L1"
+  ]
+}

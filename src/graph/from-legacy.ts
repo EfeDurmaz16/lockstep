@@ -486,7 +486,9 @@ function legacyPagination(op: Operation, pagination: Pagination, pointer: JsonPo
     const terminal = pagination.currentPagePath && pagination.totalPagesPath
       ? { currentPath: valuePath(pagination.currentPagePath), totalPagesPath: valuePath(pagination.totalPagesPath) }
       : "emptyPage" as const;
-    return declaredFact({ scheme: { kind: "page", in: slot, start: 1, terminal }, itemsPath, ...limit }, pointer);
+    // A page with a declared next-page field (v1 read cursorPath for every style) continues from that field.
+    const next = pagination.cursorPath ? { nextPath: valuePath(pagination.cursorPath) } : {};
+    return declaredFact({ scheme: { kind: "page", in: slot, start: 1, terminal, ...next }, itemsPath, ...limit }, pointer);
   }
   return declaredFact({ scheme: { kind: "offset", in: slot }, itemsPath, ...limit }, pointer);
 }

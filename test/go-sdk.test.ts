@@ -1,22 +1,38 @@
+/**
+ * The generated Go module as a user meets it: it builds and passes its own
+ * tests, its public shapes are checked through the Go compiler and
+ * reflection inside the kit's package (never against file text), and
+ * `lockstep check` judges it as a subject on real HTTP and goes red
+ * when the kit is mutated.
+ *
+ * Names are read from the kit's surface manifest (surface-manifest.v2.json),
+ * the contract a user and the harness bind to.
+ */
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { editKit, engineCheck, type EngineCheck } from "./helpers/engine-check.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { goModulePath } from "../src/go/emit.js";
-import { goCandidates, type SpellRow } from "../src/client/names/collisions.js";
+import { editKit, engineCheck, kitFilesEnding, type EngineCheck } from "./helpers/engine-check.js";
+import { parseOpenApi } from "./helpers/compat.js";
+import { goCandidates, goLegacyExported, type SpellRow } from "../src/client/names/collisions.js";
+import { kitIdentity } from "../src/client/identity.js";
+import { runKitGates, type GateOutcome } from "../src/emit/gates.js";
+import type { KitIdentity } from "../src/client/model.js";
+import { createRuntimeContext } from "../src/runtime/index.js";
+import { writeGenerated } from "../src/write.js";
+import { planClient } from "../src/client/plan.js";
+import { goPack } from "../src/emit/go/index.js";
+import { emitContextOf } from "../src/emit/registry.js";
+import { indexGraph } from "../src/graph/index.js";
+import { openApi } from "../src/graph/lower.js";
+import { inputsOf } from "../src/kit/inputs.js";
+import { literalGraph } from "./support/graph-literal.js";
 
 /** The Go method ladder, now in the client model (src/client/names/collisions.ts goCandidates), with the old call shape. */
 function goMethodNames(tsMethod: string, op: { id: string; stream?: boolean }, serviceField: string, rows: boolean): string[] {
   return goCandidates(tsMethod, { operationId: op.id, stream: Boolean(op.stream), rows } as SpellRow, serviceField);
 }
-import { goFormat } from "../src/go/format.js";
-import { runGoGate } from "../src/go/gate.js";
-import { goExported, goPackageName, sanitizeDoc } from "../src/go/names.js";
-import { writeGenerated } from "../src/write.js";
 import { openContract } from "../src/contract/doc.js";
-import { createRuntimeContext } from "../src/runtime/context.js";
 import { generateTempKit, kitSubjects } from "../src/subjects/kit.js";
 import type { Script } from "../src/wirekit/script.js";
 import { callOf, subjectsOnSessions } from "./support/subjects-on-sessions.js";
@@ -24,18 +40,62 @@ import { callOf, subjectsOnSessions } from "./support/subjects-on-sessions.js";
 const HARBOR = "examples/harbor/openapi.yaml";
 const ADYEN = "corpus/raw/adyen-checkout.json";
 
-function kit(path: string, text = readFileSync(path, "utf8")): Record<string, string> {
-  return generateSurfaces(parseOpenApi(path, text), { sanitizeIds: true }).files;
+interface GoBindingRow {
+  readonly service: string;
+  readonly method: string;
+  readonly pager?: string;
+  readonly pathArgs: readonly { readonly wire: string; readonly scalar: string }[];
+  readonly body?: { readonly type: string };
+  readonly params?: { readonly type: string; readonly byValue: boolean };
 }
 
-function goSources(files: Record<string, string>): string {
-  return Object.entries(files).filter(([name]) => name.startsWith("go/") && name.endsWith(".go") && !name.endsWith("_test.go")).map(([, text]) => text).join("\n");
+interface GoSurface {
+  readonly pkg: string;
+  readonly module: string;
+  op(key: string): GoBindingRow;
+  call(key: string): string;
 }
 
-function gate(files: Record<string, string>, test = true) {
+/**
+ * The Go module alone, from the Go pack the native switch runs inside generate, with the package and the
+ * per-operation bindings the pack reports (the rows the kit's surface manifest carries).
+ */
+function goKit(specPath: string, text = readFileSync(specPath, "utf8")): { files: Record<string, string>; surface: GoSurface } {
+  const path = resolve(specPath);
+  const graph = openApi(path, { text }).graph;
+  const inputs = inputsOf({}, { cwd: resolve("."), project: null, specOverride: path, specText: text });
+  const model = planClient(graph, inputs.client, inputs.lock);
+  const result = goPack.emit(emitContextOf(model, graph, indexGraph(graph), inputs, "go"));
+  const files = Object.fromEntries(result.files.map((file) => [file.path, file.text()]));
+  const rows = new Map(result.emitted.operations.map((row) => [row.key as string, row.binding as unknown as GoBindingRow]));
+  const op = (key: string): GoBindingRow => {
+    const row = rows.get(key);
+    expect(row, `the Go pack reports no binding for ${key}`).toBeTruthy();
+    return row!;
+  };
+  const surface: GoSurface = { pkg: model.identity.packages.goPackage, module: model.identity.packages.goModule, op, call: (key) => `c.${op(key).service}.${op(key).method}` };
+  return { files, surface };
+}
+
+/** generate's Go gate (src/emit/gates.ts): gofmt -l, go vet, go build, and go test at the full level. */
+async function gate(files: Record<string, string>, test = true): Promise<GateOutcome[]> {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-go-test-"));
   writeGenerated(dir, files);
-  return runGoGate(join(dir, "go"), { test });
+  // The Go pack's commands read only the kit folder; the Spawner gets the caller's PATH and Go caches.
+  const spawn = createRuntimeContext({ processEnv: process.env }).spawn;
+  return runKitGates(dir, {} as KitIdentity, { level: test ? "full" : "offline", spawn, targets: ["go"] });
+}
+
+/** The failing commands with their output, or why the gate did not run. [] is a clean gate. */
+function failing(outcomes: readonly GateOutcome[]): unknown {
+  if (outcomes.every((outcome) => outcome.skipped)) return outcomes[0]?.skipped ?? "no Go gate ran";
+  return outcomes.filter((outcome) => !outcome.ok && !outcome.skipped).map((outcome) => ({ id: outcome.id, output: outcome.output }));
+}
+
+/** Add one Go test file to the kit's root package and run the full gate. */
+async function withGoTest(files: Record<string, string>, name: string, source: string): Promise<unknown> {
+  files[`go/${name}_test.go`] = source;
+  return failing(await gate(files));
 }
 
 function spec(paths: Record<string, unknown>, schemas: Record<string, unknown> = {}, info: Record<string, unknown> = {}): string {
@@ -50,92 +110,222 @@ function spec(paths: Record<string, unknown>, schemas: Record<string, unknown> =
 
 const ok = (schema: unknown) => ({ "200": { description: "ok", content: { "application/json": { schema } } } });
 
+/** A Go test that walks every service reachable from Client and checks each method's signature by reflection. */
+function signatureTest(pkg: string): string {
+  return `package ${pkg}
+
+import (
+\t"context"
+\t"reflect"
+\t"strings"
+\t"testing"
+)
+
+var (
+\tctxType = reflect.TypeOf((*context.Context)(nil)).Elem()
+\terrType = reflect.TypeOf((*error)(nil)).Elem()
+)
+
+// bare reports an empty interface (any) under pointers, slices and maps.
+func bare(t reflect.Type) bool {
+\tfor t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice || t.Kind() == reflect.Map {
+\t\tt = t.Elem()
+\t}
+\treturn t.Kind() == reflect.Interface && t.NumMethod() == 0
+}
+
+func services(t reflect.Type, seen map[reflect.Type]bool) []reflect.Type {
+\tout := []reflect.Type{}
+\tfor i := 0; i < t.Elem().NumField(); i++ {
+\t\tfield := t.Elem().Field(i)
+\t\tif !field.IsExported() || field.Type.Kind() != reflect.Pointer || field.Type.Elem().Kind() != reflect.Struct || !strings.HasSuffix(field.Type.Elem().Name(), "Service") || seen[field.Type] {
+\t\t\tcontinue
+\t\t}
+\t\tseen[field.Type] = true
+\t\tout = append(out, field.Type)
+\t\tout = append(out, services(field.Type, seen)...)
+\t}
+\treturn out
+}
+
+func TestEveryMethodTakesContextFirstAndNeverAny(t *testing.T) {
+\tmethods := 0
+\tfor _, service := range services(reflect.TypeOf(&Client{}), map[reflect.Type]bool{}) {
+\t\tfor i := 0; i < service.NumMethod(); i++ {
+\t\t\tm := service.Method(i)
+\t\t\tsig := m.Type
+\t\t\tif sig.NumIn() < 2 || sig.In(1) != ctxType {
+\t\t\t\tt.Errorf("%s.%s does not take context.Context first: %v", service.Elem().Name(), m.Name, sig)
+\t\t\t}
+\t\t\tfor k := 2; k < sig.NumIn(); k++ {
+\t\t\t\tif bare(sig.In(k)) {
+\t\t\t\t\tt.Errorf("%s.%s takes any: %v", service.Elem().Name(), m.Name, sig)
+\t\t\t\t}
+\t\t\t}
+\t\t\tfor k := 0; k < sig.NumOut(); k++ {
+\t\t\t\tif sig.Out(k) != errType && bare(sig.Out(k)) {
+\t\t\t\t\tt.Errorf("%s.%s returns any: %v", service.Elem().Name(), m.Name, sig)
+\t\t\t\t}
+\t\t\t}
+\t\t\tmethods++
+\t\t}
+\t}
+\tif methods < 6 {
+\t\tt.Fatalf("found %d service methods", methods)
+\t}
+}
+`;
+}
+
 describe("generated Go module", () => {
-  it("passes gofmt -l, go vet, go build and go test on Harbor", () => {
-    const result = gate(kit(HARBOR));
-    expect(result.status === "skipped" ? result.reason : result.steps.filter((step) => !step.ok)).toEqual([]);
-    expect(result.status).toBe("clean");
+  it("passes gofmt -l, go vet, go build and go test on Harbor", async () => {
+    const result = await gate(goKit(HARBOR).files);
+    expect(failing(result)).toEqual([]);
+    expect(result.map((outcome) => outcome.id)).toEqual(["gofmt", "go-vet", "go-build", "go-test"]);
   }, 180_000);
 
-  it("passes the same gate on a mid-size spec (Adyen Checkout, 28 operations)", () => {
-    const result = gate(kit(ADYEN));
-    expect(result.status === "skipped" ? result.reason : result.steps.filter((step) => !step.ok)).toEqual([]);
+  it("passes the same gate on a mid-size spec (Adyen Checkout, 28 operations)", async () => {
+    expect(failing(await gate(goKit(ADYEN).files))).toEqual([]);
   }, 240_000);
 
-  it("takes context.Context first on every operation and never any in a signature", () => {
+  it("takes context.Context first on every operation and never any in a signature", async () => {
     for (const path of [HARBOR, ADYEN]) {
-      const source = goSources(kit(path));
-      const methods = [...source.matchAll(/^func \(s \*\w+Service\) ([A-Z]\w*)\(([^)]*)\) ([^{]+)\{/gm)];
-      expect(methods.length).toBeGreaterThan(5);
-      for (const [, name, args, returns] of methods) {
-        expect(args!.startsWith("ctx context.Context"), `${name}(${args})`).toBe(true);
-        expect(`${args} ${returns}`, name).not.toMatch(/\bany\b|interface\{\}/);
-      }
+      const { files, surface } = goKit(path);
+      expect(await withGoTest(files, "signature", signatureTest(surface.pkg)), path).toEqual([]);
     }
-  });
+  }, 300_000);
 
-  it("carries the customer's brand, never Lockstep's", () => {
-    const files = kit(HARBOR);
-    const go = Object.entries(files).filter(([name]) => name.startsWith("go/")).map(([, text]) => text).join("\n");
-    expect(go).not.toMatch(/LOCKSTEP_|lockstep-generated|package lockstep/);
+  it("carries the customer's brand, never Lockstep's", async () => {
+    const { files, surface } = goKit(HARBOR);
+    expect({ pkg: surface.pkg, module: surface.module }).toEqual({ pkg: "harbor", module: "example.com/harbor" });
     expect(files["go/go.mod"]).toBe("module example.com/harbor\n\ngo 1.24\n");
-    expect(files["go/client.go"]).toContain('EnvAPIKey = "HARBOR_API_KEY"');
-    expect(files["go/client.go"]).toMatch(/var userAgent = "Harbor\/Go /);
-  });
+    expect(await withGoTest(files, "brand", `package harbor
 
-  it("keeps absent, null and value apart and encodes integers as int64", () => {
-    const models = kit(HARBOR)["go/models.go"]!;
-    expect(models).toMatch(/Phone +Nullable\[string\] +`json:"phone,omitzero"`/);
-    expect(models).toMatch(/Total +int64 +`json:"total"`/);
-    expect(models).toMatch(/NextCursor Nullable\[string\] `json:"next_cursor,omitzero"`/);
-    expect(models).toMatch(/ExtraFields map\[string\]json\.RawMessage `json:"-"`/);
-  });
+import (
+\t"fmt"
+\t"strings"
+\t"testing"
 
-  it("reaches every query parameter through a params struct", () => {
-    const orders = kit(HARBOR)["go/orders.go"]!;
-    expect(orders).toContain("func (s *OrdersService) List(ctx context.Context, params *ListOrdersParams, opts ...Option) (*OrderPage, error)");
-    for (const field of [/Cursor \*string/, /Limit +\*int64/, /Status \*OrderStatus/, /Sort +\*string/]) expect(orders).toMatch(field);
-    expect(orders).toContain('r.query.Add("limit", strconv.FormatInt(*p.Limit, 10))');
-    expect(orders).toContain("func (s *OrdersService) ListAutoPaging(ctx context.Context, params *ListOrdersParams, opts ...Option) iter.Seq2[Order, error]");
-  });
+\t"example.com/harbor/internal/runtime"
+)
 
-  it("gives identical inline enums one Go type", () => {
-    const files = kit(HARBOR);
-    const go = goSources(files);
-    expect(go.match(/^type OrderStatus string$/gm)?.length).toBe(1);
-    expect(files["go/models.go"]).toMatch(/Status +\*OrderStatus +`json:"status,omitempty"`/);
-  });
+func TestBrand(t *testing.T) {
+\tk := runtime.KitConstants
+\tif k.Product != "Harbor" || k.CredentialEnv != "HARBOR_API_KEY" || k.BaseURLEnv != "HARBOR_BASE_URL" || !strings.HasPrefix(k.UserAgent, "harbor-go/") {
+\t\tt.Fatalf("constants %+v", k)
+\t}
+\tif text := fmt.Sprintf("%+v", k); strings.Contains(text, "LOCKSTEP_") || strings.Contains(text, "lockstep-generated") {
+\t\tt.Fatalf("the constants carry Lockstep's brand: %s", text)
+\t}
+}
+`)).toEqual([]);
+  }, 180_000);
 
-  it("mints an Idempotency-Key when the operation declares the header, and only then", () => {
-    const text = spec({
-      "/charges": {
-        post: {
-          operationId: "createCharge",
-          parameters: [{ name: "Idempotency-Key", in: "header", schema: { type: "string" } }],
-          requestBody: { required: true, content: { "application/json": { schema: { type: "object", properties: { amount: { type: "integer" } } } } } },
-          responses: ok({ type: "object", properties: { id: { type: "string" } } }),
-        },
-      },
-      "/refunds": {
-        post: { operationId: "createRefund", responses: ok({ type: "object", properties: { id: { type: "string" } } }) },
-      },
-    });
-    const source = goSources(kit("fixture.json", text));
-    expect(source).toMatch(/route: +"\/charges",[\s\S]{0,200}mintKey: +true/);
-    expect(source).not.toMatch(/route: +"\/refunds",[\s\S]{0,120}mintKey/);
-  });
+  it("keeps absent, null and value apart, encodes integers as int64 and keeps undeclared members", async () => {
+    expect(await withGoTest(goKit(HARBOR).files, "shapes", `package harbor
 
-  it("compiles a schema that contains itself by making the self field a pointer", () => {
+import (
+\t"context"
+\t"encoding/json"
+\t"net/http"
+\t"net/http/httptest"
+\t"reflect"
+\t"strings"
+\t"testing"
+)
+
+func fieldType(t *testing.T, v any, name string) reflect.Type {
+\tt.Helper()
+\tfield, ok := reflect.TypeOf(v).FieldByName(name)
+\tif !ok {
+\t\tt.Fatalf("%T has no field %s", v, name)
+\t}
+\treturn field.Type
+}
+
+func TestFieldShapes(t *testing.T) {
+\tif got := fieldType(t, Customer{}, "Phone"); got != reflect.TypeOf(Opt[string]{}) {
+\t\tt.Errorf("Customer.Phone is %v", got)
+\t}
+\tif got := fieldType(t, OrderPage{}, "NextCursor"); got != reflect.TypeOf(Opt[string]{}) {
+\t\tt.Errorf("OrderPage.NextCursor is %v", got)
+\t}
+\tif got := fieldType(t, Order{}, "Total"); got.Kind() != reflect.Int64 {
+\t\tt.Errorf("Order.Total is %v", got)
+\t}
+\tif got := fieldType(t, Customer{}, "ExtraFields"); got != reflect.TypeOf(map[string]json.RawMessage(nil)) {
+\t\tt.Errorf("Customer.ExtraFields is %v", got)
+\t}
+}
+
+func TestAbsentNullAndValueStayApart(t *testing.T) {
+\tfor _, tc := range []struct {
+\t\tphone Opt[string]
+\t\twant  string
+\t}{{Opt[string]{}, ""}, {Null[string](), \`"phone":null\`}, {Some("555"), \`"phone":"555"\`}} {
+\t\tdata, err := json.Marshal(NewCustomer{Email: "a@b.c", Phone: tc.phone})
+\t\tif err != nil {
+\t\t\tt.Fatal(err)
+\t\t}
+\t\tif tc.want == "" && strings.Contains(string(data), "phone") || tc.want != "" && !strings.Contains(string(data), tc.want) {
+\t\t\tt.Errorf("encoded %s, want %q", data, tc.want)
+\t\t}
+\t}
+}
+
+func TestUndeclaredMembersSurviveARoundTrip(t *testing.T) {
+\tsrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+\t\tw.Header().Set("Content-Type", "application/json")
+\t\t_, _ = w.Write([]byte(\`{"id":"o_1","customer_id":"c","status":"pending","total":9007199254740993,"created_at":"t","added_later":{"a":1}}\`))
+\t}))
+\tdefer srv.Close()
+\torder, err := NewClient(WithBaseURL(srv.URL), WithAPIKey("k")).Orders.Get(context.Background(), "o_1")
+\tif err != nil {
+\t\tt.Fatal(err)
+\t}
+\tif order.Total != 9007199254740993 || string(order.ExtraFields["added_later"]) != \`{"a":1}\` {
+\t\tt.Fatalf("decoded %+v", order)
+\t}
+\tdata, err := json.Marshal(order)
+\tif err != nil || !strings.Contains(string(data), \`"added_later":{"a":1}\`) || !strings.Contains(string(data), "9007199254740993") {
+\t\tt.Fatalf("encoded %s, %v", data, err)
+\t}
+}
+`)).toEqual([]);
+  }, 180_000);
+
+  it("reaches every query parameter through a params struct and pages with an iterator", async () => {
+    const { files, surface } = goKit(HARBOR);
+    expect(surface.op("GET /v1/orders")).toMatchObject({ service: "Orders", method: "List", pager: "ListAutoPaging", params: { type: "OrdersListParams" } });
+    expect(await withGoTest(files, "params", `package harbor
+
+import (
+\t"context"
+\t"iter"
+\t"testing"
+)
+
+var _ func(context.Context, *OrdersListParams, ...Option) (*OrderPage, error) = (&OrdersService{}).List
+
+var _ func(context.Context, *OrdersListParams, ...Option) iter.Seq2[Order, error] = (&OrdersService{}).ListAutoPaging
+
+// One enum type for the order status, in the model and in the list filter.
+func TestParamsStructHoldsEveryQueryParameter(t *testing.T) {
+\tstatus := Order{}.Status
+\t_ = OrdersListParams{Cursor: Ptr("c"), Limit: Ptr(int64(2)), Status: &status, Sort: Ptr("created_at")}
+}
+`)).toEqual([]);
+  }, 180_000);
+
+  it("compiles a schema that contains itself by making the self field a pointer", async () => {
     const text = spec(
       { "/nodes/{id}": { get: { operationId: "getNode", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: ok({ $ref: "#/components/schemas/Node" }) } } },
       { Node: { type: "object", required: ["id", "parent"], properties: { id: { type: "string" }, parent: { $ref: "#/components/schemas/Node" } } } },
     );
-    const files = kit("fixture.json", text);
-    const result = gate(files, false);
-    expect(result.status === "skipped" ? result.reason : result.steps.filter((step) => !step.ok)).toEqual([]);
+    expect(failing(await gate(goKit("fixture.json", text).files, false))).toEqual([]);
   }, 120_000);
 
-  it("keeps a member a struct tag cannot spell in ExtraFields, never in a raw tag (review: a,b sent as a)", () => {
+  it("keeps a member a struct tag cannot spell in ExtraFields, never in a raw tag (review: a,b sent as a)", async () => {
     const odd = ["a,b", 'q"uote', "back`tick", "back\\slash", "-"];
     const text = spec(
       {
@@ -150,51 +340,93 @@ describe("generated Go module", () => {
       },
       { Odd: { type: "object", required: ["id", "-"], properties: { id: { type: "string" }, ...Object.fromEntries(odd.map((name) => [name, { type: "integer" }])) } } },
     );
-    const files = kit("fixture.json", text);
-    const models = files["go/models.go"]!;
-    expect(models).toMatch(/\tID +string +`json:"id"`/);
-    expect(models).toMatch(/\tField +int64 +`json:"-,"`/);
-    for (const name of odd.slice(0, 4)) expect(models, name).not.toContain(`json:${JSON.stringify(name)}`);
-    const pkg = /^package (\w+)$/m.exec(files["go/client.go"]!)![1];
+    const { files, surface } = goKit("fixture.json", text);
+    const { pkg } = surface;
+    const create = surface.call("POST /odd");
+    const row = surface.op("POST /odd");
+    const pointer = row.body?.type.startsWith("*") === true;
+    const bodyArg = (value: "Odd{}" | "*v") => (pointer ? (value === "*v" ? "v" : "&Odd{}") : value);
+    const paramsArg = row.params ? (row.params.byValue ? `, ${row.params.type}{}` : ", nil") : "";
     const wire = JSON.stringify(Object.fromEntries([["id", "o_1"], ...odd.map((name, index) => [name, index + 1])]));
-    files["go/odd_test.go"] = [
-      `package ${pkg}`,
-      "",
-      "import (",
-      '\t"encoding/json"',
-      '\t"reflect"',
-      '\t"testing"',
-      ")",
-      "",
-      "func TestOddMembersRoundTrip(t *testing.T) {",
-      `\tin := []byte(${JSON.stringify(wire)})`,
-      "\tvar v Odd",
-      "\tif err := json.Unmarshal(in, &v); err != nil {",
-      "\t\tt.Fatal(err)",
-      "\t}",
-      "\tout, err := json.Marshal(v)",
-      "\tif err != nil {",
-      "\t\tt.Fatal(err)",
-      "\t}",
-      "\tvar want, got any",
-      "\t_ = json.Unmarshal(in, &want)",
-      "\t_ = json.Unmarshal(out, &got)",
-      `\tif !reflect.DeepEqual(want, got) || v.ID != "o_1" {`,
-      '\t\tt.Fatalf("round trip = %s, want %s", out, in)',
-      "\t}",
-      "}",
-      "",
-    ].join("\n");
-    const result = gate(files);
-    expect(result.status === "skipped" ? result.reason : result.steps.filter((step) => !step.ok)).toEqual([]);
+    expect(await withGoTest(files, "odd", `package ${pkg}
+
+import (
+\t"bytes"
+\t"context"
+\t"encoding/json"
+\t"io"
+\t"net/http"
+\t"net/http/httptest"
+\t"reflect"
+\t"strings"
+\t"testing"
+)
+
+func TestOddMembersRideExtraFields(t *testing.T) {
+\ttags := map[string]bool{}
+\ttyp := reflect.TypeOf(Odd{})
+\tfor i := 0; i < typ.NumField(); i++ {
+\t\ttags[strings.Split(typ.Field(i).Tag.Get("json"), ",omit")[0]] = true
+\t}
+\tif !tags["id"] || !tags["-,"] {
+\t\tt.Fatalf("tags %v: want id and the member named -", tags)
+\t}
+\tvar names []string
+\tif err := json.Unmarshal([]byte(${JSON.stringify(JSON.stringify(odd.slice(0, 4)))}), &names); err != nil {
+\t\tt.Fatal(err)
+\t}
+\tfor _, name := range names {
+\t\tif tags[name] {
+\t\t\tt.Errorf("a raw tag spells %q", name)
+\t\t}
+\t}
+}
+
+func sameJSON(t *testing.T, a, b []byte) {
+\tt.Helper()
+\tvar want, got any
+\t_ = json.Unmarshal(a, &want)
+\t_ = json.Unmarshal(b, &got)
+\tif !reflect.DeepEqual(want, got) {
+\t\tt.Fatalf("round trip = %s, want %s", b, a)
+\t}
+}
+
+// The decoded answer keeps every member, and sending it back carries every member.
+func TestOddMembersRoundTrip(t *testing.T) {
+\tin := []byte(${JSON.stringify(wire)})
+\tvar sent []byte
+\tsrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+\t\tsent, _ = io.ReadAll(r.Body)
+\t\tw.Header().Set("Content-Type", "application/json")
+\t\t_, _ = w.Write(in)
+\t}))
+\tdefer srv.Close()
+\tc := NewClient(WithBaseURL(srv.URL))
+\tv, err := ${create}(context.Background(), ${bodyArg("Odd{}")}${paramsArg})
+\tif err != nil {
+\t\tt.Fatal(err)
+\t}
+\tif v.ID != "o_1" {
+\t\tt.Fatalf("decoded %+v", v)
+\t}
+\tout, err := json.Marshal(v)
+\tif err != nil {
+\t\tt.Fatal(err)
+\t}
+\tsameJSON(t, in, out)
+\tif _, err := ${create}(context.Background(), ${bodyArg("*v")}${paramsArg}); err != nil {
+\t\tt.Fatal(err)
+\t}
+\tsameJSON(t, in, bytes.TrimSpace(sent))
+}
+`)).toEqual([]);
   }, 120_000);
 
-  it("keeps markdown spec prose gofmt clean", () => {
+  it("keeps markdown spec prose gofmt clean", async () => {
     const description = "# Orders\n\nList orders.\n\n- first item\n- second item\n    indented code\n1. numbered\n\nSingle line heading\n\n[docs]: https://example.com";
     const text = spec({ "/orders": { get: { operationId: "listOrders", summary: "List orders", description, responses: ok({ type: "array", items: { type: "object", properties: { id: { type: "string" } } } }) } } }, {}, { description });
-    const result = gate(kit("fixture.json", text), false);
-    expect(result.status === "skipped" ? result.reason : result.steps.filter((step) => !step.ok)).toEqual([]);
-    expect(sanitizeDoc("Liveness")).toBe("Liveness.");
+    expect(failing(await gate(goKit("fixture.json", text).files, false))).toEqual([]);
   }, 120_000);
 });
 
@@ -223,77 +455,74 @@ describe("unions in parameters and bodies (GitHub REST, 1278 operations, did not
     },
   });
 
-  it("builds, and spells a union query value the way the TypeScript client does", () => {
-    const files = kit("fixture.json", text);
-    const source = goSources(files);
-    expect(source).toMatch(/func \(s \*\w+\) Get\(ctx context\.Context, workflowID string,/);
-    expect(source.match(/^func paramValues\(/gm)?.length).toBe(1);
-    const unionType = /Has (\w+) `json:"has,omitempty"`/.exec(source)?.[1];
-    const service = /func \(s \*(\w+)\) \w+\(ctx context\.Context, org string/.exec(source)?.[1];
-    const method = /func \(s \*\w+\) (\w+)\(ctx context\.Context, org string/.exec(source)?.[1];
-    const params = /org string, params \*(\w+),/.exec(source)?.[1];
-    expect([unionType, service, method, params].every(Boolean), source.slice(0, 400)).toBe(true);
-    const field = /^\t(\w+) +\*?(\w+)\n/m.exec(files["go/client.go"]!.split("type Client struct {")[1]!.split("}")[0]!.split("\n").filter((line) => line.includes(`*${service}`)).join("\n") + "\n")?.[1];
-    expect(field).toBeTruthy();
-    const pkg = /^package (\w+)$/m.exec(files["go/client.go"]!)![1];
-    files["go/wire_test.go"] = [
-      `package ${pkg}`,
-      "",
-      "import (",
-      '\t"context"',
-      '\t"net/http"',
-      '\t"net/http/httptest"',
-      '\t"testing"',
-      ")",
-      "",
-      "func TestUnionWire(t *testing.T) {",
-      "\tvar seen []string",
-      "\tsrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {",
-      "\t\tseen = append(seen, r.URL.RequestURI())",
-      '\t\t_, _ = w.Write([]byte("[]"))',
-      "\t}))",
-      "\tdefer srv.Close()",
-      "\tc := NewClient(WithBaseURL(srv.URL))",
-      `\tone, _ := ${unionType}FromString("patch")`,
-      `\tif _, err := c.${field}.${method}(context.Background(), "acme", &${params}{Has: one}); err != nil {`,
-      "\t\tt.Fatal(err)",
-      "\t}",
-      `\tif _, err := c.${field}.${method}(context.Background(), "acme", &${params}{}); err != nil {`,
-      "\t\tt.Fatal(err)",
-      "\t}",
-      '\tif len(seen) != 2 || seen[0] != "/orgs/acme/alerts?has=patch" || seen[1] != "/orgs/acme/alerts" {',
-      '\t\tt.Fatalf("wire %q", seen)',
-      "\t}",
-      "}",
-      "",
-    ].join("\n");
-    const result = gate(files);
-    expect(result.status === "skipped" ? result.reason : result.steps.filter((step) => !step.ok)).toEqual([]);
+  it("builds, and spells a union query value the way the TypeScript client does", async () => {
+    const { files, surface } = goKit("fixture.json", text);
+    expect(surface.op("GET /workflows/{workflow_id}").pathArgs).toEqual([{ wire: "workflow_id", scalar: "string" }]);
+    const params = surface.op("GET /orgs/{org}/alerts").params?.type;
+    expect(params).toBeTruthy();
+    const call = surface.call("GET /orgs/{org}/alerts");
+    expect(await withGoTest(files, "wire", `package ${surface.pkg}
+
+import (
+\t"context"
+\t"encoding/json"
+\t"net/http"
+\t"net/http/httptest"
+\t"testing"
+)
+
+func TestUnionWire(t *testing.T) {
+\tvar seen []string
+\tsrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+\t\tseen = append(seen, r.URL.RequestURI())
+\t\tw.Header().Set("Content-Type", "application/json")
+\t\t_, _ = w.Write([]byte("[]"))
+\t}))
+\tdefer srv.Close()
+\tc := NewClient(WithBaseURL(srv.URL))
+\tvar one ${params}
+\tif err := json.Unmarshal([]byte(\`{"has":"patch"}\`), &one); err != nil {
+\t\tt.Fatal(err)
+\t}
+\tif _, err := ${call}(context.Background(), "acme", &one); err != nil {
+\t\tt.Fatal(err)
+\t}
+\tif _, err := ${call}(context.Background(), "acme", &${params}{}); err != nil {
+\t\tt.Fatal(err)
+\t}
+\tif len(seen) != 2 || seen[0] != "/orgs/acme/alerts?has=patch" || seen[1] != "/orgs/acme/alerts" {
+\t\tt.Fatalf("wire %q", seen)
+\t}
+}
+`)).toEqual([]);
   }, 180_000);
 });
 
 describe("Go names", () => {
   it("spells initialisms the Go way", () => {
-    expect(goExported("customer_id")).toBe("CustomerID");
-    expect(goExported("listOrders")).toBe("ListOrders");
-    expect(goExported("api_url")).toBe("APIURL");
-    expect(goExported("2fa")).toBe("V2fa");
+    expect(goLegacyExported("customer_id", "Value")).toBe("CustomerID");
+    expect(goLegacyExported("listOrders", "Value")).toBe("ListOrders");
+    expect(goLegacyExported("api_url", "Value")).toBe("APIURL");
+    expect(goLegacyExported("2fa", "Value")).toBe("V2fa");
   });
 
   it("names the package after the product, never a keyword or a shadowed import", () => {
-    expect(goPackageName("Harbor")).toBe("harbor");
-    expect(goPackageName("Whop API")).toBe("whop");
-    expect(goPackageName("HTTP")).toBe("httpapi");
-    expect(goPackageName("Type")).toBe("typeapi");
+    const pkg = (title: string) => kitIdentity(literalGraph({ title, operations: [] })).packages.goPackage;
+    expect(pkg("Harbor")).toBe("harbor");
+    expect(pkg("Whop API")).toBe("whop");
+    expect(pkg("HTTP")).toBe("httpapi");
+    expect(pkg("Type")).toBe("typeapi");
   });
 
   it("derives the module path from publish.repository", () => {
-    expect(goModulePath("harbor", "https://github.com/Acme/harbor-sdk.git")).toBe("github.com/acme/harbor-sdk/go");
-    expect(goModulePath("harbor", "git@github.com:acme/harbor-sdk.git")).toBe("github.com/acme/harbor-sdk/go");
-    expect(goModulePath("harbor")).toBe("example.com/harbor");
+    const module = (repository?: string, version?: string) =>
+      kitIdentity(literalGraph({ title: "Harbor", operations: [] }), { ...(repository ? { publish: { repository } } : {}), ...(version ? { version } : {}) }).packages.goModule;
+    expect(module("https://github.com/Acme/harbor-sdk.git")).toBe("github.com/acme/harbor-sdk/go");
+    expect(module("git@github.com:acme/harbor-sdk.git")).toBe("github.com/acme/harbor-sdk/go");
+    expect(module()).toBe("example.com/harbor");
     // From v2 on the major version is part of the path, or go get refuses the tag.
-    expect(goModulePath("harbor", "https://github.com/acme/harbor-sdk", "2.3.0")).toBe("github.com/acme/harbor-sdk/go/v2");
-    expect(goModulePath("harbor", undefined, "1.9.0")).toBe("example.com/harbor");
+    expect(module("https://github.com/acme/harbor-sdk", "2.3.0")).toBe("github.com/acme/harbor-sdk/go/v2");
+    expect(module(undefined, "1.9.0")).toBe("example.com/harbor");
   });
 
   it("drops the operationId namespace and the service from a fallback name, and keeps List for rows (review: 64-character stutter)", () => {
@@ -309,20 +538,15 @@ describe("Go names", () => {
     expect(goMethodNames("list", { id: "listOrders" }, "Orders", true)).toEqual(["List"]);
     expect(goMethodNames("addItem", { id: "addOrderItem" }, "Orders", false)).toEqual(["AddItem"]);
   });
-
-  it("formats idempotently", () => {
-    const once = goFormat("type T struct {\n\tID string `json:\"id\"`\n\tPhoneNumber *string `json:\"phone\"`\n}\n\nvar v = T{\n\tID: \"a  b\",\n\tPhoneNumber: nil,\n}\n");
-    expect(goFormat(once)).toBe(once);
-    expect(once).toContain('\tID:          "a  b",');
-  });
-
-  it("does not read a backtick inside a quoted string as a raw string (f`x stopped alignment)", () => {
-    const source = 'func f(r *request) {\n\tr.query.Add("f`x", v)\n}\n\nvar r = &request{\n\tmethod: "POST",\n\troute: "/odd",\n}\n';
-    expect(goFormat(source)).toContain('\tmethod: "POST",\n\troute:  "/odd",');
-    const raw = "var s = `a\nb \"`\nvar t = T{\n\tA: 1,\n\tBB: 2,\n}\n";
-    expect(goFormat(raw)).toContain("\tA:  1,\n\tBB: 2,");
-  });
 });
+
+/** Replace `from` in the one kit file under `prefix` that holds it; the mutation must apply. */
+function mutateKit(kit: string, prefix: string, from: string | RegExp, to: string): void {
+  const holds = (text: string) => (typeof from === "string" ? text.includes(from) : new RegExp(from.source, from.flags).test(text));
+  const path = kitFilesEnding(kit, ".go").find((name) => name.startsWith(prefix) && holds(readFileSync(join(kit, name), "utf8")));
+  expect(path, `no file under ${prefix} holds ${String(from)}`).toBeTruthy();
+  editKit(kit, path!, (text) => text.replace(from, to));
+}
 
 describe("check runs the Go SDK against HTTP", () => {
   const go = { subjects: ["go"] } as const;
@@ -348,19 +572,19 @@ describe("check runs the Go SDK against HTTP", () => {
   }, 180_000);
 
   it("goes red when the Go SDK calls the wrong path", async () => {
-    const report = await engineCheck(HARBOR, { ...go, edit: (kit) => editKit(kit, "go/customers.go", (text) => text.replace('"/v1/customers/" + escapePathParam(id)', '"/v1/customerz/" + escapePathParam(id)')) });
+    const report = await engineCheck(HARBOR, { ...go, edit: (kit) => mutateKit(kit, "go/customers", 'Path:   "/v1/customers/{id}"', 'Path:   "/v1/customerz/{id}"') });
     expect(report.ok).toBe(false);
     expect(goFindings(report)).toContain("LS-REQ-ROUTE GET /v1/customers/{id}");
   }, 180_000);
 
   it("goes red when a Go model misnames a JSON field", async () => {
-    const report = await engineCheck(HARBOR, { ...go, edit: (kit) => editKit(kit, "go/models.go", (text) => text.replace('`json:"email"`', '`json:"mail"`')) });
+    const report = await engineCheck(HARBOR, { ...go, edit: (kit) => mutateKit(kit, "go/models_", '`json:"email"`', '`json:"mail"`') });
     expect(report.ok).toBe(false);
     expect(goFindings(report)).not.toEqual([]);
   }, 180_000);
 
   it("goes red when the emitter drops a declared query parameter (review: WithQueryParam sent it and check passed)", async () => {
-    // What an emitter that loses `limit` writes: no field and no apply line. The Go host fills the
+    // What an emitter that loses `limit` writes: no field and no descriptor row. The Go host fills the
     // params struct by reflection, so the call that carries limit cannot be made and nothing is sent.
     // Asked of the subject, not of check: the host reports this as its own failure (HostArgError),
     // which check does not count against the SDK (see test/MIGRATION-pr5.md).
@@ -369,14 +593,9 @@ describe("check runs the Go SDK against HTTP", () => {
     const contract = openContract(HARBOR);
     const made = await generateTempKit(contract, scratch, { maxOmitted: "100%" }, runtime);
     if (!("kitDir" in made)) throw new Error(made.refused);
-    editKit(made.kitDir, "go/orders.go", (before) => {
-      let orders = before
-        .replace(/\t\/\/ Limit is the "limit" query parameter\.\n\tLimit +\*int64 +`json:"limit,omitempty"`\n/, "")
-        .replace(/\tif p\.Limit != nil \{\n\t\tr\.query\.Add\("limit", strconv\.FormatInt\(\*p\.Limit, 10\)\)\n\t\}\n/, "");
-      if (!orders.includes("strconv.")) orders = orders.replace('\t"strconv"\n', "");
-      expect(orders, "every mutation applied").not.toMatch(/\tLimit |p\.Limit/);
-      return orders;
-    });
+    // The native kit: no field on the params struct and no row in the operation's descriptor.
+    mutateKit(made.kitDir, "go/orders", /\tLimit +\*int64 +`json:"limit,omitempty"`\n/, "");
+    mutateKit(made.kitDir, "go/orders", /\t\t\{Wire: "limit", In: "query"\},\n/, "");
     const page = { data: [], has_more: false, next_cursor: null };
     const script: Script = { steps: [{ match: { method: "GET", path: "/v1/orders" }, respond: [{ status: 200, body: { json: page } }] }] };
     const bench = await subjectsOnSessions(["go"], (deps) => kitSubjects(made.kitDir, "generated", ["go"], deps), { contract, runtime, scratch });
@@ -402,22 +621,17 @@ describe("check runs the Go SDK against HTTP", () => {
   it("goes red when a Go model is missing a declared field (review: ExtraFields carried it and check passed)", async () => {
     const report = await engineCheck(HARBOR, {
       ...go,
-      edit: (kit) => editKit(kit, "go/models.go", (before) => {
-        const models = before
-          .replace(/(type NewCustomer struct \{\n)\tEmail +string +`json:"email"`\n/, "$1")
-          .replace(/(type Order struct \{\n(?:\t.*\n){3})\tTotal +int64 +`json:"total"`\n/, "$1")
-          .replace('var newCustomerFields = map[string]struct{}{"email": {}, ', "var newCustomerFields = map[string]struct{}{")
-          .replace('"total": {}, ', "");
-        expect(models.match(/json:"email"|json:"total"|"total": \{\}/g)?.length ?? 0, "every mutation applied").toBe((before.match(/json:"email"|json:"total"|"total": \{\}/g)?.length ?? 0) - 3);
-        return models;
-      }),
+      edit: (kit) => {
+        mutateKit(kit, "go/models_", /(type NewCustomer struct \{\n)\tEmail +string +`json:"email"`\n/, "$1");
+        mutateKit(kit, "go/models_", /(type Order struct \{\n(?:\t.*\n){3})\tTotal +int64 +`json:"total"`\n/, "$1");
+      },
     });
     expect(report.ok).toBe(false);
     expect(goFindings(report)).not.toEqual([]);
   }, 180_000);
 
   it("goes red when the Go pager walks the wrong continuation", async () => {
-    const report = await engineCheck(HARBOR, { ...go, edit: (kit) => editKit(kit, "go/pagination.go", (text) => text.replace("q.Set(spec.param, cursor)", 'q.Set(spec.param, cursor+"x")')) });
+    const report = await engineCheck(HARBOR, { ...go, edit: (kit) => mutateKit(kit, "go/internal/runtime/pagination", "\t\tout.Query[slot.Name] = scalarText(plain(value))\n", '\t\tout.Query[slot.Name] = scalarText(plain(value)) + "x"\n') });
     expect(report.ok).toBe(false);
     expect(goFindings(report)).not.toEqual([]);
   }, 180_000);
@@ -455,27 +669,18 @@ describe("Go runtime under the review probes", () => {
       },
     },
   });
+  const STREAM = "GET /v1/events";
+  const DOWNLOAD = "GET /v1/files/{id}/content";
+  const READ = "GET /v1/clients/{id}";
 
   /** Generate the kit, add one test file that calls the generated methods, run the gate. */
-  function probe(text: string, name: string, body: (names: { pkg: string; call: (result: RegExp) => string }) => string, path = "fixture.json") {
-    const files = kit(path, text);
-    const source = goSources(files);
-    const pkg = /^package (\w+)$/m.exec(files["go/client.go"]!)![1]!;
-    const fields = files["go/client.go"]!.split("type Client struct {")[1]!.split("\n}")[0]!;
-    const call = (result: RegExp): string => {
-      const match = new RegExp(String.raw`^func \(s \*(\w+)\) (\w+)\(ctx context\.Context[^)]*\) \(${result.source}, error\)`, "m").exec(source);
-      expect(match, `no method returns ${result.source}`).toBeTruthy();
-      const field = new RegExp(String.raw`^\t(\w+) +\*${match![1]}$`, "m").exec(fields)?.[1];
-      expect(field, `no Client field of type *${match![1]}`).toBeTruthy();
-      return `c.${field}.${match![2]}`;
-    };
-    files[`go/${name}_test.go`] = body({ pkg, call });
-    const result = gate(files);
-    return result.status === "skipped" ? result.reason : result.steps.filter((step) => !step.ok);
+  async function probe(text: string, name: string, body: (names: { pkg: string; call: (key: string) => string }) => string, path = "fixture.json") {
+    const { files, surface } = goKit(path, text);
+    return withGoTest(files, name, body({ pkg: surface.pkg, call: surface.call }));
   }
 
-  it("lets a stream and a download outlive the per-attempt timeout (review: 3 of 10 events, then deadline exceeded)", () => {
-    const failing = probe(relay, "slow_body", ({ pkg, call }) => `package ${pkg}
+  it("lets a stream and a download outlive the per-attempt timeout (review: 3 of 10 events, then deadline exceeded)", async () => {
+    const result = await probe(relay, "slow_body", ({ pkg, call }) => `package ${pkg}
 
 import (
 \t"context"
@@ -506,7 +711,7 @@ func slowServer(t *testing.T, contentType, format string) *httptest.Server {
 func TestStreamOutlivesTheAttemptTimeout(t *testing.T) {
 \tsrv := slowServer(t, "text/event-stream", "data: {\\"n\\":%d}\\n\\n")
 \tc := NewClient(WithBaseURL(srv.URL), WithAPIKey("k"), WithTimeout(150*time.Millisecond))
-\tst, err := ${call(/\*Stream\[.+\]/)}(context.Background())
+\tst, err := ${call(STREAM)}(context.Background())
 \tif err != nil {
 \t\tt.Fatal(err)
 \t}
@@ -523,7 +728,7 @@ func TestStreamOutlivesTheAttemptTimeout(t *testing.T) {
 func TestDownloadOutlivesTheAttemptTimeout(t *testing.T) {
 \tsrv := slowServer(t, "application/octet-stream", "chunk %d\\n")
 \tc := NewClient(WithBaseURL(srv.URL), WithAPIKey("k"), WithTimeout(150*time.Millisecond))
-\tbody, err := ${call(/io\.ReadCloser/)}(context.Background(), "file_1")
+\tbody, err := ${call(DOWNLOAD)}(context.Background(), "file_1")
 \tif err != nil {
 \t\tt.Fatal(err)
 \t}
@@ -539,17 +744,17 @@ func TestTheTimeoutStillBoundsTheWaitForHeaders(t *testing.T) {
 \tdefer srv.Close()
 \tc := NewClient(WithBaseURL(srv.URL), WithAPIKey("k"), WithTimeout(50*time.Millisecond), WithMaxRetries(0))
 \tstarted := time.Now()
-\t_, err := ${call(/\*Stream\[.+\]/)}(context.Background())
+\t_, err := ${call(STREAM)}(context.Background())
 \tif !errors.Is(err, context.DeadlineExceeded) || time.Since(started) > 2*time.Second {
 \t\tt.Fatalf("err = %v after %v, want context.DeadlineExceeded after about 50ms", err, time.Since(started))
 \t}
 }
 `);
-    expect(failing).toEqual([]);
+    expect(result).toEqual([]);
   }, 180_000);
 
-  it("keeps the query credential and the filled path out of a transport error (review: *url.Error spelled the URL)", () => {
-    const failing = probe(relay, "transport_error", ({ pkg, call }) => `package ${pkg}
+  it("keeps the query credential and the filled path out of a transport error (review: *url.Error spelled the URL)", async () => {
+    const result = await probe(relay, "transport_error", ({ pkg, call }) => `package ${pkg}
 
 import (
 \t"context"
@@ -584,7 +789,7 @@ func leaks(t *testing.T, err error) {
 
 func TestConnectionErrorKeepsTheURLOut(t *testing.T) {
 \tc := NewClient(WithBaseURL("http://127.0.0.1:1"), WithAPIKey("sk_live_SECRET"), WithMaxRetries(0))
-\t_, err := ${call(/\*[A-Z]\w*/)}(context.Background(), "cus_private_123")
+\t_, err := ${call(READ)}(context.Background(), "cus_private_123")
 \tleaks(t, err)
 }
 
@@ -592,25 +797,25 @@ func TestTimeoutKeepsTheURLOutAndItsIdentity(t *testing.T) {
 \tsrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 \tdefer srv.Close()
 \tc := NewClient(WithBaseURL(srv.URL), WithAPIKey("sk_live_SECRET"), WithMaxRetries(0), WithTimeout(50*time.Millisecond))
-\t_, err := ${call(/\*[A-Z]\w*/)}(context.Background(), "cus_private_123")
+\t_, err := ${call(READ)}(context.Background(), "cus_private_123")
 \tleaks(t, err)
 \tif !errors.Is(err, context.DeadlineExceeded) {
 \t\tt.Fatalf("err = %v, want context.DeadlineExceeded", err)
 \t}
 \tctx, cancel := context.WithCancel(context.Background())
 \tcancel()
-\t_, err = ${call(/\*[A-Z]\w*/)}(ctx, "cus_private_123")
+\t_, err = ${call(READ)}(ctx, "cus_private_123")
 \tleaks(t, err)
 \tif !errors.Is(err, context.Canceled) {
 \t\tt.Fatalf("err = %v, want context.Canceled", err)
 \t}
 }
 `);
-    expect(failing).toEqual([]);
+    expect(result).toEqual([]);
   }, 180_000);
 
-  it("walks pages through an HTTPDoer that leaves Response.Request unset (review: nil pointer panic)", () => {
-    const failing = probe(readFileSync(HARBOR, "utf8"), "bare_doer", ({ pkg }) => `package ${pkg}
+  it("walks pages through an HTTPDoer that leaves Response.Request unset (review: nil pointer panic)", async () => {
+    const result = await probe(readFileSync(HARBOR, "utf8"), "bare_doer", ({ pkg }) => `package ${pkg}
 
 import (
 \t"context"
@@ -648,7 +853,6 @@ func TestPagerAcceptsABareResponse(t *testing.T) {
 \t}
 }
 `, HARBOR);
-    expect(failing).toEqual([]);
+    expect(result).toEqual([]);
   }, 180_000);
 });
-

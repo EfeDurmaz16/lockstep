@@ -30,7 +30,8 @@ import { graphOfView, legacyApi } from "../graph/legacy.js";
 import { isGraphqlSource } from "../graphql.js";
 import { LOCKFILE_NAME, lockOfText } from "../lock/v2.js";
 import { loadProjectFile, type ProjectConfig } from "../project.js";
-import { generateKit, kitFiles } from "./generate.js";
+import { RUNTIME_STAMP_FILE, userOwnedOfStamp } from "../emit/vendor.js";
+import { generateKit } from "./generate.js";
 import { inputDigests, inputsOf, PROJECT_FILE, projectLoadOptions, readKitSources, type GenerationInputs, type InputDigests, type Invocation } from "./inputs.js";
 import { ARTIFACT_MANIFEST_FILE, readArtifactManifest, sha256Hex as sha256, type ArtifactManifestV2 } from "./manifest.js";
 import type { McpMode } from "./options.js";
@@ -238,9 +239,16 @@ function freshDigests(fresh: Record<string, string> | undefined): Map<string, st
   }
 }
 
-function freshKit(inputs: GenerationInputs, specOverride: string | undefined): Record<string, string> {
+/** A fresh generation's files, and the user-owned ones among them (hooks stubs, design-pr6): the record never lists those. */
+function freshKit(inputs: GenerationInputs, specOverride: string | undefined): { files: Record<string, string>; userOwned: ReadonlySet<string> } {
   const view = viewOf(inputs, specOverride);
-  return kitFiles(generateKit(graphOfView(view), inputs, { view }));
+  const files: Record<string, string> = {};
+  const userOwned = new Set<string>();
+  for (const file of generateKit(graphOfView(view), inputs, { view }).files()) {
+    files[file.path] = file.text();
+    if (file.ownership === "user") userOwned.add(file.path);
+  }
+  return { files, userOwned };
 }
 
 function changedText(names: readonly InputName[]): string {
@@ -324,7 +332,8 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
   // contract of the build that wrote it. It is checked as this build's own output, so an edit it hides is found.
   const forged = Boolean(manifest.generator.tree && running.tree && manifest.generator.tree === running.tree && manifest.generator.contract !== running.contract);
   const same = forged || sameOutput(manifest.generator, running);
-  const fresh = same ? freshKit(inputs, options.specOverride) : undefined;
+  const freshRun = same ? freshKit(inputs, options.specOverride) : undefined;
+  const fresh = freshRun?.files;
   const freshSha = freshDigests(fresh);
   /** The sha256 of what a fresh generation writes at a path: from its record, hashed only when the record lacks it. */
   const wantSha = (path: string, want: string): string => freshSha.get(path) ?? sha256(want);
@@ -453,7 +462,8 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
   let extra = 0;
   if (fresh) {
     for (const path of Object.keys(fresh).sort()) {
-      if (listed.has(path) || path === ARTIFACT_MANIFEST_FILE) continue;
+      // A user-owned file (a hooks stub) is the user's once written: the record does not list it, and it is never drift.
+      if (listed.has(path) || path === ARTIFACT_MANIFEST_FILE || freshRun?.userOwned.has(path)) continue;
       const committed = committedOf(tree, kit, path);
       extra += 1;
       rows.push({
@@ -465,9 +475,12 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
       });
     }
   }
+  // The user-owned files (hooks stubs) the kit's runtime stamp names, when the record vouches for the stamp's bytes:
+  // without a fresh generation, this is how verify knows a hooks file is the user's and not an untracked addition.
+  const stampOwned = userOwnedOfStamp(tree.read(RUNTIME_STAMP_FILE), manifest.files.find((file) => file.path === RUNTIME_STAMP_FILE)?.sha256);
   for (const dir of ownership.owned) {
     for (const path of tree.list(`${dir}/`)) {
-      if (fresh?.[path] !== undefined || !isUntracked(path, ownership) || path.split("/").some((part) => LOCAL_ONLY.has(part))) continue;
+      if (fresh?.[path] !== undefined || stampOwned.has(path) || !isUntracked(path, ownership) || path.split("/").some((part) => LOCAL_ONLY.has(part))) continue;
       extra += 1;
       rows.push({ path, state: "untracked", detail: `generation never wrote it, and it would ship in the package: git rm ${quote(path)}, add it to .lockstepignore, or move it to custom/` });
     }

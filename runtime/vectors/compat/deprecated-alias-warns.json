@@ -1,0 +1,60 @@
+{
+  "id": "compat/deprecated-alias-warns",
+  "area": "compat",
+  "title": "Calling a deprecated alias logs one warning that names the new spelling.",
+  "spec": "compat",
+  "opKey": "POST /v1/accounts/{account_id}/gadgets",
+  "call": {
+    "args": {
+      "path": {
+        "account_id": "acc_1"
+      }
+    },
+    "via": "alias",
+    "then": [
+      {
+        "via": "alias",
+        "args": {
+          "path": {
+            "account_id": "acc_1"
+          }
+        }
+      }
+    ]
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/accounts/acc_1/gadgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "g_2"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "result": {
+      "warnings": {
+        "count": 1,
+        "includes": [
+          "gadgets"
+        ]
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/T6",
+    "py-sdk/D4"
+  ]
+}

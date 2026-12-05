@@ -58,6 +58,30 @@ describe("ledger", () => {
     expect(ratchet(previous, current, readLedger(path)).ok).toBe(true);
   });
 
+  // PR 6: an agent wrote seven accept entries whose by said "agent draft, awaits founder review", and
+  // the ratchet counted them, so a draft accepted regressions before the founder did.
+  it("only a founder accept accepts a regression; any other by is recorded and named as unaccepted", () => {
+    appendLedger({ kind: "run", at: "x", commit: "c", tier: "merge", hashes, areas: [{ area: "ts-sdk", score: 0, buyerFirst: [0, 0], grade: "F", perRow: { "ts-sdk/A1": "pass", "ts-sdk/B1": "pass" } }], tools: [], perf: [], wallMs: 1, kitSet: ["ts-sdk:resend"] }, path);
+    const previous = latestRun(readLedger(path), "merge");
+    const current = { hashes, kitSet: ["ts-sdk:resend", "ts-sdk:harbor"], areas: [{ area: "ts-sdk" as const, perRow: { "ts-sdk/A1": "partial" as const, "ts-sdk/B1": "fail" as const } }] };
+    const draft = "pr6-stick-relabel (agent draft of a design-pr6 9.2 written exception; awaits founder review, not a founder approval)";
+    appendLedger({ kind: "accept", at: "x", commit: "c", row: "ts-sdk/A1", from: "pass", to: "partial", why: "draft", by: draft }, path);
+    appendLedger({ kind: "accept", at: "x", commit: "c", row: "ts-sdk/B1", from: "pass", to: "fail", why: "draft", by: "C2 PR1c integrate stage (agent), on the founder decision of 2026-11-23" }, path);
+    appendLedger({ kind: "accept", at: "x", commit: "c", row: "kit-set", from: "-", to: "-", why: "draft", by: draft }, path);
+    const drafted = ratchet(previous, current, readLedger(path));
+    expect(drafted.ok).toBe(false);
+    expect(drafted.regressions.map((regression) => [regression.row, regression.accepted])).toEqual([["ts-sdk/A1", false], ["ts-sdk/B1", false]]);
+    expect(drafted.regressions[0]!.unaccepted).toMatch(/accept entry 2 is by "pr6-stick-relabel \(agent draft.*not a founder accept/);
+    expect(drafted.regressions[1]!.unaccepted).toMatch(/accept entry 3 is by "C2 PR1c integrate stage \(agent\).*not a founder accept/);
+    expect(drafted.problems.join("\n")).toMatch(/kit set changed.*accept entry 4 is by "pr6-stick-relabel.*not a founder accept/);
+    appendLedger({ kind: "accept", at: "x", commit: "c", row: "ts-sdk/A1", from: "pass", to: "partial", why: "intended", by: "founder-default" }, path);
+    appendLedger({ kind: "accept", at: "x", commit: "c", row: "ts-sdk/B1", from: "pass", to: "fail", why: "intended", by: "founder-default-2026-11-23" }, path);
+    appendLedger({ kind: "accept", at: "x", commit: "c", row: "kit-set", from: "-", to: "-", why: "intended", by: "founder" }, path);
+    const founded = ratchet(previous, current, readLedger(path));
+    expect(founded).toMatchObject({ ok: true, problems: [] });
+    expect(founded.regressions.every((regression) => regression.accepted && regression.unaccepted === undefined)).toBe(true);
+  });
+
   it("the repo ledger starts with a genesis entry and verifies", () => {
     const entries = readLedger(ledgerPath());
     expect(entries[0]?.kind).toBe("genesis");

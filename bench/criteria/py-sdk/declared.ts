@@ -6,7 +6,7 @@
 import { WirekitError } from "../../../src/wirekit/index.js";
 import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
-import { replaceInFile, replaceInFiles, writeFile } from "../../core/mutation.js";
+import { replaceInFile, writeFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { credentialCandidates } from "../../facts/credential-env.js";
 import { NO_EGRESS } from "./auth.js";
@@ -65,7 +65,7 @@ function errorRole(ctx: Pick<RunContext, "spec" | "role" | "subject">): RoleBind
 export const e3 = defineCriterion({
   id: "py-sdk/E3",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -151,10 +151,9 @@ export const e3 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: NOTEBOOK });
         return fx.mutate(
           base,
-          replaceInFile("src/notebook_api/_exceptions.py", "        self.body: object = _redact_body(body)\n", "        self.body: object = None\n", "the body is dropped"),
-          replaceInFile("src/notebook_api/_exceptions.py", "        self.code: Optional[str] = code if code is not None else _error_code(body)\n", "        self.code: Optional[str] = None\n", "the code is dropped"),
-          replaceInFile("src/notebook_api/_exceptions.py", "        self.message: str = message if message is not None else _status_message(status, self.body, request_id)\n", "        self.message: str = str(status)\n", "the message is the bare status"),
-          replaceInFiles(["src/notebook_api/resources/*.py"], /\n {8}Raises:\n(?: {12}.*\n)+/g, "\n", "no Raises sections"),
+          replaceInFile("src/notebook_api/_runtime/_errors.py", "        self.body: object = body\n", "        self.body: object = None\n", "the body is dropped"),
+          replaceInFile("src/notebook_api/_runtime/_errors.py", "        self.code: Optional[str] = code\n", "        self.code: Optional[str] = None\n", "the code is dropped"),
+          replaceInFile("src/notebook_api/_runtime/_errors.py", "        self.message: str = message\n", "        self.message: str = str(status)\n", "the message is the bare status"),
         );
       },
     },
