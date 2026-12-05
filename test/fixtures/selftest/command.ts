@@ -21,8 +21,11 @@ export const HARBOR = join(REPO, "examples", "harbor", "openapi.yaml");
 export const PLANTED_PATH = "/v1/orders/{id}/items";
 export const PLANTED_OPERATION = "GET /v1/orders/{id}/items";
 // The native kit names the route once per SDK, in the operation's descriptor (the list's comes first in each file).
-// The CLI and the MCP server call the TypeScript SDK (dist/sdk.mjs re-exports dist/sdk), so its plant reaches them too.
+// The contract CLI and MCP server (campaign 2 PR 7) run the TypeScript client from the descriptor the kit table
+// carries (OperationRow.sdk.descriptor in agent/table), not from the SDK's resource file, so the table gets its own
+// plant; the row's own route, which names the spec's operation, is left as it is.
 const PLANTS: ReadonlyArray<{ file: string; find: string; replace: string }> = [
+  { file: "agent/table/orders.json", find: '"path":"/v1/orders/{id}/items","fields"', replace: '"path":"/v1/orders/{id}/line-items","fields"' },
   { file: "dist/sdk/resources/orders/items.mjs", find: '"path": "/v1/orders/{id}/items"', replace: '"path": "/v1/orders/{id}/line-items"' },
   { file: "src/harbor/resources/orders/items.py", find: '"path": "/v1/orders/{id}/items"', replace: '"path": "/v1/orders/{id}/line-items"' },
   { file: "go/orders_items.go", find: 'Path:   "/v1/orders/{id}/items"', replace: 'Path:   "/v1/orders/{id}/line-items"' },
