@@ -1,0 +1,246 @@
+[
+  {
+    "id": "pure/webhook-standard-valid",
+    "kind": "webhook",
+    "input": {
+      "scheme": "standard-webhooks",
+      "secret": "whsec_dmVjdG9yLXdlYmhvb2sta2V5LTAxMjM0NTY3ODlhYg==",
+      "headers": {
+        "webhook-id": "msg_1",
+        "webhook-timestamp": "1767225600",
+        "webhook-signature": "v1,M7ewuEhD1BDuycIwqAywHseGPfxY2abpD8fGxcsceEw="
+      },
+      "body": "{\"type\":\"invoice.paid\",\"data\":{\"id\":\"in_1\",\"amount\":1200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300
+    },
+    "expect": {
+      "valid": true
+    }
+  },
+  {
+    "id": "pure/webhook-standard-second-signature-matches",
+    "kind": "webhook",
+    "input": {
+      "scheme": "standard-webhooks",
+      "secret": "whsec_dmVjdG9yLXdlYmhvb2sta2V5LTAxMjM0NTY3ODlhYg==",
+      "headers": {
+        "webhook-id": "msg_1",
+        "webhook-timestamp": "1767225600",
+        "webhook-signature": "v1,AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE= v1,M7ewuEhD1BDuycIwqAywHseGPfxY2abpD8fGxcsceEw="
+      },
+      "body": "{\"type\":\"invoice.paid\",\"data\":{\"id\":\"in_1\",\"amount\":1200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300
+    },
+    "expect": {
+      "valid": true
+    }
+  },
+  {
+    "id": "pure/webhook-standard-wrong-secret",
+    "kind": "webhook",
+    "input": {
+      "scheme": "standard-webhooks",
+      "secret": "whsec_dmVjdG9yLXdlYmhvb2sta2V5LTAxMjM0NTY3ODlhYg==",
+      "headers": {
+        "webhook-id": "msg_1",
+        "webhook-timestamp": "1767225600",
+        "webhook-signature": "v1,ZtlttO85Kr322QE5cDtOssKAA/bwVJGBVM85T2QPUHs="
+      },
+      "body": "{\"type\":\"invoice.paid\",\"data\":{\"id\":\"in_1\",\"amount\":1200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  },
+  {
+    "id": "pure/webhook-standard-body-changed",
+    "kind": "webhook",
+    "input": {
+      "scheme": "standard-webhooks",
+      "secret": "whsec_dmVjdG9yLXdlYmhvb2sta2V5LTAxMjM0NTY3ODlhYg==",
+      "headers": {
+        "webhook-id": "msg_1",
+        "webhook-timestamp": "1767225600",
+        "webhook-signature": "v1,M7ewuEhD1BDuycIwqAywHseGPfxY2abpD8fGxcsceEw="
+      },
+      "body": "{\"type\":\"invoice.paid\",\"data\":{\"id\":\"in_1\",\"amount\":9999}}",
+      "nowS": 1767225600,
+      "toleranceS": 300
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  },
+  {
+    "id": "pure/webhook-standard-id-changed",
+    "kind": "webhook",
+    "input": {
+      "scheme": "standard-webhooks",
+      "secret": "whsec_dmVjdG9yLXdlYmhvb2sta2V5LTAxMjM0NTY3ODlhYg==",
+      "headers": {
+        "webhook-id": "msg_2",
+        "webhook-timestamp": "1767225600",
+        "webhook-signature": "v1,M7ewuEhD1BDuycIwqAywHseGPfxY2abpD8fGxcsceEw="
+      },
+      "body": "{\"type\":\"invoice.paid\",\"data\":{\"id\":\"in_1\",\"amount\":1200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  },
+  {
+    "id": "pure/webhook-standard-too-old",
+    "kind": "webhook",
+    "input": {
+      "scheme": "standard-webhooks",
+      "secret": "whsec_dmVjdG9yLXdlYmhvb2sta2V5LTAxMjM0NTY3ODlhYg==",
+      "headers": {
+        "webhook-id": "msg_1",
+        "webhook-timestamp": "1767225299",
+        "webhook-signature": "v1,PW/qDkKoCU8w/dxSaCF5aj4MMrHPUmGWcX8tA7K8E78="
+      },
+      "body": "{\"type\":\"invoice.paid\",\"data\":{\"id\":\"in_1\",\"amount\":1200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300
+    },
+    "expect": {
+      "valid": false,
+      "reason": "timestamp"
+    }
+  },
+  {
+    "id": "pure/webhook-standard-too-far-in-future",
+    "kind": "webhook",
+    "input": {
+      "scheme": "standard-webhooks",
+      "secret": "whsec_dmVjdG9yLXdlYmhvb2sta2V5LTAxMjM0NTY3ODlhYg==",
+      "headers": {
+        "webhook-id": "msg_1",
+        "webhook-timestamp": "1767225901",
+        "webhook-signature": "v1,SU1dzVeKtqk8U6vKRVTHE5Cq+JmUU4ETGsMa/wi+nXQ="
+      },
+      "body": "{\"type\":\"invoice.paid\",\"data\":{\"id\":\"in_1\",\"amount\":1200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300
+    },
+    "expect": {
+      "valid": false,
+      "reason": "timestamp"
+    }
+  },
+  {
+    "id": "pure/webhook-standard-inside-tolerance",
+    "kind": "webhook",
+    "input": {
+      "scheme": "standard-webhooks",
+      "secret": "whsec_dmVjdG9yLXdlYmhvb2sta2V5LTAxMjM0NTY3ODlhYg==",
+      "headers": {
+        "webhook-id": "msg_1",
+        "webhook-timestamp": "1767225301",
+        "webhook-signature": "v1,J19mG32jTC7Mo7gUkzEffnNlREoFHWABJzSdLavRmm4="
+      },
+      "body": "{\"type\":\"invoice.paid\",\"data\":{\"id\":\"in_1\",\"amount\":1200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300
+    },
+    "expect": {
+      "valid": true
+    }
+  },
+  {
+    "id": "pure/webhook-standard-missing-signature-header",
+    "kind": "webhook",
+    "input": {
+      "scheme": "standard-webhooks",
+      "secret": "whsec_dmVjdG9yLXdlYmhvb2sta2V5LTAxMjM0NTY3ODlhYg==",
+      "headers": {
+        "webhook-id": "msg_1",
+        "webhook-timestamp": "1767225600"
+      },
+      "body": "{\"type\":\"invoice.paid\",\"data\":{\"id\":\"in_1\",\"amount\":1200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300
+    },
+    "expect": {
+      "valid": false,
+      "reason": "missing-header"
+    }
+  },
+  {
+    "id": "pure/webhook-hmac-valid",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hm_vector_secret_77",
+      "signatureHeader": "x-signature",
+      "timestampHeader": "x-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "headers": {
+        "x-signature": "99ef7d3852b14b9d2a1b2c9c37f79295a12b3f4985f963fcad7d3bb76fe2b8a4",
+        "x-timestamp": "1767225600"
+      },
+      "body": "{\"type\":\"invoice.paid\",\"data\":{\"id\":\"in_1\",\"amount\":1200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300
+    },
+    "expect": {
+      "valid": true
+    }
+  },
+  {
+    "id": "pure/webhook-hmac-wrong-signature",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hm_vector_secret_77",
+      "signatureHeader": "x-signature",
+      "timestampHeader": "x-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "headers": {
+        "x-signature": "8d1bf32147153b4da242a78542704151678d6dc36b332f23a1173f69a681d1d9",
+        "x-timestamp": "1767225600"
+      },
+      "body": "{\"type\":\"invoice.paid\",\"data\":{\"id\":\"in_1\",\"amount\":1200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300
+    },
+    "expect": {
+      "valid": false,
+      "reason": "signature"
+    }
+  },
+  {
+    "id": "pure/webhook-hmac-stale-timestamp",
+    "kind": "webhook",
+    "input": {
+      "scheme": "hmac-sha256",
+      "secret": "hm_vector_secret_77",
+      "signatureHeader": "x-signature",
+      "timestampHeader": "x-timestamp",
+      "encoding": "hex",
+      "signedContent": "{timestamp}.{body}",
+      "headers": {
+        "x-signature": "480f047e4c18dafa25a49146f26634d5e531db79028bc982f40ab614029c2c83",
+        "x-timestamp": "1767225240"
+      },
+      "body": "{\"type\":\"invoice.paid\",\"data\":{\"id\":\"in_1\",\"amount\":1200}}",
+      "nowS": 1767225600,
+      "toleranceS": 300
+    },
+    "expect": {
+      "valid": false,
+      "reason": "timestamp"
+    }
+  }
+]

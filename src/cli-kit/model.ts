@@ -5,6 +5,7 @@
  * and the CLI reference page. It is plain JSON so the generated program embeds
  * it verbatim and every surface reads the same rows.
  */
+import type { TsBinding } from "../emit/ts/calls.js";
 import type { ApiIR, AuthKind, BodyEncoding, Operation, OperationKind, Param, Schema } from "../ir.js";
 import { IDEMPOTENCY_HEADER } from "../ir.js";
 import { asObject, resolveSchema, scalarKind } from "../schema.js";
@@ -131,6 +132,11 @@ export interface CliOperationInput {
   pager?: { namespace: string; member: string };
   /** The SDK's live event iterator for an SSE operation. */
   stream?: { namespace: string; member: string };
+  /**
+   * The native TypeScript method (design-pr6): its binding, which runtime entry it is, and the dual-mode stream
+   * flag. When present the emitter calls it, and a list is its own pager.
+   */
+  ts?: { binding: TsBinding; entry: "call" | "list" | "stream" | "callOrStream"; streamFlag?: string };
 }
 
 export interface CliModelInput {

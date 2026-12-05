@@ -1,0 +1,57 @@
+{
+  "id": "retry/should-retry-false-stops",
+  "area": "retry",
+  "title": "A 503 with 'x-should-retry: false' is not retried.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "headers": {
+              "x-should-retry": "false"
+            },
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "server",
+      "status": 503,
+      "retryable": false
+    }
+  },
+  "covers": [
+    "ts-sdk/R2",
+    "go-sdk/R2"
+  ]
+}

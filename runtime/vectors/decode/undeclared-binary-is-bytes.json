@@ -1,0 +1,48 @@
+{
+  "id": "decode/undeclared-binary-is-bytes",
+  "area": "decode",
+  "title": "When an operation declared as JSON answers application/octet-stream, the exact bytes are returned, never decoded as UTF-8 text.",
+  "spec": "decode",
+  "opKey": "GET /v1/files/{file_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "file_id": "f_1"
+      }
+    }
+  },
+  "script": {
+    "name": "decode/undeclared-binary-is-bytes",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/files/f_1"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "application/octet-stream"
+            },
+            "body": {
+              "base64": "iVBORw0KGgr//gCAwyg="
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "bytesBase64": "iVBORw0KGgr//gCAwyg="
+    }
+  },
+  "covers": [
+    "ts-sdk/S4",
+    "go-sdk/S2",
+    "py-sdk/T5"
+  ]
+}

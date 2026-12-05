@@ -1,0 +1,100 @@
+{
+  "id": "streaming/json-or-sse-flag-off-returns-json",
+  "area": "streaming",
+  "title": "Without stream: true, a JSON-or-stream operation asks for application/json and returns the JSON body.",
+  "spec": "streaming",
+  "opKey": "POST /v1/completions",
+  "call": {
+    "mode": "call",
+    "args": {
+      "body": {
+        "model": "m-1",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ]
+      }
+    }
+  },
+  "script": {
+    "name": "streaming/json-or-sse-flag-off-returns-json",
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/completions",
+          "header": {
+            "accept": "event-stream"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "sse": [
+                {
+                  "data": "{\"id\":\"cmpl_1\",\"delta\":\"wrong\"}"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/completions"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "cmpl_1",
+                "object": "completion",
+                "text": "hello"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/completions",
+        "headers": {
+          "accept": "/^application\\/json/"
+        },
+        "body": {
+          "json": {
+            "model": "m-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": "hi"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "result": {
+      "value": {
+        "id": "cmpl_1",
+        "object": "completion",
+        "text": "hello"
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/S1",
+    "py-sdk/S2",
+    "div/1"
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "id": "request/vendor-json-accept",
+  "area": "request",
+  "title": "An operation whose response is a vendor JSON type sends that type in Accept and decodes it as JSON.",
+  "spec": "request",
+  "opKey": "GET /v1/reports",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/reports"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "application/vnd.vreq.v2+json"
+            },
+            "body": {
+              "json": {
+                "id": "r_1",
+                "name": "report"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "accept": "/application\\/vnd\\.vreq\\.v2\\+json/"
+        }
+      }
+    ],
+    "result": {
+      "value": {
+        "id": "r_1",
+        "name": "report"
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/W1",
+    "py-sdk/W1",
+    "go-sdk/W1"
+  ]
+}

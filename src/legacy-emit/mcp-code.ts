@@ -4,6 +4,10 @@ import { MCP_CLASSIC_MAX } from "../kit/options.js";
 import { schemaContainsBinary } from "./shared.js";
 import { authOf } from "./shared.js";
 import type { KitIdentity } from "../client/model.js";
+import { tsCallExpression, type TsCallSources } from "../emit/ts/calls.js";
+import { paramsObjectDeclaration } from "../wirekit/params.js";
+import type { CliOperationInput } from "../cli-kit/model.js";
+import { nativeTsOf } from "./cli.js";
 import { adapterClassicTool, adapterMcpTool, legacyKeyOf, legacyMember, legacyNames, legacyPageable, legacyRawId, type LegacyNames } from "./adapter.js";
 import { exampleCall } from "./docs.js";
 
@@ -39,7 +43,7 @@ function mcpMetaTools(api: ApiIR, planned: LegacyNames): { name: string; descrip
     },
     {
       name: "execute",
-      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client, spec, Client, and options. Call client[resource][verb] using the catalog verb, not the operationId. ${canPage ? "Compose calls, paginate, and return" : "Compose calls and return"} only the data the user asked for.${hasBinary ? " Binary multipart operations are marked binaryUpload in the catalog; the worker bridge forwards their bytes unchanged." : ""}${auth ? " The default client is already authenticated; the token is not readable from the sandbox. For an unauthenticated call, construct new Client({ baseUrl: options.baseUrl })." : ""}`,
+      description: `Run JavaScript against the generated ${className}. Pass an async function. The sandbox has client, spec, Client, and options. Call the method at client.<resource>.<verb> (resource may be a dotted chain such as orders.items) with the path values first, then one params object, not the operationId. ${canPage ? "Compose calls, paginate, and return" : "Compose calls and return"} only the data the user asked for.${hasBinary ? " Binary multipart operations are marked binaryUpload in the catalog; the worker bridge forwards their bytes unchanged." : ""}${auth ? " The default client is already authenticated; the token is not readable from the sandbox. For an unauthenticated call, construct new Client({ baseUrl: options.baseUrl })." : ""}`,
       inputSchema: {
         type: "object",
         properties: {
@@ -141,7 +145,15 @@ function mcpWorkerSource(): string {
     "        const mod = await import(workerData.sdkUrl);",
     "        const Client = mod[workerData.className];",
     "        const options = { baseUrl: workerData.baseUrl };",
-    "        const client = new Client({ baseUrl: workerData.baseUrl, auth: workerData.auth, token: workerData.token });",
+    "        const init = { baseUrl: workerData.baseUrl };",
+    "        if (workerData.token !== undefined) init.apiKey = workerData.token;",
+    "        const named = {};",
+    "        for (const [name, value] of Object.entries(workerData.auth || {})) {",
+    '          if (value.kind === "basic") { init.username = value.username; init.password = value.password; }',
+    '          else named[name] = value.kind === "bearer" ? value.token : value.value;',
+    "        }",
+    "        if (Object.keys(named).length) init.credentials = named;",
+    "        const client = new Client(init);",
     "        sandbox = { client: client, spec: workerData.spec, Client: Client, options: options };",
     "        sandbox[workerData.className] = Client;",
     "      }",
@@ -160,13 +172,27 @@ function mcpWorkerSource(): string {
   ].join("\n");
 }
 
+/** Where the execute sandbox reaches an operation: the native method's chain (`orders.items` + `list`), else the legacy names. */
+function catalogNameOf(planned: LegacyNames, op: Operation): { resource: string; verb: string; operation: string } {
+  const path = nativeTsOf(planned, op).ts?.binding.path;
+  if (path?.length) return { resource: path.slice(0, -1).join("."), verb: path.at(-1)!, operation: path.join(".") };
+  const member = legacyMember(planned, op, "ts");
+  return { resource: member.namespace, verb: member.method, operation: legacyRawId(planned, op, "ts") };
+}
+
+/**
+ * The catalog as a literal with one entry per line (G6-09: pretty-printing every key on its own line made
+ * Cloudflare's mcp.ts 71,926 lines long).
+ */
+function catalogLiteral(entries: readonly unknown[]): string {
+  return entries.length ? `[\n${entries.map((entry) => `  ${JSON.stringify(entry)}`).join(",\n")}\n]` : "[]";
+}
+
 export function generateMcp(api: ApiIR, planned: LegacyNames): string {
   const className = planned.model.identity.clientClass.ts;
   const catalog = api.resources.flatMap((resource) =>
     resource.operations.map((op) => ({
-      resource: legacyMember(planned, op, "ts").namespace,
-      verb: legacyMember(planned, op, "ts").method,
-      operation: legacyRawId(planned, op, "ts"),
+      ...catalogNameOf(planned, op),
       operationId: op.id,
       method: op.method.toUpperCase(),
       path: op.path,
@@ -188,7 +214,7 @@ export function generateMcp(api: ApiIR, planned: LegacyNames): string {
 
   return `import { Worker } from "node:worker_threads";
 
-export const catalog = ${JSON.stringify(catalog, null, 2)} as const;
+export const catalog = ${catalogLiteral(catalog)} as const;
 
 export const spec = catalog;
 
@@ -488,7 +514,13 @@ function classicRows(api: ApiIR, planned: LegacyNames): { tool: { name: string; 
           description: `${op.summary ? `${op.summary}. ` : ""}${op.method.toUpperCase()} ${op.path}.${binaryUpload ? " Binary upload requires the direct TypeScript or Python SDK; classic JSON tools refuse it." : ""}${op.deprecated ? " Deprecated." : ""}`,
           inputSchema: schema,
         },
-        call: `client.${legacyRawId(planned, op, "ts")}(${args})`,
+        call: nativeTsOf(planned, op).ts ? nativeCall(nativeTsOf(planned, op), {
+          path: (wire) => `arg(args, ${JSON.stringify(wire)})`,
+          ...(op.body ? { body: `arg(args, "body")` } : {}),
+          ...(op.queryParams.length ? { query: `pick(args, ${names(op.queryParams)})` } : {}),
+          ...(op.headerParams.length ? { headers: `pick(args, ${names(op.headerParams)})` } : {}),
+          ...(op.cookieParams.length ? { cookies: `pick(args, ${names(op.cookieParams)})` } : {}),
+        }) : `client.${legacyRawId(planned, op, "ts")}(${args})`,
         required,
         ...(binaryUpload ? { unsupported: "binary multipart uploads require the direct TypeScript or Python SDK" } : {}),
       };
@@ -515,11 +547,19 @@ export interface McpOperationSeed {
   target: string;
   binaryUpload: boolean;
   pageable: boolean;
+  /** The native TypeScript method (design-pr6), which `call` invokes. */
+  ts?: CliOperationInput["ts"];
   /**
    * The MCP server tool name the client model gives the operation (the kit's lock pins it), when the seeds come
    * from a generation's own plan. Absent, the server spells it from the namespace and the verb.
    */
   tool?: string;
+}
+
+/** A native method call for MCP: one SDK call; a list answers with its first page's body, what the API sent. */
+export function nativeCall(seed: Pick<McpOperationSeed, "ts">, sources: TsCallSources): string {
+  const call = tsCallExpression("client", seed.ts!.binding, sources);
+  return seed.ts!.entry === "list" ? `${call}.then((page: { body: unknown }) => page.body)` : call;
 }
 
 /** The security schemes operations require, by authored name, for the MCP server's env contract. */
@@ -545,14 +585,24 @@ export function mcpOperationSeeds(api: ApiIR, plan?: LegacyNames): McpOperationS
         "o",
       ].join(", ");
       const member = legacyMember(planned, op, "ts");
+      const native = nativeTsOf(planned, op);
+      const seed = { op, ...native };
       return {
         resource,
         op,
         ns: member.namespace,
         verb: member.method,
         path: member.path,
-        call: `client.${legacyRawId(planned, op, "ts")}(${args})`,
-        target: `client.${legacyRawId(planned, op, "ts")}`,
+        call: native.ts ? nativeCall(seed, {
+          path: (wire) => `arg(a, ${JSON.stringify(wire)})`,
+          ...(op.body ? { body: `arg(a, "body")` } : {}),
+          ...(op.queryParams.length ? { query: `pick(a, ${names(op.queryParams)})` } : {}),
+          ...(op.headerParams.length ? { headers: `pick(a, ${names(op.headerParams)})` } : {}),
+          ...(op.cookieParams.length ? { cookies: `pick(a, ${names(op.cookieParams)})` } : {}),
+          options: "o",
+        }) : `client.${legacyRawId(planned, op, "ts")}(${args})`,
+        target: native.ts ? `client${native.ts.binding.path.map((segment) => `[${JSON.stringify(segment)}]`).join("")}` : `client.${legacyRawId(planned, op, "ts")}`,
+        ...native,
         binaryUpload: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),
         pageable: legacyPageable(planned, op),
         ...(plan ? { tool: adapterMcpTool(plan.model, legacyKeyOf(plan, op)) } : {}),
@@ -570,8 +620,10 @@ ${row.unsupported ? `    throw new Error(${JSON.stringify(row.unsupported)});\n`
   }`,
   );
 
+  // A native call with a params slot builds its params object through the one params rule, declared once here.
+  const usesParams = rows.some((row) => row.call.includes("paramsObject("));
   return `import { ${className} } from "./sdk.ts";
-
+${usesParams ? `\n${paramsObjectDeclaration()}\n` : ""}
 export const tools = ${JSON.stringify(rows.map((row) => row.tool), null, 2)} as const;
 
 export function listTools() {

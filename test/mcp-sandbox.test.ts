@@ -94,10 +94,10 @@ describe("generated MCP code-mode sandbox", () => {
 
   it("still runs a real authenticated call and agrees with the SDK (claim 3)", async () => {
     const sdk = await import(pathToFileURL(join(dir, "sdk.js")).href);
-    const Client = sdk[clientClassName(ir)] as new (o: { baseUrl: string; token?: string }) => {
+    const Client = sdk[clientClassName(ir)] as new (o: { baseUrl: string; apiKey?: string }) => {
       customers: { get: (id: string) => Promise<unknown>; list: () => Promise<unknown> };
     };
-    const client = new Client({ baseUrl: server.url, token: SENTINEL });
+    const client = new Client({ baseUrl: server.url, apiKey: SENTINEL });
     const mcp = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as {
       execute: (code: string) => Promise<unknown>;
     };
@@ -212,13 +212,10 @@ describe("generated MCP operation auth bridge", () => {
     try {
       const sdk = await import(pathToFileURL(join(authDir, "sdk.js")).href);
       const Client = sdk[clientClassName(authIr)] as new (options: object) => Record<string, Record<string, () => Promise<unknown>>>;
+      // The native client takes one credential per scheme id (design-pr6 5.3); the legacy client took an `auth` table.
       const direct = new Client({
         baseUrl: url,
-        auth: {
-          QueryKey: { kind: "apiKey", value: "query-secret" },
-          HeaderKey: { kind: "apiKey", value: "header-secret" },
-          CookieKey: { kind: "apiKey", value: "cookie-secret" },
-        },
+        credentials: { QueryKey: "query-secret", HeaderKey: "header-secret", CookieKey: "cookie-secret" },
       });
       const mcp = await import(pathToFileURL(join(authDir, "mcp.js")).href) as {
         catalog: Array<{ resource: string; verb: string; operationId: string }>;
@@ -241,10 +238,14 @@ describe("generated MCP operation auth bridge", () => {
       delete process.env[envOf("HeaderKey")];
       delete process.env[envOf("CookieKey")];
       process.env[tokenEnv] = "legacy-only";
-      const legacyDirect = new Client({ baseUrl: url, token: "legacy-only" });
-      const AuthProviderError = sdk.AuthProviderError as abstract new (...args: never[]) => Error;
+      // The kit's one primary credential (apiKey, the legacy `token`) and the class the runtime contract names for a
+      // credential that does not resolve (design-pr6 4.12; the legacy SDK threw AuthProviderError).
+      const legacyDirect = new Client({ baseUrl: url, apiKey: "legacy-only" });
+      const contract = JSON.parse(readFileSync(resolve("runtime/contract.json"), "utf8")) as { errors: { names: Record<string, { ts: string }> } };
+      const MissingCredential = sdk[contract.errors.names["missing-credential"]!.ts] as abstract new (...args: never[]) => Error;
+      expect(MissingCredential).toBeTypeOf("function");
 
-      // The compatibility token maps onto a single-scheme operation override on both surfaces.
+      // The primary credential maps onto a single-scheme operation override on both surfaces.
       const queryRow = mcp.catalog.find((entry) => entry.operationId === "getQuery");
       if (!queryRow) throw new Error("missing MCP catalog row getQuery");
       const directQuery = await legacyDirect[queryRow.resource]![queryRow.verb]!();
@@ -255,11 +256,11 @@ describe("generated MCP operation auth bridge", () => {
         { path: "/query?api_key=legacy-only", authorization: undefined, header: undefined, cookie: undefined },
       ]);
 
-      // An AND requirement of distinct schemes still fails closed with only the legacy token.
+      // An AND requirement of distinct schemes still fails closed with only the primary credential.
       const andRow = mcp.catalog.find((entry) => entry.operationId === "getAnd");
       if (!andRow) throw new Error("missing MCP catalog row getAnd");
-      await expect(legacyDirect[andRow.resource]![andRow.verb]!()).rejects.toBeInstanceOf(AuthProviderError);
-      await expect(mcp.execute(`async () => client[${JSON.stringify(andRow.resource)}][${JSON.stringify(andRow.verb)}]()`)).rejects.toThrow(/authentication required/);
+      await expect(legacyDirect[andRow.resource]![andRow.verb]!()).rejects.toBeInstanceOf(MissingCredential);
+      await expect(mcp.execute(`async () => client[${JSON.stringify(andRow.resource)}][${JSON.stringify(andRow.verb)}]()`)).rejects.toThrow(/no credential for this request/);
       expect(seen).toHaveLength(6);
 
       const inherited = mcp.catalog.find((entry) => entry.operationId === "getInherited");
@@ -339,10 +340,11 @@ describe("generated MCP worker fetch bridge", () => {
       // Bytes that are invalid UTF-8: a text round-trip replaces them and the diff shows.
       const payload = [0, 255, 1, 254, 128, 7];
       const sdk = await import(pathToFileURL(join(dir, "sdk.js")).href);
-      const Upload = sdk.Upload as new (data: Uint8Array, filename: string, contentType?: string) => unknown;
+      // The native runtime's file input (sdk/core/multipart.ts toFile).
+      const toFile = sdk.toFile as (data: Uint8Array, filename: string, options?: { type?: string }) => Promise<unknown>;
       const Client = sdk[clientClassName(binaryIr)] as new (o: object) => { files: { create: (body: object) => Promise<unknown> } };
       const direct = new Client({ baseUrl: url });
-      await direct.files.create({ upload: new Upload(new Uint8Array(payload), "raw.bin", "application/octet-stream"), purpose: "archive" });
+      await direct.files.create({ upload: await toFile(new Uint8Array(payload), "raw.bin", { type: "application/octet-stream" }), purpose: "archive" });
 
       const mcp = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as { execute: (code: string) => Promise<unknown> };
       await mcp.execute(`async () => {

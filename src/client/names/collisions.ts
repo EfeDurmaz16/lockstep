@@ -131,7 +131,7 @@ export function takeCounted(base: string, used: Set<string>): string {
 }
 
 /** reserveClientMember (src/legacy-emit/shared.ts). */
-function clearOfMembers(name: string, reserved: ReadonlySet<string>): string {
+export function clearOfMembers(name: string, reserved: ReadonlySet<string>): string {
   if (!reserved.has(name)) return name;
   let n = 2;
   let out = `${name}_${n}`;
@@ -494,6 +494,21 @@ function goLadder(plan: CanonicalPlan, pins: ReadonlyMap<OperationKey, readonly 
     if (row.goPager) service.add(`${method}AutoPaging`);
     out.set(row.key, symbol(method, [field, method], first ? tsName.rule : "collision", first && tsName.pinned));
   }
+  // TypeScript's flat deprecated alias (decision 4), on the Go service of the flat namespace, spelled by the same
+  // method ladder. Aliases are named after every operation, so an alias never takes an operation's name; one
+  // whose every candidate is taken has no alias.
+  for (const row of context.rows) {
+    const own = out.get(row.key);
+    const alias = own ? tsSymbolOf(ts, row.key).aliases?.find((path) => path.length === 2) : undefined;
+    if (!own || !alias) continue;
+    const field = fields.get(alias[0]!);
+    if (!field) continue;
+    const service = used(field);
+    const method = goCandidates(alias[1]!, row, field).find((name) => !service.has(name));
+    if (!method) continue;
+    service.add(method);
+    out.set(row.key, symbol(own.name, own.path, own.rule, own.pinned, [[field, method]]));
+  }
   // Rows are listed in graph order whatever was pinned first.
   return new Map(context.rows.flatMap((row) => (out.has(row.key) ? [[row.key, out.get(row.key)!] as const] : [])));
 }
@@ -730,7 +745,12 @@ export function spellFields(fields: readonly Omit<WireField, "symbols">[], profi
     case "ts": {
       const used = new Set<string>(TS_OPERATION_CONTROL_NAMES);
       for (const field of fieldsAtLocation("path")) put(field, takeCounted(jsIdent(field.wire), used));
-      for (const field of fields) if (field.in !== "path") put(field, field.wire);
+      // The native TypeScript method takes every other field in one params object, so a wire name two locations
+      // share (Spotify's `ids` in the query and the body) takes a counter, body first, as Python does.
+      const params = new Set<string>();
+      for (const location of ["body", "query", "header", "cookie"] as const) {
+        for (const field of fieldsAtLocation(location)) put(field, takeCounted(field.wire, params));
+      }
       return out;
     }
     case "python": {
@@ -738,7 +758,11 @@ export function spellFields(fields: readonly Omit<WireField, "symbols">[], profi
       for (const field of fieldsAtLocation("path")) put(field, takeCounted(memberAlias(field.wire, "python"), used));
       for (const location of ["body", "query", "header", "cookie"] as const) {
         for (const field of fieldsAtLocation(location)) {
-          if (field.id === "body") continue;
+          // A body passed whole (mode "value") is the `body` keyword, the control name kept for it.
+          if (field.id === "body") {
+            put(field, "body");
+            continue;
+          }
           if (location === "header" && field.wire.toLowerCase() === IDEMPOTENCY_HEADER) continue;
           put(field, takeCounted(memberAlias(field.wire, "python"), used));
         }
@@ -857,12 +881,22 @@ function reservedTypeNames(target: MemberTarget, clientClasses: { readonly sync:
  * hint words; a shape that is `sameAs` another takes that one's name. The CLI,
  * MCP and docs emit no types. A pin wins its slot.
  */
-export function spellTypes(graph: ApiGraph, profile: TargetProfile, pins: ReadonlyMap<TypeId, string>, clientClasses: { readonly sync: string; readonly async: string }): Map<TypeId, TargetSymbol> {
+export function spellTypes(
+  graph: ApiGraph,
+  profile: TargetProfile,
+  pins: ReadonlyMap<TypeId, string>,
+  clientClasses: { readonly sync: string; readonly async: string },
+  resourceClasses: Iterable<string> = [],
+  operationWords: (key: OperationKey) => readonly string[] | undefined = () => undefined,
+): Map<TypeId, TargetSymbol> {
   const out = new Map<TypeId, TargetSymbol>();
   if (profile.id !== "ts" && profile.id !== "python" && profile.id !== "go") return out;
   const used = profile.id === "go"
     ? new Set<string>([clientClasses.sync, "Client", ...(profile.runtimeNames.types ?? [])])
     : reservedTypeNames(profile.id, clientClasses);
+  // The resource classes (TypeScript and Python resource classes, Go service types) share the kit's export
+  // namespace with the models, so a type never takes a class name (Cloudflare's workers_service and Workers).
+  for (const name of resourceClasses) used.add(name);
   const decls = [...graph.types.values()];
   // A pin is one name per sameAs group: shapes that share a name pin it each, so a second member of the group
   // keeps the pin the first one took rather than losing it to the collision step.
@@ -882,10 +916,23 @@ export function spellTypes(graph: ApiGraph, profile: TargetProfile, pins: Readon
     if (authored !== undefined && profile.id === "ts") return jsIdent(authoredStem(authored));
     if (authored !== undefined && profile.id === "python") return `${typePascalOf(authoredStem(authored))}Type`;
     const raw = authored ?? decl.doc?.title;
-    const list = raw !== undefined ? words(authoredStem(raw)) : [...decl.hint.words, decl.hint.role ?? "type"];
+    // An untitled inline shape is named by where it sits (its breadcrumb id): the owner, the role, then the steps.
+    // Hint words carry the authored property and parameter spellings ("api-overview", "service_ids[]"); split them
+    // again so every target gets an identifier from the same words.
+    const list = raw !== undefined ? words(authoredStem(raw))
+      : breadcrumbWords(decl, operationWords) ?? [...decl.hint.words.flatMap((word) => words(word)), decl.hint.role ?? "type"];
+    return spellList(list);
+  };
+  const spellList = (list: readonly string[]): string => {
     const base = profile.id === "go" ? profile.spell(list, "type") : pascal(list) || "Type";
     const safe = /^[A-Za-z_]/.test(base) ? base : `T${base}`;
     return profile.id === "python" ? `${safe}Type` : safe;
+  };
+  // A titled inline shape whose title is taken is named by where it sits before it takes a counter.
+  const byPlace = (decl: TypeDecl): string | undefined => {
+    if (decl.origin !== "inline" || decl.doc?.title === undefined) return undefined;
+    const list = breadcrumbWords(decl, operationWords);
+    return list ? spellList(list) : undefined;
   };
   // Components first, in the code-unit order of their authored names like schemaAliases; inline shapes after, in id order.
   const byCodeUnits = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
@@ -893,15 +940,89 @@ export function spellTypes(graph: ApiGraph, profile: TargetProfile, pins: Readon
   const inline = decls.filter((decl) => decl.origin === "inline").sort((left, right) => byCodeUnits(left.id, right.id));
   for (const decl of [...components, ...inline]) {
     if (out.has(decl.id)) continue;
-    if (decl.sameAs && out.has(decl.sameAs)) {
+    // A member of a sameAs group shares its representative's name, unless it is named by where it sits: then it
+    // keeps a name of its own (declared as an alias of the representative), so adding an operation whose shape
+    // sorts first never renames it.
+    const ownPlace = decl.origin === "inline" && decl.doc?.title === undefined && breadcrumbWords(decl, operationWords) !== undefined;
+    if (decl.sameAs && out.has(decl.sameAs) && !ownPlace) {
       const shared = out.get(decl.sameAs)!;
       out.set(decl.id, symbol(shared.name, shared.path, shared.rule, false));
       continue;
     }
     let base = spelled(decl);
-    if (used.has(base)) base = `${base}Schema`;
+    if (used.has(base)) {
+      const place = byPlace(decl);
+      base = place !== undefined && !used.has(place) ? place : `${base}Schema`;
+    }
     const name = takeCountedPlain(base, used);
     out.set(decl.id, symbol(name, [name], name === spelled(decl) ? "path" : "collision", false));
+  }
+  return out;
+}
+
+/** The inverse of breadcrumbName (src/graph/schema.ts). */
+function unbreadcrumb(name: string): string {
+  return name.replaceAll("~2", ".").replaceAll("~1", "/").replaceAll("~0", "~");
+}
+
+/**
+ * The words an inline decl's breadcrumb id names it by (design-pr3 3.2), the same for every target:
+ *   owner   an operation: its resource path and verb (`payments list`); a component, response, parameter or
+ *           event: its name
+ *   first   body -> body; res.2xx -> response; res.<other> -> error <status>; param.<in>.<name> -> <name>;
+ *           header.<status>.<name> -> <name> header; event -> event
+ *   later   p.<name> -> <name>; items -> item; values -> value; prefix.<n> -> item <n>; oneOf.<n> and
+ *           anyOf.<n> -> variant <n>; allOf -> nothing
+ * So `i:GET /payments/res.200/p.data/items` is PaymentsListResponseDataItem, and adding an operation never
+ * renames a shape that was already there. Undefined when the id does not parse (the hint words name it then).
+ */
+function breadcrumbWords(decl: TypeDecl, operationWords: (key: OperationKey) => readonly string[] | undefined): string[] | undefined {
+  if (decl.origin !== "inline" || !decl.id.startsWith("i:")) return undefined;
+  const rest = decl.id.slice(2);
+  let ownerWords: readonly string[] | undefined;
+  let steps: string;
+  const owner = decl.hint.owner;
+  const operationOwned = owner !== undefined && rest.startsWith(`${owner}/`);
+  if (operationOwned) {
+    ownerWords = operationWords(owner);
+    steps = rest.slice(owner.length + 1);
+  } else {
+    const named = /^[crpe]:([^/]*)\/([\s\S]*)$/.exec(rest);
+    if (!named) return undefined;
+    ownerWords = words(authoredStem(unbreadcrumb(named[1]!)));
+    steps = named[2]!;
+  }
+  if (!ownerWords?.length) return undefined;
+  const out: string[] = [...ownerWords];
+  let first = true;
+  for (const step of steps.split("/")) {
+    const dot = step.indexOf(".");
+    const head = dot < 0 ? step : step.slice(0, dot);
+    const tail = dot < 0 ? "" : step.slice(dot + 1);
+    let match: RegExpExecArray | null;
+    if (first) {
+      first = false;
+      const site = /^body(?:@|$)/.test(step) ? ["body"]
+        : (match = /^res\.([^@]+)/.exec(step)) ? (match[1]!.startsWith("2") ? ["response"] : ["error", match[1]!.toLowerCase()])
+        : /^res(?:@|$)/.test(step) ? ["response"]
+        : (match = /^param\.[^.]*\.([\s\S]*)$/.exec(step)) ? words(unbreadcrumb(match[1]!))
+        : (match = /^header\.[^.]*\.([\s\S]*)$/.exec(step)) ? [...words(unbreadcrumb(match[1]!)), "header"]
+        : step === "event" ? ["event"]
+        : undefined;
+      if (site) {
+        out.push(...site);
+        continue;
+      }
+      // An operation's shapes start at a site; a component's start with a property or structural step.
+      if (operationOwned) return undefined;
+    }
+    if (head === "p") out.push(...words(unbreadcrumb(tail)));
+    else if (step === "items") out.push("item");
+    else if (step === "values") out.push("value");
+    else if (head === "prefix") out.push("item", tail);
+    else if (head === "oneOf" || head === "anyOf") out.push("variant", tail);
+    else if (step === "allOf") continue;
+    else return undefined;
   }
   return out;
 }

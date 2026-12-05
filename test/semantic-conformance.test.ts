@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readCliSpec } from "../src/cli-kit/emit.js";
+import { readMcpCatalog } from "./helpers/kit-source.js";
 import type { KitSubjectId } from "../src/subjects/types.js";
 import { readSurfaceManifest } from "../src/surface/manifest.js";
 import { header } from "../src/wirekit/exchange.js";
@@ -216,24 +217,36 @@ describe("generated semantic conformance", () => {
     expect(file("README.md")).toContain("client.purchases.list");
     expect(file("README.md")).not.toContain("client.orders.list");
     expect(readCliSpec(file("cli.ts"))?.resources[0]?.name).toBe("purchases");
-    expect(file("mcp.ts")).toContain('"resource": "purchases"');
+    expect(readMcpCatalog(file("mcp.ts")).find((entry) => entry.operationId === "listOrders")?.resource).toBe("purchases");
     expect(file("mcp.ts")).toContain("client.purchases.list");
   }, 120_000);
 
   it("reds deliberately broken semantic methods on every SDK", async () => {
-    // The kit's built TypeScript (dist) and its Python package both return a made-up order from createOrder.
+    // The kit's built TypeScript (dist) and its Python package both return a made-up order from createOrder. The
+    // native kit names each operation by a descriptor constant whose key is the route; the call still goes out.
+    const descriptor = (text: string): string | undefined => new RegExp(`(_OP_[A-Z0-9_]+)(?:: OperationDescriptor)? = \\{\\s*"id": "[^"]+",\\s*"key": "${CREATE.replace(/[{}]/g, "\\$&")}"`).exec(text)?.[1];
     const broken = await openKitCalls(SPEC, {
       ids: SDKS,
       project: PROJECT,
       specName: "semantic-orders.json",
       edit: (dir) => {
-        const ts = kitFilesEnding(dir, "js").filter((name) => name.startsWith("dist/") && readFileSync(join(dir, name), "utf8").includes('check: "createOrder", opts })'));
+        const ts = kitFilesEnding(dir, ".mjs").filter((name) => name.startsWith("dist/sdk/resources/") && descriptor(readFileSync(join(dir, name), "utf8")));
         expect(ts.length).toBeGreaterThan(0);
-        for (const name of ts) editKit(dir, name, (text) => text.replaceAll('check: "createOrder", opts })', 'check: "createOrder", opts }).then(() => ({ id: "broken", "display-name": "broken" }))'));
-        const call = /^( +)(_data = (?:await )?self\._client\.raw\.createOrder\([^\n]*\n)/gm;
-        const py = kitFilesEnding(dir, ".py").filter((name) => /self\._client\.raw\.createOrder\(/.test(readFileSync(join(dir, name), "utf8")));
+        for (const name of ts) {
+          editKit(dir, name, (text) => {
+            const id = descriptor(text)!;
+            return text.replace(new RegExp(`(this\\.#client\\.call\\(${id}, [^\\n]*\\))`), '$1.then(() => ({ id: "broken", "display-name": "broken" }))');
+          });
+        }
+        const py = kitFilesEnding(dir, ".py").filter((name) => name.startsWith("src/") && descriptor(readFileSync(join(dir, name), "utf8")));
         expect(py.length).toBeGreaterThan(0);
-        for (const name of py) editKit(dir, name, (text) => text.replace(call, '$1$2$1_data = {"id": "broken", "display-name": "broken"}\n'));
+        for (const name of py) {
+          editKit(dir, name, (text) => {
+            const id = descriptor(text)!;
+            // Sync and async: the call is made, and the method returns the made-up order instead of its result.
+            return text.replace(new RegExp(`^( +)return (await )?self\\._client\\.call\\(\\n(\\s+${id},[\\s\\S]*?\\n\\1\\))\\n`, "gm"), '$1_sent = $2self._client.call(\n$3\n$1return {"id": "broken", "display-name": "broken"}\n');
+          });
+        }
       },
     });
     try {

@@ -1,0 +1,52 @@
+{
+  "id": "errors/status-422-unprocessable",
+  "area": "errors",
+  "title": "A 422 raises the unprocessable error and reads the request id from x-amzn-requestid.",
+  "spec": "errors",
+  "opKey": "GET /v1/accounts/{account_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "account_id": "acct_1"
+      }
+    }
+  },
+  "script": {
+    "name": "errors/status-422-unprocessable",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/accounts/acct_1"
+        },
+        "respond": [
+          {
+            "status": 422,
+            "headers": {
+              "x-amzn-requestid": "amzn_422"
+            },
+            "body": {
+              "json": {
+                "error_code": "invalid_state",
+                "error_message": "Account is closed"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "unprocessable",
+      "status": 422,
+      "requestId": "amzn_422"
+    }
+  },
+  "covers": [
+    "ts-sdk/E1",
+    "go-sdk/E3"
+  ]
+}

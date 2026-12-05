@@ -1,0 +1,137 @@
+{
+  "id": "pagination/link-header-next",
+  "area": "pagination",
+  "title": "A list with a Link header follows rel=\"next\" for three pages and stops when the header has no next link.",
+  "spec": "pagination",
+  "opKey": "GET /v1/linked",
+  "call": {
+    "mode": "iterate"
+  },
+  "script": {
+    "name": "pagination/link-header-next",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/linked",
+          "query": {
+            "page": "^3$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "link": "</v1/linked?page=2>; rel=\"prev\", </v1/linked?page=1>; rel=\"first\""
+            },
+            "body": {
+              "json": [
+                {
+                  "id": "l5"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/linked",
+          "query": {
+            "page": "^2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "link": "</v1/linked?page=3>; rel=\"next\", </v1/linked?page=1>; rel=\"prev\""
+            },
+            "body": {
+              "json": [
+                {
+                  "id": "l3"
+                },
+                {
+                  "id": "l4"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/linked"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "link": "</v1/linked?page=2>; rel=\"next\", </v1/linked?page=3>; rel=\"last\""
+            },
+            "body": {
+              "json": [
+                {
+                  "id": "l1"
+                },
+                {
+                  "id": "l2"
+                }
+              ]
+            }
+          }
+        ],
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 3,
+    "requests": [
+      {
+        "path": "/v1/linked"
+      },
+      {
+        "path": "/v1/linked",
+        "query": {
+          "page": "2"
+        }
+      },
+      {
+        "path": "/v1/linked",
+        "query": {
+          "page": "3"
+        }
+      }
+    ],
+    "result": {
+      "items": [
+        {
+          "id": "l1"
+        },
+        {
+          "id": "l2"
+        },
+        {
+          "id": "l3"
+        },
+        {
+          "id": "l4"
+        },
+        {
+          "id": "l5"
+        }
+      ],
+      "itemCount": 5,
+      "pages": 3
+    }
+  },
+  "covers": [
+    "ts-sdk/P3",
+    "go-sdk/P1",
+    "py-sdk/P2"
+  ]
+}

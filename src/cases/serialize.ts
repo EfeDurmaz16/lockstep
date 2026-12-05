@@ -343,6 +343,17 @@ function evolved(handle: SchemaHandle, base: JsonValue, change: EvolveChange): {
 
 /* -------------------------------------------------------------------- pages */
 
+/**
+ * An after-id list's id path read from one row. `idPath` is read from the page body (the items path, then the
+ * field, as the runtimes' pathValue reads it at the last row; a config may name the row index, `data.-1.id`):
+ * the items path and a row index after it are dropped. A path that does not start at the items path is kept.
+ */
+export function rowIdPath(idPath: ValuePath, itemsPath: ValuePath): ValuePath {
+  if (idPath.length <= itemsPath.length || !itemsPath.every((key, at) => idPath[at] === key)) return idPath;
+  const rest = idPath.slice(itemsPath.length);
+  return typeof rest[0] === "number" && rest.length > 1 ? rest.slice(1) : rest;
+}
+
 /** Not public: shared with the stand-in. The value at a path, or undefined. */
 export function readPath(root: unknown, path: ValuePath): unknown {
   let at: unknown = root;
@@ -429,9 +440,9 @@ function pagesFor(operation: ContractOperation, input: CaseInput, seed: number, 
       const made = schema && itemNode ? buildUnchecked(schema, itemNode, "response", seed * 1000 + page * perPage + index, "item") : undefined;
       let item: JsonValue = made ?? (Array.isArray(template) && template.length > 0 ? (JSON.parse(JSON.stringify(template[0])) as JsonValue) : {});
       if (scheme.kind === "afterId" && isRecord(item)) {
-        const known = readPath(item, scheme.idPath);
+        const known = readPath(item, rowIdPath(scheme.idPath, fact.itemsPath));
         const unique = typeof known === "number" ? page * perPage + index + 1 : `lockstep_item_${page * perPage + index + 1}`;
-        item = writePath(item, scheme.idPath, unique);
+        item = writePath(item, rowIdPath(scheme.idPath, fact.itemsPath), unique);
       }
       out.push(item);
     }
@@ -484,7 +495,7 @@ function pagesFor(operation: ContractOperation, input: CaseInput, seed: number, 
       if (page > 0) {
         const previous = out[page - 1]!.respond.body;
         const before = previous && "json" in previous ? readPath(previous.json, fact.itemsPath) : undefined;
-        const id = Array.isArray(before) ? readPath(before[before.length - 1], scheme.idPath) : undefined;
+        const id = Array.isArray(before) ? readPath(before[before.length - 1], rowIdPath(scheme.idPath, fact.itemsPath)) : undefined;
         if (id === undefined) return refuse("the items carry no id");
         match = slotMatch(scheme.in, `^${escapeRegExp(String(id))}$`, String(id));
       }

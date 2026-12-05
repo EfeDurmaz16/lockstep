@@ -1,0 +1,48 @@
+{
+  "id": "decode/seed-unknown-fields-kept",
+  "area": "decode",
+  "title": "A response field the spec does not declare is kept in the returned value.",
+  "spec": "seed",
+  "opKey": "GET /v1/items/{item_id}",
+  "call": {
+    "args": {
+      "path": {
+        "item_id": "it_1"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items/it_1"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "it_1",
+                "name": "First",
+                "added_later": "kept"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "value": {
+        "id": "it_1",
+        "added_later": "kept"
+      }
+    }
+  },
+  "covers": [
+    "go-sdk/T4"
+  ]
+}

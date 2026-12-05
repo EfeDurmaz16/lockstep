@@ -1,0 +1,45 @@
+# A list whose cursor the spec does not name (the LaunchDarkly audit log shape, review F2.8) beside one that names it.
+# The emitted mechanics test may walk only the second: the first carries no cursor field to script.
+openapi: 3.0.3
+info: { title: Loose, version: "1" }
+servers:
+  - url: https://loose.example
+paths:
+  /entries:
+    get:
+      operationId: listEntries
+      tags: [entries]
+      parameters:
+        - { name: after, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Entry" } }
+  /records:
+    get:
+      operationId: listRecords
+      tags: [records]
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Entry" } }
+                  next_cursor: { type: string, nullable: true }
+components:
+  schemas:
+    Entry:
+      type: object
+      properties:
+        id: { type: string }

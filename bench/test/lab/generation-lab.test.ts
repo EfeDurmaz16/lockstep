@@ -1,9 +1,29 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { claimsEligible, compareLab, firstFailingClaim, formatLabSummary, inventorySpec, labResultsName, loadCorpus, scoreDocs, type LabSummary } from "../../lab/generation-lab.js";
 import { parseOpenApi, generateSurfaces } from "../../../test/helpers/compat.js";
 import { groupingKind } from "../../../src/shape.js";
+import { writeGenerated } from "../../../src/write.js";
+
+interface ContractOperation {
+  operationId: string;
+  names: Record<string, { name: string; path: string[] }>;
+  fields: Array<{ in: string; wire: string; names: Record<string, string> }>;
+}
+const contractOf = (files: Record<string, string>): ContractOperation[] => (JSON.parse(files["surface-contract.json"] ?? "{}") as { operations?: ContractOperation[] }).operations ?? [];
+
+/** Every Python file of a written kit compiled by CPython: a duplicate argument or any other syntax error fails. */
+function compilePython(files: Record<string, string>): { status: number | null; stderr: string } {
+  const dir = mkdtempSync(join(tmpdir(), "gen-lab-py-"));
+  writeGenerated(dir, files);
+  const paths = Object.keys(files).filter((path) => path.endsWith(".py")).map((path) => join(dir, path));
+  const run = spawnSync("python3", ["-I", "-c", "import sys\nfor path in sys.argv[1:]:\n    compile(open(path, encoding='utf-8').read(), path, 'exec')", ...paths], { encoding: "utf8" });
+  return { status: run.status, stderr: run.stderr };
+}
 
 describe("generation lab docs grade", () => {
   it("finds the token guidance under the kit's own credential name", () => {
@@ -63,9 +83,12 @@ describe("generation fixtures", () => {
   it("generates valid Python for duplicated path parameters", () => {
     const file = resolve("experiments/generation/fixtures/dup-path-params.yaml");
     const ir = parseOpenApi(file, readFileSync(file, "utf8"));
-    const py = generateSurfaces(ir).files["sdk.py"] ?? "";
-    expect(py.match(/project_gid/g)?.length).toBeGreaterThan(0);
-    expect(py).not.toContain("project_gid: str, project_gid: str");
+    const files = generateSurfaces(ir).files;
+    // The path parameter declared on the path item and on the operation is one Python argument.
+    const op = contractOf(files).find((candidate) => candidate.operationId === "getProjectStatusesForProject");
+    expect(op?.fields.filter((field) => field.in === "path").map((field) => field.names.python)).toEqual(["project_gid"]);
+    const compiled = compilePython(files);
+    expect(compiled.status, compiled.stderr).toBe(0);
   });
 
   it("marks versioned-path fixtures as good grouping", () => {
@@ -132,7 +155,7 @@ describe("generation fixtures", () => {
     expect(labResultsName(false, 96, 10)).toBe("results.partial.json");
   });
 
-  it("parses the vendored n8n $ref tree and compiles TypeScript", () => {
+  it("parses the vendored n8n $ref tree and compiles TypeScript", async () => {
     const entry = loadCorpus(process.cwd()).find((item) => item.id === "n8n");
     expect(entry?.file).toBe("experiments/generation/fixtures/n8n/openapi.yml");
     const file = resolve(entry!.file!);
@@ -140,9 +163,23 @@ describe("generation fixtures", () => {
     expect(ir.source.operationCount).toBeGreaterThan(50);
     expect(ir.name).toMatch(/n8n/i);
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    expect(files["sdk.ts"]).toContain("export class");
-    expect(files["sdk.py"]).toContain("class ");
-  });
+    const operations = contractOf(files);
+    expect(operations).toHaveLength(ir.source.operationCount);
+    // The TypeScript kit loads and every operation's method is where the surface contract says.
+    const dir = mkdtempSync(join(tmpdir(), "gen-lab-n8n-"));
+    writeGenerated(dir, files);
+    const mod = (await import(pathToFileURL(join(dir, "sdk.ts")).href)) as Record<string, unknown>;
+    const clients = Object.entries(mod).filter(([name, value]) => typeof value === "function" && name.endsWith("Client"));
+    expect(clients.map(([name]) => name)).toHaveLength(1);
+    const Client = clients[0]![1] as new (options: { baseUrl: string; apiKey: string }) => Record<string, unknown>;
+    const client = new Client({ baseUrl: "http://127.0.0.1:9", apiKey: "test" });
+    for (const op of operations) {
+      const method = op.names.ts!.path.reduce<unknown>((at, key) => (at as Record<string, unknown> | undefined)?.[key], client);
+      expect(typeof method, op.operationId).toBe("function");
+    }
+    const compiled = compilePython(files);
+    expect(compiled.status, compiled.stderr).toBe(0);
+  }, 120_000);
 
   it("parses Mailchimp Root and Ping after overlay remaps remote $refs", () => {
     const entry = loadCorpus(process.cwd()).find((item) => item.id === "mailchimp");
@@ -156,7 +193,8 @@ describe("generation fixtures", () => {
       "getRoot",
     ]);
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    expect(files["sdk.ts"]).toContain("getPing");
-    expect(files["sdk.py"]).toContain("getPing");
+    const ping = contractOf(files).find((op) => op.operationId === "getPing");
+    expect(ping?.names.ts?.path).toEqual(["ping", "get"]);
+    expect(ping?.names.python?.path).toEqual(["ping", "get"]);
   });
 });

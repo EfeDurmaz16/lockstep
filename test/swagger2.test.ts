@@ -63,7 +63,8 @@ describe("swagger 2", () => {
 
   it("generates compilable-looking identifiers", () => {
     const files = generateSurfaces(ir).files;
-    expect(files["sdk.ts"]).toContain("listItems");
-    expect(files["sdk.py"]).toContain("def getItem");
+    // Native methods are named by the model (nested); the operation id the kit keeps is in its surface manifest.
+    expect(files["surface-manifest.v2.json"]).toContain('"operationId": "listItems"');
+    expect(files["surface-manifest.v2.json"]).toContain('"operationId": "getItem"');
   });
 });

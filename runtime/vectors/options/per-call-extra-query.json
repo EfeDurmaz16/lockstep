@@ -1,0 +1,50 @@
+{
+  "id": "options/per-call-extra-query",
+  "area": "options",
+  "title": "Extra query parameters given on one call are sent on that call.",
+  "spec": "options",
+  "opKey": "GET /v1/widgets",
+  "call": {
+    "args": {},
+    "options": {
+      "query": {
+        "trace": "on"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "query": {
+          "trace": "on"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/C2",
+    "py-sdk/C4"
+  ]
+}

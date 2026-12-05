@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, join, relative, resolve } from "node:path";
 import type { ApiIR, Resource } from "../../src/ir.js";
 import { jsIdent } from "../../src/ident.js";
-import { parseOpenApi, generateSurfaces } from "./compat.js";
+import { parseOpenApi, generateSurfaces, tsSdkSource } from "./compat.js";
 import { writeGenerated } from "../../src/write.js";
 import { packageRoot } from "../../src/project.js";
 
@@ -304,9 +304,11 @@ export function excerptErrorTypes(sdk: string): string {
   const start = sdk.search(/^export class ApiError/m);
   if (start < 0) return "";
   const from = sdk.slice(start);
-  const last = from.match(/export class ConflictError[\s\S]*?\n\}/);
+  // A class written on one line (the native runtime's `export class ConflictError extends ApiError { ... }`)
+  // ends on that line; a class written over several lines ends at its closing brace.
+  const last = from.match(/export class ConflictError[^\n]*\}[ \t]*(?=\n)|export class ConflictError[\s\S]*?\n\}/);
   if (last && last.index != null) return from.slice(0, last.index + last[0].length);
-  const timeout = from.match(/export class TimeoutError[\s\S]*?\n\}/);
+  const timeout = from.match(/export class TimeoutError[^\n]*\}[ \t]*(?=\n)|export class TimeoutError[\s\S]*?\n\}/);
   if (!timeout || timeout.index == null) return from.split("\n").slice(0, 40).join("\n");
   return from.slice(0, timeout.index + timeout[0].length);
 }
@@ -331,7 +333,9 @@ function takeNamedBlocks(sdk: string, ident: string): string {
 
 /** The resource class behind `client.<ident>`, when the SDK is laid out as one class per resource. */
 function takeResourceClass(sdk: string, ident?: string): string {
-  const field = new RegExp(`^  readonly ${ident ?? "[A-Za-z_]\\w*"}: (\\w+Resource);`, "m").exec(sdk);
+  const name = ident ?? "[A-Za-z_]\\w*";
+  // A field (`readonly customers: CustomersResource;`) or a lazy getter (`get customers(): CustomersResource {`).
+  const field = new RegExp(`^  readonly ${name}: (\\w+Resource);`, "m").exec(sdk) ?? new RegExp(`^  get ${name}\\(\\): (\\w+Resource) \\{`, "m").exec(sdk);
   if (!field) return "";
   const start = new RegExp(`^export class ${field[1]} \\{`, "m").exec(sdk);
   return start?.index != null ? takeBalanced(sdk, start.index) : "";
@@ -836,7 +840,7 @@ export async function runK14Prepare(opts?: { root?: string; dir?: string }): Pro
       writeGenerated(out, files);
       const prepared = prepareK14Excerpt({
         id,
-        sdk: files["sdk.ts"] ?? "",
+        sdk: tsSdkSource(files),
         vendorRoot: vendorRoot(repo, config.npm),
         resource: first,
         singular: resource?.singular ?? first,

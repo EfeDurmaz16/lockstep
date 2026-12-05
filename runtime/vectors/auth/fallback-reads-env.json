@@ -1,0 +1,54 @@
+{
+  "id": "auth/fallback-reads-env",
+  "area": "auth",
+  "title": "The fallback credential is read from VREQ_API_KEY when no option is given.",
+  "spec": "request",
+  "opKey": "GET /v1/reports",
+  "client": {
+    "credentials": {},
+    "env": {
+      "VREQ_API_KEY": "vk_env"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/reports"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "application/vnd.vreq.v2+json"
+            },
+            "body": {
+              "json": {
+                "id": "r_1"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "authorization": "Bearer vk_env"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/A1",
+    "go-sdk/A1",
+    "div/4"
+  ]
+}

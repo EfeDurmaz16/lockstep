@@ -1,0 +1,54 @@
+{
+  "id": "auth/option-beats-env",
+  "area": "auth",
+  "title": "A credential passed as an option wins over the env variable.",
+  "spec": "auth",
+  "opKey": "GET /v1/bearer",
+  "client": {
+    "credentials": {
+      "apiKey": "vk_option"
+    },
+    "env": {
+      "VAUTH_API_KEY": "vk_env"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/bearer"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "authorization": "Bearer vk_option"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/A1",
+    "py-sdk/A1",
+    "go-sdk/A1"
+  ]
+}

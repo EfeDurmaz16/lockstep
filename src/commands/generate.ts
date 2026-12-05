@@ -1,59 +1,38 @@
-import { fidelityLines } from "../fidelity.js";
-import { graphOfView } from "../graph/legacy.js";
-import { join } from "node:path";
-import { beginGoGate, reportGoGateResult } from "../go/gate.js";
-import { ledgerCounts } from "../client/ledger.js";
-import { generateKit, StrictError, writeKit } from "../kit/generate.js";
+/**
+ * `lockstep generate`. The checker processes of the TypeScript gate start first: at the CLI entry
+ * (src/emit/ts-check-entry.ts), else here, before the generation modules load (about 45 ms on a fast machine), so
+ * their warm-up overlaps that load too; the rest is src/commands/generate-kit.ts.
+ */
+import { gateTargets } from "../emit/gate-flags.js";
+import { startTsChecks } from "../emit/ts-check.js";
+import { startTranspileWorkers } from "../ts-transpile.js";
 import { exitAfterOutput } from "./exit.js";
-import { arg } from "./flags.js";
 import type { CommandContext } from "./registry.js";
-import { commandGeneration, generateOutOf, projectOf, reportKitCompile, sources, specFrom, warnIfStub } from "./shared.js";
 
 /**
- * `lockstep generate`: resolveInputs, the graph, generateKit, writeKit (design-pr3 3.15). A format 1 lock is
- * migrated to format 2 on the way in, and its notes print once, before anything is written.
+ * Transpile workers generate runs. One: its compiles fit in the time the main thread renders the other groups.
+ * Paired, 7 rounds: two or three workers were no faster on petstore (0.73 s, 0.72 s against 0.72 s) or GitHub
+ * (6.17 s against 6.01 s) and each added about 90 MB of peak memory.
  */
-export async function run({ argv }: CommandContext): Promise<void> {
-  if (!generateAndWrite(argv)) return exitAfterOutput(1);
-  const out = generateOutOf(argv, projectOf(argv));
-  // The compile and Go gates run after generation returned: the spec view and the kit are garbage by then, and
-  // the in-process strict typecheck (which collects first) reuses their heap instead of growing past it.
-  // The Go gate is begun first and read last: the Go toolchain runs in its own processes while this one
-  // typechecks, and its line prints where it always did. A large module is not begun early (beginGoGate).
-  const goGate = argv.includes("--skip-go-gate") ? undefined : beginGoGate(join(out, "go"));
-  reportKitCompile(out);
-  warnIfStub(argv);
-  if (goGate) reportGoGateResult(await goGate.finish());
-}
+const TRANSPILE_WORKERS = 1;
 
-/** Generate and write the kit, print what generation reports, and return false when --strict refused it. */
-function generateAndWrite(argv: string[]): boolean {
-  const project = projectOf(argv);
-  const file = specFrom(argv, project);
-  const out = generateOutOf(argv, project);
-  const specText = sources.read(file);
-  const previousPath = arg("--previous", argv);
-  const { inputs, view, loaded } = commandGeneration(argv, project, out, file, specText, {
-    pythonLie: argv.includes("--python-lie"),
-    strict: argv.includes("--strict"),
-    ...(previousPath ? { previousSpec: previousPath } : {}),
-  });
-  for (const note of inputs.lockNotes) process.stderr.write(`${note}\n`);
-  let kit;
-  try {
-    // The capability ledger (design-pr3 4.15): --strict refuses a kit in which a target omits something the spec
-    // declares, and writes nothing.
-    kit = generateKit(graphOfView(view), inputs, loaded);
-  } catch (error) {
-    if (!(error instanceof StrictError)) throw error;
-    process.stderr.write(`${error.message}\n`);
-    return false;
+export async function run(context: CommandContext): Promise<void> {
+  const targets = gateTargets(context.argv);
+  if ("error" in targets) {
+    process.stderr.write(`${targets.error}\n`);
+    return exitAfterOutput(2);
   }
-  const { written, skipped } = writeKit(kit, out);
-  process.stdout.write(`wrote ${written.length + skipped.length} files to ${out}${skipped.length ? ` (${skipped.length} unchanged)` : ""}\n`);
-  for (const line of ledgerCounts(kit.ledger)) process.stdout.write(`ledger ${line}\n`);
-  for (const line of fidelityLines(view)) process.stdout.write(`${line}\n`);
-  for (const notice of kit.notices) process.stderr.write(`${notice}\n`);
-  return true;
+  // The typecheck processes load the compiler and parse the standard library while the kit is generated. The CLI
+  // entry started them already (src/emit/ts-check-entry.ts); a library caller or a test gets them started here.
+  const tsChecks = targets.targets.includes("ts") ? (context.tsChecks ?? startTsChecks(context.runtime.spawn)) : undefined;
+  // The transpile workers load the compiler meanwhile too, and compile the kit's modules beside generation.
+  const stopTranspiles = startTranspileWorkers(TRANSPILE_WORKERS);
+  try {
+    const { generate } = await import("./generate-kit.js");
+    await generate(context, targets.targets, tsChecks);
+  } finally {
+    // A no-op once the gates ran; stops the processes when generation threw before it reached them.
+    if (tsChecks && typeof tsChecks !== "string") tsChecks.close();
+    stopTranspiles?.();
+  }
 }
-

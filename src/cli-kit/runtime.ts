@@ -1041,8 +1041,36 @@ function listCommandFor(command: CliCommand): CliCommand | undefined {
   return commandsOf(command.resource).find((candidate) => candidate.kind === "list" && !candidate.options.some((option) => option.positional));
 }
 
-function toFailure(error: unknown, state: RunState, input?: CallInput, rawBaseUrl?: string): CliFailure {
-  if (error instanceof CliFailure) return error;
+/** The legacy error type of each native error kind (runtime/contract.json errors.kinds), for the mapping below. */
+const NATIVE_ERROR_TYPES: Record<string, string> = {
+  "missing-credential": "auth_provider_error",
+  timeout: "timeout",
+  aborted: "request_aborted",
+  connection: "connection_error",
+};
+
+/**
+ * A native SDK error (design-pr6 5.6) in the shape this file reads: status 0 when no response arrived, the legacy
+ * type of its kind, headers as a record. Errors of an earlier SDK pass through unchanged.
+ */
+function nativeError(error: unknown): unknown {
+  if (!(error instanceof Error)) return error;
+  const native = error as Error & { kind?: unknown; status?: unknown; body?: unknown; requestId?: unknown; headers?: unknown };
+  if (typeof native.kind !== "string") return error;
+  const headers = native.headers instanceof Headers ? Object.fromEntries(native.headers.entries()) : native.headers;
+  return Object.assign(new Error(error.message, { cause: error }), {
+    status: typeof native.status === "number" ? native.status : 0,
+    type: NATIVE_ERROR_TYPES[native.kind] ?? native.kind,
+    missingCredential: native.kind === "missing-credential",
+    body: native.body,
+    ...(typeof native.requestId === "string" ? { requestId: native.requestId } : {}),
+    ...(headers && typeof headers === "object" ? { headers } : {}),
+  });
+}
+
+function toFailure(raw: unknown, state: RunState, input?: CallInput, rawBaseUrl?: string): CliFailure {
+  if (raw instanceof CliFailure) return raw;
+  const error = nativeError(raw);
   const baseUrl = rawBaseUrl === undefined ? undefined : redactUrl(rawBaseUrl);
   const command = state.command;
   const ids = (input?.path ?? []).map((value) => String(value)).join(" ");
@@ -1062,7 +1090,7 @@ function toFailure(error: unknown, state: RunState, input?: CallInput, rawBaseUr
   if (error.type === "auth_provider_error") {
     // The SDK refused before any fetch: no credential satisfies the operation's security, or the
     // credential provider threw. Nothing went over the network, so this is never "could not reach".
-    const missing = /required/i.test(error.message ?? "");
+    const missing = /required/i.test(error.message ?? "") || (error as { missingCredential?: boolean }).missingCredential === true;
     return new CliFailure(EXIT.auth, missing ? "missing_credential" : "auth_failed", (missing ? "no credential for " : "could not get a credential for ") + route + (error.message ? ": " + error.message : ""), { retryable: false, hint: "set " + SPEC.env.apiKey + " or run " + SPEC.bin + " auth login", next: [SPEC.bin + " auth login", SPEC.bin + " auth status"] });
   }
   if (status === 0) {

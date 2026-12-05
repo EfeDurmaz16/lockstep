@@ -1,0 +1,48 @@
+{
+  "id": "pagination/no-request-before-iteration",
+  "area": "pagination",
+  "title": "Creating the list iterator and taking zero items sends no request at all.",
+  "spec": "pagination",
+  "opKey": "GET /v1/cursor-items",
+  "call": {
+    "mode": "iterate",
+    "limit": 0
+  },
+  "script": {
+    "name": "pagination/no-request-before-iteration",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i1"
+                  }
+                ],
+                "next_cursor": null,
+                "has_more": false
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 0,
+    "result": {
+      "itemCount": 0
+    }
+  },
+  "covers": [
+    "go-sdk/P3",
+    "ts-sdk/P1"
+  ]
+}

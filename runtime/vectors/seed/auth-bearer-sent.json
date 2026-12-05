@@ -1,0 +1,60 @@
+{
+  "id": "auth/seed-bearer-sent",
+  "area": "auth",
+  "title": "The API key given to the client is sent as a bearer token.",
+  "spec": "seed",
+  "opKey": "GET /v1/items/{item_id}",
+  "call": {
+    "args": {
+      "path": {
+        "item_id": "it_1"
+      }
+    }
+  },
+  "client": {
+    "credentials": {
+      "apiKey": "vk_seed_token"
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items/it_1"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "it_1",
+                "name": "First"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "authorization": "Bearer vk_seed_token"
+        }
+      }
+    ],
+    "result": {
+      "value": {
+        "id": "it_1"
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/A1",
+    "py-sdk/A1",
+    "go-sdk/A1"
+  ]
+}

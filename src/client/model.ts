@@ -31,6 +31,7 @@ import type {
 import type { NameRule } from "./names/solve.js";
 import type { TargetId } from "./targets/registry.js";
 import type { LedgerRow } from "./ledger.js";
+import type { TransportPlan } from "./transport.js";
 
 export const CLIENT_FORMAT = "lockstep.client/1" as const;
 
@@ -160,6 +161,9 @@ export interface ExampleValues {
   readonly response?: JsonValue;
 }
 
+/** How a body is sent: the structured encodings, or a raw body sent as it is (text as a string, bytes as given). */
+export type ContractBodyEncoding = BodyEncoding | "bytes" | "text";
+
 export interface OperationContract {
   readonly key: OperationKey;
   readonly operationId?: string;
@@ -173,7 +177,7 @@ export interface OperationContract {
   /** Path fields first, in URL order. */
   readonly fields: readonly WireField[];
   readonly dispatch?: OperationNode["dispatch"];
-  readonly body?: { readonly encoding: BodyEncoding; readonly required: boolean; readonly type: Use; readonly mode: "fields" | "value" };
+  readonly body?: { readonly encoding: ContractBodyEncoding; readonly required: boolean; readonly type: Use; readonly mode: "fields" | "value" };
   readonly response: ResponseShape;
   readonly successStatus?: number;
   readonly page?: PageStrategy;
@@ -211,6 +215,8 @@ export interface TypeSymbol {
   readonly usage: readonly ("input" | "output" | "error" | "event")[];
   /** Another TypeSymbol this one is emitted as (inline shapes with the same structure and the same last hint word). */
   readonly sameAs?: TypeId;
+  /** The input variant's name per target, when the type is used both ways and has readOnly or writeOnly fields (src/client/names/inputs.ts). */
+  readonly inputNames?: PartialSymbols;
 }
 
 export interface ClientModel {
@@ -226,4 +232,6 @@ export interface ClientModel {
   readonly goldenPath: readonly OperationKey[];
   readonly ledger: readonly LedgerRow[];
   readonly style: { readonly nesting: "flat" | "nested"; readonly maxDepth: number; readonly mcpMode: McpMode };
+  /** The API-dependent transport decisions every SDK runtime shares (src/client/transport.ts). */
+  readonly transport: TransportPlan;
 }

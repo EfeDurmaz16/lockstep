@@ -36,8 +36,8 @@ const bindings: Record<string, OpBinding> = {
   [LIST_ORDERS]: {
     kind: "python",
     path: ["orders", "list"],
+    // The native list() is the pager: iterating its result walks every page (surface-manifest.v2.json names no separate pager).
     kwargs: { ...noKw, query: ["cursor", "limit", "status", "sort"].map((name) => ({ wire: name, name })) },
-    pager: { path: ["orders", "paginate"], queryArg: "query" },
   },
 };
 

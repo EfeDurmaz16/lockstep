@@ -1,0 +1,51 @@
+{
+  "id": "options/default-query-sent",
+  "area": "options",
+  "title": "Default query parameters set on the client are sent on every call.",
+  "spec": "options",
+  "opKey": "GET /v1/widgets",
+  "client": {
+    "options": {
+      "defaultQuery": {
+        "region": "eu"
+      }
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "query": {
+          "region": "eu"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/C1"
+  ]
+}

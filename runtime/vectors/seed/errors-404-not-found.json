@@ -1,0 +1,56 @@
+{
+  "id": "errors/seed-404-not-found",
+  "area": "errors",
+  "title": "A 404 is a not-found error with its status and request id, and the credential is not in the message.",
+  "spec": "seed",
+  "opKey": "GET /v1/items/{item_id}",
+  "call": {
+    "args": {
+      "path": {
+        "item_id": "it_1"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items/it_1"
+        },
+        "respond": [
+          {
+            "status": 404,
+            "headers": {
+              "x-request-id": "req_seed_404"
+            },
+            "body": {
+              "json": {
+                "error": {
+                  "type": "not_found",
+                  "message": "no such item"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "not-found",
+      "status": 404,
+      "requestId": "req_seed_404",
+      "messageExcludes": [
+        "vk_test"
+      ]
+    }
+  },
+  "covers": [
+    "ts-sdk/E1",
+    "py-sdk/E1",
+    "go-sdk/E1"
+  ]
+}

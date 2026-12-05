@@ -1,0 +1,73 @@
+{
+  "id": "streaming/sse-events-typed",
+  "area": "streaming",
+  "title": "A server-sent event stream yields each event's data parsed as JSON, in order, and asks for text/event-stream.",
+  "spec": "streaming",
+  "opKey": "GET /v1/events",
+  "call": {
+    "mode": "stream"
+  },
+  "script": {
+    "name": "streaming/sse-events-typed",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/events"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "sse": [
+                {
+                  "data": "{\"type\":\"tick\",\"value\":1}"
+                },
+                {
+                  "data": "{\"type\":\"tick\",\"value\":2}"
+                },
+                {
+                  "data": "{\"type\":\"done\",\"value\":3}"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/events",
+        "headers": {
+          "accept": "/text\\/event-stream/"
+        }
+      }
+    ],
+    "result": {
+      "chunks": [
+        {
+          "type": "tick",
+          "value": 1
+        },
+        {
+          "type": "tick",
+          "value": 2
+        },
+        {
+          "type": "done",
+          "value": 3
+        }
+      ],
+      "chunkCount": 3
+    }
+  },
+  "covers": [
+    "ts-sdk/S1",
+    "py-sdk/S2",
+    "go-sdk/S1"
+  ]
+}

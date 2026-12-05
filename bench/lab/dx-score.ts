@@ -153,7 +153,14 @@ function loadText(root: string): Record<string, string> {
   if (existsSync(skillsRoot)) {
     for (const rel of walkFiles(skillsRoot)) readIf(root, `skills/${rel}`, out, budget);
   }
-  if (out["sdk.ts"]) return out;
+  if (out["sdk.ts"]) {
+    // Since PR 6 a kit's sdk.ts and sdk.py are re-exports of module trees: read the trees the rules scan
+    // (the TypeScript `sdk/` folder, the Python package under `src/`, whose `_sync` twin is generated from
+    // `_async` and adds nothing to read).
+    if (existsSync(join(root, "sdk"))) for (const rel of walkFiles(join(root, "sdk"))) if (rel.endsWith(".ts")) readIf(root, `sdk/${rel}`, out, budget);
+    if (existsSync(join(root, "src"))) for (const rel of walkFiles(join(root, "src"))) if (rel.endsWith(".py") && !rel.includes("/_sync/")) readIf(root, `src/${rel}`, out, budget);
+    return out;
+  }
 
   const pkg = readJson(join(root, "package.json"));
   if (typeof pkg?.types === "string") readIf(root, pkg.types.replace(/^\.\//, ""), out, budget);
@@ -485,6 +492,15 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
       if (!ctx.pkg || !isRecord(ctx.pkg.exports)) return bad("no exports map");
       if (!ctx.kit) return ok("exports map");
       const leaf = ctx.pkg.exports["."];
+      // A native kit (design-pr6) has one condition-free root at the compiled tree's index: the tree is ESM only and
+      // Node 22.12 loads it from require() as well, so the engines floor must reach 22.12.
+      if (isRecord(leaf) && leaf.types === "./dist/sdk/index.d.mts" && leaf.default === "./dist/sdk/index.mjs" && !("import" in leaf) && !("require" in leaf)) {
+        const floor = /^>=\s*(\d+)(?:\.(\d+))?/.exec(String((ctx.pkg.engines as Record<string, unknown> | undefined)?.node ?? ""));
+        const major = Number(floor?.[1] ?? 0);
+        const minor = Number(floor?.[2] ?? 0);
+        if (major > 22 || (major === 22 && minor >= 12)) return ok("compiled ESM module tree, loaded by import and require(esm)");
+        return bad("kit ESM-only exports need an engines floor of node >=22.12 for require(esm)");
+      }
       const esm = isRecord(leaf) && isRecord(leaf.import) ? leaf.import : undefined;
       const cjs = isRecord(leaf) && isRecord(leaf.require) ? leaf.require : undefined;
       // A kit with the module tree points its ESM root at the tree's index (one class graph).

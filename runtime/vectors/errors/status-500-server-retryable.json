@@ -1,0 +1,56 @@
+{
+  "id": "errors/status-500-server-retryable",
+  "area": "errors",
+  "title": "A 500 with retries turned off raises the server error marked retryable, with the request id from cf-ray.",
+  "spec": "errors",
+  "opKey": "GET /v1/accounts/{account_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "account_id": "acct_1"
+      }
+    },
+    "options": {
+      "maxRetries": 0
+    }
+  },
+  "script": {
+    "name": "errors/status-500-server-retryable",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/accounts/acct_1"
+        },
+        "respond": [
+          {
+            "status": 500,
+            "headers": {
+              "cf-ray": "ray_500"
+            },
+            "body": {
+              "json": {
+                "error_code": "internal",
+                "error_message": "Something broke"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "server",
+      "status": 500,
+      "retryable": true,
+      "requestId": "ray_500"
+    }
+  },
+  "covers": [
+    "ts-sdk/E1",
+    "go-sdk/E3"
+  ]
+}

@@ -1,22 +1,27 @@
+// Resource alias names, read through the kit (design 6.8 class b): the method paths of surface-manifest.v2.json
+// (which bind checks against what each pack emits), strict tsc over a consumer and over the kit's CLI, and the
+// Python kit called over a real socket.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { strictTypeErrors } from "../src/typecheck.js";
+import { startReferenceServer } from "../src/serve.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { manifestOperations, pyProbe, tsProbe, writeKit } from "./helpers/kit-probe.js";
 
-function nestedAliases(ts: string, resource: string): string[] {
-  // The namespace is a resource class now: read its class name off the client, then its methods.
-  const classId = ts.match(new RegExp(`^  readonly ${resource}: (\\w+);$`, "m"))?.[1] ?? "";
-  const block = ts.match(new RegExp(`^export class ${classId} \\{[\\s\\S]*?\\n\\}\\n`, "m"))?.[0] ?? "";
-  return [...block.matchAll(/^  (?:async \*?)?([A-Za-z_][A-Za-z0-9_]*)\(/gm)].map((row) => row[1] ?? "").filter((name) => name !== "constructor");
+/** The method names one resource holds in a target, from the kit's manifest. */
+function methods(files: Readonly<Record<string, string>>, target: "ts" | "python", resource: string): string[] {
+  return manifestOperations(files)
+    .map((operation) => operation[target]?.path ?? [])
+    .filter((path) => path.length === 2 && path[0] === resource)
+    .map((path) => path[1]!);
 }
 
 describe("resource alias collisions", () => {
   it("disambiguates PUT/PATCH and sibling GETs without integer suffixes", () => {
     const ir = parseOpenApi("collision-widgets", readFileSync(resolve("test/fixtures/collision-widgets.yaml"), "utf8"));
     const files = generateSurfaces(ir).files;
-    const ts = files["sdk.ts"] ?? "";
-    const py = files["sdk.py"] ?? "";
-    const aliases = nestedAliases(ts, "widgets");
+    const aliases = methods(files, "ts", "widgets");
 
     // PATCH is the update. The PUT beside it keeps the author's verb: replaceWidget is replace.
     expect(aliases).toContain("update");
@@ -25,27 +30,41 @@ describe("resource alias collisions", () => {
     expect(aliases).not.toContain("put");
     expect(aliases).toContain("get");
     expect(aliases.some((name) => name === "getWidgetAlgorithm" || name === "getAlgorithm" || name === "algorithm")).toBe(true);
-    expect(aliases.every((name) => !/_\d+$/.test(name))).toBe(true);
-    expect(ts).not.toMatch(/widgets_update_\d/);
-    expect(ts).not.toMatch(/widgets_get_\d/);
-    expect(py).not.toMatch(/widgets_update_\d/);
-    expect(py).not.toMatch(/=\s*self\.\w+_\d+/);
+    for (const target of ["ts", "python"] as const) {
+      expect(methods(files, target, "widgets").every((name) => !/_\d+$|\d$/.test(name)), target).toBe(true);
+    }
+    // The methods exist on the client a user types.
+    expect(tsProbe(writeKit(files, "widgets"), `import { CollisionWidgetsClient } from "./sdk/index.ts";
+const client = new CollisionWidgetsClient({ apiKey: "k" });
+export const calls = [client.widgets.get, client.widgets.update, client.widgets.replace, client.widgets.${aliases.find((name) => /algorithm/i.test(name))}];
+`)).toEqual([]);
   });
 
-  it("binds namespace aliases when an operation id has the namespace name", () => {
+  it("binds namespace aliases when an operation id has the namespace name", async () => {
     const ir = parseOpenApi(
       "resource-op-collision",
       readFileSync(resolve("test/fixtures/resource-op-collision.yaml"), "utf8"),
     );
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const py = files["sdk.py"] ?? "";
-    const cli = files["cli.ts"] ?? "";
-
-    // Operation methods live on client.raw; the exchanges resource binds list to the renamed one.
-    expect(py).toContain("list=self.raw.exchanges_2");
-    expect(py).toContain("_data = self._client.raw.exchanges_2(");
-    expect(cli).toContain("client.exchanges_2(");
-    expect(cli).not.toContain("client.exchanges(");
+    // An operation whose id is the namespace's name is that namespace's list, on every surface.
+    const row = manifestOperations(files).find((operation) => operation.operationId === "exchanges")!;
+    expect(row.ts?.path).toEqual(["exchanges", "list"]);
+    expect(row.python?.path).toEqual(["exchanges", "list"]);
+    expect(row.go).toMatchObject({ service: "Exchanges", method: "List" });
+    const dir = writeKit(files, "exchanges");
+    // The CLI calls the method the SDK has: the CLI module strict-compiles against the kit.
+    expect(strictTypeErrors(dir, ["cli.ts"])).toEqual([]);
+    const server = await startReferenceServer(ir);
+    try {
+      const listed = await pyProbe(dir, `import json
+from resource_op_collision import ResourceOpCollisionClient
+rows = ResourceOpCollisionClient(base_url=${JSON.stringify(server.url)}).exchanges.list()
+print(json.dumps(len(rows)))
+`);
+      expect(typeof listed).toBe("number");
+    } finally {
+      await server.close();
+    }
   });
 });
 
@@ -63,8 +82,10 @@ describe("authored aliases keep each surface's house style", () => {
   it("camelizes on js and snake_cases on py", () => {
     const ir = parseOpenApi("s", AUTHORED_STYLE);
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    expect(files["sdk.ts"]).toMatch(/^  describe(Alpha|Beta)\(/m);
-    expect(files["sdk.py"]).toMatch(/describe_(alpha|beta)=/);
-    expect(files["sdk.py"]).not.toMatch(/describe(Alpha|Beta)=/);
+    const ts = manifestOperations(files).map((operation) => operation.ts?.path.at(-1) ?? "");
+    const py = manifestOperations(files).map((operation) => operation.python?.path.at(-1) ?? "");
+    expect(ts.some((name) => /^describe(Alpha|Beta)$/.test(name))).toBe(true);
+    expect(py.some((name) => /^describe_(alpha|beta)$/.test(name))).toBe(true);
+    expect(py.some((name) => /describe(Alpha|Beta)/.test(name))).toBe(false);
   });
 });

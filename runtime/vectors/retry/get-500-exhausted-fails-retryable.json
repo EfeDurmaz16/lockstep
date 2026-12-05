@@ -1,0 +1,46 @@
+{
+  "id": "retry/get-500-exhausted-fails-retryable",
+  "area": "retry",
+  "title": "Three 500 responses end in a server error marked retryable, after the default two retries.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 500,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_500",
+                  "message": "status 500"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 3,
+    "error": {
+      "kind": "server",
+      "status": 500,
+      "retryable": true
+    }
+  },
+  "covers": [
+    "ts-sdk/R1",
+    "py-sdk/R1",
+    "go-sdk/R1"
+  ]
+}

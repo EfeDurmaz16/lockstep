@@ -32,6 +32,7 @@ export const SLOW_SUITE: readonly string[] = [
   "test/adapt.test.ts", // 7.5
   "test/audit-engine.test.ts", // audit with client subjects against a local API (needs dist and uv)
   "test/body-pagination-default-server.test.ts", // 9.4
+  "test/python-type-hints.test.ts", // uv runs the kit's type modules
   "test/check-robustness.test.ts", // 7.8
   "test/cases-property.test.ts", // 1.1 warm; reads the pinned regrade specs (fetches them when BENCH_CACHE is empty)
   "test/cases-specs.test.ts", // 4.6 warm; same specs
@@ -43,7 +44,11 @@ export const SLOW_SUITE: readonly string[] = [
   "test/customer-findings.test.ts", // 6.8
   "test/demo-lies.test.ts", // two kits generated and checked (needs dist and uv)
   "test/dispatch-path.test.ts", // 7.0
+  "test/emit-go.test.ts", // 2026-11-25 PR 6: Go kits through gofmt, vet, build and go test
+  "test/emit-py.test.ts", // 2026-11-25 PR 6: Python kits through pyright and pytest, about 60
+  "test/emit-ts.test.ts", // 2026-11-25 PR 6: TypeScript kits through strict tsc and node --test, about 27
   "test/envelope.test.ts", // 8.0
+  "test/kit-error-body.test.ts", // 2 warm; a kit's typed error body in TypeScript (strict tsc), Python and Go (go run)
   "test/commands-replay.test.ts", // replay of a planted finding through real workers (needs dist, go and uv)
   "test/commands-check.test.ts", // 13; the built CLI in a child process, three runs with real workers
   "test/engine-evolve.test.ts", // check --evolve on a strict SDK (needs dist)
@@ -51,6 +56,7 @@ export const SLOW_SUITE: readonly string[] = [
   "test/engine-live.test.ts", // 3; check against a local API with writes allowed (needs dist)
   "test/engine-report.test.ts", // check --report writes one static HTML file (needs dist)
   "test/engine-review-fixes.test.ts", // a broken SDK fails, the kit's guards are not faults, --subject docs (needs dist, go and uv)
+  "test/engine-resend-shapes.test.ts", // Resend's after-id list and comma-joined form array pass on a fresh kit (needs dist, go and uv)
   "test/engine-project-kit.test.ts", // check in a project judges the kit at generate.out; a kit built for another route fails (needs dist)
   "test/engine-readonly.test.ts", // 12; check against the independent Harbor script with six subjects (needs dist, go and uv)
   "test/flows-graph-specs.test.ts", // 1.2 warm; reads the pinned regrade specs

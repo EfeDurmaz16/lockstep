@@ -1,0 +1,78 @@
+{
+  "id": "pagination/link-header-other-origin-stops",
+  "area": "pagination",
+  "title": "A Link header whose next link points at another origin ends the list; nothing is sent to that origin.",
+  "spec": "pagination",
+  "opKey": "GET /v1/linked",
+  "call": {
+    "mode": "iterate"
+  },
+  "script": {
+    "name": "pagination/link-header-other-origin-stops",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/linked"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "link": "<{{second}}/v1/linked?page=2>; rel=\"next\""
+            },
+            "body": {
+              "json": [
+                {
+                  "id": "l1"
+                },
+                {
+                  "id": "l2"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "items": [
+        {
+          "id": "l1"
+        },
+        {
+          "id": "l2"
+        }
+      ],
+      "itemCount": 2
+    },
+    "secondOriginRequests": 0
+  },
+  "covers": [
+    "ts-sdk/P3",
+    "ts-sdk/A4"
+  ],
+  "secondScript": {
+    "name": "pagination/link-header-other-origin-stops second",
+    "steps": [
+      {
+        "match": {},
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": [
+                {
+                  "id": "evil"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

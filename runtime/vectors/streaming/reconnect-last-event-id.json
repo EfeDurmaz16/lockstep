@@ -1,0 +1,101 @@
+{
+  "id": "streaming/reconnect-last-event-id",
+  "area": "streaming",
+  "title": "When a safe stream drops after an event with an id, the client reconnects once with Last-Event-ID and continues.",
+  "spec": "streaming",
+  "opKey": "GET /v1/events",
+  "call": {
+    "mode": "stream"
+  },
+  "script": {
+    "name": "streaming/reconnect-last-event-id",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/events",
+          "header": {
+            "last-event-id": "^1$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "sse": [
+                {
+                  "id": "2",
+                  "data": "{\"type\":\"tick\",\"value\":2}"
+                },
+                {
+                  "id": "3",
+                  "data": "{\"type\":\"tick\",\"value\":3}"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/events"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": {
+              "text": "id: 1\ndata: {\"type\":\"tick\",\"value\":1}\n\nid: 2\ndata: {\"ty"
+            }
+          }
+        ],
+        "fault": {
+          "kind": "truncate",
+          "afterBytes": 47
+        },
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "requests": [
+      {
+        "path": "/v1/events",
+        "headers": {
+          "last-event-id": null
+        }
+      },
+      {
+        "path": "/v1/events",
+        "headers": {
+          "last-event-id": "1"
+        }
+      }
+    ],
+    "result": {
+      "chunks": [
+        {
+          "type": "tick",
+          "value": 1
+        },
+        {
+          "type": "tick",
+          "value": 2
+        },
+        {
+          "type": "tick",
+          "value": 3
+        }
+      ],
+      "chunkCount": 3
+    }
+  },
+  "covers": [
+    "ts-sdk/S2",
+    "py-sdk/S1"
+  ]
+}

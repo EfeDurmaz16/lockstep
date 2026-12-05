@@ -41,21 +41,26 @@ function runUv(floor: string, code: string, dir: string): Promise<{ status: numb
   });
 }
 
-const HINTS = `import importlib.util, sys, typing
-spec = importlib.util.spec_from_file_location("sdk", "sdk.py")
-mod = importlib.util.module_from_spec(spec)
-sys.modules["sdk"] = mod
-spec.loader.exec_module(mod)
-for name in dir(mod):
-    if name.startswith("_"):
-        continue
-    obj = getattr(mod, name)
+/** Import the shipped package from src/ and evaluate the hints of every class its types package defines. */
+const HINTS = `import importlib, sys, typing
+sys.path.insert(0, "src")
+pkg = importlib.import_module("floor_api")
+types_pkg = importlib.import_module("floor_api.types")
+names = [name for name in types_pkg.__all__]
+classes = 0
+for name in names:
+    obj = getattr(types_pkg, name)
     if isinstance(obj, type) and getattr(obj, "__annotations__", None):
         typing.get_type_hints(obj)
-async_name = next(name for name in dir(mod) if name.startswith("Async") and isinstance(getattr(mod, name), type))
-assert mod.BenefitsListError is mod.BenefitsListError402, mod.BenefitsListError
-print("ok", mod.BenefitType, async_name)
+        classes += 1
+async_name = next(name for name in dir(pkg) if name.startswith("Async") and name.endswith("Client"))
+print("ok", classes, types_pkg.BenefitType, async_name)
 `;
+
+/** The Python source of the kit's types package, joined. */
+function typesSource(files: Record<string, string>): string {
+  return Object.entries(files).filter(([path]) => /^src\/floor_api\/types\/.+\.py$/.test(path)).map(([, text]) => text).join("\n");
+}
 
 describe("python floor", () => {
   it("defaults to 3.9", () => {
@@ -65,36 +70,31 @@ describe("python floor", () => {
     expect(pythonArgv("3.10", false).args).toEqual(["run", "--no-project", "--python", "3.10", "python", "-I", "-S", "-B"]);
   });
 
-  it("emits Optional and Union on the 3.9 floor, and defines BenefitCustom first", () => {
-    const py = generateSurfaces(ir).files["sdk.py"] ?? "";
+  it("writes one typing style, Optional and Union, that the 3.9 floor reads (D12)", () => {
+    const files = generateSurfaces(ir).files;
+    const py = typesSource(files);
     expect(py).toContain("from typing import");
     expect(py).toContain("Optional[");
-    expect(py).toContain("Union[");
-    expect(py).toMatch(/BenefitType = Union\["BenefitCustomType", "BenefitDiscordType"\]/);
-    expect(py).toContain("NodeListType = list[");
-    expect(py.indexOf("class BenefitCustomType")).toBeLessThan(py.indexOf("BenefitType = Union["));
-    expect(py.indexOf("class LLMMetadataType")).toBeLessThan(py.indexOf("\nEventPayloadType ="));
-    expect(py).toMatch(/JsonValueType = Union\[.*list\["JsonValueType"\]/);
-    expect(py).not.toMatch(/^[A-Za-z_][A-Za-z0-9_]* = .+\|./m);
-    expect(generateSurfaces(ir).files["pyproject.toml"]).toContain('requires-python = ">=3.9"');
+    expect(py).toMatch(/BenefitType: TypeAlias = Union\[BenefitCustomType, BenefitDiscordType\]/);
+    // No PEP 604 union outside strings and comments: 3.9 cannot evaluate one.
+    expect(py.split("\n").filter((line) => !/^\s*(#|"|')/.test(line) && /\w \| \w/.test(line))).toEqual([]);
+    expect(files["pyproject.toml"]).toContain('requires-python = ">=3.9"');
   });
 
-  it("emits PEP 604 unions on a 3.10 floor", () => {
+  it("keeps the same typing style on a 3.10 floor and raises only the floor (D12)", () => {
     const files = generateSurfaces(ir, { pythonFloor: "3.10" }).files;
-    const py = files["sdk.py"] ?? "";
-    expect(py).toContain('BenefitType = "BenefitCustomType" | "BenefitDiscordType"');
-    expect(py).toContain("int | None");
+    expect(typesSource(files)).toBe(typesSource(generateSurfaces(ir).files));
     expect(files["pyproject.toml"]).toContain('requires-python = ">=3.10"');
     expect(files["ci/lockstep.yml"]).toContain('python: ["3.10","3.14"]');
   });
 
-  it("imports on 3.9 and 3.13 and evaluates every TypedDict hint", async () => {
+  it("imports on 3.9 and 3.13 and evaluates every model and TypedDict hint", async () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-pyfloor-"));
     writeGenerated(dir, generateSurfaces(ir).files);
     for (const floor of ["3.9", "3.13"] as const) {
       const result = await runUv(floor, HINTS, dir);
       expect(result.status, `${floor} ${result.stderr}`).toBe(0);
-      expect(result.stdout).toMatch(/ok/);
+      expect(result.stdout).toMatch(/^ok [1-9]\d* /);
     }
   }, 90_000);
 });

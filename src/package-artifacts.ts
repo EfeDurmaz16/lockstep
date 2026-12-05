@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
-import { collectGrowth } from "./memory.js";
-import { typescript } from "./typescript-lazy.js";
 import type { ApiIR } from "./ir.js";
 import type { PublishConfig } from "./project.js";
 import type { KitIdentity } from "./client/model.js";
 import { kitIdentity } from "./client/identity.js";
 import { graphOfView } from "./graph/legacy.js";
 import { compileTsSdkModules } from "./ts-sdk-modules.js";
+import { startTranspiles, type TranspileJob } from "./ts-transpile.js";
+import { typescriptVersion } from "./typescript-lazy.js";
 import { bundleCli } from "./cli-kit/bundle.js";
 
 export interface PackageNames {
@@ -27,9 +27,16 @@ export interface PackageArtifactSources {
   /** The Python package, file paths relative to the package root. Without it the single file becomes `__init__.py`. */
   pyModules?: Record<string, string>;
   webhooksTs?: string;
+  /** src/<package>/webhooks.py, which imports the package's types and vendored runtime. */
   webhooksPy?: string;
   /** The SDK module tree under `sdk/`. When present it is compiled per module so the package tree-shakes. */
   sdkModules?: Record<string, string>;
+  /**
+   * A language whose SDK comes from its native pack (src/emit): the pack's package files (emitPackage), kit paths
+   * as written. For `ts` they replace package.json and the compiled SDK module tree; for `python` they replace
+   * pyproject.toml and the Python package under src/. This file renders neither for that language.
+   */
+  native?: { readonly ts?: Readonly<Record<string, string>>; readonly python?: Readonly<Record<string, string>> };
 }
 
 export interface PackageArtifactOptions {
@@ -67,7 +74,8 @@ export function declaredPythonPackages(pyproject: string): { packages: string[];
 }
 
 function rewriteLocalTsImports(source: string): string {
-  return source.replaceAll('"./sdk.ts"', '"./sdk.mjs"').replaceAll("'./sdk.ts'", "'./sdk.mjs'");
+  return source.replaceAll('"./sdk.ts"', '"./sdk.mjs"').replaceAll("'./sdk.ts'", "'./sdk.mjs'")
+    .replaceAll('"./sdk/core/index.ts"', '"./sdk/core/index.mjs"');
 }
 
 const compiledCache = new Map<string, Readonly<Record<string, string>>>();
@@ -80,12 +88,20 @@ const compiledCache = new Map<string, Readonly<Record<string, string>>>();
  * syntax and emits declarations.
  */
 export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "cliTs" | "mcpTs" | "mcpServerTs" | "webhooksTs">): Record<string, string> {
+  return startTypeScriptArtifacts(sources)();
+}
+
+/**
+ * compileTypeScriptArtifacts in two steps: the compiles start now (on generate's transpile workers,
+ * src/ts-transpile.ts), and the returned function waits for them and returns a fresh copy of the files.
+ */
+export function startTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "cliTs" | "mcpTs" | "mcpServerTs" | "webhooksTs">): () => Record<string, string> {
   const cacheKey = createHash("sha256")
     .update(sources.sdkTs).update("\0").update(sources.cliTs).update("\0").update(sources.mcpTs).update("\0")
     .update(sources.webhooksTs ?? "").update("\0").update(sources.mcpServerTs ?? "")
     .digest("hex");
   const cached = compiledCache.get(cacheKey);
-  if (cached) return { ...cached };
+  if (cached) return () => ({ ...cached });
 
   const virtual = new Map<string, string>([
     ["sdk", rewriteLocalTsImports(sources.sdkTs)],
@@ -94,35 +110,28 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
     ...(sources.mcpServerTs ? [["mcp-server", rewriteLocalTsImports(sources.mcpServerTs)] as const] : []),
     ...(sources.webhooksTs ? [["webhooks", rewriteLocalTsImports(sources.webhooksTs)] as const] : []),
   ]);
-  const emitted: Record<string, string> = {};
+  const paths: string[] = [];
+  const jobs: TranspileJob[] = [];
   for (const [name, source] of virtual) {
     const fileName = `${name}.mts`;
-    // Each pass parses the whole source again and leaves the tree behind (src/memory.ts).
-    collectGrowth();
-    emitted[`dist/${name}.mjs`] = typescript().transpileModule(source, {
-      compilerOptions: { module: typescript().ModuleKind.NodeNext, target: typescript().ScriptTarget.ES2022 },
-      fileName,
-      reportDiagnostics: false,
-    }).outputText;
-    collectGrowth();
-    emitted[`dist/${name}.d.mts`] = typescript().transpileDeclaration(source, {
-      compilerOptions: { target: typescript().ScriptTarget.ES2022 },
-      fileName,
-      reportDiagnostics: false,
-    }).outputText;
+    paths.push(`dist/${name}.mjs`, `dist/${name}.d.mts`);
+    jobs.push({ source, fileName, emit: "nodenext" }, { source, fileName, emit: "declaration" });
   }
-
-  collectGrowth();
-  emitted["dist/sdk.cjs"] = typescript().transpileModule(sources.sdkTs, {
-    compilerOptions: { module: typescript().ModuleKind.CommonJS, target: typescript().ScriptTarget.ES2022 },
-    fileName: "sdk.cts",
-    reportDiagnostics: false,
-  }).outputText;
-  const sdkDeclaration = emitted["dist/sdk.d.mts"];
-  if (!sdkDeclaration) throw new Error("generated TypeScript declaration emit failed");
-  emitted["dist/sdk.d.cts"] = sdkDeclaration;
-  compiledCache.set(cacheKey, Object.freeze({ ...emitted }));
-  return { ...emitted };
+  paths.push("dist/sdk.cjs");
+  jobs.push({ source: sources.sdkTs, fileName: "sdk.cts", emit: "commonjs" });
+  const started = startTranspiles(jobs);
+  return () => {
+    const done = compiledCache.get(cacheKey);
+    if (done) return { ...done };
+    const texts = started();
+    const emitted: Record<string, string> = {};
+    paths.forEach((path, index) => (emitted[path] = texts[index]!));
+    const sdkDeclaration = emitted["dist/sdk.d.mts"];
+    if (!sdkDeclaration) throw new Error("generated TypeScript declaration emit failed");
+    emitted["dist/sdk.d.cts"] = sdkDeclaration;
+    compiledCache.set(cacheKey, Object.freeze({ ...emitted }));
+    return { ...emitted };
+  };
 }
 
 function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean, modules = false, mcpServer = false): string {
@@ -191,7 +200,7 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
     devDependencies: {
       "@types/node": "24.13.3",
       pyright: "1.1.411",
-      typescript: typescript().version,
+      typescript: typescriptVersion(),
     },
     sideEffects: false,
     // The module-tree subpaths are ESM only. A CJS caller loads them through
@@ -283,29 +292,69 @@ exclude = ["/go"]
 `;
 }
 
-export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources, options: PackageArtifactOptions): Record<string, string> {
+/** The CLI bin of a kit whose TypeScript SDK is native: runs dist/cli.mjs, which imports the compiled SDK tree. */
+const CLI_LAUNCHER = `#!/usr/bin/env node
+import { main } from "../dist/cli.mjs";
+
+void main().then((code) => {
+  process.exitCode = code;
+});
+`;
+
+/**
+ * The package files. `parts.compiled: false` leaves out the compiled surfaces (compileTypeScriptArtifacts) where
+ * nothing else needs them, so a caller can render them on their own.
+ */
+export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources, options: PackageArtifactOptions, parts: { compiled?: boolean } = {}): Record<string, string> {
   const names = options.names ?? packageNames(api, options.publish);
   const packageDir = `src/${names.pythonPath}`;
-  const compiled = compileTypeScriptArtifacts(sources);
+  const nativeTs = sources.native?.ts;
+  // A legacy single-file SDK bundles the compiled SDK and CLI into its bin.
+  const compiled = parts.compiled === false && nativeTs ? {} : compileTypeScriptArtifacts(sources);
   const packageParents: Record<string, string> = {};
   const segments = names.pythonPath.split("/");
   for (let index = 1; index < segments.length; index += 1) {
     packageParents[`src/${segments.slice(0, index).join("/")}/__init__.py`] = "";
   }
+  const nativePython = sources.native?.python;
   return {
-    ...compiled,
-    ...(sources.sdkModules ? compileTsSdkModules(sources.sdkModules) : {}),
-    "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules), Boolean(sources.mcpServerTs)),
-    "pyproject.toml": pyproject(names, options),
+    ...(parts.compiled === false ? {} : compiled),
+    ...(nativeTs ? {} : sources.sdkModules ? compileTsSdkModules(sources.sdkModules) : {}),
+    ...(nativeTs ? withWebhooksExport(nativeTs, Boolean(sources.webhooksTs)) : { "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules), Boolean(sources.mcpServerTs)) }),
+    ...(nativePython ? {} : { "pyproject.toml": pyproject(names, options) }),
     // The bin is the single-file CLI: SDK and CLI in one module, runnable with plain `node`.
-    [`bin/${names.npmBin}.mjs`]: bundleCli(compiled["dist/sdk.mjs"] ?? "", compiled["dist/cli.mjs"] ?? ""),
+    // A native TypeScript SDK is a module tree under dist/sdk, so the bin starts the packaged CLI from dist, as the
+    // MCP server's bin does; a legacy single-file SDK is bundled with the CLI.
+    [`bin/${names.npmBin}.mjs`]: nativeTs ? CLI_LAUNCHER : bundleCli(compiled["dist/sdk.mjs"] ?? "", compiled["dist/cli.mjs"] ?? ""),
+    ...(nativePython ? { ...nativePython, ...webhooksModule(sources, packageDir) } : pythonPackageFiles(sources, packageDir, packageParents)),
+  };
+}
+
+/**
+ * The native TypeScript package.json with `./webhooks` added when the kit has a webhooks module: the pack writes the
+ * SDK's exports, and webhooks.ts is compiled beside it to dist/webhooks.mjs.
+ */
+function withWebhooksExport(files: Readonly<Record<string, string>>, webhooks: boolean): Readonly<Record<string, string>> {
+  const text = files["package.json"];
+  if (!webhooks || text === undefined) return files;
+  const manifest = JSON.parse(text) as { exports?: Record<string, unknown> };
+  manifest.exports = { ...manifest.exports, "./webhooks": { types: "./dist/webhooks.d.mts", import: "./dist/webhooks.mjs" } };
+  return { ...files, "package.json": `${JSON.stringify(manifest, null, 2)}\n` };
+}
+
+/** src/<package>/webhooks.py: the webhook event types and the thin verifier over the package's vendored runtime. */
+function webhooksModule(sources: PackageArtifactSources, packageDir: string): Record<string, string> {
+  return sources.webhooksPy ? { [`${packageDir}/webhooks.py`]: sources.webhooksPy } : {};
+}
+
+/** The Python package under src/ when the legacy emitter wrote the SDK. */
+function pythonPackageFiles(sources: PackageArtifactSources, packageDir: string, packageParents: Record<string, string>): Record<string, string> {
+  return {
     ...packageParents,
     ...(sources.pyModules
       ? Object.fromEntries(Object.entries(sources.pyModules).map(([file, text]) => [`${packageDir}/${file}`, text]))
       : { [`${packageDir}/__init__.py`]: sources.sdkPy }),
     [`${packageDir}/py.typed`]: "",
-    ...(sources.webhooksPy
-      ? { [`${packageDir}/webhooks.py`]: sources.webhooksPy.replaceAll("from sdk import ", sources.pyModules ? "from .types import " : "from . import ") }
-      : {}),
+    ...webhooksModule(sources, packageDir),
   };
 }

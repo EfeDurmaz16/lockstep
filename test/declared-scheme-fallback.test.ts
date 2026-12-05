@@ -3,7 +3,6 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
 import { spawnPython } from "../src/python-floor.js";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
@@ -33,12 +32,7 @@ describe("declared scheme fallback", () => {
 
     const dir = mkdtempSync(join(tmpdir(), "lockstep-repro-"));
     writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
-    const js = ts.transpileModule(readFileSync(join(dir, "sdk.ts"), "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-      fileName: "sdk.ts",
-    }).outputText;
-    writeFileSync(join(dir, "sdk.mjs"), js);
-    const mod = await import(pathToFileURL(join(dir, "sdk.mjs")).href) as Record<string, unknown>;
+    const mod = await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href) as Record<string, unknown>;
     const Client = mod[clientClassName(ir)] as new (o: object) => { items: { list: () => Promise<unknown> } };
 
     const seen: Array<string | undefined> = [];
@@ -51,7 +45,7 @@ describe("declared scheme fallback", () => {
     const address = server.address();
     const url = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
     try {
-      const client = new Client({ baseUrl: url, token: "repro-key" });
+      const client = new Client({ baseUrl: url, apiKey: "repro-key", maxRetries: 0 });
       await client.items.list();
       console.log("REPRO wire X-API-Key =", JSON.stringify(seen));
       expect(seen).toEqual(["repro-key"]);
@@ -62,7 +56,7 @@ describe("declared scheme fallback", () => {
         "import sys",
         `sys.path.insert(0, ${JSON.stringify(dir)})`,
         "import sdk",
-        `sdk.${clientClassName(ir)}(${JSON.stringify(url)}, token="repro-key-py").items.list()`,
+        `sdk.${clientClassName(ir)}(base_url=${JSON.stringify(url)}, api_key="repro-key-py", max_retries=0).items.list()`,
       ].join("\n"));
       const python = await new Promise<{ code: number | null; stderr: string }>((done, fail) => {
         const child = spawnPython([probe], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });

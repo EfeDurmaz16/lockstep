@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -90,16 +90,6 @@ const OFFSET_TYPED_SPEC = JSON.stringify({
   },
 });
 
-function transpileSdk(dir: string): string {
-  const source = readFileSync(join(dir, "sdk.ts"), "utf8");
-  const js = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-    fileName: "sdk.ts",
-  }).outputText;
-  writeFileSync(join(dir, ".sdk.js"), js);
-  return join(dir, ".sdk.js");
-}
-
 function generateTo(spec: string, name: string): { ir: ReturnType<typeof parseOpenApi>; dir: string } {
   const ir = parseOpenApi(name, spec);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-pager-cov-"));
@@ -159,17 +149,19 @@ describe("offset + envelope pagers (the Jotform shape)", () => {
     });
   });
 
-  it("locates rows under any sole array key on the wire, and throws loud when it cannot", async () => {
+  it("locates rows under any sole array key on the wire, and ends the list when there is none", async () => {
     // Two untyped fields keep the itemsPath ambiguous ($), so the pager reads loose.
+    // design-pr6 6.8: the old pagers threw "cannot locate rows"; the native ones end the list on a page with no
+    // row array (design 5.4, vector pagination/items-not-an-array-ends), the same in TypeScript and Python (b).
     const spec = JSON.parse(OFFSET_ENVELOPE_SPEC) as {
       components: { schemas: { Envelope: { properties: Record<string, unknown> } } };
     };
     spec.components.schemas.Envelope.properties.extra = { description: "also untyped" };
     const { ir, dir } = generateTo(JSON.stringify(spec), "giftform-ambiguous.json");
     expect(ir.resources[0]?.operations[0]?.pagination?.itemsPath).toBe("$");
-    const mod = (await import(pathToFileURL(transpileSdk(dir)).href)) as Record<
+    const mod = (await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href)) as Record<
       string,
-      new (opts: { baseUrl: string }) => { things: { paginate: (query?: object) => AsyncIterable<unknown> } }
+      new (opts: { baseUrl: string }) => { things: { list: (params?: object) => AsyncIterable<unknown> } }
     >;
     const Client = mod[clientClassName(ir)]!;
     let served: Record<string, unknown> = {
@@ -178,32 +170,37 @@ describe("offset + envelope pagers (the Jotform shape)", () => {
       content: [{ id: "a" }],
       extra: "not rows",
     };
+    let hits = 0;
     const server = await serve((_url, res) => {
+      hits += 1;
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(served));
     });
     try {
       const rows: unknown[] = [];
-      for await (const row of new Client({ baseUrl: server.url }).things.paginate({ limit: 2 })) rows.push(row);
+      // An offset page that names no total continues while it has rows (design 5.4), so take the first one.
+      for await (const row of new Client({ baseUrl: server.url }).things.list({ limit: 2 })) {
+        rows.push(row);
+        break;
+      }
       expect(rows).toEqual([{ id: "a" }]);
       served = { responseCode: 0, message: "ok" };
-      await expect(async () => {
-        for await (const row of new Client({ baseUrl: server.url }).things.paginate({ limit: 2 })) void row;
-      }).rejects.toThrow(/cannot locate rows in page; keys were \[responseCode, message\]/);
-      // Python raises the same sentence.
+      hits = 0;
+      const none: unknown[] = [];
+      for await (const row of new Client({ baseUrl: server.url }).things.list({ limit: 2 })) none.push(row);
+      expect(none).toEqual([]);
+      expect(hits).toBe(1);
       const className = clientClassName(ir);
-      const python = await runPythonProbe(dir, `import sys
+      served = { responseCode: 0, message: "ok", content: [{ id: "a" }], extra: "not rows" };
+      const python = await runPythonProbe(dir, `import json, sys
 sys.path.insert(0, ${JSON.stringify(dir)})
 import sdk
-client = sdk.${className}(${JSON.stringify(server.url)})
-try:
-    list(client.paginate_things({"limit": 2}))
-    print("no error")
-except RuntimeError as error:
-    print(str(error))
+client = sdk.${className}(base_url=${JSON.stringify(server.url)})
+first = client.things.list(limit=2).first_page()
+print(json.dumps([row if isinstance(row, dict) else row.to_dict() for row in first.items]))
 `);
       expect(python.status, python.stderr).toBe(0);
-      expect(python.stdout).toContain("cannot locate rows in page; keys were [responseCode, message]");
+      expect(JSON.parse(python.stdout)).toEqual([{ id: "a" }]);
     } finally {
       await server.close();
     }
@@ -245,7 +242,8 @@ describe("check exercises pagers", () => {
     // The clean kit first: a red here is not the pager's, and the sabotage below would then prove nothing.
     const healthy = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"] });
     expect(healthy.ok, healthy.failures.join("\n") || healthy.text).toBe(true);
-    const broken = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"], edit: (kit) => sabotagePager(kit, / {12}offset \+= rows\.length;/g, "            break;") });
+    // The native kit pages in the vendored runtime: its offset stepper is made to stop after page one.
+    const broken = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"], edit: (kit) => sabotagePager(kit, /if \(!items\.length\)\s*return done;(\s*const total = step\.total)/, "return done;$1") });
     expect(broken.ok).toBe(false);
     expect(broken.failures.some((line) => line.includes("sdk:typescript"))).toBe(true);
   }, 120_000);
@@ -256,14 +254,18 @@ describe("check exercises pagers", () => {
   it("fails check loudly when the pager throws instead of walking", async () => {
     const healthy = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"] });
     expect(healthy.ok, healthy.failures.join("\n") || healthy.text).toBe(true);
-    const broken = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"], edit: (kit) => sabotagePager(kit, /const rows = page[^;]+;/, 'const rows = (() => { throw new Error("sabotaged pager"); })();') });
+    // The vendored runtime's next-page fetch throws instead of walking. (The stepper runs as page one arrives in
+    // the native runtime, so a throw there fails the call, not the walk; design-pr6 6.8 b.)
+    const broken = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"], edit: (kit) => sabotagePager(kit, /async getNextPage\(\) \{/, 'async getNextPage() {\n        throw new Error("sabotaged pager");') });
     expect(broken.ok).toBe(false);
     expect(broken.failures.some((line) => line.includes("sdk:typescript"))).toBe(true);
   }, 120_000);
 
   it("does not demand walk evidence from an operation the generator gives no pager", async () => {
-    // A path parameter is enough for isPageable to withhold the pager. Asking the walk
-    // question anyway made the harness record its own gap as a client mismatch.
+    // A list that answers an event stream has page facts and no pager: isPageable withholds it (a list under a
+    // path parameter pages since design-pr6 4.12). Asking the walk question anyway made the harness record its
+    // own gap as a client mismatch. The plain read beside it gives check a call it can prove (a stream is not
+    // proven on the stand-in), so the run is judged.
     const spec = JSON.stringify({
       openapi: "3.1.0",
       info: { title: "Scoped", version: "1.0.0" },
@@ -279,8 +281,17 @@ describe("check exercises pagers", () => {
             responses: {
               "200": {
                 description: "ok",
-                content: { "application/json": { schema: { type: "object", required: ["data"], properties: { data: idRows } } } },
+                content: { "text/event-stream": { schema: { type: "object", required: ["data"], properties: { data: idRows } } } },
               },
+            },
+          },
+        },
+        "/orgs/{org}": {
+          get: {
+            operationId: "getOrg",
+            parameters: [{ name: "org", in: "path", required: true, schema: { type: "string" } }],
+            responses: {
+              "200": { description: "ok", content: { "application/json": { schema: { type: "object", required: ["id"], properties: { id: { type: "string" } } } } } },
             },
           },
         },
@@ -445,7 +456,8 @@ describe("reference-server pages stay walkable (census findings)", () => {
       steps: [
         { match: { method: "GET", path: "/things", query: { page: "^2$" } }, respond: [json({ values: [{ id: "c" }], next: "3" })] },
         { match: { method: "GET", path: "/things", query: { page: "^3$" } }, respond: [json({ values: [] })] },
-        { match: { method: "GET", path: "/things", query: { page: "^1$" } }, respond: [json({ values: [{ id: "a" }, { id: "b" }], next: "2" })] },
+        // The first page is asked for with no page value (vector pagination/page-number-three-pages), once.
+        { match: { method: "GET", path: "/things" }, respond: [json({ values: [{ id: "a" }, { id: "b" }], next: "2" })], times: 1 },
       ],
       // A request for "2" read as a path, or for a page never named, is not a page.
       fallback: json({ error: "no such page" }, 404),
@@ -456,7 +468,7 @@ describe("reference-server pages stay walkable (census findings)", () => {
         const walk = await kit.iterate(id, "GET /things", { pagelen: 2 }, script);
         expect(walk.judged?.findings.map((finding) => finding.code), id).toEqual([]);
         expect(rowsOf(walk.items), id).toEqual(["a", "b", "c"]);
-        expect(walk.requests, id).toEqual(["/things?pagelen=2&page=1", "/things?pagelen=2&page=2", "/things?pagelen=2&page=3"]);
+        expect(walk.requests, id).toEqual(["/things?pagelen=2", "/things?pagelen=2&page=2", "/things?pagelen=2&page=3"]);
       }
     } finally {
       await kit.close();
@@ -509,7 +521,8 @@ describe("a declared itemsPath is read strictly (PR #40 F2)", () => {
       for (const id of SDKS) {
         const off = await kit.iterate(id, "GET /things", { limit: 2 }, offSpec);
         expect(off.items, id).toEqual([]);
-        expect(off.requests, id).toEqual(["/things?limit=2&offset=0"]);
+        // The first page carries no offset (vector pagination/offset-three-pages).
+        expect(off.requests, id).toEqual(["/things?limit=2"]);
         // The page breaks the schema (no content): the API's fault, none of the subject's.
         expect(off.subjectFindings, id).toEqual([]);
         const on = await kit.iterate(id, "GET /things", { limit: 2 }, onSpec);
@@ -537,6 +550,8 @@ describe("non-strict consumers", () => {
       ["giftform.json", OFFSET_ENVELOPE_SPEC],
       ["cursor-int.json", JSON.stringify(cursorSpec)],
     ] as const) {
+      // The kit's sources import with .ts specifiers (the build rewrites them), so a consumer compiling the sources
+      // needs allowImportingTsExtensions; everything else is a plain, non-strict tsconfig.
       const { dir } = generateTo(spec, name);
       const program = ts.createProgram({
         rootNames: [join(dir, "sdk.ts")],
@@ -544,6 +559,7 @@ describe("non-strict consumers", () => {
           module: ts.ModuleKind.NodeNext,
           moduleResolution: ts.ModuleResolutionKind.NodeNext,
           noEmit: true,
+          allowImportingTsExtensions: true,
           skipLibCheck: true,
           strict: false,
           target: ts.ScriptTarget.ES2022,

@@ -1,0 +1,51 @@
+{
+  "id": "auth/bearer-placement",
+  "area": "auth",
+  "title": "A bearer credential is sent as 'Authorization: Bearer <token>'.",
+  "spec": "auth",
+  "opKey": "GET /v1/bearer",
+  "client": {
+    "credentials": {
+      "apiKey": "vk_test"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/bearer"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "authorization": "/^Bearer vk_test$/"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "py-sdk/A3",
+    "go-sdk/A2",
+    "ts-sdk/A1"
+  ]
+}

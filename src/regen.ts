@@ -21,9 +21,24 @@ const NAMES = [
   /^\s*func\s+\([^)]*\)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/gm,
   // TypeScript operations are named once, in the client's operation-id map: `listOrders: OrdersResource["list"];`.
   /^\s*([A-Za-z_][A-Za-z0-9_]*): \w+\["[^"\n]+"\];$/gm,
+  // A native TypeScript resource method is not async: it returns an APIPromise or a PagePromise (design-pr6 4.12).
+  /^\s+([A-Za-z_$][A-Za-z0-9_$]*)\([^\n]*\): (?:APIPromise|PagePromise)<[^\n]*\{$/gm,
 ] as const;
 
-function symbols(source: string): Set<string> {
+/** The surface contract names every operation once, by operationId, whatever each language calls its method. */
+const CONTRACT_FILE = "surface-contract.json";
+
+function contractOperations(source: string): Set<string> {
+  try {
+    const parsed = JSON.parse(source) as { operations?: Array<{ operationId?: unknown }> };
+    return new Set((parsed.operations ?? []).flatMap((op) => (typeof op.operationId === "string" ? [op.operationId] : [])));
+  } catch {
+    return new Set();
+  }
+}
+
+function symbols(source: string, file: string): Set<string> {
+  if (file === CONTRACT_FILE) return contractOperations(source);
   const out = new Set<string>();
   for (const pattern of NAMES) {
     for (const match of source.matchAll(pattern)) {
@@ -43,16 +58,16 @@ export function diffGenerated(before: ApiIR, after: ApiIR): RegenReport {
     const a = left[file];
     const b = right[file];
     if (a === undefined && b !== undefined) {
-      files.push({ file, status: "added", added: [...symbols(b)], removed: [] });
+      files.push({ file, status: "added", added: [...symbols(b, file)], removed: [] });
       continue;
     }
     if (a !== undefined && b === undefined) {
-      files.push({ file, status: "removed", added: [], removed: [...symbols(a)] });
+      files.push({ file, status: "removed", added: [], removed: [...symbols(a, file)] });
       continue;
     }
     if (a === b) continue;
-    const beforeNames = symbols(a ?? "");
-    const afterNames = symbols(b ?? "");
+    const beforeNames = symbols(a ?? "", file);
+    const afterNames = symbols(b ?? "", file);
     files.push({
       file,
       status: "changed",

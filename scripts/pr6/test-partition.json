@@ -1,0 +1,755 @@
+{
+  "schema": "pr6.test-partition/1",
+  "rule": "a test file is listed when it generates a kit (or calls an SDK emitter) and names emitted SDK files of at least one language; one language is that lane, more than one is shared",
+  "testFiles": 327,
+  "singleFile": {
+    "testFiles": 60,
+    "reads": 278
+  },
+  "lanes": {
+    "ts": 48,
+    "python": 5,
+    "go": 2,
+    "shared": 44
+  },
+  "files": {
+    "test/alias-lock.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 1
+      },
+      "singleFileReads": 1
+    },
+    "test/artifact-proof.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 3,
+        "python": 2
+      },
+      "singleFileReads": 0
+    },
+    "test/auth-headers.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/body-pagination-default-server.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 5,
+        "python": 5
+      },
+      "singleFileReads": 2
+    },
+    "test/boolean-query-param.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 3
+      },
+      "singleFileReads": 1
+    },
+    "test/camel-cursor.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 1,
+        "python": 1
+      },
+      "singleFileReads": 2
+    },
+    "test/check-coverage.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 7
+      },
+      "singleFileReads": 0
+    },
+    "test/check-robustness.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 2
+      },
+      "singleFileReads": 1
+    },
+    "test/check.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 8,
+        "python": 1
+      },
+      "singleFileReads": 6
+    },
+    "test/ci-action-run.test.ts": {
+      "lane": "python",
+      "reads": {
+        "python": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/cli-behavior.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/cli-coercion.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 2
+      },
+      "singleFileReads": 0
+    },
+    "test/client-identity.test.ts": {
+      "lane": "go",
+      "reads": {
+        "go": 2
+      },
+      "singleFileReads": 0
+    },
+    "test/collision-alias.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 2,
+        "python": 4
+      },
+      "singleFileReads": 6
+    },
+    "test/compile-flag.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 2
+      },
+      "singleFileReads": 2
+    },
+    "test/conformance.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 2,
+        "python": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/corpus-falsification.test.ts": {
+      "lane": "python",
+      "reads": {
+        "python": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/customer-findings.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 8,
+        "python": 3
+      },
+      "singleFileReads": 7
+    },
+    "test/declared-scheme-fallback.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 2
+      },
+      "singleFileReads": 0
+    },
+    "test/discriminator.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 4,
+        "python": 3
+      },
+      "singleFileReads": 6
+    },
+    "test/dispatch-path.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 1,
+        "python": 1
+      },
+      "singleFileReads": 2
+    },
+    "test/faz3-conformance.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 2
+      },
+      "singleFileReads": 0
+    },
+    "test/form-encoding.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 2,
+        "python": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/generated-surface-dx.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 1,
+        "python": 2
+      },
+      "singleFileReads": 3
+    },
+    "test/github-bump.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/github-sync.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 10
+      },
+      "singleFileReads": 0
+    },
+    "test/go-sdk.test.ts": {
+      "lane": "go",
+      "reads": {
+        "go": 32
+      },
+      "singleFileReads": 0
+    },
+    "test/grain-shape.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 2
+      },
+      "singleFileReads": 2
+    },
+    "test/graphql-dup-field.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 1
+      },
+      "singleFileReads": 1
+    },
+    "test/graphql-kit.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 3,
+        "python": 2
+      },
+      "singleFileReads": 4
+    },
+    "test/graphql-transport.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 3,
+        "python": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/harbor.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 1
+      },
+      "singleFileReads": 1
+    },
+    "test/has-more-pagination.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 1,
+        "python": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/http-query.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 1,
+        "python": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/idempotency.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 4,
+        "python": 1
+      },
+      "singleFileReads": 3
+    },
+    "test/impact.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 2,
+        "python": 1
+      },
+      "singleFileReads": 1
+    },
+    "test/kit-deliverable.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 2,
+        "python": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/kit-docs-hardening.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 6
+      },
+      "singleFileReads": 3
+    },
+    "test/kit-docs.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 4
+      },
+      "singleFileReads": 1
+    },
+    "test/kit-generate.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/kit-nested.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 1,
+        "go": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/legacy-bind.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 2
+      },
+      "singleFileReads": 0
+    },
+    "test/lockfile-mstab.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 10
+      },
+      "singleFileReads": 10
+    },
+    "test/mcp-behavior.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/mcp-classic.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/mcp-sandbox.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 3
+      },
+      "singleFileReads": 0
+    },
+    "test/mutate.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 1,
+        "python": 1
+      },
+      "singleFileReads": 2
+    },
+    "test/named-types.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 2,
+        "python": 2
+      },
+      "singleFileReads": 2
+    },
+    "test/naming-engine.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 24,
+        "python": 6
+      },
+      "singleFileReads": 20
+    },
+    "test/native-surfaces-adversarial.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 4,
+        "python": 8
+      },
+      "singleFileReads": 9
+    },
+    "test/native-surfaces.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 3,
+        "python": 9
+      },
+      "singleFileReads": 2
+    },
+    "test/optional-body-surfaces.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 4,
+        "python": 3
+      },
+      "singleFileReads": 4
+    },
+    "test/oracle-check.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 2
+      },
+      "singleFileReads": 1
+    },
+    "test/overlay.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 3,
+        "python": 2
+      },
+      "singleFileReads": 5
+    },
+    "test/pager-coverage.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 14
+      },
+      "singleFileReads": 0
+    },
+    "test/pager-required-args.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 4
+      },
+      "singleFileReads": 0
+    },
+    "test/paginate.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 26,
+        "python": 4
+      },
+      "singleFileReads": 7
+    },
+    "test/pagination-param-types.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 7
+      },
+      "singleFileReads": 2
+    },
+    "test/parity-cluster.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 6,
+        "python": 1
+      },
+      "singleFileReads": 7
+    },
+    "test/parse-generate.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 46,
+        "python": 37,
+        "go": 2
+      },
+      "singleFileReads": 81
+    },
+    "test/pkg-metadata.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 12,
+        "python": 10
+      },
+      "singleFileReads": 1
+    },
+    "test/polish-additions.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 8
+      },
+      "singleFileReads": 8
+    },
+    "test/polish.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 7
+      },
+      "singleFileReads": 7
+    },
+    "test/publish.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 3
+      },
+      "singleFileReads": 2
+    },
+    "test/py-package.test.ts": {
+      "lane": "python",
+      "reads": {
+        "python": 14
+      },
+      "singleFileReads": 0
+    },
+    "test/python-floor.test.ts": {
+      "lane": "python",
+      "reads": {
+        "python": 3
+      },
+      "singleFileReads": 2
+    },
+    "test/python-transport.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 2,
+        "python": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/regen.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 5
+      },
+      "singleFileReads": 2
+    },
+    "test/reserved-name-collision.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 5,
+        "python": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/runtime-correctness.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 8,
+        "python": 3
+      },
+      "singleFileReads": 6
+    },
+    "test/s1-pagination-types.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/s2-formbody.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 5
+      },
+      "singleFileReads": 1
+    },
+    "test/s3-body-params-dupid.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 2
+      },
+      "singleFileReads": 1
+    },
+    "test/s4-union-recursion.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 1
+      },
+      "singleFileReads": 1
+    },
+    "test/s5-logical-error.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 2
+      },
+      "singleFileReads": 0
+    },
+    "test/s6-accept-version.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 2
+      },
+      "singleFileReads": 0
+    },
+    "test/s7-recursive-types.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 2
+      },
+      "singleFileReads": 1
+    },
+    "test/scalar-type-wins.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 1
+      },
+      "singleFileReads": 1
+    },
+    "test/scenario.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 1,
+        "python": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/sdk-behavior.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 5,
+        "python": 1
+      },
+      "singleFileReads": 4
+    },
+    "test/sdk-py-behavior.test.ts": {
+      "lane": "python",
+      "reads": {
+        "python": 2
+      },
+      "singleFileReads": 1
+    },
+    "test/sdk-quality-surface.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 20
+      },
+      "singleFileReads": 0
+    },
+    "test/semantic-classify.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 4
+      },
+      "singleFileReads": 4
+    },
+    "test/semantic-conformance.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 3,
+        "python": 9
+      },
+      "singleFileReads": 3
+    },
+    "test/sse-stream.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 7,
+        "python": 2
+      },
+      "singleFileReads": 4
+    },
+    "test/sse.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 3,
+        "python": 3
+      },
+      "singleFileReads": 2
+    },
+    "test/swagger2.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 1,
+        "python": 1
+      },
+      "singleFileReads": 2
+    },
+    "test/targets-registry.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "python": 1,
+        "go": 1
+      },
+      "singleFileReads": 0
+    },
+    "test/transport-behavior.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 6,
+        "python": 1
+      },
+      "singleFileReads": 3
+    },
+    "test/ts-sdk-modules.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 28
+      },
+      "singleFileReads": 3
+    },
+    "test/ts-stream-ownership.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 2
+      },
+      "singleFileReads": 0
+    },
+    "test/ts-typecheck.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 8
+      },
+      "singleFileReads": 2
+    },
+    "test/typenode-query.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 5
+      },
+      "singleFileReads": 1
+    },
+    "test/union-interface.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 3
+      },
+      "singleFileReads": 1
+    },
+    "test/upgrade.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 5
+      },
+      "singleFileReads": 5
+    },
+    "test/validate-mode.test.ts": {
+      "lane": "ts",
+      "reads": {
+        "ts": 5
+      },
+      "singleFileReads": 1
+    },
+    "test/verify.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 18,
+        "python": 8
+      },
+      "singleFileReads": 0
+    },
+    "test/webhooks.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 5,
+        "python": 4
+      },
+      "singleFileReads": 0
+    },
+    "test/wire-constants.test.ts": {
+      "lane": "shared",
+      "reads": {
+        "ts": 2,
+        "python": 1
+      },
+      "singleFileReads": 2
+    }
+  }
+}

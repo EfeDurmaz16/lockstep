@@ -577,11 +577,12 @@ describe("generated MCP server: tool definitions", () => {
     try {
       const sdkModule = (await import(pathToFileURL(join(harborKit.dir, "dist", "sdk.mjs")).href)) as Record<string, new (settings: object) => Record<string, Record<string, (...args: unknown[]) => Promise<unknown>>>>;
       const Client = sdkModule[clientClassName(harbor)]!;
-      const sdk = new Client({ baseUrl: reference.url, token: reference.token });
+      const sdk = new Client({ baseUrl: reference.url, apiKey: reference.token });
       const cases: Array<[string, Record<string, unknown>, () => Promise<unknown>]> = [
         ["harbor_customers_list", {}, () => sdk.customers!.list!()],
         ["harbor_customers_get", { id: customerIds[1] }, () => sdk.customers!.get!(customerIds[1])],
-        ["harbor_orders_list", { limit: 3 }, () => sdk.orders!.list!({ limit: 3 })],
+        // A native list answers with a page; the tool returns what the API sent, the page's body.
+        ["harbor_orders_list", { limit: 3 }, () => sdk.orders!.list!({ limit: 3 }).then((page) => (page as { body: unknown }).body)],
         ["harbor_orders_list_items", { id: orderId }, () => sdk.orders!.listItems!(orderId)],
         ["harbor_health_get", {}, () => sdk.health!.get!()],
       ];
