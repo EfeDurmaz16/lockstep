@@ -5,6 +5,7 @@ import type { ApiIR } from "./ir.js";
 import type { PackageNames } from "./package-artifacts.js";
 import type { ReleaseManifest } from "./artifact-proof.js";
 import { parseGeneratorIdentity, type GeneratorIdentity } from "./generator-identity.js";
+import { SURFACE_MANIFEST_V2_FILE } from "./surface/manifest.js";
 
 export interface ArtifactManifestEntry {
   path: string;
@@ -72,21 +73,28 @@ export function pythonArchiveVersion(version: string): string {
   return `${base}${label}${match[5]}`;
 }
 
+/** The kit's documents that ship in both packages (design-pr7 D9): the docs of every surface and what they include. */
+function isShippedDoc(path: string): boolean {
+  return path === "CLI.md" || path === "MCP.md" || path === "api.md" || path === "llms.txt" || path.startsWith("reference/") || path.startsWith("examples/");
+}
+
+/** The members of the npm package: src/emit/ts/package.ts NPM_FILES, as exact paths. */
 function npmFiles(files: Record<string, string>): string[] {
   return Object.keys(files)
     .filter((path) =>
       path === "package.json"
       || path === "README.md"
-      || path === "CLI.md"
-      || path === "MCP.md"
+      || path === "AGENTS.md"
       || path === "CHANGELOG.md"
       || path === "quickstart.mjs"
       || path === "tests/smoke.mjs"
       || path === "artifact-manifest.json"
       || path === "release-manifest.json"
-      || path === "surface-manifest.json"
+      || path === SURFACE_MANIFEST_V2_FILE
+      || isShippedDoc(path)
       || path.startsWith("dist/")
-      || path.startsWith("bin/"),
+      || path.startsWith("bin/")
+      || path.startsWith("agent/"),
     )
     .sort();
 }
@@ -118,7 +126,8 @@ function sdistFiles(files: Record<string, string>, names: PackageNames, version:
     || path === "tests/typecheck.py"
     || path === "artifact-manifest.json"
     || path === "release-manifest.json"
-    || path === "surface-manifest.json"
+    || path === SURFACE_MANIFEST_V2_FILE
+    || isShippedDoc(path)
     || path.startsWith(`src/${names.pythonPath.split("/")[0] ?? names.pythonPath}/`),
   );
   return [...included.map((path) => `${root}/${path}`), `${root}/PKG-INFO`].sort();
