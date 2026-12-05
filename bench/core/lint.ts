@@ -55,6 +55,8 @@ export const SERVER_ALLOWLIST: Record<string, string> = {
   "src/serve.ts": "lockstep serve: the reference server the product ships",
   "src/mcp-server-runtime.ts": "the generated MCP server's Streamable HTTP transport",
   "src/recover/proxy.ts": "lockstep record: the capture proxy in front of a real API",
+  "src/kit-runtime/mcp/server.ts": "the kit's MCP server: its Streamable HTTP transport (design-pr7 5.7)",
+  "src/kit-runtime/mcp/approval.ts": "the kit's MCP server: the loopback approval page for clients without elicitation (design-pr7 5.8)",
 };
 
 /** Measuring bench code: may import from src only the kernel. */
