@@ -192,16 +192,17 @@ function enumMembers(use: Use, index: GraphIndex): ReadonlyArray<string | number
   return undefined;
 }
 
-function paramValue(param: ParamDecl, synth: Synth, index: GraphIndex): JsonValue {
+/** The parameter's example, else its default, else a synthesized value; `declared` when the spec gave it. */
+function paramValue(param: ParamDecl, synth: Synth, index: GraphIndex): { value: JsonValue; declared: boolean } {
   const members = enumMembers(param.type, index);
   const fits = (value: JsonValue): boolean => !members || members.some((member) => member === value);
   const example = param.examples?.find(fits);
-  if (example !== undefined) return example;
+  if (example !== undefined) return { value: example, declared: true };
   if (param.default !== undefined && fits(param.default)) {
     synth.tracker.note("spec-default");
-    return param.default;
+    return { value: param.default, declared: true };
   }
-  return synth.value(param.type, param.wire, 0, new Set(), true);
+  return { value: synth.value(param.type, param.wire, 0, new Set(), true), declared: false };
 }
 
 /**
@@ -252,7 +253,15 @@ export function exampleValues(node: OperationNode, index: GraphIndex): ExampleVa
   const path: Record<string, string | number | boolean> = {};
   const query: Record<string, JsonValue> = {};
   const headers: Record<string, string> = {};
-  const valueOf = (param: ParamDecl): JsonValue => scrubbed(paramValue(param, synth, index), tracker, param.wire);
+  // A value the spec did not give, or a secret the scrub replaced, is the kit's own: the golden path does not lead
+  // with a required header the API would check against a value it never documented (src/client/golden-path.ts).
+  const synthesized: string[] = [];
+  const valueOf = (param: ParamDecl): JsonValue => {
+    const given = paramValue(param, synth, index);
+    const value = scrubbed(given.value, tracker, param.wire);
+    if (!given.declared || JSON.stringify(value) !== JSON.stringify(given.value)) synthesized.push(`${param.in}:${param.wire}`);
+    return value;
+  };
   for (const param of node.params) {
     if (param.in === "path") {
       const value = valueOf(param);
@@ -282,6 +291,7 @@ export function exampleValues(node: OperationNode, index: GraphIndex): ExampleVa
     path,
     query,
     headers,
+    ...(synthesized.length ? { synthesized } : {}),
     ...(body !== undefined ? { body } : {}),
     ...(response !== undefined ? { response } : {}),
   });

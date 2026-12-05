@@ -5,7 +5,8 @@
  * before; they all read this order now (src/legacy-emit/adapter.ts legacyGoldenPath).
  *
  * Candidates: not deprecated, not a variant, no file upload in the body, no
- * stream-only response, and every required input has an example value.
+ * stream-only response, and every required input has an example value; a
+ * required header's must be one the spec gives.
  *
  *   rank 1  a list with no path parameter
  *   rank 2  a create with a JSON body of at most 6 required fields
@@ -29,7 +30,9 @@ function hasExample(contract: OperationContract, field: WireField): boolean {
   switch (field.in) {
     case "path": return examples.path[field.wire] !== undefined;
     case "query": return examples.query[field.wire] !== undefined;
-    case "header": return examples.headers[field.wire] !== undefined;
+    // A required header names a tenant, a version or an account the API checks: a made-up value would be refused, so
+    // only a value the spec gives qualifies (the legacy README's rule, test/quickstart-safety.test.ts).
+    case "header": return examples.headers[field.wire] !== undefined && !(examples.synthesized ?? []).includes(field.id);
     case "cookie": return false;
     case "body": return examples.body !== undefined;
   }

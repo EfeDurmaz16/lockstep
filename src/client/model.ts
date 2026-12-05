@@ -158,6 +158,8 @@ export interface ExampleValues {
   readonly path: Readonly<Record<string, string | number | boolean>>;
   readonly query: Readonly<Record<string, JsonValue>>;
   readonly headers: Readonly<Record<string, string>>;
+  /** WireField ids of the path, query and header values the spec gave none for, so the kit made them up. Absent: none. */
+  readonly synthesized?: readonly string[];
   readonly body?: JsonValue;
   /** A response body the reference server can answer with, when the spec gives one. */
   readonly response?: JsonValue;
