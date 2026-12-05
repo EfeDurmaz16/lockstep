@@ -58,7 +58,7 @@ beforeAll(() => {
   kit = join(root, "harbor");
   const text = readFileSync(HARBOR, "utf8");
   const view = legacyApi(HARBOR, { text });
-  writeKit(generateKit(graphOfView(view), inputsOf({}, { cwd: ROOT, project: null, specOverride: HARBOR, specText: text, renderers: { docs: "contract" } }), { view }), kit);
+  writeKit(generateKit(graphOfView(view), inputsOf({}, { cwd: ROOT, project: null, specOverride: HARBOR, specText: text }), { view }), kit);
   runtime = createRuntimeContext({ cwd: root, processEnv: { PATH: process.env.PATH, HOME: process.env.HOME }, cacheDir: join(root, "cache") });
 }, 120_000);
 

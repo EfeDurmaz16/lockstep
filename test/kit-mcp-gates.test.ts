@@ -26,13 +26,12 @@ const scratch = mkdtempSync(join(tmpdir(), "lockstep-kit-mcp-gates-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 const kits = new Map<string, string>();
-function kit(name: keyof typeof SPECS, docs = false): { dir: string; bin: string } {
-  const id = `${name}${docs ? "-docs" : ""}`;
-  let dir = kits.get(id);
+function kit(name: keyof typeof SPECS): { dir: string; bin: string } {
+  let dir = kits.get(name);
   if (!dir) {
-    dir = join(scratch, id);
-    writeMcpKit(SPECS[name], dir, { docs });
-    kits.set(id, dir);
+    dir = join(scratch, name);
+    writeMcpKit(SPECS[name], dir);
+    kits.set(name, dir);
   }
   const bin = readdirSync(join(dir, "bin")).find((file) => file.endsWith("-mcp.mjs"));
   return { dir, bin: join(dir, "bin", bin!) };
@@ -87,7 +86,7 @@ describe.skipIf(!existsSync(SPECS.adyen))("Adyen Checkout", () => {
   }, 180_000);
 
   it("G7-12.probe: a bound broken in a collapsed optional field is refused with its path, and nothing is sent", async () => {
-    const { dir, bin } = kit("adyen", true);
+    const { dir, bin } = kit("adyen");
     const model = readSpecModel(SPECS.adyen)!;
     const catalog = readCatalog(dir)!;
     const table = readTable(dir);
@@ -137,7 +136,7 @@ describe.skipIf(!existsSync(SPECS.adyen))("Adyen Checkout", () => {
   }, 300_000);
 
   it("G7-03: no money operation runs without approval, and a declined approval sends nothing", async () => {
-    const { dir, bin } = kit("adyen", true);
+    const { dir, bin } = kit("adyen");
     const catalog = readCatalog(dir)!;
     const money = rows(dir).filter((row) => row.safety.class === "money");
     const examples = money.map((row) => ({ row, example: entriesFor(catalog, row.key).map((entry) => mcpExample(dir, entry)).find((found) => found?.tool === row.mcp.tool) }));

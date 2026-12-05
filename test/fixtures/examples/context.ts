@@ -14,7 +14,7 @@ import type { ClientModel } from "../../../src/client/model.js";
 import { inputsOf, type GenerationInputs } from "../../../src/kit/inputs.js";
 import { buildKitTable } from "../../../src/kit-table/build.js";
 import type { KitTable } from "../../../src/kit-runtime/core/row.js";
-import { selectRenderers, type SurfaceContext } from "../../../src/surfaces/registry.js";
+import type { SurfaceContext } from "../../../src/surfaces/registry.js";
 import type { ApiIR } from "../../../src/ir.js";
 
 export interface ExampleFixture {
@@ -46,6 +46,6 @@ export function exampleFixture(spec: string, options: { recordings?: RecordingFi
   const programs = packPrograms(model, catalog);
   for (const target of ["ts", "python", "go"] as const) programs.capture(target, emitContextOf(model, graph, index, inputs, target));
   const examples = exampleSet(model, table, catalog, exampleDeps({ graph, index, inputs }, programs), inputs.recordings);
-  const ctx = { model, table, catalog, inputs, renderers: selectRenderers(inputs.options.renderers), examples, ...(graph.api.description !== undefined ? { description: graph.api.description } : {}) };
+  const ctx = { model, table, catalog, inputs, examples, ...(graph.api.description !== undefined ? { description: graph.api.description } : {}) };
   return { view, graph, index, inputs, model, table, examples, ctx };
 }

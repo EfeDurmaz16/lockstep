@@ -1,5 +1,5 @@
-// A kit whose MCP server comes from the contract renderer (stage m1-mcp-front): generated in process, the way
-// test/surfaces-registry.test.ts generates, with `renderers: { mcp: "contract" }` while the switch file says legacy.
+// A kit generated in process (its MCP server, CLI and docs come from the contract renderers, src/surfaces), with the
+// project's `mcp:` block and contract evidence a test names.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { graphOfView, legacyApi } from "../../../src/graph/legacy.js";
@@ -14,15 +14,13 @@ export interface McpKitOptions {
   /** lockstep.yaml `mcp:` of the generation. */
   readonly mcp?: GenerationInputs["options"]["mcpServer"];
   readonly contracts?: ContractEvidenceFile;
-  /** Also the contract docs renderer: the kit gets examples/catalog.yaml and MCP.md its example calls. */
-  readonly docs?: boolean;
 }
 
-/** The kit of `spec` with the contract MCP renderer, not written. */
+/** The kit of `spec`, not written. */
 export function mcpKit(spec: string, options: McpKitOptions = {}): GeneratedKit {
   const text = readFileSync(spec, "utf8");
   const view = legacyApi(spec, { text });
-  const base = inputsOf({}, { cwd: ROOT, project: null, specOverride: spec, specText: text, renderers: { mcp: "contract", ...(options.docs ? { docs: "contract" as const } : {}) } });
+  const base = inputsOf({}, { cwd: ROOT, project: null, specOverride: spec, specText: text });
   const inputs: GenerationInputs = {
     ...base,
     ...(options.contracts ? { contracts: options.contracts } : {}),

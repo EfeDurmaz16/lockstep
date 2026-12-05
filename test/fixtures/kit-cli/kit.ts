@@ -1,5 +1,4 @@
-// Contract-CLI kits for the kit CLI tests: a spec generated with renderers { cli: "contract", docs: "contract" }
-// and the standard command tree, written to a temp directory, and a runner that spawns the kit's bin/<cli>.mjs
+// Kits for the kit CLI tests: a spec generated with the standard command tree (design-pr7 5.5), written to a temp directory, and a runner that spawns the kit's bin/<cli>.mjs
 // against wirekit's recording server (a real socket; nothing is mocked).
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -22,13 +21,12 @@ export interface ContractKit {
   cleanup(): void;
 }
 
-/** The kit of `spec` with the contract CLI, written to a temp directory; `cli` is lockstep.yaml `cli:`. */
+/** The kit of `spec`, written to a temp directory; `cli` is lockstep.yaml `cli:`. */
 export function writeContractKit(spec: string, cli?: CliConfig): ContractKit {
   const file = resolve(spec);
   const text = readFileSync(file, "utf8");
-  const base = inputsOf({}, { cwd: resolve("."), project: null, specOverride: file, specText: text, renderers: { cli: "contract", docs: "contract" } });
-  // The standard tree is what the contract CLI ships with (design-pr7 5.5); until the switch, a kit opts in.
-  const inputs = { ...base, client: { ...base.client, cliTree: "standard" as const, ...(cli ? { cli } : {}) } };
+  const base = inputsOf({}, { cwd: resolve("."), project: null, specOverride: file, specText: text });
+  const inputs = cli ? { ...base, client: { ...base.client, cli } } : base;
   const view = legacyApi(file, { text });
   const dir = mkdtempSync(join(tmpdir(), "kit-cli-"));
   writeGenerated(dir, kitFiles(generateKit(graphOfView(view), inputs, { view })));
