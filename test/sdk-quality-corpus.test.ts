@@ -54,12 +54,16 @@ describe("tracked SDK quality corpus", () => {
     expect(report.corpus).toMatchObject({ registry: 7, golden: 7, addedIds: [], removedIds: [] });
     expect(report.corpus.unchangedIds).toHaveLength(7);
     expect(report.kits.reduce((count, kit) => count + kit.operationCount, 0)).toBe(36);
-    // Five kits of 208 files and the two Harbor kits of 258: the #85 sdk/ and dist/sdk/ trees,
+    // Before PR 7, five kits of 208 files and the two Harbor kits of 258: the #85 sdk/ and dist/sdk/ trees,
     // the #92 package modules, the #91 go/ module, #93 CLI.md, the #78 MCP server and MCP.md,
     // the #95 reference pages, api.md, llms.txt and MAINTAINING.md, (design-pr3 G4.8, M2.4)
     // graph.ndjson in place of ir.json plus surface-manifest.v2.json and surface-contract.json,
     // and (design-pr6 1.3) the vendored runtimes under sdk/core, <import>/_runtime and
     // go/internal/runtime, the generated tests/ts, tests/python and go tests, and the stamps.
-    expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(1556);
+    // Since design-pr7 7.1 step 9: five kits of 426 files and the two Harbor kits of 500, with agent/
+    // (the kit table and the runtime with the MCP server package), examples/, mcp/tools.snapshot.json
+    // and cli-surface.json in place of cli.ts, mcp.ts, mcp-server.ts, their dist files and the v1
+    // surface-manifest.json.
+    expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(3130);
   }, 900_000);
 });
