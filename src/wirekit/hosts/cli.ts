@@ -3,7 +3,9 @@
  * program that speaks the protocol and spawns the CLI once per call: argv from the
  * binding, path values as positionals, query, header and cookie values through the
  * binding's flag names (always as --flag=value), the body as JSON through bodyFlag,
- * then --json. Exit 0 with JSON on stdout is the value; any other exit is an error
+ * then --raw for one call and --json for a walk or a stream. Under --json a list command
+ * prints its {data, next} page envelope (design-pr7 D4); --raw prints the value one call
+ * returns, which is what a call is judged on. Exit 0 with JSON on stdout is the value; any other exit is an error
  * named exit:<code>, read from the CLI's one-line JSON error on stderr when it prints one.
  *
  * Environment: the CLI gets the host's start environment, then load.env, then the
@@ -102,7 +104,7 @@ function buildArgv(binding: CliBinding, args: CallArgs, request: CallRequest): s
     argv.push(`${binding.bodyFlag}=${JSON.stringify(args.body)}`);
   }
   if (request.mode === "iterate") argv.push(request.limit !== undefined ? `--limit=${request.limit}` : "--all");
-  argv.push("--json");
+  argv.push(request.mode === "call" ? "--raw" : "--json");
   const positionals: string[] = [];
   for (const name of binding.positionals) {
     if (!(name in args.path)) return `missing path parameter ${name}`;

@@ -1,7 +1,8 @@
 /**
  * The cli column: the example's printed command line, run by the wirekit CLI host. The line is split into words as
  * a POSIX shell would (src/subjects/docs.ts shellWords), the first word, the bin, is dropped, and the host appends
- * --json and points the CLI at the job's server through the kit's environment names.
+ * --raw for a call (--json for a page walk or a stream) and points the CLI at the job's server through the kit's
+ * environment names.
  */
 import { loadSpecFor } from "../../surface/manifest.js";
 import { shellWords } from "../../subjects/docs.js";

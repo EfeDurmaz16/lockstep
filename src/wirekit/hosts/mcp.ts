@@ -132,7 +132,9 @@ function toolError(payload: unknown): TypedError {
   const message = typeof inner.message === "string" ? inner.message : typeof record.error === "string" ? record.error : JSON.stringify(payload);
   const status = typeof inner.status === "number" ? inner.status : undefined;
   const requestId = typeof inner.request_id === "string" ? inner.request_id : typeof inner.requestId === "string" ? inner.requestId : undefined;
-  const code = typeof inner.code === "string" ? inner.code : typeof inner.type === "string" ? inner.type : undefined;
+  // A Lockstep kit's server puts the API's own code under `code` and its classification (not_found, rate_limited)
+  // under `reason`; with no API code the reason is the code, as the CLI host reads it from the CLI's error line.
+  const code = typeof inner.code === "string" ? inner.code : typeof inner.type === "string" ? inner.type : typeof inner.reason === "string" ? inner.reason : undefined;
   return {
     className: "ToolError",
     isSdkError: true,
