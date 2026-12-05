@@ -15,6 +15,7 @@ import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isTrustedLockstepActionPin, parseLockstepActionPin } from "../ci-workflow.js";
 import { clientConfigOf, type ClientConfig } from "../client/plan.js";
+import { selectRenderers } from "../surfaces/registry.js";
 import { generatorIdentity, type GeneratorIdentity } from "../generator-identity.js";
 import { openApi } from "../graph/lower.js";
 import type { ApiGraph } from "../graph/types.js";
@@ -291,10 +292,13 @@ export function inputsOf(sources: KitSources, invocation: Invocation): Generatio
   const graphqlName = invocation.specOverride ? undefined : project?.name;
   const lockNotes: string[] = [];
   // A kit with a lock keeps the style its lock implies (design-pr3 decision 4); a v1 lock is migrated.
-  const { client, lock, notes } = readHeldLock(clientConfigOf(project, {
+  const held = readHeldLock(clientConfigOf(project, {
     ...(invocation.mcpMode ? { mcpMode: invocation.mcpMode } : {}),
     ...(version ? { version } : {}),
   }), found.lock ?? found.v1, () => migrationGraph(sources, spec, project, graphqlName, lockNotes));
+  const { lock, notes } = held;
+  // The contract CLI dispatches nested groups with standard verbs (design-pr7 5.5); the legacy CLI only <group> <command>.
+  const client: ClientConfig = selectRenderers(invocation.renderers).cli === "contract" ? { ...held.client, cliTree: "standard" } : held.client;
   lockNotes.push(...notes);
 
   const committedPin = sources.workflow !== undefined ? parseLockstepActionPin(sources.workflow) : undefined;

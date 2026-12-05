@@ -413,7 +413,8 @@ export function adapterSurfacePlan(model: ClientModel, graph: ApiGraph, sanitize
           inputs: pythonInputs(contract, node, index, sanitize),
         }),
       }),
-      cli: Object.freeze({ resource: cli.path[0] ?? "", command: cli.name }),
+      // A standard-tree command nests (`orders items list`): the resource is every group word before the command.
+      cli: Object.freeze({ resource: cli.path.slice(0, -1).join(" "), command: cli.name }),
       mcp: Object.freeze({ resource: ts.namespace, verb: ts.method }),
       docs: Object.freeze({ resource: ts.namespace, method: ts.method }),
     });

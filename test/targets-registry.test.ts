@@ -18,6 +18,7 @@ import {
   TS_TYPE_RESERVED,
   type NameRole,
 } from "../src/client/targets/registry.js";
+import { CLI_COMMANDS, RESERVED_FLAGS } from "../src/client/cli-verbs.js";
 import { typePascalOf } from "../src/client/names/collisions.js";
 import { goExported, kebab, pyMember, snake, tsMember } from "../src/client/names/words.js";
 import * as ident from "../src/ident.js";
@@ -117,7 +118,11 @@ describe("target registry", () => {
     expect(PROFILES.ts.runtimeNames.client).toBe(JS_CLIENT_MEMBERS);
     expect(PROFILES.python.runtimeNames.params).toBe(PY_OPERATION_CONTROL_NAMES);
     expect(PROFILES.python.runtimeNames.model).toBe(PYDANTIC_MODEL_RESERVED);
-    expect([...PROFILES.cli.runtimeNames.command!]).toEqual([...CLI_BUILTINS]);
+    // The contract CLI owns more root commands and flags than the legacy one (src/client/cli-verbs.ts); the
+    // legacy builtins stay among them.
+    expect(PROFILES.cli.runtimeNames.command).toEqual(new Set(CLI_COMMANDS));
+    expect(CLI_BUILTINS.every((name) => PROFILES.cli.runtimeNames.command!.has(name))).toBe(true);
+    expect(PROFILES.cli.runtimeNames.params).toBe(RESERVED_FLAGS);
     expect(PROFILES.python.reserved.has("match")).toBe(true);
     expect(PROFILES.go.reserved.has("func")).toBe(true);
   });

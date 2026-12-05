@@ -12,6 +12,7 @@ import type { SurfaceName } from "../../surface/manifest.js";
 import type { OperationKind } from "../../ir.js";
 import type { PaginationScheme, ParamStyle } from "../../graph/types.js";
 import { goExported, goUnexported, kebab, pascal, pyMember, PY_MEMBER_KEYWORDS, screaming, snake, tsMember } from "../names/words.js";
+import { CLI_COMMANDS, RESERVED_FLAGS } from "../cli-verbs.js";
 
 /** The six outputs a name is pinned for. The first five are PR 1's SurfaceName; docs is the sixth. */
 export type TargetId = SurfaceName | "docs";
@@ -484,13 +485,17 @@ const GO_PROFILE: TargetProfile = Object.freeze({
   },
 });
 
-/** Every CLI name is kebab-case; the builtins are command names the runtime owns, the global flags are flags it owns. */
+/**
+ * Every CLI name is kebab-case. The runtime names are the generated CLI's own (design-pr7 5.5 and 5.6,
+ * src/client/cli-verbs.ts): the root commands it owns and every flag it owns, RESERVED_FLAGS. The flat ladder of
+ * the legacy CLI renderer keeps reading CLI_BUILTINS and CLI_GLOBAL_FLAGS until stage x1-switch-cut.
+ */
 const CLI_PROFILE: TargetProfile = Object.freeze({
   id: "cli",
   casing: casingTable("kebab", {}),
   verbs: Object.freeze({}),
   reserved: NO_NAMES,
-  runtimeNames: Object.freeze({ command: set<string>(CLI_BUILTINS), params: set<string>(CLI_GLOBAL_FLAGS) }),
+  runtimeNames: Object.freeze({ command: set<string>(CLI_COMMANDS), params: RESERVED_FLAGS }),
   joiner: " ",
   capabilities: CLI_CAPABILITIES,
   spell(words: readonly string[], role: NameRole): string {

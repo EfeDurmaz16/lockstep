@@ -18,7 +18,8 @@ import type { GraphIndex, Scalar, Use } from "../graph/types.js";
 import { isTypeRef } from "../graph/types.js";
 import type { OperationKey } from "../match/key.js";
 import type { KitIdentity, OperationContract, WireField } from "./model.js";
-import { CLI_GLOBAL_FLAGS, PROFILES } from "./targets/registry.js";
+import { RESERVED_FLAGS } from "./cli-verbs.js";
+import { PROFILES } from "./targets/registry.js";
 import { screaming, words } from "./names/words.js";
 
 export interface ContextParam {
@@ -107,8 +108,8 @@ export function contextParams(
   const minShare = config.minShare ?? DEFAULT_CONTEXT_MIN_SHARE;
   const removed = new Set((config.remove ?? []).map(contextNameOf));
   const added = new Set((config.add ?? []).map(contextNameOf));
-  // Names a context may not take: the CLI's own global flags, and env names the identity already uses.
-  const reservedFlags = new Set<string>(CLI_GLOBAL_FLAGS);
+  // Names a context may not take: the flags the CLI owns (src/client/cli-verbs.ts), and env names the identity uses.
+  const reservedFlags = RESERVED_FLAGS;
   const reservedEnv = new Set<string>([identity.credentialEnv, identity.baseUrlEnv, identity.cliEnv.profile, identity.cliEnv.configDir, identity.cliEnv.debug, ...Object.values(identity.extraCredentialEnv)]);
   const envOf = (name: string): string => `${identity.envPrefix}_${screaming(words(name))}`;
 

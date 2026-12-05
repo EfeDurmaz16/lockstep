@@ -73,6 +73,8 @@ import { transportPlan } from "./transport.js";
 import { sdkConfigOf, type SdkConfig } from "../emit/config.js";
 import { contextParams, type ContextConfig } from "./context.js";
 import { operationLinks } from "./links.js";
+import { cliFieldFlags, type CliFlagChoice } from "./cli-verbs.js";
+import type { LedgerRow } from "./ledger.js";
 
 export interface ClientConfig {
   identity: IdentityConfig;
@@ -103,6 +105,14 @@ export interface ClientConfig {
    * by the planner today; `flags` and `verbs` are carried for the CLI front (stage c1).
    */
   cli?: CliConfig;
+  /**
+   * Which CLI command tree the planner spells (design-pr7 5.5, decision D6). "flat", the default: `<group>
+   * <command>` from the TypeScript names, the only layout the legacy CLI renderer (src/cli-kit) dispatches.
+   * "standard": nested groups from the route, the standard verb per kind, the reserved-flag rule, context
+   * parameters out of the positionals, and every flat spelling kept as a hidden alias. The generation sets it
+   * when the CLI comes from the contract renderer; stage x1-switch-cut makes "standard" the default.
+   */
+  cliTree?: "flat" | "standard";
 }
 
 export interface CliConfig {
@@ -163,7 +173,7 @@ export function clientConfigOf(project: ProjectConfig | undefined, flags?: { mcp
 }
 
 /** Planner settings a generation may set beyond the compat defaults; the product path sets nesting and owner hints (M1.7). */
-export type PlannerSettings = Partial<Pick<ClientConfig, "defaultNesting" | "readOwnerHints" | "auth" | "idempotency" | "safety" | "pagination" | "cli">>;
+export type PlannerSettings = Partial<Pick<ClientConfig, "defaultNesting" | "readOwnerHints" | "auth" | "idempotency" | "safety" | "pagination" | "cli" | "cliTree">>;
 
 /** What a generation hands the planner: generate's naming overlay, identity and MCP options, and planner settings. */
 export interface GenerationSettings {
@@ -284,6 +294,7 @@ function spellRowOf(node: OperationNode, input: NameInput, pageable: boolean, in
     pageable,
     rows: jsonValue && (pageable || answersArray),
     goPager: pageable && jsonValue,
+    kind: node.kind.value,
   };
 }
 
@@ -623,6 +634,24 @@ function legacyWalkOrder(graph: ApiGraph): number[] {
   return positions.sort((left, right) => rank.get(resources[left]!)! - rank.get(resources[right]!)! || left - right);
 }
 
+/**
+ * The standard tree's CLI flag per field of one operation (cliFieldFlags): the page size of a paged list and the
+ * Idempotency-Key header take their global flags, and lockstep.yaml `cli.flags` names a field by
+ * "<operationId or OperationKey>#<field id>".
+ */
+function cliFlagsOf(node: OperationNode, fields: readonly Omit<WireField, "symbols">[], owned: CommandFlagsOwned, configured: Readonly<Record<string, string>> | undefined): Map<string, CliFlagChoice> {
+  const explicit = new Map<string, string>();
+  for (const field of fields) {
+    const name = configured?.[`${node.operationId?.value ?? ""}#${field.id}`] ?? configured?.[`${node.key}#${field.id}`];
+    if (name !== undefined) explicit.set(field.id, name);
+  }
+  return cliFieldFlags(fields, {
+    ...(owned.limitWire !== undefined ? { limitWire: owned.limitWire } : {}),
+    ...(owned.binaryBody ? { binaryBody: true } : {}),
+    ...(explicit.size ? { explicit } : {}),
+  });
+}
+
 export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2): ClientModel {
   return planClientNames(graph, config, lock).model;
 }
@@ -680,10 +709,19 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
   const rows = planned.map((entry) => spellRowOf(entry.node, entry.input, entry.pageable, index));
   const pins = lockPins(planned);
   const mcpSlug = mcpSlugOf(graph.api.title, config.mcpServerName);
+  const standardTree = config.cliTree === "standard";
+  // The standard tree's flag for each field (design-pr7 5.5); a reserved name renamed is a degraded ledger row.
+  const flagRows: LedgerRow[] = [];
 
   const names = {} as Record<TargetId, Map<OperationKey, TargetSymbol>>;
   for (const target of SPELL_ORDER) {
-    names[target] = spellTarget(canonical, PROFILES[target], pins.names[target], { rows, ...(names.ts ? { ts: names.ts } : {}), mcpSlug });
+    names[target] = spellTarget(canonical, PROFILES[target], pins.names[target], {
+      rows,
+      ...(names.ts ? { ts: names.ts } : {}),
+      mcpSlug,
+      ...(standardTree ? { cliTree: "standard" as const } : {}),
+      ...(config.cli?.verbs ? { cliVerbs: config.cli.verbs } : {}),
+    });
   }
   const classic = classicToolNames(canonical, rows, names.ts);
 
@@ -697,7 +735,7 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       const found = names[target].get(node.key);
       if (found) symbols[target] = found;
     }
-    const owned: CommandFlagsOwned = {
+    let owned: CommandFlagsOwned = {
       pageable: entry.pageable,
       body: node.body !== undefined,
       write: node.route.method !== "get" && node.route.method !== "query",
@@ -705,6 +743,21 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       binaryBody: binaryMultipartBody(graph, node),
       ...(entry.pageable && entry.page?.fact.limit ? { limitWire: entry.page.fact.limit.name } : {}),
     };
+    if (standardTree) {
+      const cliFlags = cliFlagsOf(node, entry.fields, owned, config.cli?.flags);
+      owned = { ...owned, cliFlags };
+      for (const [id, choice] of cliFlags) {
+        if (choice.how !== "renamed") continue;
+        flagRows.push(Object.freeze({
+          construct: "operation" as const,
+          subject: node.key,
+          target: "cli" as const,
+          status: "degraded" as const,
+          pointer: node.pointer,
+          why: `field ${id} takes the flag --${choice.flag}: ${choice.reserved} is a flag the CLI owns (set cli.flags to name it)`,
+        }));
+      }
+    }
     const spelled = TARGETS.map((target) => [target, spellFields(entry.fields, PROFILES[target], target === "cli" ? "command" : "params", owned)] as const);
     const fields: WireField[] = entry.fields.map((field) => {
       const fieldSymbols: Partial<Record<TargetId, TargetSymbol>> = {};
@@ -791,7 +844,7 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     return { ...contract, page: { ...contract.page, symbols } };
   });
 
-  const ledger = buildLedger(graph, withPagers, PROFILES);
+  const ledger = [...buildLedger(graph, withPagers, PROFILES), ...flagRows];
   // A target that emits no method for an operation holds no symbol for it. A body or answer a target cannot carry
   // keeps its symbol: the emitters write the method and refuse the input at call time, and bind must see it.
   const operations = new Map<OperationKey, OperationContract>();
@@ -802,7 +855,10 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       const found = contract.names[target];
       if (found && !methodless.has(target)) kept[target] = found;
     }
-    operations.set(contract.key, { ...contract, names: kept as PartialSymbols });
+    // The CLI command is read from contract.cli (the kit table's cli column), so an operation with no CLI method
+    // has no command either: the contract CLI neither dispatches nor reports it.
+    const cli = methodless.has("cli") ? { ...contract.cli, group: [], command: "" } : contract.cli;
+    operations.set(contract.key, { ...contract, names: kept as PartialSymbols, cli });
   }
 
   const tree = resourceTree(canonical, PROFILES);
@@ -872,6 +928,16 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
   // After the operations are built (design-pr7 4.2): the CLI's context parameters and the links between operations.
   const context = contextParams(operations, identity, config.cli?.context, index);
   const links = operationLinks(graph, index, operations);
+  // The standard tree: a field a context parameter fills is a flag, never a positional (design-pr7 5.5).
+  if (standardTree && context.length) {
+    for (const [key, contract] of operations) {
+      const filled = new Set(context.flatMap((param) => (param.fields.has(key) ? [param.fields.get(key)!] : [])));
+      if (!contract.cli.subject.some((id) => filled.has(id))) continue;
+      const subject = contract.cli.subject.filter((id) => !filled.has(id));
+      const flags = contract.fields.filter((field) => field.id !== "body" && !subject.includes(field.id)).map((field) => field.id);
+      operations.set(key, { ...contract, cli: { ...contract.cli, subject, flags } });
+    }
+  }
 
   const model = deepFreeze<ClientModel>({
     format: CLIENT_FORMAT,

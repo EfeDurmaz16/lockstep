@@ -303,7 +303,8 @@ function kebabFlag(name: string): string {
  */
 function cliArgsFor(args: ExampleArgs, names: NonNullable<DocCallNames["cli"]>): string[] | undefined {
   if (containsFile(args.body)) return undefined;
-  const out = [names.resource, names.command];
+  // A nested resource ("orders items") is one word per group.
+  const out = [...names.resource.split(" ").filter(Boolean), names.command];
   const order = names.positional ?? args.path.map(({ name }) => name);
   const pathValues = new Map(args.path.map(({ name, value }) => [name, value]));
   for (const name of order) if (pathValues.has(name)) out.push(String(pathValues.get(name)));

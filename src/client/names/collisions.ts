@@ -25,7 +25,7 @@
  * Pure: no file read, no environment, no module state. Operations are visited
  * in graph order; a pinned name always wins its slot.
  */
-import type { HttpMethod } from "../../ir.js";
+import type { HttpMethod, OperationKind } from "../../ir.js";
 import { IDEMPOTENCY_HEADER } from "../../ir.js";
 import { jsIdent, pyIdent } from "../../ident.js";
 import type { OperationKey } from "../../match/key.js";
@@ -49,6 +49,7 @@ import {
   type TargetProfile,
 } from "../targets/registry.js";
 import { flatIdent, type CanonicalName, type CanonicalPlan, type NameRule } from "./solve.js";
+import { cliTree, type CliFlagChoice, type CliTreeRow, type CliVerbRule } from "../cli-verbs.js";
 import { camel, pascal, words } from "./words.js";
 
 /** What the moved ladders read of one operation, beside its canonical name. One row per operation, in graph order. */
@@ -70,6 +71,8 @@ export interface SpellRow {
   readonly rows: boolean;
   /** Go emits an AutoPaging iterator for it: pageable, and the result is a JSON value. */
   readonly goPager: boolean;
+  /** The graph's kind of the operation; the standard CLI tree reads it (src/client/cli-verbs.ts). */
+  readonly kind?: OperationKind;
 }
 
 /**
@@ -81,6 +84,14 @@ export interface SpellContext {
   readonly rows: readonly SpellRow[];
   readonly ts?: ReadonlyMap<OperationKey, TargetSymbol>;
   readonly mcpSlug?: string;
+  /**
+   * The CLI tree to spell (design-pr7 5.5). "flat" (the default): `<group> <command>` from the TypeScript names,
+   * the only layout the legacy CLI renderer dispatches. "standard": nested groups from the route and the standard
+   * verb per kind (src/client/cli-verbs.ts), every flat spelling kept as an alias (decision D6).
+   */
+  readonly cliTree?: "flat" | "standard";
+  /** lockstep.yaml `cli.verbs`: "standard" lets the standard tree replace names a lockfile pins (decision D6). */
+  readonly cliVerbs?: "pinned" | "standard";
 }
 
 /** The handwritten pager pair a namespace with one pageable list gets. */
@@ -518,6 +529,80 @@ function goLadder(plan: CanonicalPlan, pins: ReadonlyMap<OperationKey, readonly 
  * --------------------------------------------------------------------- */
 
 function cliLadder(plan: CanonicalPlan, pins: ReadonlyMap<OperationKey, readonly string[]>, context: SpellContext): Map<OperationKey, TargetSymbol> {
+  const flat = flatCliLadder(plan, pins, context);
+  return context.cliTree === "standard" ? standardCliLadder(plan, pins, context, flat) : flat;
+}
+
+/** The NameRule a standard-tree verb rule is recorded as. */
+const TREE_RULE: Record<Exclude<CliVerbRule, "canonical">, NameRule> = { kind: "crud", "path-action": "path.verb", collision: "collision" };
+
+/**
+ * The standard CLI tree (design-pr7 5.5, decision D6). A path the lockfile pins keeps its slot unless
+ * `cli.verbs: standard`. Every other spelling the operation had (the flat `<group> <command>`, its flat
+ * aliases, a pin the tree replaced) stays as an alias when no command or group of the tree owns it.
+ */
+function standardCliLadder(
+  plan: CanonicalPlan,
+  pins: ReadonlyMap<OperationKey, readonly string[]>,
+  context: SpellContext,
+  flat: ReadonlyMap<OperationKey, TargetSymbol>,
+): Map<OperationKey, TargetSymbol> {
+  const keepPins = context.cliVerbs !== "standard";
+  const kebabPath = (path: readonly string[]): boolean => path.length > 0 && path.every((part) => /^[a-z0-9][a-z0-9-]*$/.test(part));
+  const taken = new Map<OperationKey, readonly string[]>();
+  if (keepPins) {
+    const seen = new Set<string>();
+    for (const row of context.rows) {
+      const pin = pins.get(row.key);
+      if (!pin || !kebabPath(pin) || seen.has(pin.join(" "))) continue;
+      seen.add(pin.join(" "));
+      taken.set(row.key, pin);
+    }
+  }
+  const routes = new Map<string, number>();
+  for (const row of context.rows) routes.set(`${row.method} ${row.path}`, (routes.get(`${row.method} ${row.path}`) ?? 0) + 1);
+  const treeRows: CliTreeRow[] = context.rows.map((row) => {
+    const name = plan.names.get(row.key)!;
+    return {
+      key: row.key,
+      operationId: row.operationId,
+      method: row.method,
+      path: row.path,
+      kind: row.kind ?? name.role,
+      verb: name.verb,
+      resource: name.resourcePath,
+      ...(row.graphql || routes.get(`${row.method} ${row.path}`)! > 1 ? { shared: true } : {}),
+    };
+  });
+  const placed = cliTree(treeRows, taken);
+  const pathOf = (key: OperationKey): readonly string[] => taken.get(key) ?? placed.get(key)!.path;
+  // Paths no alias may take: every command of the tree, and a path below a command. An alias may equal a group
+  // (`gists star` once meant PUT /gists/{id}/star): the CLI runs it when the next word names no child.
+  const leaves = new Set(context.rows.map((row) => pathOf(row.key).join(" ")));
+  const claimed = new Set<string>();
+  const out = new Map<OperationKey, TargetSymbol>();
+  for (const row of context.rows) {
+    const path = pathOf(row.key);
+    const old = flat.get(row.key)!;
+    const candidates = [old.path, ...(old.aliases ?? []), ...(!keepPins && pins.get(row.key) ? [pins.get(row.key)!] : [])];
+    const aliases: (readonly string[])[] = [];
+    for (const alias of candidates) {
+      const joined = alias.join(" ");
+      if (!kebabPath(alias) || joined === path.join(" ") || leaves.has(joined) || claimed.has(joined)) continue;
+      if (alias.some((_, at) => at > 0 && leaves.has(alias.slice(0, at).join(" ")))) continue;
+      claimed.add(joined);
+      aliases.push(alias);
+    }
+    const pinned = taken.has(row.key);
+    const place = placed.get(row.key);
+    const rule: NameRule = pinned ? "lockfile" : place!.rule === "canonical" ? plan.names.get(row.key)!.rules.method : TREE_RULE[place!.rule];
+    out.set(row.key, symbol(path.at(-1)!, path, rule, pinned, aliases));
+  }
+  return out;
+}
+
+/** cliNames: `<group> <command>`, the group the TypeScript namespace and the command its method. */
+function flatCliLadder(plan: CanonicalPlan, pins: ReadonlyMap<OperationKey, readonly string[]>, context: SpellContext): Map<OperationKey, TargetSymbol> {
   const ts = context.ts;
   if (!ts) throw new Error("spellTarget cli: the TypeScript names are required");
   const groups = new Map<string, string>();
@@ -717,7 +802,19 @@ export function spellPagers(operations: readonly OperationContract[], profile: T
  * CLI flags the command owns before any parameter is spelled (FlagNames in src/cli-kit/model.ts), and whether the
  * body is a multipart one with a binary part, which the CLI refuses and offers no field flags for.
  */
-export interface CommandFlagsOwned { readonly pageable: boolean; readonly body: boolean; readonly write: boolean; readonly declaresKey: boolean; readonly limitWire?: string; readonly binaryBody?: boolean }
+export interface CommandFlagsOwned {
+  readonly pageable: boolean;
+  readonly body: boolean;
+  readonly write: boolean;
+  readonly declaresKey: boolean;
+  readonly limitWire?: string;
+  readonly binaryBody?: boolean;
+  /** The standard tree's flags (cliFieldFlags in src/client/cli-verbs.ts): when present they are the CLI's names. */
+  readonly cliFlags?: ReadonlyMap<string, CliFlagChoice>;
+}
+
+/** The NameRule a standard-tree flag is recorded as. */
+const FLAG_RULE: Record<CliFlagChoice["how"], NameRule> = { own: "path", global: "path", config: "config", renamed: "collision", counter: "collision" };
 
 /**
  * Parameter, keyword, flag and tool property names for one operation on one
@@ -785,6 +882,13 @@ export function spellFields(fields: readonly Omit<WireField, "symbols">[], profi
       return out;
     }
     case "cli": {
+      if (owned?.cliFlags) {
+        for (const field of fields) {
+          const choice = owned.cliFlags.get(field.id);
+          if (choice) out.set(field.id, symbol(choice.flag, [choice.flag], FLAG_RULE[choice.how], choice.how === "config"));
+        }
+        return out;
+      }
       const flags = new Set<string>([
         ...CLI_GLOBAL_FLAGS,
         ...(owned?.pageable ? ["limit", "all"] : []),
