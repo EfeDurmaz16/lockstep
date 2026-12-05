@@ -171,8 +171,7 @@ that carries it, instead of leaving a name unchanged:
 | TypeScript | camelCase members. No word is reserved in member position, so `delete` and `import` stay. | `apiKeys.rotate` |
 | Python | snake_case. Keywords get the PEP 8 underscore: `import_`. | `api_keys.rotate` |
 | CLI | resource then verb in kebab-case. The TypeScript spelling (`apiKeys rotate`) runs the same command, so a script written against an older kit keeps working. A kebab word that would shadow another command is not used. | `api-keys rotate` |
-| MCP (classic tools in `mcp.ts`) | resource and verb as the TypeScript SDK spells them, joined by an underscore. A tool name is a contract with every agent prompt that mentions it, and there is no alias mechanism, so it is not respelled. | `apiKeys_rotate` |
-| MCP server (`mcp-server.ts`) | the server name, the resource path and the verb in snake_case. | `acme_api_keys_rotate` |
+| MCP server (`bin/<name>-mcp.mjs`) | the server name, the resource path and the verb in snake_case. A tool name is a contract with every agent prompt that mentions it: a renamed tool keeps its old name as a hidden alias that warns. | `acme_api_keys_rotate` |
 | Go | a service per resource and an exported method, both from the TypeScript names (`docs/limitations.md` lists the two exceptions). | `APIKeys.Rotate` |
 
 The lock pins one spelling per target for every operation, so a later

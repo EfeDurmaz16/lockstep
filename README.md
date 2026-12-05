@@ -14,7 +14,7 @@ That folder is not a taste win against a hand-written SDK.
 ```text
 UNDERSTAND → GENERATE → VERIFY → EVOLVE
    IR           SDKs      HTTP vs       spec v1 vs v2
-               CLI mcp.ts published     predicted, then observed
+               CLI MCP    published     predicted, then observed
 ```
 
 ## Install
@@ -73,7 +73,7 @@ pnpm lockstep trust
 
 `lockstep.yaml` is the project file. After init, most commands can omit the spec path. If the spec declares authentication, Lockstep's own commands read the token from `LOCKSTEP_TOKEN`. A generated kit reads one credential name on every surface, `<PREFIX>_API_KEY`, and one base URL name, `<PREFIX>_BASE_URL` (see `docs/config.md`). Do not put secrets in the yaml file.
 
-`lockstep generate` writes the kit: TypeScript, Python, CLI, an `mcp.ts` dispatch module, docs, skills, `ci/lockstep.yml`, `package.json`, `dist/`, `src/<import>/py.typed`, `lockstep.lock` (format 2: each operation's name pinned on all six targets), `graph.ndjson`, `surface-manifest.v2.json`, `surface-contract.json`, and `lockstep.yaml`. It copies the selected input text to `openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL, adding a final newline when needed, and points `lockstep.yaml` at that copy; it does not emit that file from the IR. A stranger can run `lockstep generate` again from the folder. `lockstep polish` may improve doc comments once; later generates read the lockfile. `lockstep upgrade` applies a naming bump only to accepted units.
+`lockstep generate` writes the kit: TypeScript, Python, Go, a CLI and an MCP server (`bin/<name>.mjs` and `bin/<name>-mcp.mjs` over the kit table in `agent/`), docs, examples, skills, `ci/lockstep.yml`, `package.json`, `dist/`, `src/<import>/py.typed`, `lockstep.lock` (format 2: each operation's name pinned on all six targets), `graph.ndjson`, `surface-manifest.v2.json`, `surface-contract.json`, and `lockstep.yaml`. It copies the selected input text to `openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL, adding a final newline when needed, and points `lockstep.yaml` at that copy; it does not emit that file from the IR. A stranger can run `lockstep generate` again from the folder. `lockstep polish` may improve doc comments once; later generates read the lockfile. `lockstep upgrade` applies a naming bump only to accepted units.
 
 `lockstep check` judges a kit against the spec on real HTTP. The kit is the one the project ships (`--kit <dir>`, the working directory, or the folder at `generate.out`); when there is none, or with `--gen`, a fresh kit is generated into scratch. Cases and flows are derived from the spec and sent through every surface of the kit (TypeScript, sync Python, async Python, Go, the CLI and the MCP server) and through a control sender. A local proxy records every exchange, and each one is judged against the raw document:
 
@@ -110,7 +110,7 @@ pnpm lockstep org jotform --out report
 
 ## What we do not do
 
-We do not invent testimonials. We do not claim we beat a hand-written vendor SDK. We do not claim we catch Stripe drift. We do not hide the 43% detect rate on 70 unfiltered incidents (30% partial, 27% miss). M3C is 24/24 on the easy band, 23/23 on the 31 to 100 band, and 51/51 on every spec over 100 operations. Default code mode exposes two tool definitions over the full catalog, not one per endpoint. Opt-in classic mode exposes one definition per modeled operation and refuses more than 15 modeled operations. We do not treat a predicted 73-break report as equal to an observed break.
+We do not invent testimonials. We do not claim we beat a hand-written vendor SDK. We do not claim we catch Stripe drift. We do not hide the 43% detect rate on 70 unfiltered incidents (30% partial, 27% miss). M3C is 24/24 on the easy band, 23/23 on the 31 to 100 band, and 51/51 on every spec over 100 operations. The generated MCP server lists one tool per operation only while that list fits a 12,000 token budget; above it, a default client gets four search tools. A money or destructive call waits for a human's approval, and we do not claim that stops a local process that can read the API key. We do not treat a predicted 73-break report as equal to an observed break.
 
 ## License
 

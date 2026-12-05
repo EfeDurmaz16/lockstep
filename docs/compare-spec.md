@@ -172,7 +172,7 @@ Writes and agent tasks run against a reference server built from the same spec, 
 ### INS-C
 
 **Measures.** Cost of the first successful call from an empty context, given only the package and its docs.
-**Computed.** Tokens are `ceil(chars / 4)` of the prompt plus the completion, the same estimator as `src/mcp-budget.ts`. Wall-clock is seconds from first token to the first HTTP response that matches the reference server. No prior chat. Package plus its shipped README and types only.
+**Computed.** Tokens are `ceil(chars / 4)` of the prompt plus the completion, the same estimator as `estimateTokens` (now in `src/kit-runtime/mcp/tools.ts`). Wall-clock is seconds from first token to the first HTTP response that matches the reference server. No prior chat. Package plus its shipped README and types only.
 **Expect to lose.** handwritten-mature, commercial-generator
 
 ### INS-D

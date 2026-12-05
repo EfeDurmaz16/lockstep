@@ -125,7 +125,7 @@ export const COMMANDS: readonly Command[] = [
   // Provider loop
   { name: "inspect", group: "provider", summary: "read the model", flags: legacy, load: lazy(() => import("./inspect.js")) },
   { name: "names", group: "provider", summary: "every operation, its name, the rule that chose it", flags: legacy, load: lazy(() => import("./names.js")) },
-  { name: "generate", group: "provider", summary: "kit: SDKs, CLI, mcp.ts, docs, CI, project file", flags: legacy, startsTypecheck: true, load: lazy(() => import("./generate.js")) },
+  { name: "generate", group: "provider", summary: "kit: SDKs, CLI, MCP server, docs, CI, project file", flags: legacy, startsTypecheck: true, load: lazy(() => import("./generate.js")) },
   { name: "verify", group: "provider", summary: "drift gate: fail when the committed kit is stale", flags: legacy, load: lazy(() => import("./verify.js")) },
   { name: "publish", group: "provider", summary: "prove then upload; dry run unless --live", flags: legacy, load: lazy(() => import("./publish.js")) },
   { name: "polish", group: "provider", summary: "prose-only docs into lockstep.lock", flags: legacy, load: lazy(() => import("./polish.js")) },

@@ -38,12 +38,14 @@ describe("generated-kit proof scope copy", () => {
     expect(text).not.toContain("four sampled checks");
     expect(text).toContain("judges a kit against the spec on real HTTP");
     expect(text).toContain("does not run the README examples of a kit");
-    expect(text).toContain("`mcp.ts` dispatch module");
-    expect(text).toContain("no JSON-RPC transport or server entrypoint");
+    // The code-mode `mcp.ts` module is gone (campaign 2 PR 7): the docs point at the server, not the module.
+    expect(text).not.toContain("`mcp.ts` dispatch module");
+    expect(text).not.toContain("`search` and `execute`");
+    expect(text).toContain("[mcp-server.md](mcp-server.md)");
     expect(text).toContain("`openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL");
     expect(text).not.toContain("GraphQL output is not a regeneration-ready kit project");
-    expect(text).toContain("one tool definition and dispatch branch per modeled operation");
-    expect(text).toContain("refuses more than 15 modeled operations");
+    expect(text).not.toContain("one tool definition and dispatch branch per modeled operation");
+    expect(text).toContain("a fixed search, describe, read, write set when it does not");
     expect(text).not.toContain("one handler per operation");
   });
 

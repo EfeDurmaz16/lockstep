@@ -2,7 +2,7 @@
 
 **Project.** Lockstep agent-readiness kit for [Company] `[API name]`.
 
-**Scope.** One OpenAPI document. One command writes the folder they own: TypeScript SDK, Python SDK, CLI, a code-mode `mcp.ts` dispatch module, docs, skills, `openapi.yaml`, `lockstep.yaml`, leftover `ci/lockstep.yml`, and a README that says how to regenerate. `lockstep check` runs four sampled checks over a fresh temporary regeneration against a reference server built from that spec; it does not read the delivered folder. The customer owns the code. Nothing in the folder requires calling us.
+**Scope.** One OpenAPI document. One command writes the folder they own: TypeScript SDK, Python SDK, Go module, a CLI and an MCP server over one kit table, docs, examples, skills, `openapi.yaml`, `lockstep.yaml`, leftover `ci/lockstep.yml`, and a README that says how to regenerate. `lockstep check` runs four sampled checks over a fresh temporary regeneration against a reference server built from that spec; it does not read the delivered folder. The customer owns the code. Nothing in the folder requires calling us.
 
 **Out of scope.** Hosting their API. Rewriting the service. A public docs portal. A hosted control plane. Accounts. Dashboards. Extra execution languages. Cloning their existing SDK style. A claim that the kit beats a hand-written vendor SDK.
 

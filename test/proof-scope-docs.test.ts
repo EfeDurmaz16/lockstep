@@ -39,9 +39,11 @@ describe("shipped proof-scope documentation", () => {
     expect(readme).toContain("An operation is proven only when every subject of the run is proven for it");
     expect(readme).toContain("That is not a published-client audit");
     expect(readme).toContain("copies the selected input text to `openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL");
-    expect(generate).toContain("no JSON-RPC transport or server entrypoint");
-    expect(generate).toContain("two tool definitions, `search` and `execute`, over the full catalog");
-    expect(generate).toContain("through shared `callTool`, and refuses more than 15 modeled operations");
+    // The code-mode `mcp.ts` module is gone (campaign 2 PR 7); generate.md names the files that replaced it.
+    expect(generate).not.toContain("`mcp.ts`");
+    expect(generate).toContain("`agent/cli.ts`, `agent/mcp-server.ts`");
+    expect(generate).toContain("One tool per operation when the list fits the token budget, a fixed search, describe, read, write set when it does not");
+    expect(limitations).toContain("no tool or command for an operation whose request body is raw text or bytes");
     expect(limitations).toContain("GraphQL SDL is local input to `inspect` and `generate`");
     expect(limitations).toContain("`lockstep check` and `lockstep serve` exit 2 on a GraphQL schema");
     expect(limitations).toContain("does not run the README examples of a kit");
@@ -55,7 +57,8 @@ describe("shipped proof-scope documentation", () => {
     expect(verification).toContain("Schema tag `lockstep.check/v3`");
     expect(verification).not.toContain("generated reference server votes only");
     expect(cli).toContain("nothing answers at the URL, every answer is 401 or 403, or the spec declares a credential and none is set");
-    expect(changeImpact).toContain("code-mode `mcp.ts` catalog entry or classic tool definition");
+    expect(changeImpact).toContain("the MCP server's tool for the operation (listed under the TypeScript method name, not the tool name)");
+    expect(changeImpact).not.toContain("mcp.ts");
   });
 
   it("keeps generated kit guidance and command help inside the implemented scope", () => {
@@ -79,6 +82,8 @@ describe("shipped proof-scope documentation", () => {
     expect(checkHelp).toContain("operations that could not be proven\nare listed, they do not fail it");
     expect(checkHelp).toContain("the spec is GraphQL: REST judgments only");
     expect(generateHelp).toContain("source copy at openapi.yaml or schema.graphql");
-    expect(generateHelp).toContain("15 modeled operations");
+    // The help names the MCP server the kit ships, not the code-mode module (campaign 2 PR 7).
+    expect(generateHelp).toContain("one tool per operation while the list fits 12,000\ntokens, else four search tools");
+    expect(generateHelp).not.toContain("mcp.ts");
   });
 });

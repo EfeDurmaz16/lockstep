@@ -10,8 +10,7 @@ OpenAPI document
    generate.ts
      ├── sdk.ts
      ├── sdk.py
-     ├── cli.ts
-     ├── mcp.ts
+     ├── agent/ (CLI and MCP server over the kit table)
      ├── README.md
      └── skills/<resource>/SKILL.md
         │

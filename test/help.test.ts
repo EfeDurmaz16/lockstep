@@ -46,7 +46,8 @@ describe("cli help", () => {
     expect(formatHelp("check")).toContain("operations that could not be proven\nare listed, they do not fail it");
     expect(formatHelp("generate")).toContain("source copy at openapi.yaml or schema.graphql");
     expect(formatHelp("generate")).toContain("selected input text");
-    expect(formatHelp("generate")).toContain("one tool definition and dispatch branch per modeled operation");
+    expect(formatHelp("generate")).toContain("--mcp is still parsed and changes nothing");
+    expect(formatHelp("generate")).not.toContain("dispatch branch");
     expect(formatHelp("upgrade")).toContain("--accept");
     expect(formatHelp("trust")).toContain("GET only");
     expect(formatHelp("diff")).toContain("--observe --base-url");

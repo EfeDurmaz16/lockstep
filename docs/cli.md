@@ -12,7 +12,7 @@ pnpm lockstep help --all
 | --- | --- |
 | `inspect` | Read the model and list what the spec declares that the kit does not carry (`docs/omissions.md`). `--fetch-refs` reads remote `$ref` URLs first |
 | `names` | Every operation, its name on each surface, the rule that chose it. See [naming](naming.md) |
-| `generate` | Write SDK, CLI, `mcp.ts`, docs, skills, package.json, lockfile |
+| `generate` | Write the SDKs, the CLI, the MCP server, docs, examples, skills, package.json, lockfile |
 | `verify` | Drift gate. Regenerate in memory and compare with the committed kit byte for byte. Exit 1 with one row per stale, edited, missing, or orphaned file and the fix. See [ci.md](ci.md) |
 | `polish` | Prose-only docs into `lockstep.lock` |
 | `upgrade` | Accept a frozen naming bump. `--accept key` or `--accept-all` |

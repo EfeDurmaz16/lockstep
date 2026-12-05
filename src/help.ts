@@ -11,7 +11,7 @@ lockstep.yaml is the project file. After lockstep init, most commands can omit t
 Provider loop
   inspect [spec]                            read the model
   names [spec] [--why] [--json|--md]        every operation, its name, the rule that chose it
-  generate [spec] [--out dir]               kit: SDKs, CLI, mcp.ts, docs, CI, project file
+  generate [spec] [--out dir]               kit: SDKs, CLI, MCP server, docs, CI, project file
   verify [spec] [--out dir] [--report dir]  drift gate: fail when the committed kit is stale
   publish [dir] [--npm|--pypi] [--live]     prove then upload; dry run unless --live
   polish [spec] [--out dir] [--review]      prose-only docs into lockstep.lock
@@ -137,20 +137,18 @@ Uses api.spec in lockstep.yaml when the path is omitted.
 `,
   generate: `lockstep generate [spec] [--out dir] [--previous old-spec] [--mcp code|classic] [--strict] [--python-lie] [--no-sanitize] [--gate=fast|full] [--skip-gates[=ts,python,go]]
 
-Write the kit folder: TypeScript, Python, Go, CLI, an mcp.ts dispatch module,
-docs, skills, ci/lockstep.yml, package.json, dist/, src/<import>/py.typed, and, when the spec
+Write the kit folder: TypeScript, Python, Go, a CLI and an MCP server over
+one kit table (bin/, agent/), docs, examples, skills, ci/lockstep.yml, package.json, dist/, src/<import>/py.typed, and, when the spec
 is passed, lockstep.yaml plus the selected input text as a
 source copy at openapi.yaml or schema.graphql, with a final newline added
 when needed.
 Sanitize operation ids by default.
-Code mode exposes two tool definitions, search and execute, over the full
-catalog. --mcp classic (or generate.mcp: classic in lockstep.yaml) exposes
-one tool definition and dispatch branch per modeled operation through shared
-callTool, and refuses a spec with more than 15 modeled operations.
+The MCP server lists one tool per operation while the list fits 12,000
+tokens, else four search tools. --mcp is still parsed and changes nothing.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 Default out is generated/.
 A generated kit can run lockstep generate again from that folder.
-Docs: README.md for users (every example runs in check claim 4),
+Docs: README.md for users (every code block a tested example or a checked static block),
 MAINTAINING.md, api.md, reference/<resource>.md, llms.txt, llms-full.txt,
 AGENTS.md and skills/<api>-<resource>/SKILL.md.
 Also graph.ndjson (the spec as Lockstep read it), surface-manifest.v2.json,
