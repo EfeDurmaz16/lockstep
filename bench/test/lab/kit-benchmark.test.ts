@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "../../../test/helpers/compat.js";
+import { specView, viewKit } from "../../../test/helpers/kit-gen.js";
 import { tsSdkSource } from "../../lab/compat.js";
 import {
   anonymizeExcerpt,
@@ -10,7 +10,7 @@ import {
   sliceIr,
 } from "../../lab/kit-benchmark.js";
 
-const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+const harbor = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
 
 describe("kit benchmark helpers", () => {
   it("slices Harbor to preferred resources without dropping the get", () => {
@@ -21,7 +21,7 @@ describe("kit benchmark helpers", () => {
   });
 
   it("keeps only the omissions whose paths survived the slice", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "sliced-omissions",
       `openapi: 3.1.0
 info: { title: Sliced, version: "1" }
@@ -74,7 +74,7 @@ export class PolarClient {}
   });
 
   it("builds a generated excerpt that no longer names Harbor", () => {
-    const sdk = tsSdkSource(generateSurfaces(harbor).files);
+    const sdk = tsSdkSource(viewKit(harbor).files);
     const excerpt = excerptGenerated(sdk);
     expect(excerpt).toContain("export class");
     expect(excerpt).not.toContain("HarborClient");
