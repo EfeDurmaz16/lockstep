@@ -10,6 +10,7 @@ describe("cli help", () => {
     expect(help).toContain("upgrade [spec]");
     expect(help).toContain("audit [--config lockstep.yaml]");
     expect(help).toContain("trust [spec]");
+    expect(help).toContain("parity [kit] [--surfaces a,b] [--shard i/n] [--jobs n] [--record] [--json]");
     expect(help).toContain("Integrator");
     expect(help).toContain("adapt <package>");
     expect(help).toContain("lockstep.yaml is the project file");

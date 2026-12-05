@@ -42,6 +42,7 @@ No spec yet
 Integrator
   trust [spec] [--base-url url] [--registry file]  spec vs live GET, plus published-SDK lag
   read <path|npm:pkg|pypi:pkg|github:org/repo> [--spec f] [--claims]  the requests a source sends
+  parity [kit] [--surfaces a,b] [--shard i/n] [--jobs n] [--record] [--json]  every tested example on every surface vs the spec's request
 
 Also
   analyze [spec] [--out graph.ndjson]

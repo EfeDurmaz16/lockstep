@@ -1,0 +1,160 @@
+// The parity matrix's pure parts: the normal forms and their named rules, the shard split, the command line, and
+// the README fence check of a catalog kit. The run on real hosts is test/parity-matrix.test.ts.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { parseParityArgs } from "../src/commands/parity.js";
+import { CATALOG_SCHEMA } from "../src/examples/catalog.js";
+import { checkFences } from "../src/parity/fences.js";
+import { inShard, parityOk } from "../src/parity/matrix.js";
+import { curlAuth, normalResult, normalWire, resultDifference, wireDifference, type WireContext } from "../src/parity/normalize.js";
+import type { ParityReport } from "../src/parity/types.js";
+import type { Exchange, WireRequest } from "../src/wirekit/exchange.js";
+
+const CONTEXT: WireContext = { credential: "tok_1", headers: ["x-trace"], idempotencyHeader: "idempotency-key" };
+
+function sent(request: Partial<WireRequest>, seq = 0): Exchange {
+  return {
+    seq,
+    attempt: 0,
+    stepIndex: 0,
+    request: { method: "GET", path: "/v1/orders", query: "", headers: [], bodyBase64: "", bodyBytes: 0, httpVersion: "1.1", ...request },
+    clientAborted: false,
+    startedMs: 0,
+    durationMs: 0,
+  };
+}
+
+const wire = (request: Partial<WireRequest>) => normalWire([sent(request)], CONTEXT)!;
+const json = (value: unknown): Pick<WireRequest, "bodyBase64" | "bodyBytes"> => {
+  const bytes = Buffer.from(JSON.stringify(value));
+  return { bodyBase64: bytes.toString("base64"), bodyBytes: bytes.length };
+};
+
+describe("the wire normal form", () => {
+  it("drops the user agent and transport headers, orders declared headers and the query, and decodes the query", () => {
+    const a = wire({ query: "status=paid&q=a%20b", headers: [["user-agent", "ts/1"], ["x-trace", "t1"], ["accept-encoding", "gzip"], ["authorization", "Bearer tok_1"]] });
+    const b = wire({ query: "q=a+b&status=paid", headers: [["authorization", "Bearer tok_1"], ["x-trace", "t1"], ["user-agent", "python/3"]] });
+    expect(wireDifference(a, b)).toBeUndefined();
+    expect(a.query).toEqual([["q", "a b"], ["status", "paid"]]);
+    expect(a.headers).toEqual([["x-trace", "t1"]]);
+  });
+
+  it("names the first part that differs: a dropped query parameter, a body field, the credential's place", () => {
+    expect(wireDifference(wire({ query: "status=paid" }), wire({}))).toBe('query: [["status","paid"]] against []');
+    expect(wireDifference(wire({ method: "POST", ...json({ a: 1, b: 2 }), headers: [["content-type", "application/json"]] }), wire({ method: "POST", ...json({ a: 1 }), headers: [["content-type", "application/json"]] }))).toBe(
+      'body: {"json":{"a":1,"b":2}} against {"json":{"a":1}}',
+    );
+    expect(wireDifference(wire({ headers: [["authorization", "Bearer tok_1"]] }), wire({ headers: [["x-api-key", "tok_1"]] }))).toBe('auth: "bearer" against {"header":"x-api-key"}');
+  });
+
+  it("compares an idempotency key as present or absent, and counts a repeated request as an attempt", () => {
+    expect(wireDifference(wire({ headers: [["idempotency-key", "k1"]] }), wire({ headers: [["idempotency-key", "k2"]] }))).toBeUndefined();
+    expect(wireDifference(wire({ headers: [["idempotency-key", "k1"]] }), wire({}))).toBe("idempotencyKey: true against false");
+    const retried = normalWire([sent({}), sent({}, 1)], CONTEXT)!;
+    expect(wireDifference(wire({}), retried)).toBe("attempts: 1 against 2");
+  });
+
+  it("reads the credential's place off a curl example", () => {
+    expect(curlAuth(`curl -H "Authorization: Bearer $GITHUB_API_KEY" https://x/y`)).toBe("bearer");
+    expect(curlAuth(`curl -u "$KEY:" https://x/y`)).toBe("basic");
+    expect(curlAuth(`curl -H 'X-Api-Key: '"$KEY" https://x/y`)).toEqual({ header: "x-api-key" });
+    expect(curlAuth(`curl -b 'session='"$KEY" https://x/y`)).toEqual({ cookie: "session" });
+    expect(curlAuth(`curl "https://x/y?api_key=$KEY"`)).toEqual({ query: "api_key" });
+    expect(curlAuth("curl https://x/y")).toBe("none");
+  });
+});
+
+describe("the result normal form", () => {
+  const value = (v: unknown) => ({ kind: "value", value: v }) as const;
+
+  it("unwraps the CLI page envelope, one page or a walk, and compares a page as its items", () => {
+    const items = [{ id: 1 }];
+    const http = normalResult(value({ data: items, next: "c2" }), { surface: "http", itemsPath: ["data"] });
+    expect(resultDifference(http, normalResult(value({ data: items, next: null }), { surface: "cli", itemsPath: ["data"] }))).toBeUndefined();
+    expect(resultDifference(http, normalResult(value({ data: items, complete: true }), { surface: "cli", itemsPath: ["data"] }))).toBeUndefined();
+    // Only the CLI prints the envelope: on another surface, or around a value that is not a page, it is the value.
+    const plain = normalResult(value(items), { surface: "http" });
+    expect(resultDifference(plain, normalResult(value({ data: items, complete: true }), { surface: "cli" }))).toBeUndefined();
+    expect(resultDifference(plain, normalResult(value({ data: items, complete: true }), { surface: "ts" }))).toBe('/: [{"id":1}] against {"data":[{"id":1}],"complete":true}');
+  });
+
+  it("compares an example that printed the items it walked on the wire only, and treats no content as one value", () => {
+    expect(normalResult(value(undefined), { surface: "ts", itemsPath: ["data"] })).toEqual({ kind: "printed" });
+    expect(normalResult(value(undefined), { surface: "cli", itemsPath: ["data"] })).toEqual({ kind: "value", value: null });
+    expect(resultDifference(normalResult(value(null), { surface: "http" }), normalResult(value(undefined), { surface: "go" }))).toBeUndefined();
+  });
+
+  it("names the first field that differs, and compares errors by status", () => {
+    expect(resultDifference(normalResult(value({ id: "c", phone: "1" }), { surface: "http" }), normalResult(value({ id: "c" }), { surface: "mcp" }))).toBe('/phone: "1" against absent');
+    const error = (status: number) => ({ kind: "error", error: { className: "ApiError", isSdkError: true, message: "m", status } }) as const;
+    expect(resultDifference(normalResult(error(404), { surface: "http" }), normalResult(error(404), { surface: "ts" }))).toBeUndefined();
+    expect(resultDifference(normalResult(error(404), { surface: "http" }), normalResult(error(500), { surface: "ts" }))).toBe("outcome: error 404 against error 500");
+  });
+});
+
+describe("the run's split and verdict", () => {
+  it("puts every example in exactly one shard, the same one every time", () => {
+    const ids = Array.from({ length: 200 }, (_, at) => `op${at}#minimal`);
+    for (const id of ids) expect([1, 2, 3, 4].filter((index) => inShard(id, [index, 4]))).toHaveLength(1);
+    expect(ids.filter((id) => inShard(id, [2, 4]))).toEqual(ids.filter((id) => inShard(id, [2, 4])));
+  });
+
+  it("passes only when every cell matches or is excluded within the share", () => {
+    const cell = (status: ParityReport["cells"][number]["status"]) => ({ example: "a#minimal", operation: "GET /a" as const, surface: "ts" as const, status, findings: [], ms: 1 });
+    const report = (statuses: Array<ParityReport["cells"][number]["status"]>): ParityReport => ({
+      schema: "lockstep.parity/1",
+      graph: "sha256:0",
+      surfaces: ["http", "ts"],
+      cells: statuses.map(cell),
+      totals: { match: statuses.filter((s) => s === "match").length, "wire-diff": 0, "result-diff": 0, error: 0, refused: 0, excluded: statuses.filter((s) => s === "excluded").length, "not-run": 0 },
+      excluded: [],
+      wallMs: 1,
+    });
+    expect(parityOk(report(Array(99).fill("match").concat(["excluded"])))).toBe(true);
+    expect(parityOk(report(Array(98).fill("match").concat(["excluded", "excluded"])))).toBe(false);
+    expect(parityOk(report(["match", "wire-diff"]))).toBe(false);
+  });
+});
+
+describe("lockstep parity's command line", () => {
+  it("reads the kit, the surfaces, the shard, the jobs and the switches", () => {
+    const parsed = parseParityArgs(["kit", "--surfaces", "http,cli", "--shard", "2/8", "--jobs", "3", "--record", "--json"]);
+    expect(parsed).toMatchObject({ options: { surfaces: ["http", "cli"], shard: [2, 8], jobs: 3, record: true }, json: true });
+    expect("kit" in parsed && parsed.kit.endsWith("/kit")).toBe(true);
+  });
+
+  it("names a wrong value", () => {
+    expect(parseParityArgs(["--shard", "2"])).toEqual({ error: "--shard 2: expected i/n, such as 1/4" });
+    expect(parseParityArgs(["--jobs", "0"])).toEqual({ error: "--jobs 0: expected a positive integer" });
+    expect(parseParityArgs(["--frobnicate"])).toEqual({ error: "unknown flag --frobnicate for parity" });
+    expect(parseParityArgs(["a", "b"])).toEqual({ error: "parity takes one kit folder, not 2" });
+  });
+});
+
+describe("the README fences of a catalog kit", () => {
+  const kit = mkdtempSync(join(tmpdir(), "parity-fences-"));
+  afterAll(() => rmSync(kit, { recursive: true, force: true }));
+  mkdirSync(join(kit, "examples", "ts"), { recursive: true });
+  const entry = { id: "getThing#minimal", operation: "GET /things/{id}", purpose: "minimal", values: { source: "synth", path: { id: "t1" }, query: {}, headers: {} }, mode: "call", files: { ts: { path: "examples/ts/things.ts", tag: "getThing#minimal" } }, skip: {} };
+  writeFileSync(join(kit, "examples", "catalog.yaml"), `# test\n${JSON.stringify({ schema: CATALOG_SCHEMA, graph: "sha256:0", entries: [entry] })}\n`);
+  writeFileSync(join(kit, "examples", "ts", "things.ts"), ['export const examples = {', '  "getThing#minimal": async (client) => {', "    // snippet-start:[getThing#minimal]", '    const result = await client.things.get("t1");', "    // snippet-end:[getThing#minimal]", "    return result;", "  },", "};", ""].join("\n"));
+  const readme = (fences: string[]) => writeFileSync(join(kit, "README.md"), `# Things\n\n${fences.join("\n\n")}\n`);
+
+  it("passes includes whose text is the tested example's and static kinds", () => {
+    readme(["<!-- example: getThing#minimal ts -->\n```ts\nconst result = await client.things.get(\"t1\");\n```", "<!-- static: output getThing#minimal -->\n```json\n{}\n```", "<!-- static: install -->\n```bash\nnpm install\n```"]);
+    expect(checkFences(kit)).toEqual({ fences: 3, included: 1, statics: 2, findings: [] });
+  });
+
+  it("finds a fence with no marker and a fence whose text is not the example's", () => {
+    readme(["```ts\nconst result = await client.things.get(\"t1\");\n```", "<!-- example: getThing#minimal ts -->\n```ts\nconst result = await client.things.fetch(\"t1\");\n```", "<!-- example: gone#minimal ts -->\n```ts\nx\n```"]);
+    const check = checkFences(kit);
+    expect(check).toMatchObject({ fences: 3, included: 0, statics: 0 });
+    expect(check.findings.map((finding) => [finding.code, finding.blame, finding.claim])).toEqual([
+      ["LS-PARITY-FENCE", "docs", "README.md:3 the fence is not an include of a tested example: no <!-- example: <id> <lang> --> marker on the line before it"],
+      ["LS-PARITY-FENCE", "docs", "README.md:8 the fence is not the tested text of getThing#minimal ts (examples/ts/things.ts)"],
+      ["LS-PARITY-FENCE", "docs", "README.md:13 the marker names gone#minimal, which examples/catalog.yaml does not hold"],
+    ]);
+  });
+});

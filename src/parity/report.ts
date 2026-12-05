@@ -1,0 +1,38 @@
+/** The parity report as text for a person and as lockstep.parity/1 JSON, with the README fence check when it ran. */
+import type { FenceCheck } from "./fences.js";
+import { PARITY_STATUSES } from "./matrix.js";
+import type { ParityCell, ParityReport } from "./types.js";
+
+export function parityJson(report: ParityReport, fences?: FenceCheck): string {
+  return `${JSON.stringify(fences ? { ...report, fences } : report, null, 2)}\n`;
+}
+
+function seconds(ms: number): string {
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
+function row(cell: ParityCell): string {
+  return `  ${cell.example}  ${cell.surface}  ${cell.status}${cell.detail ? `  ${cell.detail.replace(/\s+/g, " ").slice(0, 400)}` : ""}`;
+}
+
+export function parityText(report: ParityReport, kitDir: string, jobs?: number, fences?: FenceCheck): string {
+  const examples = new Set(report.cells.map((cell) => cell.example)).size;
+  const lines = [
+    `lockstep parity ${kitDir}: ${examples} example${examples === 1 ? "" : "s"} on ${report.surfaces.join(", ")}${report.shard ? `, shard ${report.shard[0]}/${report.shard[1]}` : ""}, ${report.cells.length} cells in ${seconds(report.wallMs)}${jobs ? ` with ${jobs} job${jobs === 1 ? "" : "s"}` : ""}`,
+    `  ${PARITY_STATUSES.map((status) => `${status} ${report.totals[status]}`).join("  ")}`,
+  ];
+  const differences = report.cells.filter((cell) => cell.status !== "match" && cell.status !== "excluded");
+  if (differences.length) lines.push("", "Not matching:", ...differences.map(row));
+  if (report.excluded.length) lines.push("", "Excluded:", ...report.excluded.map((item) => `  ${item.example}  ${item.surface}  ${item.reason}`));
+  if (fences) {
+    lines.push("", `README fences: ${fences.fences}, ${fences.included} tested examples, ${fences.statics} static, ${fences.findings.length} neither`);
+    for (const finding of fences.findings) lines.push(`  ${finding.claim}`);
+  }
+  const findings = [...report.cells.flatMap((cell) => cell.findings), ...(fences?.findings ?? [])];
+  if (findings.length) {
+    const codes = new Map<string, number>();
+    for (const finding of findings) codes.set(finding.code, (codes.get(finding.code) ?? 0) + 1);
+    lines.push("", `Findings: ${[...codes].sort(([a], [b]) => (a < b ? -1 : 1)).map(([code, count]) => `${code} ${count}`).join(", ")}`);
+  }
+  return `${lines.join("\n")}\n`;
+}

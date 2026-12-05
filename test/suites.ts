@@ -82,6 +82,7 @@ export const SLOW_SUITE: readonly string[] = [
   "test/pager-coverage.test.ts", // 11.5
   "test/paginate.test.ts", // 15.8
   "test/parse-generate.test.ts", // 5.8
+  "test/parity-matrix.test.ts", // the Harbor kit and three broken kits on all seven surfaces, docs fences through check (needs dist, go and uv)
   "test/post-only.test.ts", // 5.2
   "test/python-transport.test.ts", // 8.5
   "test/redact.test.ts", // 15.8
