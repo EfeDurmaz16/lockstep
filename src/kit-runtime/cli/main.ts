@@ -18,7 +18,7 @@ import type { ApprovalRequest, Consent } from "../core/safety.js";
 import { shownUrl, untrusted } from "../core/sanitize.js";
 import { isPlainObject } from "../core/shapes.js";
 import type { SdkBridge } from "../core/sdk-bridge.js";
-import { typesOf } from "../core/validate.js";
+import { typesOf, type RawArgs } from "../core/validate.js";
 import { PROCESS_WARNINGS, warningsFor, type WarningLog } from "../core/warnings.js";
 import { detectAgent, schemaCommand, searchCommands } from "./agent.js";
 import { authStatus, forgetCredential, readHidden, storeCredential } from "./auth.js";
@@ -404,7 +404,11 @@ async function runOperation(s: Session, row: OperationRow, rest: readonly string
       ...(viaAlias ? { alias: viaAlias.join(" ") } : {}),
       ...(s.deps.warnings ? { warnings: s.deps.warnings } : {}),
     };
-    let result: CommandResult = await invoke(row, raw, ctx);
+    // One call (--raw) has no paging walk to send --page-size, so it goes out as the row's page-size field; dropping
+    // it would send a request the caller did not ask for.
+    const sizeId = mode === "call" && globals.pageSize !== undefined ? row.page?.limit : undefined;
+    const args: RawArgs = sizeId !== undefined && raw.values[sizeId] === undefined ? { ...raw, values: { ...raw.values, [sizeId]: globals.pageSize } } : raw;
+    let result: CommandResult = await invoke(row, args, ctx);
     let warnings: Warning[] = [...result.meta.warnings];
     // The gate refused for want of consent and a person can answer: ask, then let the gate decide again.
     if (!result.ok && result.failure.reason === "confirmation_required" && prompt) {
@@ -417,7 +421,7 @@ async function runOperation(s: Session, row: OperationRow, rest: readonly string
           err(s, answer.interrupted ? "\nInterrupted. Not sent.\n" : "Not sent.\n");
           return answer.interrupted ? EXIT.interrupted : EXIT.usage;
         }
-        result = await invoke(row, raw, { ...ctx, consent: consentOf({ ...globals, yes: true }, true, answer.typed), warnings: ctx.warnings ?? PROCESS_WARNINGS });
+        result = await invoke(row, args, { ...ctx, consent: consentOf({ ...globals, yes: true }, true, answer.typed), warnings: ctx.warnings ?? PROCESS_WARNINGS });
         warnings = [...result.meta.warnings];
       }
     }

@@ -299,6 +299,15 @@ describe("output modes", () => {
     expect(rows).toEqual([{ id: "ord_1" }, { id: "ord_2" }, { id: "ord_3" }]);
   });
 
+  // One call (--raw) has no paging walk, so --page-size goes out as the list's own page-size field (Harbor's
+  // `limit`); the CLI dropped it, and lockstep check on harbor caught the request without it.
+  it("sends --page-size on one --raw call of a list", async () => {
+    const one = await runCli(harbor, server, ["orders", "list", "--page-size", "959", "--status", "draft", "--raw"], { script: twoPages });
+    expect(one.exit, one.stderr).toBe(0);
+    expect(one.requests).toHaveLength(1);
+    expect(new URLSearchParams(one.requests[0]!.request.query).get("limit")).toBe("959");
+  });
+
   // Errors are prose only when stderr itself is a terminal (errorsAsJson): a pipe or an agent gets one JSON line.
   it("writes errors as one JSON line on stderr in machine mode and as prose on a terminal", async () => {
     const missing = respond("/v1/customers/missing_9", 404, { error: "no such customer" });
