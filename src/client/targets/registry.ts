@@ -253,10 +253,10 @@ export const PY_MODULE_TYPE_NAMES: readonly string[] = Object.freeze(["RawAPI", 
 /** Module-level names a resource class may not take, beside the schema types and the runtime types (surfaceResourceClassNames). */
 export const RESOURCE_CLASS_MODULE_NAMES: readonly string[] = Object.freeze(["Upload", "UploadValue", "RequestOptions", "RawAPI", "AsyncRawAPI"]);
 
-/** Built-in command groups. An API resource with one of these names is renamed `<name>-api`. Moved from src/cli-kit/model.ts. */
+/** Built-in command groups. An API resource with one of these names is renamed `<name>-api`. Moved from src/cli-kit/model.ts (removed in x1-switch-cut). */
 export const CLI_BUILTINS = ["help", "auth", "completion"] as const;
 
-/** Flags every command accepts. A param that would shadow one is renamed with its location. Moved from src/cli-kit/model.ts. */
+/** Flags every command accepts. A param that would shadow one is renamed with its location. Moved from src/cli-kit/model.ts (removed in x1-switch-cut). */
 export const CLI_GLOBAL_FLAGS = [
   "json", "jsonl", "human", "fields", "base-url", "profile", "timeout", "max-retries",
   "verbose", "debug", "dry-run", "yes", "no-input", "no-color", "help", "version",
@@ -338,10 +338,10 @@ const GO_CAPABILITIES: Capabilities = Object.freeze({
 });
 
 /**
- * CLI (src/cli-kit/model.ts, runtime.ts). Commands call the bundled TypeScript SDK, so auth, paging and param styles
- * are the SDK's; `--all` walks the SDK pager. bodies: a binary multipart body is refused (runtime.ts: "binary multipart
- * uploads are not accepted as JSON"); text multipart parts go through. responses: output list, object, stream or empty,
- * printed from the SDK's return value. webhooks: none. nestedResources: one group level (`<resource> <command>`).
+ * CLI (src/surfaces/cli, src/kit-runtime/cli). Commands call the kit's own TypeScript client, so auth, paging and
+ * param styles are the SDK's; `--all` walks the pager. bodies: json, form and multipart are read from `--data` and the
+ * body flags (kit-runtime/cli/parse.ts). responses: output list, object, stream or empty, printed from the client's
+ * return value. webhooks: none. nestedResources: one group level (`<resource> <command>`).
  */
 const CLI_CAPABILITIES: Capabilities = Object.freeze({
   auth: TS_CAPABILITIES.auth,
@@ -355,15 +355,13 @@ const CLI_CAPABILITIES: Capabilities = Object.freeze({
 });
 
 /**
- * MCP (src/legacy-emit/mcp-code.ts, src/mcp-server.ts). Code mode, the default, runs caller JavaScript against the
- * generated TypeScript SDK, so it carries what the SDK carries; its auth swap (AUTH_SCHEMES) knows bearer, basic and
- * apiKey in header, query or cookie. Classic mode pages a cursor in the query only and refuses a binary multipart
- * body; those limits belong to the classic tools, not to this set. Tool results are JSON text. webhooks: none.
- * nestedResources: tool names are flat (`inboxes_list_threads`).
+ * MCP (src/surfaces/mcp, src/kit-runtime/mcp). Each tool calls the kit's own TypeScript client through the kit table,
+ * so it carries what the SDK carries. Tool results are JSON text. webhooks: none. nestedResources: tool names are flat
+ * (`inboxes_list_threads`).
  */
 const MCP_CAPABILITIES: Capabilities = Object.freeze({
   auth: TS_CAPABILITIES.auth,
-  // The tools are emitted from the legacy view, which knows json, form and multipart bodies only.
+  // The set the tools carried before the switch (DECISIONS.md, x1-switch-cut); widening it is its own change.
   bodies: set(["json", "form", "multipart"] as const),
   responses: TS_CAPABILITIES.responses,
   paging: TS_CAPABILITIES.paging,
@@ -374,8 +372,8 @@ const MCP_CAPABILITIES: Capabilities = Object.freeze({
 });
 
 /**
- * Docs (src/legacy-emit/docs.ts, src/kit-docs.ts). Examples are written against the TypeScript SDK, Python and the
- * CLI, so docs carry what TypeScript carries; the README has a Webhooks section. Anchors are flat (`inboxes-list-threads`).
+ * Docs (src/surfaces/docs). Examples are tested programs against the TypeScript SDK, Python and the CLI, so docs carry
+ * what TypeScript carries; the README has a Webhooks section. Anchors are flat (`inboxes-list-threads`).
  */
 const DOCS_CAPABILITIES: Capabilities = Object.freeze({ ...TS_CAPABILITIES, bodies: MCP_CAPABILITIES.bodies, nestedResources: false });
 

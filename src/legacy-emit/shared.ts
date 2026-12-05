@@ -1,10 +1,10 @@
-import { type ApiIR, type AuthRequirement, type AuthScheme, type Operation, type OperationKind, type Param, type Resource, type Schema, IDEMPOTENCY_HEADER, SAFE_METHODS } from "../ir.js";
+import { type ApiIR, type AuthScheme, type Operation, type OperationKind, type Param, type Resource, type Schema, IDEMPOTENCY_HEADER, SAFE_METHODS } from "../ir.js";
 import { jsIdent, pyIdent } from "../ident.js";
 import { tsMemberIdent } from "../client/names/words.js";
 import { legacyMember, type LegacyNames } from "./adapter.js";
 import type { GenerateOptions } from "./plan.js";
 import { typePascalOf } from "../client/names/collisions.js";
-import { asObject, declaredArg, dispatchParams, listItemsPath, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "../schema.js";
+import { asObject, declaredArg, listItemsPath, pickUnionVariant, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "../schema.js";
 import { seedId } from "./reference-values.js";
 import type { LockDocs } from "../lock/v2.js";
 import type { GenerateStyle } from "../kit/options.js";
@@ -21,16 +21,6 @@ export const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
  */
 export { GENERATED_ERROR_TYPES, GENERATED_PY_RUNTIME_TYPES, GENERATED_TS_RUNTIME_TYPES } from "../client/targets/registry.js";
 
-/**
- * The requirements a generated call sends: the operation's own, else the API's,
- * else the first compiled scheme alone, else none. Both runtimes write this
- * list next to each request (without an operation: the client default).
- */
-export function sentAuthRequirements(api: ApiIR, compiledSchemes: Record<string, unknown>, op?: Operation): AuthRequirement[] {
-  const first = Object.keys(compiledSchemes).sort()[0];
-  return op?.authRequirements ?? api.authRequirements ?? (first !== undefined ? [{ schemes: [{ name: first, scopes: [] }] }] : []);
-}
-
 /** Client members and operation control names the runtimes own: defined in the target registry. */
 export { JS_CLIENT_MEMBERS, PY_CLIENT_MEMBERS, PY_OPERATION_CONTROL_NAMES, PYDANTIC_MODEL_RESERVED, TS_OPERATION_CONTROL_NAMES } from "../client/targets/registry.js";
 
@@ -41,20 +31,6 @@ export function reserveClientMember(name: string, reserved: Set<string>): string
   let out = `${name}_${n}`;
   while (reserved.has(out)) { n += 1; out = `${name}_${n}`; }
   return out;
-}
-
-/** Wire name of a required boolean ok/success discriminator on a 200 schema, else undefined. See DECISIONS.md. */
-const LOGICAL_ERROR_DISCRIMINATORS = ["ok", "success"] as const;
-
-export function logicalErrorDiscriminator(success: Schema, schemas: Record<string, Schema>): string | undefined {
-  const object = resolveSchema(success, schemas);
-  if (!object || object.kind !== "object") return undefined;
-  for (const name of LOGICAL_ERROR_DISCRIMINATORS) {
-    if (!object.required.includes(name)) continue;
-    const prop = object.properties[name];
-    if (prop && resolveSchema(prop, schemas)?.kind === "boolean") return name;
-  }
-  return undefined;
 }
 
 export function schemaTypeName(name: string): string {
@@ -264,28 +240,14 @@ export function wrapDocLines(text: string, indent: string): string[] {
  * (polished prose, which travels only while the operation's contract is unchanged), else the default docs
  * the spec gives (summary, description, parameter descriptions and the success description).
  */
-export interface OperationDocs {
+interface OperationDocs {
   readonly docs: LockDocs;
   /** Written by `lockstep polish`: shown even when the style turns full docs off. */
   readonly polished: boolean;
 }
 
 /** One generation's docs per legacy operation (src/legacy-emit/kit.ts builds it from the written lock). */
-export type DocsLookup = (op: Operation) => OperationDocs | undefined;
-
-/** The default docs of an operation the lock carries none for: what v1's lock wrote into every fresh unit. */
-export function defaultOperationDocs(op: Operation): LockDocs {
-  return {
-    summary: op.summary ?? op.name,
-    description: op.description,
-    params: Object.fromEntries(
-      [...op.pathParams, ...op.queryParams]
-        .filter((param) => param.description)
-        .map((param) => [param.name, param.description!]),
-    ),
-    returns: op.successDescription ?? "The operation response.",
-  };
-}
+type DocsLookup = (op: Operation) => OperationDocs | undefined;
 
 export function lockDocsFor(op: Operation, docs?: DocsLookup, style?: GenerateStyle): LockDocs | undefined {
   const found = docs?.(op);
@@ -295,41 +257,8 @@ export function lockDocsFor(op: Operation, docs?: DocsLookup, style?: GenerateSt
   return found.docs;
 }
 
-/** The wire constants that name an operation, spread over whatever the caller
- *  passed so a caller can never drop or override them. */
-/** Python mirror of `tsWireArgs`: the constants win over anything the caller passed. */
-export function pyWireArgs(op: Operation): { query: string; headers: string } {
-  const dispatch = dispatchParams(op);
-  const literal = (constants: Record<string, string>): string =>
-    `{${Object.entries(constants).map(([key, value]) => `${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(", ")}}`;
-  const merge = (constants: Record<string, string>, has: boolean, name: string): string => {
-    if (!Object.keys(constants).length) return has ? name : "None";
-    return has ? `{**(${name} or {}), **${literal(constants)}}` : literal(constants);
-  };
-  return {
-    query: merge(dispatch.query, op.queryParams.length > 0, "query"),
-    headers: merge(dispatch.headers, op.headerParams.length > 0, "headers"),
-  };
-}
-
-export function tsWireArgs(op: Operation): { query: string; headers: string } {
-  const dispatch = dispatchParams(op);
-  const merge = (constants: Record<string, string>, has: boolean, name: string): string => {
-    if (!Object.keys(constants).length) return has ? name : "undefined";
-    return has ? `{ ...${name}, ...${JSON.stringify(constants)} }` : JSON.stringify(constants);
-  };
-  return {
-    query: merge(dispatch.query, op.queryParams.length > 0, "query"),
-    headers: merge(dispatch.headers, op.headerParams.length > 0, "headers"),
-  };
-}
-
 export function pathSegments(path: string): string[] {
   return path.replace(/^\$\.?/, "").split(".").filter(Boolean);
-}
-
-export function hasStreamOps(api: ApiIR): boolean {
-  return api.resources.some((resource) => resource.operations.some((op) => op.stream));
 }
 
 /** The seed for one path parameter. A nested path can mix a string parent with a
@@ -511,16 +440,6 @@ export function camelToSnake(raw: string): string {
 
 export function kitSourceName(api: ApiIR): "openapi.yaml" | "schema.graphql" {
   return api.source.openapi === "graphql" ? "schema.graphql" : "openapi.yaml";
-}
-
-/**
- * The scalar kind of a paged list's cursor or limit field, so a pager sends the value it advances in the type the
- * spec declares: the request body property when the list pages through its body, else the query parameter.
- */
-export function pageFieldKind(api: ApiIR, op: Operation, name: string): "string" | "integer" | "number" | "boolean" | undefined {
-  const body = op.pagination?.location === "body" ? asObject(op.body ?? { kind: "any" }, api.schemas) : undefined;
-  const schema = body?.properties[name] ?? op.queryParams.find((param) => param.name === name)?.schema;
-  return schema ? scalarKind(schema, api.schemas) : undefined;
 }
 
 /** Which registries the project declared: explicit, else an explicit registry name in `publish`. */

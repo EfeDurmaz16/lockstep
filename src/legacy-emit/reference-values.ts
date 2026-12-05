@@ -11,9 +11,9 @@ import { lexSdl } from "../graphql.js";
 import { isRecord } from "../source/json.js";
 
 /** The fixed clock every example timestamp reads. */
-export const CLOCK = "2026-08-20T12:00:00Z";
+const CLOCK = "2026-08-20T12:00:00Z";
 /** Records the reference store seeds per resource. */
-export const SEED_COUNT = 5;
+const SEED_COUNT = 5;
 
 /** Not public: the reference server in src/serve.ts still calls this until it moves onto the stand-in. */
 export function firstError(op: Operation, fallback: number): number {
@@ -347,7 +347,7 @@ export function itemSchema(
 }
 
 /** Not public: the reference server in src/serve.ts still calls this until it moves onto the stand-in. */
-export function typedSeedId(item: Schema | undefined, resource: Resource, index: number, schemas: Record<string, Schema>): string | number | boolean {
+function typedSeedId(item: Schema | undefined, resource: Resource, index: number, schemas: Record<string, Schema>): string | number | boolean {
   const idField = item ? asObject(item, schemas)?.properties.id : undefined;
   const seedForKind = (schema: Schema): string | number | boolean | undefined => {
     const kind = scalarKind(schema, schemas);
@@ -423,13 +423,8 @@ export function seedRecord(resource: Resource, index: number, schemas: Record<st
 }
 
 /** Not public: the reference server in src/serve.ts still calls this until it moves onto the stand-in. */
-export function hasProp(schema: Schema | undefined, key: string, schemas: Record<string, Schema>): boolean {
+function hasProp(schema: Schema | undefined, key: string, schemas: Record<string, Schema>): boolean {
   return Boolean(schema && asObject(schema, schemas)?.properties[key]);
-}
-
-/** Not public: the reference server in src/serve.ts still calls this until it moves onto the stand-in. */
-export function usableSuccess(schema: Schema, schemas: Record<string, Schema>): boolean {
-  return resolveSchema(schema, schemas).kind !== "any";
 }
 
 /** The one body every surface documents and replays for a write op. Shared so the
@@ -596,7 +591,7 @@ function cursorValue(
 }
 
 /** Not public: the reference server in src/serve.ts still calls this until it moves onto the stand-in. */
-export function wrapList(
+function wrapList(
   op: Operation,
   rows: Record<string, unknown>[],
   next: string | null,
@@ -680,7 +675,7 @@ export function wrapList(
 }
 
 /** Not public: the reference server in src/serve.ts still calls this until it moves onto the stand-in. */
-export function wrapConnection(op: Operation, rows: Record<string, unknown>[], next: string | null, schemas: Record<string, Schema>): unknown {
+function wrapConnection(op: Operation, rows: Record<string, unknown>[], next: string | null, schemas: Record<string, Schema>): unknown {
   const itemsPath = op.pagination?.itemsPath ?? listItemsPath(op.success, schemas);
   const itemType = itemSchema(op.success, schemas, itemsPath);
   const items = itemType

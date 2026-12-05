@@ -1,8 +1,8 @@
-import { type ApiIR, type Operation, type OperationKind, type Resource } from "../ir.js";
+import { type ApiIR, type Operation, type OperationKind } from "../ir.js";
 import type { ExampleHints } from "../example-synth.js";
 import { graphOfView } from "../graph/legacy.js";
 import { kitIdentity, versionOf } from "../client/identity.js";
-import type { McpServerConfig } from "../mcp-server.js";
+import type { McpServerConfig } from "../mcp-server-config.js";
 import type { PublishConfig } from "../project.js";
 import type { NamingOverlay } from "../client/names/overlay.js";
 import type { LockV2 } from "../lock/v2.js";
@@ -14,7 +14,7 @@ import { PAGER_DEPRECATED, PAGER_PRIMARY, aliasIdent, apiNameParts, authOf, came
 export { PAGER_DEPRECATED, PAGER_PRIMARY, aliasIdent, apiNameParts, authOf, camelToSnake, credentialNames, declaredRegistries, groupSurfaceEntries, isPageable, kitSourceName, nsPagerName, opKey, orderOperations };
 import type { PlannerSettings } from "../client/plan.js";
 import type { LedgerRow } from "../client/ledger.js";
-import { legacyNames, legacyNamesOfKit } from "./adapter.js";
+import { legacyNames } from "./adapter.js";
 
 export interface GenerateOptions {
   publish?: PublishConfig;
@@ -126,23 +126,6 @@ export interface SurfacePlan {
   readonly namespaces?: readonly SurfaceNamespacePlan[];
 }
 
-function freezeSurfaceValue<T>(value: T): T {
-  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
-  for (const child of Object.values(value as Record<string, unknown>)) freezeSurfaceValue(child);
-  return Object.freeze(value);
-}
-
-/** Recover the exact plan that produced an already-generated kit. */
-export function surfacePlanFromFiles(api: ApiIR, files: Record<string, string>): SurfacePlan {
-  const text = files["surface-manifest.json"];
-  if (!text) return legacyNamesOfKit(api, files).surface;
-  const parsed = JSON.parse(text) as Partial<SurfacePlan>;
-  if (parsed.version !== 1 || !Array.isArray(parsed.operations)) {
-    throw new Error("surface-manifest.json is not a Lockstep surface plan");
-  }
-  return freezeSurfaceValue(parsed as SurfacePlan);
-}
-
 export interface GenerateResult {
   files: Record<string, string>;
   /** Things the operator should know about the generated kit, printed by `generate`. */
@@ -211,11 +194,7 @@ export function prettyJsonLength(value: unknown, limit: number): number {
   return total;
 }
 
-export function operationByKind(resource: Resource, kind: Operation["kind"]): Operation | undefined {
-  return resource.operations.find((op) => op.kind === kind);
-}
-
-export interface GeneratedMethodPath {
+interface GeneratedMethodPath {
   operationId: string;
   method: string;
   path: string;

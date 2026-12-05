@@ -648,7 +648,7 @@ export function validateExample(schema: Schema, value: unknown, schemas: Record<
  * reference store's `<field>_<n>` stamp in an input. Seeded ids passed as path
  * arguments are real rows on the reference server and are not inputs we invent.
  */
-export const PLACEHOLDER_PATTERNS: ReadonlyArray<{ id: string; pattern: RegExp }> = [
+const PLACEHOLDER_PATTERNS: ReadonlyArray<{ id: string; pattern: RegExp }> = [
   { id: "ellipsis-object", pattern: /\{\s*\.\.\.\s*\}/ },
   { id: "ellipsis-string", pattern: /["']\.\.\.["']/ },
   // A field filled with its own type name. A key that itself names a type
