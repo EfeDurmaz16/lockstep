@@ -1,0 +1,137 @@
+{
+  "id": "pagination/after-id-three-pages",
+  "area": "pagination",
+  "title": "An after-id list reads three pages, sending the id of the last item as starting_after each time.",
+  "spec": "pagination",
+  "opKey": "GET /v1/after-items",
+  "call": {
+    "mode": "iterate"
+  },
+  "script": {
+    "name": "pagination/after-id-three-pages",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/after-items",
+          "query": {
+            "starting_after": "^a4$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "a5"
+                  }
+                ],
+                "has_more": false
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/after-items",
+          "query": {
+            "starting_after": "^a2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "a3"
+                  },
+                  {
+                    "id": "a4"
+                  }
+                ],
+                "has_more": true
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/after-items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "a1"
+                  },
+                  {
+                    "id": "a2"
+                  }
+                ],
+                "has_more": true
+              }
+            }
+          }
+        ],
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 3,
+    "requests": [
+      {
+        "query": {
+          "starting_after": null
+        }
+      },
+      {
+        "query": {
+          "starting_after": "a2"
+        }
+      },
+      {
+        "query": {
+          "starting_after": "a4"
+        }
+      }
+    ],
+    "result": {
+      "items": [
+        {
+          "id": "a1"
+        },
+        {
+          "id": "a2"
+        },
+        {
+          "id": "a3"
+        },
+        {
+          "id": "a4"
+        },
+        {
+          "id": "a5"
+        }
+      ],
+      "itemCount": 5,
+      "pages": 3
+    }
+  },
+  "covers": [
+    "ts-sdk/P3",
+    "py-sdk/P2",
+    "go-sdk/P1"
+  ]
+}

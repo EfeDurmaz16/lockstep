@@ -1,0 +1,113 @@
+{
+  "id": "pagination/offset-empty-page-stops",
+  "area": "pagination",
+  "title": "An offset list whose responses carry no total stops at the first empty page.",
+  "spec": "pagination",
+  "opKey": "GET /v1/offset-items",
+  "call": {
+    "mode": "iterate",
+    "args": {
+      "query": {
+        "limit": 2
+      }
+    }
+  },
+  "script": {
+    "name": "pagination/offset-empty-page-stops",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/offset-items",
+          "query": {
+            "offset": "^4$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "results": []
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/offset-items",
+          "query": {
+            "offset": "^2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "results": [
+                  {
+                    "id": "o3"
+                  },
+                  {
+                    "id": "o4"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/offset-items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "results": [
+                  {
+                    "id": "o1"
+                  },
+                  {
+                    "id": "o2"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 3,
+    "result": {
+      "items": [
+        {
+          "id": "o1"
+        },
+        {
+          "id": "o2"
+        },
+        {
+          "id": "o3"
+        },
+        {
+          "id": "o4"
+        }
+      ],
+      "itemCount": 4
+    }
+  },
+  "covers": [
+    "ts-sdk/P3",
+    "go-sdk/P3"
+  ]
+}

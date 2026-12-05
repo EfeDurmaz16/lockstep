@@ -1,0 +1,57 @@
+{
+  "id": "request/form-urlencoded-body",
+  "area": "request",
+  "title": "A form body is sent url-encoded with the form content type.",
+  "spec": "request",
+  "opKey": "POST /v1/forms",
+  "call": {
+    "args": {
+      "body": {
+        "name": "a b&c",
+        "count": 3
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/forms"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "content-type": "/^application\\/x-www-form-urlencoded/"
+        },
+        "body": {
+          "form": {
+            "name": "a b&c",
+            "count": "3"
+          }
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/W1",
+    "py-sdk/W1",
+    "go-sdk/W1"
+  ]
+}

@@ -103,7 +103,8 @@ describe("nightly jobs on a clean runner", () => {
     const kit = scratch("lockstep-ci-kit-");
     writeGenerated(kit, generateSurfaces(parseOpenApi(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true }).files);
     const workflow = readFileSync(join(kit, "ci/lockstep.yml"), "utf8");
-    const result = await nightly(workflow, "nightly", kit, { LOCKSTEP_TOKEN: "expired-or-wrong", LOCKSTEP_BASE_URL: server.url });
+    // A kit's nightly job reads the kit's own variables (cold-start/CS-06: no LOCKSTEP_ name in a kit).
+    const result = await nightly(workflow, "nightly", kit, { HARBOR_API_KEY: "expired-or-wrong", HARBOR_BASE_URL: server.url });
     expect(result.ok).toBe(false);
     const trust = step(result, /^Compare the spec with the live API/);
     expect(trust.exitCode).toBe(1);

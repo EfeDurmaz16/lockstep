@@ -1,3 +1,4 @@
+import { constants, getPriority } from "node:os";
 import { describe, expect, it } from "vitest";
 import { buildEnvView } from "../src/runtime/env.js";
 import { createSpawner } from "../src/runtime/spawn.js";
@@ -88,5 +89,23 @@ describe("runtime spawner on real processes", () => {
     expect(result.aborted).toBe(true);
     expect(result.timedOut).toBe(false);
     expect(result.ms).toBeLessThan(5_000);
+  });
+
+  it("runs a child, and the processes it starts, below normal CPU priority when asked", async () => {
+    const spawner = createSpawner(buildEnvView({ processEnv: baseEnv }));
+    // The child reports its priority and its own child's, as the go command's compiles and links would run.
+    const script = [
+      "const { execFileSync } = require('node:child_process');",
+      "const os = require('node:os');",
+      "const grandchild = execFileSync(process.execPath, ['-e', 'process.stdout.write(String(require(\"node:os\").getPriority()))'], { encoding: 'utf8' });",
+      "process.stdout.write(JSON.stringify([os.getPriority(), Number(grandchild)]));",
+    ].join("\n");
+    const own = getPriority();
+    const low = await spawner.run(NODE, ["-e", script], { cwd: process.cwd(), timeoutMs: 10_000, lowPriority: true });
+    expect(low.exit).toBe(0);
+    const below = Math.max(own, constants.priority.PRIORITY_BELOW_NORMAL);
+    expect(JSON.parse(low.stdout)).toEqual([below, below]);
+    const normal = await spawner.run(NODE, ["-e", script], { cwd: process.cwd(), timeoutMs: 10_000 });
+    expect(JSON.parse(normal.stdout)).toEqual([own, own]);
   });
 });

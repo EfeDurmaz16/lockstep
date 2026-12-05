@@ -72,7 +72,8 @@ function candidates(leaf: string[]): string[][] {
 export const e4 = defineCriterion({
   id: "ts-sdk/E4",
   area: "ts-sdk",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -141,12 +142,12 @@ export const e4 = defineCriterion({
   redFixtures: [
     {
       id: "untyped-error-fields",
-      describe: "the base error class declares its code and type members as unknown",
+      describe: "the base error class declares its code member as unknown",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "file:bench/criteria/ts-sdk/red/media.yaml" });
         return fx.mutate(
           base,
-          replaceInFile("dist/sdk/core/errors.d.mts", "    readonly code?: string;\n    readonly type?: string;", "    readonly code?: unknown;\n    readonly type?: unknown;", "error fields untyped"),
+          replaceInFile("dist/sdk/core/errors.d.mts", "    readonly code: string | undefined;\n    readonly requestId", "    readonly code: unknown;\n    readonly requestId", "error fields untyped"),
         );
       },
     },
@@ -260,7 +261,8 @@ async function measure(ctx: RunContext, kind: Half["kind"], found: { role: RoleB
 export const t5 = defineCriterion({
   id: "ts-sdk/T5",
   area: "ts-sdk",
-  version: 3,
+  // v4: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -299,7 +301,12 @@ export const t5 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "file:bench/criteria/ts-sdk/red/media.yaml" });
         return fx.mutate(
           base,
-          replaceInFile("dist/sdk/core/client.mjs", "const okData = JSON.parse(okText);", 'const okData = JSON.parse(okText, (key, value) => typeof value === "string" && /^\\d{16,}$/.test(value) ? Number(value) : value);', "long digit strings become floats"),
+          replaceInFile(
+            "dist/sdk/core/api-promise.mjs",
+            'if (typeof value === "number" && !Number.isSafeInteger(value) && typeof context?.source === "string" && /^-?\\d+$/.test(context.source))\n            return context.source;',
+            'if (typeof value === "string" && /^\\d{16,}$/.test(value))\n            return Number(value);',
+            "long digit strings become floats",
+          ),
         );
       },
     },
@@ -310,7 +317,12 @@ export const t5 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "file:bench/criteria/ts-sdk/red/media.yaml" });
         return fx.mutate(
           base,
-          replaceInFile("dist/sdk/core/client.mjs", "const okData = JSON.parse(okText);", 'const okData = JSON.parse(okText, (key, value) => typeof value === "string" && /^\\d+\\.\\d+$/.test(value) ? Number(value) : value);', "decimal strings become floats"),
+          replaceInFile(
+            "dist/sdk/core/api-promise.mjs",
+            "return JSON.parse(text, (_key, value, context) => {\n",
+            'return JSON.parse(text, (_key, value, context) => {\n        if (typeof value === "string" && /^\\d+\\.\\d+$/.test(value))\n            return Number(value);\n',
+            "decimal strings become floats",
+          ),
         );
       },
     },

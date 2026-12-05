@@ -1,0 +1,52 @@
+{
+  "id": "auth/basic-placement",
+  "area": "auth",
+  "title": "A basic credential is sent as 'Authorization: Basic' of user:password in base64.",
+  "spec": "auth",
+  "opKey": "GET /v1/basic",
+  "client": {
+    "credentials": {
+      "username": "user",
+      "password": "pass"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/basic"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "authorization": "Basic dXNlcjpwYXNz"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "py-sdk/A3",
+    "go-sdk/A2",
+    "ts-sdk/A2"
+  ]
+}

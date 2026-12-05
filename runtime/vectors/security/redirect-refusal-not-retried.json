@@ -1,0 +1,68 @@
+{
+  "id": "security/redirect-refusal-not-retried",
+  "area": "security",
+  "title": "A cross-origin 307 on a POST is refused once and never retried.",
+  "spec": "security",
+  "opKey": "POST /v1/things",
+  "call": {
+    "args": {
+      "body": {
+        "name": "a"
+      }
+    },
+    "options": {
+      "idempotencyKey": "ik_sec_1"
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/things"
+        },
+        "respond": [
+          {
+            "status": 307,
+            "headers": {
+              "location": "{{second}}/v1/things"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "secondScript": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/things"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "secondOriginRequests": 0,
+    "error": {
+      "kind": "redirect-refused"
+    }
+  },
+  "covers": [
+    "security/SEC-04",
+    "ts-sdk/A4",
+    "py-sdk/A2"
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "id": "upload/form-urlencoded-array",
+  "area": "upload",
+  "title": "A list in a form-urlencoded body is sent as one pair per value (tags=a&tags=b).",
+  "spec": "upload",
+  "opKey": "POST /v1/contacts",
+  "call": {
+    "mode": "call",
+    "args": {
+      "body": {
+        "name": "Ada",
+        "tags": [
+          "a",
+          "b"
+        ]
+      }
+    }
+  },
+  "script": {
+    "name": "upload/form-urlencoded-array",
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/contacts"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "file_1",
+                "bytes": 5
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "body": {
+          "form": {
+            "name": "Ada",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/W1"
+  ]
+}

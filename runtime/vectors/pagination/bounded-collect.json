@@ -1,0 +1,118 @@
+{
+  "id": "pagination/bounded-collect",
+  "area": "pagination",
+  "title": "Collecting with a limit of 3 over pages of 2 stops after the third item and the second request.",
+  "spec": "pagination",
+  "opKey": "GET /v1/cursor-items",
+  "call": {
+    "mode": "iterate",
+    "limit": 3
+  },
+  "script": {
+    "name": "pagination/bounded-collect",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items",
+          "query": {
+            "cursor": "^c3$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i5"
+                  },
+                  {
+                    "id": "i6"
+                  }
+                ],
+                "next_cursor": null,
+                "has_more": false
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items",
+          "query": {
+            "cursor": "^c2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i3"
+                  },
+                  {
+                    "id": "i4"
+                  }
+                ],
+                "next_cursor": "c3",
+                "has_more": true
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i1"
+                  },
+                  {
+                    "id": "i2"
+                  }
+                ],
+                "next_cursor": "c2",
+                "has_more": true
+              }
+            }
+          }
+        ],
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "result": {
+      "items": [
+        {
+          "id": "i1"
+        },
+        {
+          "id": "i2"
+        },
+        {
+          "id": "i3"
+        }
+      ],
+      "itemCount": 3
+    }
+  },
+  "covers": [
+    "ts-sdk/P4"
+  ]
+}

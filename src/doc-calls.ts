@@ -4,6 +4,7 @@
  * values from example-synth.ts, ids from the reference store, so a README fence,
  * a reference page, a TSDoc `@example` and a CLI help line all show the same call.
  */
+import type { TsBinding } from "./emit/ts/calls.js";
 import type { ApiIR, Operation, Param, Resource, Schema } from "./ir.js";
 import { IDEMPOTENCY_HEADER } from "./ir.js";
 import { jsIdent } from "./ident.js";
@@ -11,6 +12,7 @@ import { docsAuthScheme } from "./legacy-emit/shared.js";
 import { seedId } from "./legacy-emit/reference-values.js";
 import { declaredArg, resolveSchema, scalarKind } from "./schema.js";
 import { conformValue, constraintViolations, type RouteConstraints, type SpecConstraints } from "./graph/values.js";
+import { paramsObject } from "./wirekit/params.js";
 import {
   containsFile,
   ExampleFile,
@@ -35,10 +37,18 @@ export interface DocCallNames {
    * `chain`, when the SDK nests the operation (`["orders", "items", "list"]`), is the path from the client the
    * documented call takes; a flat name is `resource.method`.
    */
-  readonly ts: { readonly resource: string; readonly method: string; readonly chain?: readonly string[] };
+  readonly ts: {
+    readonly resource: string;
+    readonly method: string;
+    readonly chain?: readonly string[];
+    /** The native method's binding (design-pr6): path values, then one params object keyed by SDK names. */
+    readonly binding?: TsBinding;
+  };
   readonly py?: {
     readonly resource: string;
     readonly method: string;
+    /** The native method's accessor chain from the client, the method name last, when the SDK nests it. */
+    readonly chain?: readonly string[];
     readonly inputs: {
       readonly body?:
         | { readonly kind: "fields"; readonly fields: ReadonlyArray<{ readonly wire: string; readonly name: string }>; readonly extraBody?: string }
@@ -305,6 +315,33 @@ function cliArgsFor(args: ExampleArgs, names: NonNullable<DocCallNames["cli"]>):
   return out;
 }
 
+/** A property key as TypeScript writes it in an object literal. */
+function propertyKey(name: string): string {
+  return TS_IDENT.test(name) ? name : JSON.stringify(name);
+}
+
+/**
+ * The native TypeScript call (design-pr6): path values in the binding's order, then one params object holding
+ * the query, header, cookie and body values under the SDK's names, then the request options.
+ */
+export function nativeTsCall(binding: TsBinding, args: ExampleArgs, idempotency: { header: string; value: string } | undefined, tsOptions: string | undefined): string {
+  const pathValues = new Map(args.path.map(({ name, value }) => [name, value] as const));
+  const out: string[] = [];
+  for (const slot of binding.args) {
+    if (slot.slot === "path") out.push(JSON.stringify(pathValues.get(slot.name)));
+    else if (slot.slot === "params") {
+      // The literal is built by the one params rule (src/wirekit/params.ts), as the SDK, the CLI and check build it.
+      const key = Symbol("idempotency key");
+      const headers: Record<string, unknown> = { ...args.headers, ...(idempotency ? { [idempotency.header]: key } : {}) };
+      const params = paramsObject(slot, { query: args.query, headers, cookies: args.cookies, body: args.body });
+      const entries = Object.entries(params).map(([name, value]) => `${propertyKey(name)}: ${value === key ? idempotency!.value : tsLiteral(value)}`);
+      if (entries.length || tsOptions) out.push(entries.length ? `{ ${entries.join(", ")} }` : "{}");
+    }
+  }
+  if (tsOptions) out.push(tsOptions);
+  return `${binding.path.reduce((root, part) => member(root, part), "client")}(${out.join(", ")})`;
+}
+
 /** The documented call for one operation on every surface. */
 export function buildDocCall(api: ApiIR, resource: Resource, op: Operation, names: DocCallNames, options: DocCallOptions = {}): DocCall {
   const synth = synthOptionsFor(api, resource, options.hints);
@@ -329,9 +366,11 @@ export function buildDocCall(api: ApiIR, resource: Resource, op: Operation, name
   const tsArgs = [...args.path.map(({ value }) => JSON.stringify(value)), ...tsSlots.map((slot) => slot ?? "undefined")];
   const chain = names.ts.chain && names.ts.chain.length > 2 ? names.ts.chain : undefined;
   const tsTarget = chain ? chain.reduce((root, part) => member(root, part), "client") : member(member("client", jsIdent(names.ts.resource)), names.ts.method);
-  const ts = `${tsTarget}(${tsArgs.join(", ")})`;
+  const ts = names.ts.binding
+    ? nativeTsCall(names.ts.binding, args, idempotent && options.idempotencyKey ? { header: idempotent, value: options.idempotencyKey } : undefined, options.tsOptions)
+    : `${tsTarget}(${tsArgs.join(", ")})`;
   const py = names.py
-    ? `client.${names.py.resource}.${names.py.method}(${[...pyArgsFor(op, args, names.py, options.idempotencyKey), ...(options.pyExtra ?? [])].join(", ")})`
+    ? `${names.py.chain && names.py.chain.length > 1 ? ["client", ...names.py.chain].join(".") : `client.${names.py.resource}.${names.py.method}`}(${[...pyArgsFor(op, args, names.py, options.idempotencyKey), ...(options.pyExtra ?? [])].join(", ")})`
     : undefined;
   const cli = names.cli ? cliArgsFor(args, names.cli) : undefined;
   return {

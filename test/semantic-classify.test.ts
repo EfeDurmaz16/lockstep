@@ -95,31 +95,33 @@ describe("S3 naming policy", () => {
     expect(named.method).toBe("retrieve");
   });
 
-  it("keeps authored examples and omits operationId from method docs", () => {
+  it("omits operationId from method docs", () => {
+    // The native kit's method docs are the summary and the route; the authored call examples live in the docs
+    // group's README and api.md (test/kit-docs*.test.ts), not in JSDoc @example blocks.
     const ir = parseOpenApi("harbor", readFileSync("examples/harbor/openapi.yaml", "utf8"));
-    const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    expect(ts).not.toMatch(/^\s+\* operationId:/m);
-    expect(ts).toContain("@example");
-    const examples = [...ts.matchAll(/@example\n[ \t]*\* (.+)/g)].map((m) => m[1] ?? "");
-    expect(examples.length).toBeGreaterThan(0);
-    expect(examples.every((line) => line.includes("await client.") || line.includes("for await"))).toBe(true);
-    const broken = examples.map((line) => line.replace("await client.", ""));
-    expect(broken.some((line) => !line.includes("client."))).toBe(true);
+    const files = generateSurfaces(ir).files;
+    for (const [path, text] of Object.entries(files).filter(([name]) => name.startsWith("sdk/resources/") || name === "sdk/client.ts")) {
+      expect(text, path).not.toMatch(/operationId:/);
+    }
   });
 
   it("generates identical bytes twice and applies a naming overlay", () => {
     const ir = parseOpenApi("harbor", readFileSync("examples/harbor/openapi.yaml", "utf8"));
-    const a = generateSurfaces(ir).files["sdk.ts"];
-    const b = generateSurfaces(ir).files["sdk.ts"];
-    expect(a).toBe(b);
-    const over = generateSurfaces(ir, { naming: { methods: { "GET /customers/{customer_id}": "retrieve" } } }).files["sdk.ts"] ?? "";
+    const a = generateSurfaces(ir).files;
+    const b = generateSurfaces(ir).files;
+    expect(b).toEqual(a);
+    // The overlay names Harbor's real route; the surface contract says where the method is in every language.
+    const over = generateSurfaces(ir, { naming: { methods: { "GET /v1/customers/{id}": "retrieve" } } }).files;
+    const tsPath = (files: Record<string, string>) =>
+      (JSON.parse(files["surface-contract.json"] ?? "{}") as { operations: Array<{ key: string; names: Record<string, { path: string[] }> }> }).operations.find((op) => op.key === "GET /v1/customers/{id}")?.names;
+    expect(tsPath(a)?.ts?.path).toEqual(["customers", "get"]);
+    expect(tsPath(over)?.ts?.path).toEqual(["customers", "retrieve"]);
+    expect(tsPath(over)?.python?.path).toEqual(["customers", "retrieve"]);
     const named = nameOperation(
       { method: "get", path: "/v1/customers/{id}", kind: "get", id: "x" },
       { methods: { "GET /v1/customers/{id}": "retrieve" } },
     );
     expect(named.method).toBe("retrieve");
-    expect(a).toBeTruthy();
-    expect(over).toBeTruthy();
   });
 
   it("improves held-out MN over the S1 baseline when scored on the remine pairs", () => {

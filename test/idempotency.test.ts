@@ -1,9 +1,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { spawnPython } from "../src/python-floor.js";
@@ -77,6 +76,18 @@ function listen(handler: (req: IncomingMessage, res: ServerResponse) => void): P
   });
 }
 
+/** listen, plus a hook that sees each request before the handler. */
+async function listenWatched(handler: (req: IncomingMessage, res: ServerResponse) => void): Promise<{ url: string; close: () => Promise<void>; onRequest?: (req: IncomingMessage) => void }> {
+  const box: { url: string; close: () => Promise<void>; onRequest?: (req: IncomingMessage) => void } = { url: "", close: async () => {} };
+  const server = await listen((req, res) => {
+    box.onRequest?.(req);
+    handler(req, res);
+  });
+  box.url = server.url;
+  box.close = server.close;
+  return box;
+}
+
 /** A real payments server: it dedupes on the key it is given and moves money when it is not. */
 async function startBank(): Promise<Bank> {
   const seen = new Map<string, string>();
@@ -108,26 +119,18 @@ function generateKit(): string {
 }
 
 type BankClient = {
-  lastRequest?: { headers: Record<string, string> };
   payments: {
     create: (
-      body: { amount: number },
-      headers?: Record<string, string>,
-      opts?: { maxRetries?: number; idempotencyKey?: string },
+      params: { amount: number; "Idempotency-Key"?: string },
+      options?: { maxRetries?: number; idempotencyKey?: string },
     ) => Promise<{ id: string; replayed: boolean }>;
   };
 };
 
-async function loadTsClient(dir: string): Promise<new (opts: { baseUrl: string; token?: string; maxRetries?: number }) => BankClient> {
-  const source = readFileSync(join(dir, "sdk.ts"), "utf8");
-  const js = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-    fileName: "sdk.ts",
-  }).outputText;
-  const out = join(dir, ".sdk.js");
-  writeFileSync(out, js);
-  const mod = (await import(pathToFileURL(out).href)) as Record<string, unknown>;
-  return mod.BankClient as new (opts: { baseUrl: string; token?: string; maxRetries?: number }) => BankClient;
+/** The kit's compiled TypeScript client (design-pr6 1.3); native clients take apiKey, not token. */
+async function loadTsClient(dir: string): Promise<new (opts: { baseUrl: string; apiKey?: string; maxRetries?: number }) => BankClient> {
+  const mod = (await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href)) as Record<string, unknown>;
+  return mod.BankClient as new (opts: { baseUrl: string; apiKey?: string; maxRetries?: number }) => BankClient;
 }
 
 function runPy(
@@ -171,8 +174,8 @@ describe("a retried write carries the caller's idempotency key", () => {
       const results = [];
       for (const _attempt of [1, 2]) {
         // A fresh client every time: a real retry follows a crash, so nothing is carried in memory.
-        const client = new Client({ baseUrl: bank.url, token: "t" });
-        results.push(await client.payments.create({ amount: 10_00 }, { "Idempotency-Key": "order-42" }));
+        const client = new Client({ baseUrl: bank.url, apiKey: "t" });
+        results.push(await client.payments.create({ amount: 10_00, "Idempotency-Key": "order-42" }));
       }
       expect(results[1]?.replayed).toBe(true);
       expect(results[1]?.id).toBe(results[0]?.id);
@@ -191,9 +194,9 @@ describe("a retried write carries the caller's idempotency key", () => {
         `out = []
 for key, cls in (("order-sync", sdk.BankClient), ("order-async", sdk.AsyncBankClient)):
     for _attempt in (1, 2):
-        client = cls(${JSON.stringify(bank.url)}, token="t")
+        client = cls(base_url=${JSON.stringify(bank.url)}, api_key="t")
         call = client.payments.create(amount=1000, idempotency_key=key)
-        out.append(asyncio.run(call) if cls is sdk.AsyncBankClient else call)
+        out.append((asyncio.run(call) if cls is sdk.AsyncBankClient else call).to_dict())
 print(json.dumps(out))`,
       );
       expect(result.stderr).toBe("");
@@ -215,16 +218,19 @@ print(json.dumps(out))`,
     // A 500 is the ambiguous answer: the payment may already have happened. Without a key
     // there is nothing to dedupe on, so the client must hand the failure back, not resend.
     let hits = 0;
-    const server = await listen((_req, res) => {
+    const server = await listenWatched((_req, res) => {
       hits += 1;
       res.writeHead(500, { "content-type": "application/json" });
       res.end(JSON.stringify({ error: "boom" }));
     });
     try {
-      const client = new Client({ baseUrl: server.url, token: "t" });
+      let keyHeader: string | string[] | undefined = "unset";
+      server.onRequest = (req) => { keyHeader = req.headers["idempotency-key"]; };
+      const client = new Client({ baseUrl: server.url, apiKey: "t" });
       await expect(client.payments.create({ amount: 10_00 })).rejects.toMatchObject({ status: 500 });
       expect(hits).toBe(1);
-      expect(client.lastRequest?.headers["idempotency-key"]).toBeUndefined();
+      // What went on the wire, not the client's bookkeeping (native clients keep no lastRequest).
+      expect(keyHeader).toBeUndefined();
     } finally {
       await server.close();
     }
@@ -243,19 +249,19 @@ print(json.dumps(out))`,
       res.end(JSON.stringify({ error: "boom" }));
     });
     try {
-      const perRequest = new Client({ baseUrl: server.url, token: "t" });
-      await expect(perRequest.payments.create({ amount: 10_00 }, undefined, { maxRetries: 3 }))
+      const perRequest = new Client({ baseUrl: server.url, apiKey: "t" });
+      await expect(perRequest.payments.create({ amount: 10_00 }, { maxRetries: 3 }))
         .rejects.toMatchObject({ status: 500 });
       expect(hits, "per request budget on a keyless write").toBe(1);
 
       hits = 0;
-      const clientWide = new Client({ baseUrl: server.url, token: "t", maxRetries: 3 });
+      const clientWide = new Client({ baseUrl: server.url, apiKey: "t", maxRetries: 3 });
       await expect(clientWide.payments.create({ amount: 10_00 })).rejects.toMatchObject({ status: 500 });
       expect(hits, "client wide budget on a keyless write").toBe(1);
 
       hits = 0;
-      const keyed = new Client({ baseUrl: server.url, token: "t", maxRetries: 3 });
-      await expect(keyed.payments.create({ amount: 10_00 }, { "Idempotency-Key": "order-1" }))
+      const keyed = new Client({ baseUrl: server.url, apiKey: "t", maxRetries: 3 });
+      await expect(keyed.payments.create({ amount: 10_00, "Idempotency-Key": "order-1" }))
         .rejects.toMatchObject({ status: 500 });
       expect(hits, "a keyed write keeps its budget").toBe(4);
     } finally {
@@ -279,7 +285,7 @@ print(json.dumps(out))`,
         `out = []
 for cls in (sdk.BankClient, sdk.AsyncBankClient):
     for headers in (None, {"Idempotency-Key": "order-1"}):
-        client = cls(${JSON.stringify(server.url)}, token="t", max_retries=3)
+        client = cls(base_url=${JSON.stringify(server.url)}, api_key="t", max_retries=3)
         try:
             idempotency_key = headers.get("Idempotency-Key") if headers else None
             if cls is sdk.AsyncBankClient:
@@ -303,14 +309,13 @@ print(json.dumps(out))`,
 
   it("never mints a key in either language, and documents the call that carries one", () => {
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    expect(files["sdk.ts"]).not.toMatch(/randomUUID/);
-    expect(files["sdk.py"]).not.toMatch(/uuid/);
-    // The JSDoc example is what a caller copies, so it carries the key.
-    expect(files["sdk.ts"]).toContain('await client.payments.create({ amount: 2000 }, { "Idempotency-Key": "your-stable-request-id" })');
+    // design-pr6 6.8: "never mints" is wire behavior, proven by the vectors idempotency/unkeyed-post-sent-once and
+    // idempotency/undeclared-post-never-minted (a); the old JSDoc @example is gone with one-line method docs (b),
+    // so the README is the example a caller copies, and it carries the key the native way (b).
     const readme = files["README.md"] ?? "";
     expect(readme).toContain("## Idempotency");
     expect(readme).toContain("`Idempotency-Key` is required on 1 of the 1 write operations");
-    expect(readme).toContain('await client.payments.create({ amount: 2000 }, { "Idempotency-Key": orderId });');
+    expect(readme).toContain('await client.payments.create({ "Idempotency-Key": orderId, amount: 2000 });');
     expect(readme).toMatch(/payment = client\.payments\.create\(amount=\d+, idempotency_key=order_id\)/);
     expect(readme).not.toContain('headers={"Idempotency-Key": order_id}');
   });

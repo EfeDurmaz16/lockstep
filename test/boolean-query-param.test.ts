@@ -23,9 +23,9 @@ const SPEC = JSON.stringify({
 
 describe("boolean query params compile", () => {
   it("strict-compiles a GET whose query has a boolean param", () => {
-    const sdk = generateSurfaces(parseOpenApi("b", SPEC), { sanitizeIds: true }).files["sdk.ts"] ?? "";
+    // sdk.ts re-exports the module tree; the whole kit is written so the compiler follows it.
     const dir = mkdtempSync(join(tmpdir(), "bq-"));
-    writeGenerated(dir, { "sdk.ts": sdk });
+    writeGenerated(dir, generateSurfaces(parseOpenApi("b", SPEC), { sanitizeIds: true }).files);
     expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
   });
 });

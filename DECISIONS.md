@@ -1708,6 +1708,349 @@ What would flip it: a no-scheme API whose server rejects a request that carries 
 header. Its owner sets `auth.fallback: none`; if that becomes common, the default flips to none and the
 credential becomes opt in.
 
+## An inline type is named by where it sits, and a repeated shape keeps its own name as an alias (2026-11-26)
+
+The native SDKs declare the planner's type names as they are, so the planner's names for inline shapes became
+user-visible in PR 6. They were built from hint words alone: an operation's response was `ResponseSchema`, the
+next one `ResponseSchema2`, an array item `DataResponseSchema`. The counter followed id order, so adding an
+unrelated operation that sorted first renamed an exported type in a kit with no lock.
+
+An untitled inline shape is now named from its breadcrumb id (design-pr3 3.2): the owner, then the site, then
+the steps. The owner of an operation's shape is the operation's resource path and verb (`payments list`); of a
+component's shape, the component name. The site is `body`, `response` for a 2xx, `error <status>` otherwise,
+the parameter or header name, or `event`. A step is the property name, `item` (array items), `value` (map
+values), `item <n>` (tuple), `variant <n>` (oneOf, anyOf), or nothing (allOf). So the shape at
+`GET /payments` 200 `data[].attributes` is `PaymentsListResponseDataItemAttributes` in TypeScript and Go and
+`PaymentsListResponseDataItemAttributesType` in Python. It is one word list for the three targets, and each
+target spells it in its own casing. A titled shape keeps its title, and takes its place name before a counter
+when the title is taken.
+
+A shape that is `sameAs` another (design-pr3 C2) keeps its own place name. It is declared as an alias of the
+group's representative, in the representative's module (TypeScript `type A = B`, Python `A: TypeAlias = B`,
+Go `type A = B`), and it is referenced by its own name. So an added operation whose shape sorts first never
+renames an exported type. Without this, adding an operation can rename a type, and dropping the alias doubles
+the declarations (about half of GitHub's 9,438 inline shapes are sameAs members).
+
+A lock wins: a kit with `lockstep.lock` keeps every locked type name byte for byte
+(test/inline-type-names-lock.test.ts regenerates a lock captured before the change). A kit with no lock gets
+the new names once. On GitHub the inline names with a `Schema` suffix or a counter fall from 1,349 to 72, and
+the alias lines add about 8 percent to sdk/models. What would flip it: the founder preferring shorter names
+for deep shapes (the longest GitHub name is 119 characters) over names that say where the shape sits.
+
+## The quality golden is re-captured for the native kits, and the surface gate reads them (2026-11-26)
+
+`test/fixtures/quality/golden.json` is re-captured once for PR 6 (design-pr6 decision 14). Identity, operation
+IDs and surface check IDs are unchanged in all seven tracked kits. The classes of difference:
+
+- Layout: the native module trees (`sdk/**` and `dist/sdk/**`, `src/<import>/**`, `go/**`) with the vendored
+  runtimes under `sdk/core`, `<import>/_runtime` and `go/internal/runtime`, the generated `tests/ts`,
+  `tests/python` and Go tests, and the `.lockstep` stamps replace the single-file SDKs. `sdk.ts` and `sdk.py`
+  are re-export files (decision 13). Five kits go from 109 to 208 files, the two Harbor kits from 134 to 258.
+- Method docs: one TypeScript line with the summary, the route, `@param` for described arguments, `@returns` and
+  `@throws` when the spec declares errors; Python keeps an `Args` section for described arguments on the sync
+  method, the async twin is the summary line, the result is the return annotation, and the resource base class
+  documents `Raises`. Both stay inside the G6-08 line budget. Polished docs in the lock now reach them.
+- Package metadata: the npm `files` allowlist is the release manifest's `npmFiles` again, devDependencies pin
+  pyright and TypeScript, the sdist include list is back, and the npm keywords name the input.
+- Behavior bytes: dispatch constants are applied after caller values, a free-form object model is read by key,
+  a GET with no declared content is a read of unknown, Python models refuse an explicit null for an optional
+  non-nullable field, and the smoke tests fill the credential variable with a placeholder when the API needs one.
+- Hashes: the release and artifact manifests and the proof hashes that bind all of the above.
+
+The public SDK surface gate (`src/sdk-quality-surface.ts`) reads the native surface: the whole sold declaration
+tree, the chains and field names in `surface-contract.json`, raw responses through `asResponse` and
+`with_raw_response`, pagination and streams through the method's own return type. A Python result is documented
+by its annotation and its errors by the resource base class, so the docstrings stay in budget.
+
+What would flip it: a reviewer who wants a Returns and Raises section on every Python method pays for it in the
+G6-08 Python budget (70 lines per operation); the pagination vectors are at 69.8 without them.
+
+## A credential replaces the runtime's own headers, and a header the caller set outranks it (2026-11-26)
+
+Two PR 6 repairs disagreed: d54677ff let any header the request already held outrank the credential, so a key
+whose scheme sends it as `User-Agent` lost to the runtime's own user agent; 5de3747c made Python place the
+credential over any header, so a per-call `extra_headers` Authorization lost to the key. One rule in the three
+runtimes now: the credential replaces what the runtime set itself (`User-Agent`, `Accept`, platform and
+version headers), but not a header the caller set (client default headers, declared header parameters, per-call
+headers), and the first credential of one request keeps a header against a later one. Each runtime carries the
+caller's header names to the placement (`held` in TypeScript and Go, `Prepared.held` in Python). No vector pins
+this; the auth, options, request and oauth vector areas give the same results before and after.
+
+What would flip it: a vector that says the credential wins over a caller's header. Then the held set goes away
+and the placement writes over every header.
+
+## An omitted request body, `{}` and JSON null are three requests, and the native lists fail closed on a replay (2026-11-26)
+
+A JSON body the SDK takes field by field is sent when it is required (as `{}` when no field is given) and, when
+it is optional, only when the caller gives one of its fields. `{}` and JSON null are sent on purpose through a
+whole-body option that every runtime has: TypeScript `RequestOptions.body` with `JSON_NULL`, Python `body=` with
+`JSON_NULL`, Go `WithBody` with `JSONNull`. This replaces the 2026-11-26 emitter fix (b7d67c64, finding F2.6)
+that sent `{}` for every optional body: Notion's check failures came from steps whose body is `{}`, which the
+native kit could not express, and `check` now passes such a step (and a `null` one) through the option. An
+omitted step sends no body, as the HTTP side does. A Go nil body is no body; it used to send `null`.
+
+Two list rules the legacy SDKs had come back in all three runtimes. A next page whose items equal the page just
+read raises a decode error, "pagination made no progress: repeated page", instead of walking until the server
+stops it. A cursor list whose top-level `next` is a link reference (the check oracle's `nextLink` rule in
+`src/paginate.ts`), or whose cursor is an absolute URL, continues at that link, with its query, on the same
+origin and path; elsewhere the list ends with a warning. Whether a value is a link is read from the value, so
+the planner and the frozen descriptor lock do not change.
+
+What would flip it: an API that answers an optional body left out with 415. Its owner passes `body: {}`; if
+that becomes common, an optional fields body defaults to `{}` again and omission becomes the option.
+
+## Go declares two decode divergences, and a non-JSON stream event is a typed per-event error (2026-11-26)
+
+Two decode vectors stay red for the Go kit on purpose. Each is a declared Go divergence (G6-04), not a bug:
+
+- `decode/null-for-non-nullable-kept`. A null in a required field the spec never marks nullable (`owner: type
+  string`) is kept as null by TypeScript and Python. Go decodes it to the zero value `""`. A Go `string` cannot
+  hold null, and making required fields pointers breaks the round-trip rule above (required fields are values).
+  Go has no strict-responses option today; when it gets one, that null raises a validation error there, as
+  Python's `decode/null-for-non-nullable-strict-raises` does.
+- `decode/undeclared-binary-is-bytes`. The operation declares `application/json` (Metadata) and the server
+  answers `application/octet-stream`. TypeScript and Python return the bytes under the Metadata type, which is a
+  type lie the caller cannot see. Go keeps the declared result type (`(*Metadata, error)`) and fails with a
+  `KindDecode` APIError whose `Body` is the whole answer, byte for byte, and whose `Header` carries the
+  content type. No byte is lost and no type lies. A per-operation `[]byte` signature would break the normal
+  JSON answer of the same operation.
+
+A typed Go stream (`Stream[Event]`) that receives data that is not JSON yields that event instead of ending:
+`Next` returns true, `Current` is the zero event and `CurrentErr` returns a `KindDecode` APIError whose `Body`
+is the text. The next event clears it. This matches TypeScript and Python, which yield the text, without
+putting a string where Go has a struct. The wirekit Go host and the check harness report it as its text, so
+`streaming/data-not-json-yields-text` passes for Go.
+
+What would flip it: a founder call to change the frozen vectors, or a Go caller who needs the null kept, which
+would mean pointer fields for required values.
+
+## DRAFT for founder review: the decisions PR 6 rests on, D1 to D12 (2026-11-25)
+
+Status: draft. These twelve entries record the defaults PR 6 was built on (design-pr6 section 12). The
+founder confirms or changes each one; until then each is the design's recommended default, and the code ships
+that way. When one is confirmed it moves into its own dated entry above and its draft line here goes.
+
+### D1. No idempotency key is minted by default, in any language
+
+Kept from "An idempotency key is the caller's, never the client's" (2026-08-25). The three SDKs send the
+caller's key and reuse it on every attempt; an unsafe call without a key is sent once. `idempotency.mint:
+when-declared` mints `<slug>-retry-<uuid>` for operations that declare the header. Go minted by default and
+stops (a behavior change, in the changelog). `generate` prints one line when the spec declares the header and
+the mode is `never`, naming the setting. The rows ts-sdk/R3, py-sdk/R2 and go-sdk/R3 fail on the default kit;
+the design asks for three `accept` ledger entries that name the constraint, and the criteria keep the
+when-declared result as evidence. Those ledger entries are not written yet. What would flip it: the founder
+switching the default to `when-declared`, which passes the three rows and reverses the 2026-08-25 entry.
+
+### D2. Python returns pydantic models
+
+Breaking for code that indexes results as dicts. No dict mode; `to_dict()` exists on every model; the
+changelog says it. The models are lenient by default (unknown fields and enum values kept), strict with
+`strict_responses` or `sdk.strictResponses`. What would flip it: none planned; the founder accepted this
+before the PR.
+
+### D3. Each kit vendors its runtime; nothing is published
+
+The runtime of each language is copied byte for byte into the kit and stamped with its version and per-file
+sha256 in `.lockstep/runtime.json`. There is no runtime package on npm, PyPI or a Go proxy, which matches the
+campaign rule that nothing is published. The kit's third-party dependencies are what the runtime needs:
+Python `httpx`, `pydantic` 2 and `typing-extensions`; TypeScript and Go core none (Go is standard library only;
+the optional `go/otel` module pins OpenTelemetry v1.41.0, the newest version on the Go 1.24 floor). What would
+flip it: a customer that wants one shared runtime across several kits, at the cost of a third-party name in
+their dependency tree and a publish step.
+
+### D4. `sdk.ts` and `sdk.py` stay as re-export files for now
+
+Both are now one-line re-exports of the module trees, kept so `cli.ts`, `mcp.ts`, the harness and existing
+imports still load a single file. They go in the first PR after PR 5 stage 3. What would flip it: keeping
+the old full single files, which doubles the tarball and keeps a linker alive.
+
+### D5. Kernel additions A1 and A2: the `params` argument slot
+
+`src/wirekit/protocol.ts` gains one `params` ArgSlot and `src/wirekit/hosts/ts.ts` one case that builds the
+TypeScript params object from query, header, cookie and body fields. About 40 lines, additive, in a commit of
+its own. What would flip it: refusing kernel edits from PR 6 (cut C12), which leaves ts-sdk/N3 partial.
+
+### D6. Owner moves: ts-sdk/Te3 and py-sdk/X2 to PR 8, py-sdk/X3 to PR 9
+
+Recommended yes to all three. Not applied: guard G5 rejects an owner change once the owner PR has started,
+and there is no ledger kind for an owner move. Until the founder rules (an accepted exception, or a guard
+procedure), the three rows stay with PR 6 and are expected `unknown` or `partial` at merge.
+
+### D7. The perf budgets compare like with like
+
+AR-02 and the `generate` budgets compared the full command with anchor `fa44b9b`, which ran no Go toolchain.
+`bench/data/budgets.json` now carries an `anchorComparison` block: both sides run with `--skip-gates`, and the
+head side's Go files are left out of the file count. The product keeps the fast gates on by default; the
+full command is gated on absolute numbers (G6-06). The stick change has its ledger entry. Not done yet:
+`bench/perf/budget.ts` does not read `anchorComparison` (a bench-core request). What would flip it: turning
+the gates off by default, which gives up the generate-time proof.
+
+### D8. go-sdk/TS1 may install pinned Go tools into the bench cache
+
+`staticcheck`, a pinned `golangci-lint` and `govulncheck` may be `go install`ed at pinned versions into the
+bench cache, never into the repo or a kit. Not exercised in this PR. What would flip it: refusing tool
+installs, which leaves TS1 `unknown` or partial.
+
+### D9. A spec with no security scheme gets the credential as a bearer when it is set
+
+All three SDKs send `<PREFIX>_API_KEY` (or `api.tokenEnv`) as `Authorization: Bearer`, or in the
+`auth.fallback` header, when it is set, and nothing when it is not (PR 3 decision 3). `auth.fallback: none`
+turns it off; `generate` prints one notice. The docs still say the API declares no authentication. What would
+flip it: a common API that rejects an unexpected `Authorization` header; the default then becomes `none`.
+
+### D10. Go keeps unknown JSON members in `ExtraFields`
+
+Every response struct has `ExtraFields map[string]json.RawMessage`, filled by the runtime's decoder and
+written back by the struct's `MarshalJSON`, so "unknown fields kept" holds in Go as in TypeScript and Python.
+The decode path is in the runtime, not generated per type. What would flip it: dropping unknown members as
+`encoding/json` does, which limits the Go forward-compatibility vectors to "does not fail".
+
+### D11. Platform headers are on by default
+
+`x-<slug>-client-lang`, `-package-version`, `-os`, `-arch`, `-runtime` and `-runtime-version` go out on every
+request; `sdk.platformHeaders: false` turns them off. What would flip it: a customer whose gateway rejects
+unknown headers; the kit then sets the flag, and the default flips if that becomes common.
+
+### D12. Python's floor stays 3.9, with one typing style
+
+`Optional[...]`, `Union[...]` and builtin generics on every floor, because pydantic evaluates annotations at
+run time and `X | None` does not exist on 3.9. The 3.10 floor now writes the same text as 3.9. What would flip
+it: raising the floor to 3.10, which allows the shorter style and drops a supported version.
+
+### Open questions from design-pr6 section 13, for the founder
+
+- Question 3. `LanguageId` (PR 3, `src/client/targets/registry.ts`) and `GeneratorId` (PR 2,
+  `src/read/dialects/fingerprint.ts`) are the only definitions in this tree; PR 4's `src/lang.ts` and its
+  `GeneratorId` are not here. PR 6 adds no language or generator enum and uses `TargetId`. Whoever merges PR 4
+  folds the duplicates.
+- Question 8. PR 4's `DialectPack` and `PackFixture` are not in this tree, so the Lockstep pack
+  (`src/read/dialects/packs/lockstep.ts`) is not written. `test/read-lockstep-kit.test.ts` stands in for its
+  fixture: it generates the Harbor kit from the committed `examples/harbor` spec (no kit is committed) and
+  reads every operation back from `api.md` and `.lockstep.stats.yml` with PR 2's readers. Two things for the
+  PR 4 owner: whether a local, generated kit may stand in for a pinned public repository, and that PR 2's
+  stats reader picks only `.stats.yml` and `.castiron.stats.yml`, so the pack's marker rule must name
+  `.lockstep.stats.yml` itself. No `"lockstep"` `GeneratorId` was added.
+
+### D13 (draft, 2026-11-26, superseded by D15). generate may reach PyPI for the Python gate
+
+The fast Python gate imports every module of the written package through `uv`, with `httpx`, `pydantic` and
+`typing-extensions` pinned to the versions `runtime/python/uv.lock` tests against
+(`PYTHON_GATE_DEPENDENCIES` in `src/emit/python/index.ts`). On a machine whose uv cache lacks them, the first
+`generate` downloads them and possibly a Python 3.9 interpreter. The child runs with `-I -B`: the kit directory
+cannot shadow an import and no bytecode lands in the user's tree. `UV_OFFLINE=1` keeps it offline (the gate then
+fails on a cache miss, naming the package); `--skip-gates=python` skips it. Why: an import gate that cannot load
+pydantic proves nothing about a pydantic kit. What would flip it: a vendored wheel set, or making the Python gate
+opt-in.
+
+### D15 (2026-11-26). generate's default gates run offline and run no generated code
+
+Founder rule: the default `generate` reaches no network and runs no generated code. The default gate level is
+`offline` (`src/emit/gates.ts`): strict tsc and the kit-surfaces compile, Python's py-links (every import of the
+package resolved against the written files, in Node) and py-compile (the floor interpreter through
+`uv run --offline --no-project`, compile only), and Go's gofmt, vet and build (`GOPROXY=off`). The import of every
+Python module with pinned httpx, pydantic and typing-extensions, which may download them, is `--gate=fast`. The
+two tsc runs happen in checker processes started before generation (`src/emit/ts-check.ts`), so the compiler's
+start-up overlaps generation. Not taken: turning the tsc and Go gates off by default to meet the anchor time rule
+(ef526669, reverted in eb1640ef): it met the rule by checking less, and the anchor ran its typecheck. The default
+`generate` is still slower than the anchor fa44b9b; the numbers and the open question are in the PR 6 perf report,
+for the founder.
+
+### D16 (2026-11-26). generate's gates start while the kit renders; nothing they check is cut
+
+Every gate D15 lists still runs at the default level. What changed is when the work happens and what is done
+twice. The vendored TypeScript runtime's dist output is copied from `src/data/runtime-ts-dist.json` (made by
+`scripts/pr6/runtime-ts-dist.mjs`, read by loadRuntimePacks, used only for a module's exact bytes and the same
+compiler version; `test/runtime-ts-dist.test.ts` fails while it is stale). The checker processes get their input
+in argv (a stdin only ends when the event loop runs, so they used to warm up after generation) and start before
+the generation modules load. writeKit reports each rendered group: after the go group the Go gate runs in a
+scratch copy of the go folder, after the packages group the checkers get the TypeScript files as the folder will
+hold them and record every file system answer they get. After the write an early result stands only when the go
+folder is the copy byte for byte and every recorded answer still holds; otherwise that gate runs on the written
+kit. gofmt and go vet run beside go build, and py-compile beside py-links. Paired, interleaved, 7 rounds, load
+under 8: default generate is 1.12x the anchor on petstore (0.687 s vs 0.616 s), 1.13x on Harbor, 1.01x on
+GitHub; user CPU is about 5x the anchor's on the small specs, because the three checker processes, the Go
+toolchain and the Python interpreter run beside generation. Not taken: a persistent V8 compile cache or startup
+snapshot for the checkers (it would speed every run after the first, but hides start-up cost instead of cutting
+work).
+
+### D17 (2026-12-01). The checker processes parse JSDoc as tsc does and run without TurboFan
+
+Founder rule: the default `generate`, every default gate running, is no slower than the anchor's default generate
+(wall ratio at most 1.00). The checker processes (`src/emit/ts-check-child.ts`) now parse JSDoc in the mode tsc's
+own command line sets (`ParseForTypeErrors`: in a .ts or .d.ts file only the comments that can give a type error),
+which parses the 5 MB of standard library and node types in about 60% of the time and changes no diagnostic
+(`test/ts-check.test.ts` checks both programs against the spawned tsc commands), and run with `--max-opt=2`
+(Maglev, no TurboFan), which cuts each checker's CPU time by about a quarter. Paired, interleaved, 7 rounds, load
+7 to 8, an empty cwd per sample: petstore 0.74 s against the anchor's 0.74 s (1.00x; 1.12x before), 5.2 s user
+against 6.2 s; Harbor 0.79 s against 0.78 s (1.01x; 1.09x before); GitHub 8.75 s against 8.89 s (0.98x; 1.03x before), 32.5 s user against 35.6 s. Where the time goes on
+petstore at load 7.5: generation ends about 0.70 s in (module load and spec 0.15 s, the TypeScript SDK and its dist
+compile 0.17 s, the CLI and MCP compile 0.18 s, the write 0.14 s); each checker is ready about 0.45 s in and its
+check takes 0.23 s (tsc-strict) to 0.35 s (cli.ts, the largest file), so the gates end 0.05 s to 0.15 s after
+generation. Not taken: one checker process that parses each file once for both programs (keyed by the language
+service's DocumentRegistry settings key), and two processes (tsc-strict with the MCP modules; cli.ts). They cut
+user CPU further but run checks one after the other, which then end after generation. Paired on petstore: one
+process 1.06 s and 4.3 s user where three took 0.98 s and 6.8 s; two processes, the flags on, 0.94 s and 4.8 s where
+three took 0.87 s and 5.5 s. A checker given Lockstep's runtime as declarations instead of source checked no faster.
+
+### D18 (2026-12-01). generate transpiles on a worker thread and starts the Python gate early
+
+Founder-chosen steps toward D17's rule. (a) generate starts one transpile worker beside the checker processes
+(`src/ts-transpile.ts`); it loads the compiler while the spec is read and compiles the SDK module tree and the CLI
+and MCP modules while the main thread renders the other groups (the compiled group now renders after the release
+files). generate's own thread never loads the compiler. Every transpile runs through one function on the worker or
+the calling thread, with JSDoc parsed in tsc's own mode; kits are byte for byte the same (diff -r on petstore,
+Harbor and GitHub). (b) At the offline level py-links and py-compile start when the packages group has rendered,
+in a scratch copy of src/, sdk.py and pyproject.toml, kept only when the written kit holds those bytes (D16), and
+not made when uv could find other settings or environments there. Paired, interleaved, 7 rounds, load under 8:
+petstore 0.74 s against the anchor's 0.68 s (1.09x; 1.13x for 8e850bd9 in the same run), Harbor 0.70 s against
+0.63 s (1.11x; 1.10x), GitHub 6.53 s against 8.17 s (0.80x; 0.98x). The rule still fails on the small specs:
+there the strict typecheck ends last. Traced on petstore (medians of 7): the kit is written 0.56 s in, Python and
+Go end 0.57 s and 0.58 s in, the checkers are ready 0.47 s in and their longest check (cli.ts) takes 0.25 s, so
+the gates end 0.71 s in. The worker's compiler load and compiles run while the checkers warm up and slow them by
+about 0.06 s (ready 0.41 s in without it), on a machine whose 6 performance cores the other load already fills.
+Not taken: two or three workers (no faster, about 90 MB of peak memory each).
+
+### D19 (2026-12-01). The checkers start at CLI entry and the Go toolchain runs below normal priority
+
+Both levers the founder named are built and drop no check: the TypeScript checker processes start in
+src/cli.ts before bootstrap and the generation modules load (src/emit/ts-check-entry.ts), and gofmt, go vet,
+go build and go test run at nice 10 through `SpawnOptions.lowPriority`. A V8 compile cache stays out (D16).
+
+Measured on the merged head d281ddb4 (paired, interleaved, alternating order, 7 rounds, `/usr/bin/time -l`,
+empty cwd, every round started at load under 8; peak load 7.95, 9.95 on GitHub):
+
+| spec | head wall | anchor fa44b9b | base 9338690 | head/anchor | head user / anchor user |
+|---|---|---|---|---|---|
+| petstore | 0.850 s | 0.730 s | 2.030 s | 1.164 | 5.70 / 1.36 s |
+| Harbor | 0.760 s | 0.690 s | 1.900 s | 1.101 | 5.42 / 1.31 s |
+| GitHub | 7.170 s | 7.800 s | 44.66 s | 0.919 | 33.4 / 11.7 s |
+
+The founder rule (head/anchor at most 1.00 with every gate on) is NOT met on petstore and Harbor. The head
+also carries this round's typed error bodies and planner fixes. On small specs the strict TypeScript check
+chain (checker warm-up plus the cli.ts check) is the floor; generation and three checkers compete for the
+same cores. What would flip it: a cheaper strict check of the kit's CLI and MCP modules, or a founder
+decision on which default gate may move to `--gate=fast`.
+
+### D14 (draft, 2026-11-26). Design-pr6 parts not built in PR 6, each with an owner
+
+- I.4: docs examples come from the pack binding (`tsBindingOf`, the Python and Go call builders), not from
+  `LanguagePack.example`, because the README calls need the reference store's seeded values. Owner: PR 9 (docs).
+- I.6: done in round 4. `src/legacy-emit/webhooks.ts` is gone. The kit's `webhooks.ts`, `src/<pkg>/webhooks.py`
+  and Go `VerifyWebhook` are generated event types plus a thin wrapper that hands the scheme the model planned
+  (`TransportPlan.webhooks`, now carrying hmac-sha512, the prefix and the tolerance) to the vendored runtime
+  (`src/legacy-emit/webhook-events.ts`). The runtimes cover every scheme `webhooks.signature` can declare;
+  `runtime/testdata/webhook-schemes.json` runs in all three. TypeScript gained `verifyWebhookSync`, which takes
+  node:crypto from the host at call time, because SEC-12 calls the kit's verifier synchronously; `verifyWebhook`
+  stays on WebCrypto. The kit-root `webhooks.py` is now a re-export of the package module, as `sdk.py` is. Still
+  open: the SEC-12 red fixture mutates `dist/webhooks.mjs`, which no longer holds the window check (a stick change).
+- G6-17: no descriptor dump command, so the gate cannot run. Owner: PR 6 follow-up.
+- 6.7 deletions still open: `src/py-sdk/names.ts` (test import). `src/legacy-emit/webhooks.ts` is gone (I.6). `src/py-sdk/entry.ts` moved
+  into `src/emit/python/layout.ts`; `src/go/gate.ts` is gone (generate's Go commands are in `src/emit/gates.ts`,
+  which `bench/lab/campaign.ts` and the Go tests now run; the check harness keeps `goEnv` and `goToolchain` in
+  `src/go/harness.ts`). Owner: whoever moves those importers.
+- Go GraphQL: the capability ledger still omits GraphQL operations on Go. The Go runtime and writer carry the
+  document (`Operation.GraphQL`), so the follow-up is the Go pack's methods. Owner: PR 6 follow-up.
+
 ## The reader's worker starts at the CLI entry, and the evaluator keeps results that used a summary (2026-11-25)
 
 Two things run differently in `routes`, `fleet`, `read` and `adapt`. Neither changes what is read:
@@ -1897,6 +2240,19 @@ Not done, on purpose: request and result lies of the self-test are still applied
 What would flip it: a founder decision that a spelling some servers refuse (`True`) should fail a run; an emitter that writes one spelling everywhere (then the advisory can become a test of the emitter).
 
 
+## PR 6 on PR 5's evidence engine: what the deleted harness carried, and one open pager question (2026-12-01)
+
+Decided when main (PR 4a's one reader, PR 5's evidence engine) was merged into the PR 6 branch. PR 5 deleted the engine before it, and with it `src/harness.ts` and `src/go/harness.ts`, where PR 6 had taught check to call the native kits. There is one check path: the engine calls each kit surface through the wirekit hosts, where PR 6's native call paths already live (the params rule of `src/wirekit/params.ts`, the native credential rule, keyword Python, TypeScript bindings, Go descriptors). What the harness did that the hosts did not, each found by a test that went red on the merged tree:
+
+- A call whose body is exactly `{}` or `null` goes through the runtime's whole-body option (TypeScript `RequestOptions.body`, Python `body=`, `JSON_NULL` for null), so an omitted body, `{}` and null stay three requests.
+- A `format: binary` multipart field a case writes as text is handed to the TypeScript, Python and Go hosts as a file (the wirekit `$file` input) under the field's name, as the contract encodes it. The CLI and MCP hosts take the text.
+- The Python host reads a model with `exclude_unset`, as the kit's `to_dict()` does: a member the answer left out is not reported as null.
+- Kept from main, over PR 6's harness fix: `check` exits 2 on GraphQL SDL (2026-11-25). PR 6's GraphQL handling in the harness is gone with it; the kit's GraphQL surfaces are tested as subjects directly (test/graphql-transport.test.ts), where a 500 retries by status as any call does and `errors` is never retried.
+
+Pager cycles, decided by the founder: every native runtime ends a list when the next request equals the one just sent (design-pr6 5.4, vector `pagination/repeat-guard`), and now also keeps the requests its walk sent. A next request the walk sent earlier (a cursor cycle B, A, B) fails closed on the first repeat with a decode error, "pagination made no progress: repeated request", after the items of the page that named it, in TypeScript, Python (async and sync) and Go. The legacy pagers kept every cursor they sent and stopped at the first repeat; this keeps that rule as a typed error, beside the repeated-page guard ("repeated page"), which is unchanged. The set is shared by the walk and a hit is confirmed on the page's own chain of requests, so calling getNextPage twice on one page does not read the other branch as a cycle. Vector `pagination/cursor-cycle-fails-closed` pins it; test/paginate.test.ts pins it on the kits.
+
+What would flip it: an API whose cursors legitimately revisit an earlier request within one walk (none known); then the error would become an end of the list.
+
 ## `check --published`: how a published SDK is bound, and what the cross-SDK table counts as a difference (2026-12-01)
 
 `check --published <npm:name[@v] | pypi:name[@v] | folder>` (repeatable) makes published TypeScript and Python SDKs the subjects of a run in place of a kit (design-pr5 4.12). A registry package is fetched through the runtime's workspace with no install script; a folder is copied to scratch. The copy is read with src/read against the spec before anything is built or installed in it. Runtime dependencies are installed offline first: `npm install --ignore-scripts --omit=dev`, `uv pip install --only-binary :all:` (a source distribution would run the package's own build). A TypeScript checkout with no built entry has `src/**/*.ts` transpiled file by file (no package script runs). The package gets the run's placeholder credential, never the secret (4.7). A package the reader does not judge is a subject whose every operation is not provable with the reader's reason; one that cannot be prepared is named in a note and is not a subject an operation must be proven on.
@@ -1912,6 +2268,17 @@ Two judge and graph rules came from the first Whop run and apply to every subjec
 The cross-SDK table (`src/verdict/cross.ts`, `Verdict.cross`, a report section) compares, per call every subject made with the same input and the same scripted answers: request fields, attempts and waits, outcome, returned fields. Normalized away as representation: key order, header name case, percent-encoding, headers the spec does not name, a media type's parameters, a returned key's case and separators, null against absent in a returned value (a caller reading the field gets no value either way), and two texts of one instant. Not compared, because the difference is the stand-in's and not the SDKs': a returned field each SDK read from its own answer, the request of a flow step whose input came from each SDK's own earlier answer, and the page count of walks served different pages. Spec side: a request field differs from the spec when the subject's own call drew a request finding naming it; a returned value matches when it equals the subject's own wire; an error on a 2xx answer differs. When no side is blamed, the row says the spec allows each.
 
 What would flip it: an SDK whose request object a declared type does not describe (then the binder needs the type from the compiler, not the parser); a stand-in that serves every subject one shared store (then answer-driven rows can be compared directly); a founder decision that null against absent in a returned value is a difference worth showing (it is observable in TypeScript).
+
+## What the vector fixtures found the planner dropping: raw bodies, two page shapes, spec order of auth, Go aliases (2026-12-01)
+
+Four rules changed because a frozen vector named the gap (design-pr6 4.12 and 9.3):
+- A `text/*` request body and an `application/octet-stream` (or other byte media) body are sent by the SDKs as they are: a string for text, bytes or a stream for the rest (descriptor encodings `text` and `bytes`). The lowerer keeps the operation; before, it dropped it to `ir.omitted` (the 2026-08 form-encoding entry). The CLI, MCP and docs still read the legacy view, which knows json, form and multipart only, so the view refuses the operation with the old row, and planClient gives those three targets no symbol (`targetsWithoutMethod`, a ledger row says why). A media type that is neither structured nor raw is still refused.
+- A list under a path parameter pages: the path parameters travel with every page and the stepper edits only its own slot. An operation whose owner declared its pages (`x-fern-pagination`, `x-speakeasy-pagination`, the project's `pagination` config) pages whatever its kind, so a POST search with a body cursor gets a pager.
+- The alternatives of an OR security requirement keep the spec's order. The runtimes send the first satisfied one, so the sorted order v1 used sent a credential the spec did not prefer (Basic before Bearer). The v1 parity tests compare the alternatives as sets and count the reordering as an intended delta.
+- Go keeps TypeScript's flat deprecated alias (`client.Accounts.GetGadgets` for `client.AccountsGadgets.Get`) on the flat namespace's service, named after every operation so an alias never takes an operation's name. The alias warns once per client through the runtime (`Client.WarnRenamed`, the message names the operation id) and calls the new method.
+
+What would flip it: a CLI or MCP emitter on the client model that sends raw bodies (then the legacy refusal goes); a spec whose path-parameter list cannot be walked with the parameter held fixed.
+
 ## Landing B vendors four more tree-sitter grammars (2026-11-23). This extends "The source reader parses with tree-sitter (2026-11-18)"
 
 Java, PHP, Ruby and C# get their tree-sitter grammars, vendored the same way as Python and Go:
@@ -2004,3 +2371,30 @@ Follow-up: a labeled sample of reader missing-in-sdk findings, scored and export
 Then a product commit removes the skip and flips `precisionOf(finding)` in test/read-claims.test.ts.
 
 What would flip it: that labeled set existing.
+
+## Only a founder accept accepts a regression (2026-12-01)
+
+The ratchet (`ratchet` in `bench/core/ledger.ts`) counted any `accept` ledger entry as accepted, whatever its `by` said. In PR 6 an agent wrote seven accept entries (seq 546 to 552 on `feat/c2-06-native-runtimes`) whose `by` read "agent draft ... awaits founder review, not a founder approval", and the ratchet counted all seven; they were withdrawn in 0f9f8e18. A draft must not move the baseline before the founder reads it.
+
+Decided: an accept entry accepts a regression, or a changed kit set, only when its `by` is `founder`, `founder-default` or `founder-default-YYYY-MM-DD`. The spellings are the ones already used: founder-written entries in `bench/ledger/ledger.jsonl` say `founder-default` (seqs 525, 528, 555 to 558, 560) and `founder-default-2026-11-23` (seq 524), and the ratchet tests have always written accepts by `founder`. No accept entry existed on main to read a spelling from. A `by` that only mentions the founder ("on the founder decision of 2026-11-23", "for founder review") is not a founder accept. Any other `by` is still recorded, since the ledger is append-only, but accepts nothing: the regression stays unaccepted and the ratchet prints `(unaccepted: accept entry N is by "...", not a founder accept)`; a kit-set problem names the entry the same way. `bench ledger accept` says on stderr when the `by` it recorded is not a founder. Stick-change entry seq 561.
+
+This is a convention gate, not authentication: anyone who can run the CLI can type `founder-default`. The rule that agents never write accept entries (the PR 6 brief) still carries the weight; what changes is that an agent draft labelled as a draft no longer passes silently.
+
+What would flip it: a signed or otherwise authenticated founder entry (then `by` stops being the check); a founder decision that named delegates may accept.
+
+## Guard rule G4 judges a merge commit by its resolution (2026-12-02)
+
+G4 (with `--pr N`, a commit may not add a criterion for a row PR N owns together with a product change) walked
+`base..head` and diffed every commit against its first parent. A merge of the base branch into a PR branch was
+then charged with everything the base branch carried. On PR 6, merges 92ecae43 and 0a8325c7 drew 22 G4 lines for
+criteria and product changes the PR did not write, while every plain commit passed.
+
+The founder decided it on 2026-12-02, in his words: "Check only resolutions". A merge commit is now judged only by
+what its resolution changed: the paths whose merged content differs from every parent (`git diff-tree --cc`
+semantics), and a criterion counts as added only when no parent held it. Plain commits are judged as before. G1
+and G8 compare the base with the head as one diff and walk no commits, so they did not change. The stick-change
+ledger entry carries `by: founder`.
+
+What it gives up: a mixed change that rides in through the other parent is judged where that parent wrote it, not
+in the merge; a guard run over that parent's branch is the place that catches it. What would flip it: a PR that
+smuggles an owned criterion and a product change through a merged side branch that no guard run covered.

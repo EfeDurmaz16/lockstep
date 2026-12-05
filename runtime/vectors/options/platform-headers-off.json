@@ -1,0 +1,50 @@
+{
+  "id": "options/platform-headers-off",
+  "area": "options",
+  "title": "With 'sdk.platformHeaders: false' no platform header is sent.",
+  "spec": "options",
+  "opKey": "GET /v1/widgets",
+  "config": {
+    "sdk": {
+      "platformHeaders": false
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "x-vopts-client-lang": null,
+          "x-vopts-client-package-version": null
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/O1"
+  ]
+}

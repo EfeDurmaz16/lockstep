@@ -1,0 +1,56 @@
+{
+  "id": "request/query-deep-object",
+  "area": "request",
+  "title": "A deepObject parameter is sent as bracketed keys (filter[status]=open&filter[owner]=me).",
+  "spec": "request",
+  "opKey": "GET /v1/search",
+  "call": {
+    "args": {
+      "query": {
+        "filter": {
+          "status": "open",
+          "owner": "me"
+        }
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/search"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "query": {
+          "filter[status]": "open",
+          "filter[owner]": "me",
+          "filter": null
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/W1",
+    "py-sdk/W1",
+    "go-sdk/W1",
+    "go-sdk/T2"
+  ]
+}

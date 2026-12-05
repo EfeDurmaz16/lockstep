@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineCriterion } from "../../core/criterion.js";
-import { replaceInFile, writeFile } from "../../core/mutation.js";
+import { replaceInFile, replaceInFiles, writeFile } from "../../core/mutation.js";
 import { listFiles } from "../../core/paths.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { NO_EGRESS } from "./auth.js";
@@ -59,7 +59,7 @@ function wheelMetadataVerdict(ctx: RunContext, wheel: WheelInfo) {
 export const x1 = defineCriterion({
   id: "py-sdk/X1",
   area: "py-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -87,7 +87,7 @@ export const x1 = defineCriterion({
       describe: "the Python tests are emptied",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, writeFile("tests/smoke.py", "", "empty the smoke test"));
+        return fx.mutate(base, replaceInFiles(["tests/**/*.py"], /^(\s*)(async\s+)?def test_\w+/gm, "$1$2def _bench_emptied", "empty every test function"));
       },
     },
   ],
@@ -312,7 +312,7 @@ const NESTED_BUDGET = 15;
 export const n4 = defineCriterion({
   id: "py-sdk/N4",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -354,7 +354,7 @@ export const n4 = defineCriterion({
       describe: "the orders resource grows forty more public methods",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        const file = "src/harbor/resources/orders.py";
+        const file = "src/harbor/resources/orders/__init__.py";
         const text = readText(join(base.root, file)) ?? "";
         return fx.mutate(base, writeFile(file, `${text}\n\nfor _bench_index in range(40):  # bench red fixture\n    setattr(OrdersResource, f"bench_extra_{_bench_index}", lambda self: None)\n`, "forty more methods on orders"));
       },

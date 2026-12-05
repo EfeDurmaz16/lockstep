@@ -1,0 +1,54 @@
+{
+  "id": "auth/fallback-none-sends-nothing",
+  "area": "auth",
+  "title": "With 'auth.fallback: none' in the project file, a spec with no scheme sends no Authorization header.",
+  "spec": "request",
+  "opKey": "GET /v1/reports",
+  "config": {
+    "authFallback": "none"
+  },
+  "client": {
+    "credentials": {
+      "apiKey": "vk_test"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/reports"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "application/vnd.vreq.v2+json"
+            },
+            "body": {
+              "json": {
+                "id": "r_1"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "authorization": null
+        }
+      }
+    ]
+  },
+  "covers": [
+    "div/4"
+  ]
+}

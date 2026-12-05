@@ -1,0 +1,51 @@
+{
+  "id": "request/text-body",
+  "area": "request",
+  "title": "A text/plain body is sent as the exact text with the text content type.",
+  "spec": "request",
+  "opKey": "POST /v1/texts",
+  "call": {
+    "args": {
+      "body": "hello, plain world"
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/texts"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "content-type": "/^text\\/plain/"
+        },
+        "body": {
+          "text": "hello, plain world"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/W1",
+    "py-sdk/W1",
+    "go-sdk/W1"
+  ]
+}

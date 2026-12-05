@@ -1,0 +1,47 @@
+{
+  "id": "options/user-agent-names-sdk-and-version",
+  "area": "options",
+  "title": "The User-Agent names this SDK and its version 1.2.3.",
+  "spec": "options",
+  "opKey": "GET /v1/widgets",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "user-agent": "/vopts.*1\\.2\\.3/i"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/O1",
+    "py-sdk/L1",
+    "go-sdk/TL1",
+    "div/9"
+  ]
+}

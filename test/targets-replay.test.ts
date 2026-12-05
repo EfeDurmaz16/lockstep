@@ -163,6 +163,25 @@ describe("replayTarget from a run directory", () => {
     expect(answers.get("ts")![3]!.text).not.toBe(answers.get("python")![3]!.text);
   });
 
+  it("answers each call with its own recorded answers, whatever order the calls ended in", async () => {
+    // One subject, two calls with the same create: on the stand-in a subject's planted faults run on a second host
+    // beside its cases, so these two calls can end in either order, and exchanges.ndjson is in the order calls ended.
+    const create = { method: "POST", path: "/v1/customers", body: { email: "ada@example.com", name: "Ada" } };
+    const steps: Step[] = [{ callId: "case:create", ...create }, { callId: "flow:create", ...create }, { callId: "flow:get", method: "GET", path: "/v1/customers/cus_2" }];
+    const [ts] = await sessions(harborApi(), ["ts"]);
+    const recordedRun = await play(ts!, steps);
+    expect(recordedRun.answers.map((answer) => (JSON.parse(answer.text) as { id: string }).id)).toEqual(["cus_1", "cus_2", "cus_2"]);
+    const temp = tempDir("replay-order");
+    closers.push(() => temp.remove());
+    // The flow ended first.
+    const byCall = (callId: string): EvidenceRecord[] => recordedRun.records.filter((record) => record.callId === callId);
+    appendExchanges(join(temp.dir, EXCHANGES_FILE), [...byCall("flow:create"), ...byCall("flow:get"), ...byCall("case:create")]);
+    const replay = replayTarget({ kind: "replay", from: temp.dir, strict: true }, harbor);
+    const [again] = await sessions(replay, ["ts"]);
+    expect((await play(again!, steps)).answers).toEqual(recordedRun.answers);
+    expect(replay.misses()).toEqual([]);
+  });
+
   it("keeps the recorded headers and status", async () => {
     const { runDir } = await recorded();
     const replay = replayTarget({ kind: "replay", from: runDir, strict: true }, harbor);

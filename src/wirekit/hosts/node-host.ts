@@ -5,6 +5,7 @@
  */
 import { createInterface } from "node:readline";
 import {
+  STDERR_MARK,
   decodeRequest,
   encodeMessage,
   type CallMode,
@@ -172,7 +173,12 @@ const CLOSE_GRACE_MS = 3000;
 
 export function runHost(handlers: HostHandlers): void {
   const send = guardStdout();
-  const reply = (message: HostReply, flushed?: () => void): void => send(encodeMessage(message), flushed);
+  const reply = (message: HostReply, flushed?: () => void): void => {
+    // The stderr mark first (ready.stderrMarks): whatever the call wrote to stderr, console.log included, is ahead
+    // of it in the pipe. A reply to a line with no id (-1) answers no waiting call and gets none.
+    if (message.id >= 0 && !process.stderr.destroyed) process.stderr.write(`\n${STDERR_MARK}${message.id}\n`);
+    send(encodeMessage(message), flushed);
+  };
   // A host lives as long as the process that started it. When that process is gone (killed, so no
   // close message ever comes) stdin ends, stdout and stderr break, and the parent pid changes; any one
   // of them ends the host. Before, a host whose parent was killed wrote to its broken stderr, the
@@ -250,7 +256,7 @@ export function runHost(handlers: HostHandlers): void {
     }
     switch (request.type) {
       case "hello":
-        reply({ v: 1, id: request.id, type: "ready", language: handlers.language, runtime: handlers.runtime ?? `node ${process.versions.node}`, host: handlers.host, modes: handlers.modes });
+        reply({ v: 1, id: request.id, type: "ready", language: handlers.language, runtime: handlers.runtime ?? `node ${process.versions.node}`, host: handlers.host, modes: handlers.modes, stderrMarks: true });
         return;
       case "load":
         try {

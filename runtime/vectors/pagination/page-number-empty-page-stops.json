@@ -1,0 +1,117 @@
+{
+  "id": "pagination/page-number-empty-page-stops",
+  "area": "pagination",
+  "title": "A page-number list with no page count stops at the first empty page.",
+  "spec": "pagination",
+  "opKey": "GET /v1/numbered-open",
+  "call": {
+    "mode": "iterate"
+  },
+  "script": {
+    "name": "pagination/page-number-empty-page-stops",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/numbered-open",
+          "query": {
+            "page": "^3$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "items": []
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/numbered-open",
+          "query": {
+            "page": "^2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "items": [
+                  {
+                    "id": "p3"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/numbered-open"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "items": [
+                  {
+                    "id": "p1"
+                  },
+                  {
+                    "id": "p2"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 3,
+    "requests": [
+      {
+        "path": "/v1/numbered-open"
+      },
+      {
+        "query": {
+          "page": "2"
+        }
+      },
+      {
+        "query": {
+          "page": "3"
+        }
+      }
+    ],
+    "result": {
+      "items": [
+        {
+          "id": "p1"
+        },
+        {
+          "id": "p2"
+        },
+        {
+          "id": "p3"
+        }
+      ],
+      "itemCount": 3
+    }
+  },
+  "covers": [
+    "ts-sdk/P3",
+    "go-sdk/P3"
+  ]
+}

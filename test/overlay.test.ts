@@ -88,9 +88,10 @@ describe("spec overlay", () => {
     expect(audit.success.required).toEqual(["ok"]);
     expect(audit.errorStatuses).toContain(401);
     const files = generateSurfaces(ir).files;
-    expect(files["sdk.ts"]).toContain("runAudit");
-    expect(files["sdk.ts"]).toContain("x-api-key");
-    expect(files["sdk.py"]).toContain("runAudit");
+    // Native methods are named by the model (nested); the operation id the kit keeps is in its surface manifest.
+    expect(files["surface-manifest.v2.json"]).toContain('"operationId": "runAudit"');
+    // The scheme's header is kit data: the constants module the runtime reads (design-pr6 4.1).
+    expect(files["sdk/core/constants.ts"]).toContain("x-api-key");
   });
 
   it("remaps Mailchimp-class remote $refs onto local files and leaves leftover remotes unresolved", () => {
@@ -109,8 +110,8 @@ describe("spec overlay", () => {
     expect(ping.success.properties.health_status?.kind).toBe("string");
     expect(ping.errorStatuses).toContain(500);
     const files = generateSurfaces(ir).files;
-    expect(files["sdk.ts"]).toContain("getPing");
-    expect(files["sdk.py"]).toContain("getPing");
+    // Native methods are named by the model (nested); the operation id the kit keeps is in its surface manifest.
+    expect(files["surface-manifest.v2.json"]).toContain('"operationId": "getPing"');
     expect(ir.resources.some((resource) => resource.operations.some((op) => op.id === "getSecret"))).toBe(false);
   });
 

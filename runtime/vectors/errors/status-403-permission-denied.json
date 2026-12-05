@@ -1,0 +1,53 @@
+{
+  "id": "errors/status-403-permission-denied",
+  "area": "errors",
+  "title": "A 403 raises the permission-denied error and reads the request id from x-amz-request-id.",
+  "spec": "errors",
+  "opKey": "GET /v1/accounts/{account_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "account_id": "acct_1"
+      }
+    }
+  },
+  "script": {
+    "name": "errors/status-403-permission-denied",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/accounts/acct_1"
+        },
+        "respond": [
+          {
+            "status": 403,
+            "headers": {
+              "x-amz-request-id": "amz_403"
+            },
+            "body": {
+              "json": {
+                "error_code": "forbidden",
+                "error_message": "Not allowed"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "permission-denied",
+      "status": 403,
+      "requestId": "amz_403"
+    }
+  },
+  "covers": [
+    "ts-sdk/E1",
+    "go-sdk/E3",
+    "go-sdk/TL2"
+  ]
+}

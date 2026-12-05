@@ -1,0 +1,77 @@
+{
+  "id": "oauth/token-fetched-before-first-call",
+  "area": "oauth",
+  "title": "The client fetches a client-credentials token, then sends it as a bearer token.",
+  "spec": "oauth",
+  "opKey": "GET /v1/items",
+  "client": {
+    "credentials": {
+      "clientId": "cid_1",
+      "clientSecret": "csec_1"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/oauth/token",
+          "bodyContains": "grant_type=client_credentials"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "access_token": "tok_1",
+                "token_type": "bearer",
+                "expires_in": 3600
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/oauth/token"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/items",
+        "headers": {
+          "authorization": "Bearer tok_1"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/A2",
+    "go-sdk/A3",
+    "py-sdk/A3"
+  ]
+}

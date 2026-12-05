@@ -9,7 +9,7 @@
  * An answer that fails its own schema is sent all the same, counted, and marked with the header
  * STANDIN_INVALID_HEADER so the response judge blames the stand-in and never the API or a subject.
  */
-import { exampleResponse } from "../../cases/serialize.js";
+import { exampleResponse, rowIdPath } from "../../cases/serialize.js";
 import type { CaseInput } from "../../cases/types.js";
 import { buildUnchecked, flatNode, generateValue } from "../../cases/values.js";
 import { STANDIN_INVALID_HEADER } from "../../contract/marks.js";
@@ -219,7 +219,7 @@ export function createResponder(contract: Contract, state: StandInState, options
     }
     if (scheme.kind === "afterId") {
       const token = slotValue(scheme.in, request, input);
-      const at = token === undefined || token === null ? -1 : rows.findIndex((row) => String(readPath(row.value, scheme.idPath) ?? row.key) === String(token));
+      const at = token === undefined || token === null ? -1 : rows.findIndex((row) => String(readPath(row.value, rowIdPath(scheme.idPath, fact.itemsPath)) ?? row.key) === String(token));
       const page = slice(at + 1);
       return { rows: page.rows, edits: [{ path: scheme.hasMorePath, candidates: [!page.last] }], headers: {} };
     }

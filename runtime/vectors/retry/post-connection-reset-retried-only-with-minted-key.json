@@ -1,0 +1,75 @@
+{
+  "id": "retry/post-connection-reset-retried-only-with-minted-key",
+  "area": "retry",
+  "title": "A POST whose connection resets fails with a connection error by default, and is retried when minting is on.",
+  "spec": "retry",
+  "opKey": "POST /v1/items",
+  "call": {
+    "args": {
+      "body": {
+        "name": "a"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ],
+        "fault": {
+          "kind": "reset"
+        },
+        "faultOn": [
+          0
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "connection"
+    }
+  },
+  "expectWhenMinting": {
+    "attempts": 2,
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    },
+    "sameHeaderAcrossAttempts": {
+      "name": "idempotency-key",
+      "pattern": "^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  },
+  "covers": [
+    "ts-sdk/R3",
+    "py-sdk/R2",
+    "go-sdk/R3",
+    "div/3",
+    "go-sdk/E4"
+  ]
+}

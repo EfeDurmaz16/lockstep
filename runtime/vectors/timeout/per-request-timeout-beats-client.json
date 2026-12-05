@@ -1,0 +1,52 @@
+{
+  "id": "timeout/per-request-timeout-beats-client",
+  "area": "timeout",
+  "title": "A longer per-call timeout lets a slow response through that the client timeout would cut.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "client": {
+    "options": {
+      "timeoutMs": 300
+    }
+  },
+  "call": {
+    "args": {},
+    "options": {
+      "timeoutMs": 5000
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ],
+        "delayMs": 800
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    }
+  },
+  "covers": [
+    "py-sdk/C4",
+    "ts-sdk/C1"
+  ]
+}

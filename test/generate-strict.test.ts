@@ -17,21 +17,23 @@ function generate(...args: string[]): { status: number | null; stdout: string; s
 }
 
 describe("generate and the capability ledger", () => {
+  // The SDKs send the octet-stream body; the CLI, MCP and docs, which read the legacy view, omit the operation.
   it("--strict exits 1, lists the omitted rows and writes nothing", () => {
     const out = join(scratch, "strict");
     const run = generate("--strict", "--out", out);
     expect(run.status).toBe(1);
-    expect(run.stderr).toContain("generate --strict: 6 ledger rows omitted; nothing written");
-    for (const target of ["ts", "python", "go", "cli", "mcp", "docs"]) {
-      expect(run.stderr).toContain(`  ${target} operation POST /files: request body content-type application/octet-stream is not supported`);
+    expect(run.stderr).toContain("generate --strict: 3 ledger rows omitted; nothing written");
+    for (const target of ["cli", "mcp", "docs"]) {
+      expect(run.stderr).toContain(`  ${target} operation POST /files: the application/octet-stream request body is sent by the SDKs only`);
     }
+    for (const target of ["ts", "python", "go"]) expect(run.stderr).not.toContain(`  ${target} operation POST /files`);
     expect(existsSync(out)).toBe(false);
   });
 
   it("without --strict writes the kit and prints the counts per target", () => {
     const run = generate("--out", join(scratch, "plain"));
     expect(run.status).toBe(0);
-    expect(run.stdout).toMatch(/^ledger ts \d+ kept, \d+ degraded, 1 omitted$/m);
+    expect(run.stdout).toMatch(/^ledger ts \d+ kept, \d+ degraded, 0 omitted$/m);
     expect(run.stdout).toMatch(/^ledger docs \d+ kept, \d+ degraded, 1 omitted$/m);
   });
 });

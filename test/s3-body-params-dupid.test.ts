@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -55,19 +55,28 @@ function written(files: Record<string, string>): string {
   return dir;
 }
 
+/** Strict tsc over a probe that calls the kit through its sdk.ts re-export. */
+function probeErrors(dir: string, source: string): string[] {
+  writeFileSync(join(dir, "probe.ts"), source);
+  return (strictTypeErrors(dir, ["probe.ts"]) ?? [{ file: "", line: 0, message: "no @types/node" }]).map((row) => `${row.file}:${row.line} ${row.message}`);
+}
+
 describe("body and header wire names never collapse into a duplicate-property type", () => {
   const files = generateSurfaces(parseOpenApi("collide.json", SPEC)).files;
-  const sdk = files["sdk.ts"] ?? "";
 
-  it("keeps both merge-prone body properties as distinct quoted keys", () => {
-    expect(sdk).toContain('"user.name":');
-    expect(sdk).toContain('"user-name"?:');
-    expect(sdk).toContain('"DateCreated<":');
-  });
-
-  it("keeps both merge-prone header params as distinct quoted keys", () => {
-    expect(sdk).toContain('"X-Trace.Id"?:');
-    expect(sdk).toContain('"X-Trace-Id"?:');
+  // Body fields and header params share the one params object (design-pr6 6.6), keyed by wire name where the
+  // wire name is the SDK name: each of the five merge-prone names is its own property, the required ones required.
+  it("keeps every merge-prone body property and header param as its own key, through the compiler", () => {
+    const dir = written(files);
+    const manifest = JSON.parse(files["surface-manifest.v2.json"] ?? "{}") as { operations: { key: string; ts: { path: string[] } }[] };
+    const make = manifest.operations.find((row) => row.key === "POST /things")!.ts.path.join(".");
+    expect(probeErrors(dir, `import { CollideClient } from "./sdk.ts";
+const client = new CollideClient({ apiKey: "k" });
+export const all = client.${make}({ "user.name": "a", "user-name": "b", "DateCreated<": "c", "X-Trace.Id": "d", "X-Trace-Id": "e" });
+export const required = client.${make}({ "user.name": "a", "DateCreated<": "c" });
+// @ts-expect-error user.name is required and is not user-name
+export const folded = client.${make}({ "user-name": "b", "DateCreated<": "c" });
+`)).toEqual([]);
   });
 
   it("strict-compiles with 0 errors: no duplicate-identifier collision", () => {

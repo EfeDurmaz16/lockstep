@@ -19,13 +19,13 @@ describe("a TypeScript SDK that throws before it sends anything", () => {
     box = sandbox("broken-sdk");
     writeFileSync(join(box.dir, "lockstep.yaml"), `name: Harbor\napi:\n  spec: ${HARBOR}\ngenerate:\n  out: ./kit\n`);
     expect((await lockstep(box, ["generate"])).status).toBe(0);
-    // Every request of the built TypeScript client goes through one fetch call: break it before that call.
+    // Every call of the built native TypeScript client is prepared by one method before anything is sent: break it there.
     const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? (entry.name === "node_modules" ? [] : files(join(dir, entry.name))) : [join(dir, entry.name)]));
     const client = files(join(box.dir, "kit")).find((file) => /sdk[/\\]core[/\\]client\.(mjs|js)$/.test(file) && existsSync(file));
     expect(client, "the built client module of the kit").toBeDefined();
     const text = readFileSync(client!, "utf8");
-    const at = text.search(/^\s*execute\s*\(spec\)\s*\{/m);
-    expect(at, "the execute method of the client").toBeGreaterThan(-1);
+    const at = text.search(/^\s*prepare\s*\(op, input\)\s*\{/m);
+    expect(at, "the prepare method of the client").toBeGreaterThan(-1);
     const open = text.indexOf("{", at);
     writeFileSync(client!, `${text.slice(0, open + 1)}\n    throw new TypeError("planted: the client fails before it sends");\n${text.slice(open + 1)}`);
     broken = await lockstep(box, ["check", "--json", "--subject", "ts"]);

@@ -1,0 +1,50 @@
+{
+  "id": "errors/status-401-authentication",
+  "area": "errors",
+  "title": "A 401 raises the authentication error and is not retried.",
+  "spec": "errors",
+  "opKey": "GET /v1/accounts/{account_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "account_id": "acct_1"
+      }
+    }
+  },
+  "script": {
+    "name": "errors/status-401-authentication",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/accounts/acct_1"
+        },
+        "respond": [
+          {
+            "status": 401,
+            "body": {
+              "json": {
+                "error_code": "invalid_key",
+                "error_message": "The API key is not valid"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "authentication",
+      "status": 401,
+      "code": "invalid_key",
+      "retryable": false
+    }
+  },
+  "covers": [
+    "ts-sdk/E1",
+    "go-sdk/E3"
+  ]
+}

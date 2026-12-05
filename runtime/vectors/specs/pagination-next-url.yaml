@@ -1,0 +1,49 @@
+openapi: 3.1.0
+info:
+  title: Vector Pagination Next URL
+  version: 1.0.0
+  description: Fixture for the next-URL pagination vectors. Kept apart from pagination.yaml because the legacy Go emitter does not emit a next-URL pager, and a kit that fails to build fails every vector of its spec.
+servers:
+  - url: https://api.pagination-next-url.example.test
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Item:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+    NextUrlPage:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        next:
+          type: [string, "null"]
+          format: uri
+paths:
+  /v1/next-url:
+    get:
+      operationId: listNextUrl
+      summary: List items with the URL of the next page in the body
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NextUrlPage"

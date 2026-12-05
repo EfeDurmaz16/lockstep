@@ -1,0 +1,48 @@
+{
+  "id": "compat/deprecated-operation-warns-at-call",
+  "area": "compat",
+  "title": "Calling an operation the spec marks deprecated logs one warning, even without a Deprecation header.",
+  "spec": "compat",
+  "opKey": "GET /v1/old-items",
+  "call": {
+    "args": {},
+    "then": [
+      {}
+    ]
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/old-items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "o_1"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "result": {
+      "warnings": {
+        "count": 1,
+        "includes": [
+          "deprecat"
+        ]
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/T6",
+    "py-sdk/D4"
+  ]
+}

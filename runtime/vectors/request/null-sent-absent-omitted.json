@@ -1,0 +1,56 @@
+{
+  "id": "request/null-sent-absent-omitted",
+  "area": "request",
+  "title": "An explicit null for a nullable field is sent as null, and a field left out is not sent.",
+  "spec": "request",
+  "opKey": "POST /v1/notes",
+  "call": {
+    "args": {
+      "body": {
+        "title": "hello",
+        "note": null
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/notes"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "body": {
+          "json": {
+            "title": "hello",
+            "note": null
+          }
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/T3",
+    "go-sdk/T3",
+    "ts-sdk/W1",
+    "py-sdk/W1",
+    "go-sdk/W1"
+  ]
+}

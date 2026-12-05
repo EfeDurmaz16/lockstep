@@ -1,0 +1,51 @@
+{
+  "id": "options/per-call-extra-headers",
+  "area": "options",
+  "title": "Extra headers given on one call are sent on that call.",
+  "spec": "options",
+  "opKey": "GET /v1/widgets",
+  "call": {
+    "args": {},
+    "options": {
+      "headers": {
+        "x-extra": "one"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "x-extra": "one"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/C1",
+    "py-sdk/C4",
+    "go-sdk/C2"
+  ]
+}

@@ -87,7 +87,7 @@ describe("lockstep verify", () => {
     // (module trees, package modules, go/, docs pages) has more of them than main's 19.
     const rewritten = rewrittenBy(e3(HARBOR_TEXT));
     expect(stale).toEqual(rewritten);
-    expect(stale).toEqual(expect.arrayContaining(["artifact-manifest.json", "lockstep.lock", "reference/customers.md", "sdk.py", "sdk.ts", "surface-manifest.json"]));
+    expect(stale).toEqual(expect.arrayContaining(["artifact-manifest.json", "lockstep.lock", "reference/customers.md", "sdk/models/customers.ts", "src/harbor/types/customers.py", "surface-manifest.json"]));
     expect(report.drift.every((row) => row.state === "stale" && row.cause === "spec")).toBe(true);
     expect(report.lockfile.status).toBe("stale");
     expect(report.fix).toEqual(["lockstep generate"]);
@@ -118,7 +118,8 @@ describe("lockstep verify", () => {
     writeFileSync(join(dir, "sdk.py"), `${readFileSync(join(dir, "sdk.py"), "utf8")}# local fix\n`);
     const report = verifyDir(dir);
     expect(report.drift.find((row) => row.path === "sdk.py")).toMatchObject({ state: "edited", cause: "hand-edit" });
-    expect(report.drift.find((row) => row.path === "sdk.ts")).toMatchObject({ state: "stale", cause: "spec" });
+    // sdk.ts is a re-export of the sdk/ tree (design-pr6 D4); the model the edit touches is where the drift shows.
+    expect(report.drift.find((row) => row.path === "sdk/models/customers.ts")).toMatchObject({ state: "stale", cause: "spec" });
   });
 
   it("blames the generator when no recorded input moved", () => {
@@ -307,7 +308,7 @@ describe("lockstep verify", () => {
     const report = verifyDir(dir);
     const markdown = formatVerifyMarkdown(report);
     expect(markdown).toContain(`### Lockstep verify: ${rewrittenBy(e3(HARBOR_TEXT)).length} of ${report.files.expected} files drifted`);
-    expect(markdown).toContain("| `sdk.ts` | stale | spec changed since generation |");
+    expect(markdown).toContain("| `sdk/models/customers.ts` | stale | spec changed since generation |");
     expect(markdown).toContain("```sh\nlockstep generate\n```");
     expect(markdown).not.toContain(dir);
   });
@@ -336,12 +337,12 @@ describe("lockstep verify command", () => {
     expect(stale.stdout).toContain("kit generated is out of sync with openapi.yaml");
     // The kit's own copy of the spec is output here, so it is stale too.
     expect(stale.stdout).toMatch(/openapi\.yaml\s+stale\s+spec changed since generation/);
-    expect(stale.stdout).toMatch(/sdk\.ts\s+stale\s+spec changed since generation/);
+    expect(stale.stdout).toMatch(/sdk\/models\/customers\.ts\s+stale\s+spec changed since generation/);
     const report = JSON.parse(readFileSync(join(repo, "lockstep-report/verify.json"), "utf8")) as VerifyReport;
     expect(report.ok).toBe(false);
     expect(report.kit).toBe("generated");
     expect(JSON.stringify(report)).not.toContain(repo);
-    expect(readFileSync(join(repo, "lockstep-report/verify.md"), "utf8")).toContain("| `sdk.ts` | stale |");
+    expect(readFileSync(join(repo, "lockstep-report/verify.md"), "utf8")).toContain("| `sdk/models/customers.ts` | stale |");
 
     const regenerate = spawnSync(process.execPath, [CLI, "generate"], { cwd: repo, encoding: "utf8", env: { ...process.env, INIT_CWD: repo } });
     expect(regenerate.status).toBe(0);

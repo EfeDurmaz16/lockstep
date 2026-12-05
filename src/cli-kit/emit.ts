@@ -7,6 +7,8 @@
  */
 import { buildCliModel, pathParamsInPathOrder, shellWord, type CliCommand, type CliModel, type CliModelInput, type CliOperationInput } from "./model.js";
 import { CLI_RUNTIME } from "./runtime.js";
+import { nativeNewClient, tsCallExpression, type TsCallSources } from "../emit/ts/calls.js";
+import { paramsObjectDeclaration } from "../wirekit/params.js";
 
 export interface CliEmitInput extends CliModelInput {
   /** The generated SDK client class. */
@@ -15,6 +17,8 @@ export interface CliEmitInput extends CliModelInput {
   quickstart?: string;
   /** File name of the spec the kit came from, for the header comment. */
   source: string;
+  /** The SDK is the native TypeScript client (design-pr6): newClient maps the CLI's init to its options. */
+  native?: boolean;
 }
 
 export interface CliEmitResult {
@@ -36,6 +40,44 @@ function callArgs(row: CliOperationInput): string {
   return args.join(", ");
 }
 
+/** Where the CLI's CallInput holds each part of the call, for the native method's binding. */
+function nativeSources(row: CliOperationInput): TsCallSources {
+  const { op } = row;
+  const cliOrder = pathParamsInPathOrder(op);
+  return {
+    path: (wire) => `input.path[${cliOrder.findIndex((param) => param.name === wire)}]`,
+    ...(op.queryParams.length ? { query: "input.query" } : {}),
+    ...(op.headerParams.length ? { headers: "input.headers" } : {}),
+    ...(op.cookieParams.length ? { cookies: "input.cookies" } : {}),
+    ...(op.body ? { body: "input.body" } : {}),
+    options: "input.opts",
+  };
+}
+
+/** The CALLS entry: one SDK call; a native list answers with its first page's body, what the API sent. */
+function callExpression(row: CliOperationInput): string {
+  if (!row.ts) return `client.${row.sdkMethod}(${callArgs(row)})`;
+  const call = tsCallExpression("client", row.ts.binding, nativeSources(row));
+  if (row.ts.entry === "list") return `${call}.then((page: { body: unknown }) => page.body)`;
+  // An event stream answers --json with every event once the stream ends.
+  if (row.ts.entry === "stream") return `(async () => { const events: unknown[] = []; for await (const event of (await ${call}) as AsyncIterable<unknown>) events.push(event); return events; })()`;
+  return call;
+}
+
+/** The PAGERS entry: a native list is its own pager (iterate it for every item). */
+function pagerExpression(row: CliOperationInput): string {
+  if (!row.ts) return `client[${JSON.stringify(row.pager!.namespace)}][${JSON.stringify(row.pager!.member)}](${pagerArgs(row)})`;
+  return tsCallExpression("client", row.ts.binding, nativeSources(row));
+}
+
+/** The STREAMS entry: the events of a native stream method, or of a dual-mode method called with its flag on. */
+function streamExpression(row: CliOperationInput): string {
+  if (!row.ts) return `client[${JSON.stringify(row.stream!.namespace)}][${JSON.stringify(row.stream!.member)}](${callArgs(row)})`;
+  const sources = nativeSources(row);
+  const call = tsCallExpression("client", row.ts.binding, row.ts.streamFlag ? { ...sources, extra: { [row.ts.streamFlag]: "true" } } : sources);
+  return `(async function* () { yield* (await ${call}) as AsyncIterable<unknown>; })()`;
+}
+
 function pagerArgs(row: CliOperationInput): string {
   const { op } = row;
   const args: string[] = [];
@@ -45,12 +87,30 @@ function pagerArgs(row: CliOperationInput): string {
   return args.join(", ");
 }
 
-function specLiteral(model: CliModel): string {
+/**
+ * Commands per typed chunk. TypeScript reduces an array literal's element types to their union and gives up
+ * (TS2590) past about a million subtype comparisons, which Cloudflare's 3,700 commands pass; a typed chunk of
+ * at most this many keeps every array below that.
+ */
+const SPEC_CHUNK = 1000;
+const CHUNK_NAME = "SPEC_COMMANDS_";
+
+function specRows(commands: readonly CliModel["commands"][number][]): string {
+  // aliasOf is the emitter's own bookkeeping (which call an alias row runs); the runtime's command type has no such field.
+  return commands.map(({ aliasOf: _aliasOf, ...command }) => `    ${JSON.stringify(command)}`).join(",\n");
+}
+
+/** The SPEC declaration, preceded by typed command chunks when the table is larger than one chunk. */
+function specDeclaration(model: CliModel): string {
   const { commands, ...rest } = model;
   const head = JSON.stringify(rest, null, 2).replace(/\n}$/, "");
-  // aliasOf is the emitter's own bookkeeping (which call an alias row runs); the runtime's command type has no such field.
-  const rows = commands.map(({ aliasOf: _aliasOf, ...command }) => `    ${JSON.stringify(command)}`).join(",\n");
-  return `${head},\n  "commands": [\n${rows}\n  ]\n}`;
+  if (commands.length <= SPEC_CHUNK) return `const SPEC: CliSpec = ${head},\n  "commands": [\n${specRows(commands)}\n  ]\n};`;
+  const chunks: string[] = [];
+  for (let start = 0; start < commands.length; start += SPEC_CHUNK) {
+    chunks.push(`const ${CHUNK_NAME}${chunks.length}: CliCommand[] = [\n${specRows(commands.slice(start, start + SPEC_CHUNK))}\n];`);
+  }
+  const spread = chunks.map((_, index) => `...${CHUNK_NAME}${index}`).join(", ");
+  return `${chunks.join("\n\n")}\n\nconst SPEC: CliSpec = ${head},\n  "commands": [${spread}]\n};`;
 }
 
 export function emitCli(input: CliEmitInput): CliEmitResult {
@@ -62,16 +122,18 @@ export function emitCli(input: CliEmitInput): CliEmitResult {
     return original ? [{ row: original.row, command }] : [];
   })];
   const calls = rows
-    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => client.${row.sdkMethod}(${callArgs(row)}),`)
+    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => ${callExpression(row)},`)
     .join("\n");
   const pagers = rows
-    .filter(({ row, command }) => row.pager && command.pager)
-    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => client[${JSON.stringify(row.pager!.namespace)}][${JSON.stringify(row.pager!.member)}](${pagerArgs(row)}),`)
+    .filter(({ row, command }) => (row.ts ? row.ts.entry === "list" : row.pager) && command.pager)
+    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => ${pagerExpression(row)},`)
     .join("\n");
   const streams = rows
-    .filter(({ row, command }) => row.stream && command.output === "stream")
-    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => client[${JSON.stringify(row.stream!.namespace)}][${JSON.stringify(row.stream!.member)}](${callArgs(row)}),`)
+    .filter(({ row, command }) => (row.ts ? row.ts.entry === "stream" || row.ts.entry === "callOrStream" : row.stream) && command.output === "stream")
+    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => ${streamExpression(row)},`)
     .join("\n");
+  // A native call with a params slot builds its params object through the one params rule, declared once here.
+  const usesParams = rows.some(({ row }) => row.ts?.binding.args.some((slot) => slot.slot === "params"));
   const cliTs = `#!/usr/bin/env node
 // ${model.title} CLI, generated from ${input.source}. Do not edit by hand: change the spec and regenerate.
 // SPEC is the command table: parsing, validation, help, completion, and the schema dump all read it.
@@ -81,11 +143,12 @@ import * as cliPath from "node:path";
 import * as cliUrl from "node:url";
 import { ${input.className} } from "./sdk.ts";
 
-const SPEC: CliSpec = ${specLiteral(model)};
+${specDeclaration(model)}
 
-function newClient(init: ClientInit): ${input.className} {
+${input.native ? nativeNewClient(input.className, "ClientInit") : `function newClient(init: ClientInit): ${input.className} {
   return new ${input.className}(init);
-}
+}`}
+${usesParams ? `\n${paramsObjectDeclaration()}\n` : ""}
 
 /** One SDK call per command. buildInput checked every value against SPEC first, so the casts only bridge types. */
 const CALLS: Record<string, (client: ${input.className}, input: CallInput) => Promise<unknown>> = {
@@ -231,7 +294,14 @@ export function readCliSpec(cliTs: string): CliModel | undefined {
   const match = /\nconst SPEC: CliSpec = (\{[\s\S]*?\n\});\n/.exec(cliTs);
   if (!match?.[1]) return undefined;
   try {
-    return JSON.parse(match[1]) as CliModel;
+    const spread = /"commands": \[(?:\.\.\.SPEC_COMMANDS_\d+(?:, )?)+\]/.exec(match[1]);
+    if (!spread) return JSON.parse(match[1]) as CliModel;
+    const model = JSON.parse(`${match[1].slice(0, spread.index)}"commands": []${match[1].slice(spread.index + spread[0].length)}`) as CliModel;
+    const commands: CliModel["commands"][number][] = [];
+    for (const chunk of cliTs.matchAll(/\nconst SPEC_COMMANDS_\d+: CliCommand\[\] = (\[[\s\S]*?\n\]);\n/g)) {
+      commands.push(...(JSON.parse(chunk[1]!) as CliModel["commands"]));
+    }
+    return { ...model, commands };
   } catch {
     return undefined;
   }

@@ -1,0 +1,54 @@
+{
+  "id": "auth/no-scheme-declared-sends-fallback",
+  "area": "auth",
+  "title": "When the spec declares no security scheme, a set credential is sent as 'Authorization: Bearer'.",
+  "spec": "request",
+  "opKey": "GET /v1/reports",
+  "client": {
+    "credentials": {
+      "apiKey": "vk_test"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/reports"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "application/vnd.vreq.v2+json"
+            },
+            "body": {
+              "json": {
+                "id": "r_1"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "authorization": "/^Bearer vk_test$/"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/A1",
+    "ts-sdk/A2",
+    "go-sdk/A1",
+    "div/4"
+  ]
+}

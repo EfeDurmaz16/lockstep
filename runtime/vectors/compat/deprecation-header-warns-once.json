@@ -1,0 +1,51 @@
+{
+  "id": "compat/deprecation-header-warns-once",
+  "area": "compat",
+  "title": "A 'Deprecation' response header logs one warning per operation, not one per call.",
+  "spec": "compat",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {},
+    "then": [
+      {}
+    ]
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "deprecation": "true"
+            },
+            "body": {
+              "json": {
+                "id": "i_1"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "result": {
+      "warnings": {
+        "count": 1,
+        "includes": [
+          "deprecat"
+        ]
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/T6",
+    "py-sdk/D4"
+  ]
+}

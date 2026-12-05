@@ -3,13 +3,14 @@
   "id": "surface/change-impact/compile-breaks",
   "level": "surface",
   "tool": "bump",
-  "source": "regrade-evidence/change-impact/runs/lang-scored.json (compile_ts.sh, compile_py.sh, compile_go.sh with the callers in compile/{ts,py,go}-src, kits generated at 9338690); imported by bench/truth/import/change-impact.mjs",
+  "source": "bench/data/labels/surface/change-impact/callers (caller.ts, caller.py, main.go and compile.sh: tsc --strict, pyright standard, go build -gcflags=-e), kits generated from wire/change-impact/specs at 09b16e62 (PR 6 native SDKs); surface-v1 came from regrade-evidence/change-impact/runs/lang-scored.json at 9338690",
   "provenance": "observed-live",
-  "labeledBy": "regrade grader (change-impact), confirmed by the verifying agent",
-  "labeledAt": "2026-11-17",
+  "labeledBy": "relabel agent pr6-stick-relabel (surface-v2), not an emitter author",
+  "labeledAt": "2026-11-26",
   "relabel": "surface-v1",
-  "generatedBy": "9338690",
-  "callers": "compile/{ts,py,go}-src in the regrade evidence: one fixed v1 caller per language, used the way each SDK's README does",
+  "relabelRound": "surface-v2",
+  "generatedBy": "09b16e62",
+  "callers": "callers/{ts,py,go} beside this file: one fixed v1 caller per language, the surface-v1 callers moved to the native call shapes (Page.body, toArray, widgets.events.list, models read as attributes in Python, WidgetsListParams and *Component names in Go); each compiles clean against the acme-v1 kit",
   "cases": [
     {
       "id": "T01",
@@ -110,7 +111,7 @@
     {
       "id": "T09",
       "bucket": "break",
-      "typescript": 0,
+      "typescript": 1,
       "python": 1,
       "go": 2,
       "recordedBump": {
@@ -171,12 +172,8 @@
       "id": "T14a",
       "bucket": "sdk-break",
       "typescript": 1,
-      "python": null,
+      "python": 1,
       "go": 1,
-      "untested": [
-        "python"
-      ],
-      "note": "pyright cannot type a read of an optional response key through Union[TypedDict, Model]; the Python caller checks calls only",
       "recordedBump": {
         "typescript": "major",
         "python": "major",
@@ -187,12 +184,8 @@
       "id": "T14b",
       "bucket": "sdk-break",
       "typescript": 1,
-      "python": null,
+      "python": 1,
       "go": 1,
-      "untested": [
-        "python"
-      ],
-      "note": "pyright cannot type a read of an optional response key through Union[TypedDict, Model]; the Python caller checks calls only",
       "recordedBump": {
         "typescript": "major",
         "python": "major",
@@ -203,12 +196,8 @@
       "id": "T15",
       "bucket": "break",
       "typescript": 1,
-      "python": null,
+      "python": 1,
       "go": 1,
-      "untested": [
-        "python"
-      ],
-      "note": "pyright cannot type a read of an optional response key through Union[TypedDict, Model]; the Python caller checks calls only",
       "recordedBump": {
         "typescript": "major",
         "python": "major",
@@ -219,12 +208,8 @@
       "id": "T16",
       "bucket": "break",
       "typescript": 1,
-      "python": null,
+      "python": 0,
       "go": 1,
-      "untested": [
-        "python"
-      ],
-      "note": "pyright cannot type a read of an optional response key through Union[TypedDict, Model]; the Python caller checks calls only",
       "recordedBump": {
         "typescript": "major",
         "python": "major",
@@ -282,7 +267,7 @@
     {
       "id": "T21",
       "bucket": "safe",
-      "typescript": 1,
+      "typescript": 0,
       "python": 0,
       "go": 1,
       "recordedBump": {
@@ -318,7 +303,7 @@
     {
       "id": "T24",
       "bucket": "warn",
-      "typescript": 0,
+      "typescript": 1,
       "python": 0,
       "go": 0,
       "recordedBump": {
@@ -378,9 +363,9 @@
     {
       "id": "T29",
       "bucket": "sdk-break",
-      "typescript": 1,
-      "python": 1,
-      "go": 1,
+      "typescript": 0,
+      "python": 0,
+      "go": 0,
       "recordedBump": {
         "typescript": "patch",
         "python": "patch",
@@ -456,7 +441,7 @@
       "untested": [
         "python"
       ],
-      "note": "pyright cannot type a read of an optional response key through Union[TypedDict, Model]; the Python caller checks calls only",
+      "note": "the native Python page body is typed object, so the caller cannot read next_cursor through a typed field; the Python caller checks the call only",
       "recordedBump": {
         "typescript": "major",
         "python": "major",

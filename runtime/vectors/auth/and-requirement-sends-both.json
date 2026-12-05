@@ -1,0 +1,53 @@
+{
+  "id": "auth/and-requirement-sends-both",
+  "area": "auth",
+  "title": "An operation that requires two schemes together sends both credentials.",
+  "spec": "auth",
+  "opKey": "GET /v1/tenant",
+  "client": {
+    "credentials": {
+      "headerKey": "hk_1",
+      "tenantKey": "tn_1"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/tenant"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "x-api-key": "hk_1",
+          "x-tenant": "tn_1"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "py-sdk/A3",
+    "go-sdk/A2",
+    "ts-sdk/A2"
+  ]
+}

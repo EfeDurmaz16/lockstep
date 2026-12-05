@@ -1,4 +1,7 @@
+import { pyProbe, tsProbe, writeKit } from "./helpers/kit-probe.js";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { detectionRates } from "../src/detect.js";
@@ -28,14 +31,43 @@ describe("discriminated unions", () => {
     expect(item.properties.type).toEqual({ kind: "string", enum: ["ITEM"], nullable: false });
   });
 
-  it("emits TypeScript unions and Python Literals", () => {
-    const files = generateSurfaces(ir).files;
-    expect(files["sdk.ts"]).toContain("export type CatalogObject = CatalogItem | CatalogCategory");
-    expect(files["sdk.ts"]).toContain('type: "ITEM"');
-    expect(files["sdk.ts"]).toContain('type: "CATEGORY"');
-    expect(files["sdk.py"]).toMatch(/CatalogObjectType = (Union\[(?:"CatalogItemType"|CatalogItemType), (?:"CatalogCategoryType"|CatalogCategoryType)\]|(?:"CatalogItemType"|CatalogItemType) \| (?:"CatalogCategoryType"|CatalogCategoryType))/);
-    expect(files["sdk.py"]).toContain('Literal["ITEM"]');
-    expect(files["sdk.py"]).toContain('Literal["CATEGORY"]');
+  it("emits TypeScript unions and Python Literals", async () => {
+    // Class (b): the union narrows by its tag in a consumer compiled against the kit, and the Python kit
+    // decodes each row into the variant its tag names over a real socket.
+    const dir = writeKit(generateSurfaces(ir).files, "catalog");
+    expect(tsProbe(dir, `import type { CatalogCategory, CatalogItem, CatalogObject } from "./sdk/index.ts";
+export function label(row: CatalogObject): string {
+  if (row.type === "ITEM") return row.variation;
+  return row.path;
+}
+export const item: CatalogItem = { type: "ITEM", name: "n", variation: "v" };
+export const category: CatalogCategory = { type: "CATEGORY", name: "n", path: "/p" };
+// @ts-expect-error an item answers to its own tag only
+export const wrong: CatalogItem = { type: "CATEGORY", name: "n", variation: "v" };
+`)).toEqual([]);
+    // Both variants on the wire, from a server that answers them as written: the stand-in draws its rows from
+    // the schema and need not hold one of each.
+    const rows = [
+      { id: "catalog_1", type: "ITEM", name: "Hat", variation: "red" },
+      { id: "catalog_2", type: "CATEGORY", name: "Hats", path: "/hats" },
+    ];
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify(rows));
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      const decoded = await pyProbe(dir, `import json
+from catalog import CatalogClient
+rows = CatalogClient(base_url=${JSON.stringify(url)}).catalog.list()
+print(json.dumps([[type(row).__name__, row.type_] for row in rows]))
+`) as [string, string][];
+      expect(decoded.map(([, tag]) => tag)).toEqual(["ITEM", "CATEGORY"]);
+      for (const [cls, tag] of decoded) expect(cls).toBe(tag === "ITEM" ? "CatalogItemType" : "CatalogCategoryType");
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
   });
 
   it("validates by discriminator instead of first match", () => {

@@ -1,0 +1,140 @@
+openapi: 3.1.0
+info:
+  title: Vector Decode
+  version: 1.0.0
+  description: Fixture for the decode vectors. JSON, vendor JSON, binary, text and empty responses.
+servers:
+  - url: https://api.decode.example.test
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Widget:
+      type: object
+      required: [id, name, status, owner]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum: [active, archived]
+        owner:
+          type: string
+        count:
+          type: integer
+          format: int64
+    Report:
+      type: object
+      required: [id, rows]
+      properties:
+        id:
+          type: string
+        rows:
+          type: integer
+    Metadata:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+        size:
+          type: integer
+paths:
+  /v1/widgets/{widget_id}:
+    get:
+      operationId: getWidget
+      summary: Retrieve a widget
+      parameters:
+        - name: widget_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The widget
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Widget"
+    delete:
+      operationId: deleteWidget
+      summary: Delete a widget
+      parameters:
+        - name: widget_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted, no body
+  /v1/reports/{report_id}:
+    get:
+      operationId: getReport
+      summary: Retrieve a report as vendor JSON
+      parameters:
+        - name: report_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The report
+          content:
+            application/vnd.acme.report+json:
+              schema:
+                $ref: "#/components/schemas/Report"
+  /v1/files/{file_id}:
+    get:
+      operationId: getFileMetadata
+      summary: Retrieve file metadata (the spec says JSON; some servers answer with the file bytes)
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: File metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Metadata"
+  /v1/files/{file_id}/content:
+    get:
+      operationId: downloadFile
+      summary: Download the file bytes
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The file bytes
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+  /v1/readme:
+    get:
+      operationId: getReadme
+      summary: Retrieve the readme as plain text
+      responses:
+        "200":
+          description: The readme text
+          content:
+            text/plain:
+              schema:
+                type: string

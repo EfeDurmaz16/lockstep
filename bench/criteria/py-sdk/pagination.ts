@@ -6,7 +6,7 @@
 import { join } from "node:path";
 import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
-import { replaceInFile, writeFile } from "../../core/mutation.js";
+import { replaceInFile, replaceInFiles, writeFile } from "../../core/mutation.js";
 import { readIr, roleWhere } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { describeRequest } from "../../core/wire.js";
@@ -137,7 +137,7 @@ const BUILTIN = new Set(["RuntimeError", "Exception", "ValueError", "StopIterati
 export const p2 = defineCriterion({
   id: "py-sdk/P2",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -240,10 +240,8 @@ export const p2 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("src/harbor/resources/orders.py", 'if not isinstance(cursor, _NotGiven): _query["cursor"] = cursor', "pass", "list() never sends the cursor"),
-          replaceInFile("src/harbor/resources/orders.py", 'raise PaginationError("pagination made no progress: repeated page")', "pass", "no repeated-page guard"),
-          replaceInFile("src/harbor/resources/orders.py", "if cursor_key in seen_cursors:\n                break", "if False:\n                break", "no repeated-cursor guard"),
-          replaceInFile("src/harbor/resources/orders.py", "q: dict[str, Any] = dict(query or {})", 'q: dict[str, Any] = {k: v for k, v in dict(query or {}).items() if k != "cursor"}', "the pager ignores a starting cursor"),
+          replaceInFile("src/harbor/resources/orders/__init__.py", 'query={"cursor": cursor, ', "query={", "list() never sends the cursor"),
+          replaceInFiles(["src/harbor/_runtime/_async/_pagination.py", "src/harbor/_runtime/_sync/_pagination.py"], "self._next: Optional[Edit] = None if following is None or following == edit else following", "self._next: Optional[Edit] = following", "no repeated-page guard"),
         );
       },
     },
@@ -277,7 +275,7 @@ export const p3 = defineCriterion({
   id: "py-sdk/P3",
   area: "py-sdk",
   // v2: picks a pageable list with a get of its own items (roleWhere) instead of not-applicable when the list and get roles are on different resources.
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -351,7 +349,7 @@ export const p3 = defineCriterion({
       describe: "the pager yields each item's JSON text instead of the item",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("src/harbor/resources/orders.py", "            yield from rows\n", "            yield from [__import__('json').dumps(row) for row in rows]\n", "the pager yields JSON text"));
+        return fx.mutate(base, replaceInFiles(["src/harbor/_runtime/_async/_pagination.py", "src/harbor/_runtime/_sync/_pagination.py"], /( +)for value in page\.items:\n( +)yield value\n/g, "$1for value in page.items:\n$2yield value.model_dump_json() if hasattr(value, \"model_dump_json\") else __import__(\"json\").dumps(value)\n", "the pager yields JSON text"));
       },
     },
   ],

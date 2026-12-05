@@ -174,6 +174,9 @@ const PARITY = [
   "test/fixtures/polar-oauth-token.json",
 ];
 
+/** Requirement alternatives as a sorted list of their JSON text: the same OR whatever its order. */
+const asSet = (list: readonly unknown[] | undefined): string[] | undefined => list?.map((item) => JSON.stringify(item)).sort();
+
 describe("auth parity with v1", () => {
   for (const file of PARITY) {
     it(`records the schemes and requirements parseV1 records on ${file}`, () => {
@@ -186,7 +189,9 @@ describe("auth parity with v1", () => {
 
       const schemes = Object.fromEntries([...model.schemes].map(([id, decl]) => [v1Name(id), v1Scheme(decl)]));
       expect(Object.keys(schemes).length ? schemes : undefined).toEqual(ir.authSchemes);
-      expect(v1Requirements(model.default)).toEqual(ir.authRequirements);
+      // v1 sorted the alternatives of an OR; the graph keeps the spec's order (the first satisfied one is sent),
+      // so the two hold the same alternatives, compared as sets.
+      expect(asSet(v1Requirements(model.default))).toEqual(asSet(ir.authRequirements));
 
       const v1Ops = ir.resources.flatMap((resource) => resource.operations);
       expect(v1Ops.length).toBeGreaterThan(0);
@@ -195,7 +200,7 @@ describe("auth parity with v1", () => {
         const matches = graphOps.filter((candidate) => candidate.method === op.method && (pathForNaming(candidate.path) || "/") === op.path);
         expect(matches, `${op.method} ${op.path}`).toHaveLength(1);
         const graph = matches[0]!.auth;
-        expect(v1Requirements(graph.requirements), `${op.method} ${op.path}`).toEqual(op.authRequirements);
+        expect(asSet(v1Requirements(graph.requirements)), `${op.method} ${op.path}`).toEqual(asSet(op.authRequirements));
         expect(graph.degraded !== undefined, `${op.method} ${op.path}`).toBe(op.authDegraded === true);
         compared += 1;
       }

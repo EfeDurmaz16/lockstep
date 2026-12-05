@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "../../../test/helpers/compat.js";
+import { tsSdkSource } from "../../lab/compat.js";
 import {
   anonymizeExcerpt,
   excerptGenerated,
@@ -73,7 +74,7 @@ export class PolarClient {}
   });
 
   it("builds a generated excerpt that no longer names Harbor", () => {
-    const sdk = generateSurfaces(harbor).files["sdk.ts"] ?? "";
+    const sdk = tsSdkSource(generateSurfaces(harbor).files);
     const excerpt = excerptGenerated(sdk);
     expect(excerpt).toContain("export class");
     expect(excerpt).not.toContain("HarborClient");

@@ -1,0 +1,52 @@
+{
+  "id": "options/default-headers-sent",
+  "area": "options",
+  "title": "Default headers set on the client are sent on every call.",
+  "spec": "options",
+  "opKey": "GET /v1/widgets",
+  "client": {
+    "options": {
+      "defaultHeaders": {
+        "x-team": "core"
+      }
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "x-team": "core"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/C1",
+    "go-sdk/C2"
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "id": "pagination/body-cursor",
+  "area": "pagination",
+  "title": "A list whose cursor travels in the JSON request body sends the next cursor in the body and keeps the other body fields.",
+  "spec": "pagination",
+  "opKey": "POST /v1/search",
+  "call": {
+    "mode": "iterate",
+    "args": {
+      "body": {
+        "query": "cats"
+      }
+    }
+  },
+  "script": {
+    "name": "pagination/body-cursor",
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/search",
+          "bodyContains": "\"cursor\":\"s2\""
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "s3"
+                  }
+                ],
+                "next_cursor": null
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/search"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "s1"
+                  },
+                  {
+                    "id": "s2"
+                  }
+                ],
+                "next_cursor": "s2"
+              }
+            }
+          }
+        ],
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/search",
+        "body": {
+          "json": {
+            "query": "cats"
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/v1/search",
+        "body": {
+          "json": {
+            "query": "cats",
+            "cursor": "s2"
+          }
+        }
+      }
+    ],
+    "result": {
+      "items": [
+        {
+          "id": "s1"
+        },
+        {
+          "id": "s2"
+        },
+        {
+          "id": "s3"
+        }
+      ],
+      "itemCount": 3
+    }
+  },
+  "covers": [
+    "ts-sdk/P3"
+  ]
+}

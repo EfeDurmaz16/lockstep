@@ -66,7 +66,7 @@ const describeTried = (report: StreamReport | undefined): string =>
 export const s1 = defineCriterion({
   id: "py-sdk/S1",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -152,7 +152,8 @@ export const s1 = defineCriterion({
       describe: "the stream reads the whole body before it yields the first event",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: NOTEBOOK });
-        return fx.mutate(base, replaceInFile("src/notebook_api/_streaming.py", "self._events = _sse_frames(self._response.iter_lines(), self._record_id)", "self._events = _sse_frames(list(self._response.iter_lines()), self._record_id)", "read every line before the first event"));
+        return fx.mutate(base, replaceInFile("src/notebook_api/_runtime/_sync/_streaming.py", "for line in self.response.iter_lines():", "for line in list(self.response.iter_lines()):", "read every line before the first event"),
+          replaceInFile("src/notebook_api/_runtime/_async/_streaming.py", "async for line in self.response.aiter_lines():", "for line in [item async for item in self.response.aiter_lines()]:", "read every line before the first event (async)"));
       },
     },
   ],
@@ -161,7 +162,7 @@ export const s1 = defineCriterion({
 export const s2 = defineCriterion({
   id: "py-sdk/S2",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -223,7 +224,7 @@ export const s2 = defineCriterion({
       describe: "stream events are handed out as raw strings",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: NOTEBOOK });
-        return fx.mutate(base, replaceInFile("src/notebook_api/_streaming.py", "        return json.loads(payload)\n", "        return str(payload)\n", "events are raw strings"));
+        return fx.mutate(base, replaceInFile("src/notebook_api/_runtime/_sse.py", "        return json.loads(data)\n", "        return str(data)\n", "events are raw strings"));
       },
     },
   ],

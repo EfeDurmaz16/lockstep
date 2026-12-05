@@ -29,11 +29,13 @@ const SPEC = JSON.stringify({
   },
 });
 
-function strictErrors(source: string): number {
+/** Strict tsc over a probe file in a written kit; sdk.ts re-exports the module tree. */
+function strictErrors(probe: string): number {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-range-"));
-  writeFileSync(join(dir, "sdk.ts"), source);
-  const program = ts.createProgram([join(dir, "sdk.ts")], {
-    noEmit: true, strict: true, skipLibCheck: true,
+  writeGenerated(dir, generateSurfaces(parseOpenApi("range.json", SPEC)).files);
+  writeFileSync(join(dir, "probe.ts"), probe);
+  const program = ts.createProgram([join(dir, "probe.ts")], {
+    noEmit: true, strict: true, skipLibCheck: true, allowImportingTsExtensions: true,
     target: ts.ScriptTarget.ES2022, lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
     module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
   });
@@ -41,13 +43,15 @@ function strictErrors(source: string): number {
 }
 
 describe("distinct wire query params survive as distinct properties", () => {
-  const sdk = generateSurfaces(parseOpenApi("range.json", SPEC)).files["sdk.ts"] ?? "";
-
-  it("keeps all three range filters, quoted, and strict-compiles", () => {
-    expect(sdk).toContain('"DateCreated<"?:');
-    expect(sdk).toContain('"DateCreated>"?:');
-    expect(sdk).toMatch(/\bDateCreated\?:/);
-    expect(strictErrors(sdk)).toBe(0);
+  it("keeps all three range filters as distinct optional keys and strict-compiles", () => {
+    const client = clientClassName(parseOpenApi("range.json", SPEC));
+    expect(strictErrors(`import { ${client} } from "./sdk.ts";
+const client = new ${client}({ apiKey: "k" });
+export const all = client.things.list({ DateCreated: "a", "DateCreated<": "b", "DateCreated>": "c" });
+export const none = client.things.list();
+// @ts-expect-error a filter is a string
+export const wrong = client.things.list({ "DateCreated<": 1 });
+`)).toBe(0);
   });
 
   it("sends every range filter on the wire, not just one", async () => {

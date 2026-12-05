@@ -120,7 +120,7 @@ async function archiveEntries(path: string): Promise<string[] | undefined> {
 export const t2 = defineCriterion({
   id: "py-sdk/T2",
   area: "py-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -193,7 +193,7 @@ export const t2 = defineCriterion({
       describe: "a public method's path parameter loses its annotation",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("src/harbor/resources/orders.py", "def get(self, id: str, *", "def get(self, id, *", "drop the id annotation on orders.get"));
+        return fx.mutate(base, replaceInFile("src/harbor/resources/orders/__init__.py", "    def get(self, id: str, **request_options", "    def get(self, id, **request_options", "drop the id annotation on orders.get"));
       },
     },
   ],

@@ -1,0 +1,143 @@
+{
+  "id": "pagination/offset-three-pages",
+  "area": "pagination",
+  "title": "An offset list advances offset by the number of items read (0, 2, 4) and stops when offset plus count reaches total.",
+  "spec": "pagination",
+  "opKey": "GET /v1/offset-items",
+  "call": {
+    "mode": "iterate",
+    "args": {
+      "query": {
+        "limit": 2
+      }
+    }
+  },
+  "script": {
+    "name": "pagination/offset-three-pages",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/offset-items",
+          "query": {
+            "offset": "^4$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "results": [
+                  {
+                    "id": "o5"
+                  }
+                ],
+                "total": 5
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/offset-items",
+          "query": {
+            "offset": "^2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "results": [
+                  {
+                    "id": "o3"
+                  },
+                  {
+                    "id": "o4"
+                  }
+                ],
+                "total": 5
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/offset-items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "results": [
+                  {
+                    "id": "o1"
+                  },
+                  {
+                    "id": "o2"
+                  }
+                ],
+                "total": 5
+              }
+            }
+          }
+        ],
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 3,
+    "requests": [
+      {
+        "query": {
+          "limit": "2"
+        }
+      },
+      {
+        "query": {
+          "limit": "2",
+          "offset": "2"
+        }
+      },
+      {
+        "query": {
+          "limit": "2",
+          "offset": "4"
+        }
+      }
+    ],
+    "result": {
+      "items": [
+        {
+          "id": "o1"
+        },
+        {
+          "id": "o2"
+        },
+        {
+          "id": "o3"
+        },
+        {
+          "id": "o4"
+        },
+        {
+          "id": "o5"
+        }
+      ],
+      "itemCount": 5,
+      "pages": 3
+    }
+  },
+  "covers": [
+    "ts-sdk/P3",
+    "go-sdk/P1"
+  ]
+}

@@ -87,9 +87,9 @@ scenarios: ./scenarios/proposed.yaml
 | `generate.out` | Directory for `lockstep generate` | `generated/` |
 | `generate.mcp` | `mcp.ts` dispatch mode. `code` exposes two tool definitions, `search` and `execute`, over the full catalog, and search returns at most 15 catalog rows per call. `classic` exposes one tool definition and dispatch branch per modeled operation through shared `callTool`, and refuses more than 15 modeled operations | `code` |
 | `mcp` | Settings for the generated MCP server: `mode`, `searchThreshold`, `serverName`, `title`, `envPrefix`, `tokenEnv`, `allowDestructive`, `destructive`, `groups`, `authorization`, `maxResultTokens`, `auth` (`bearer`, `header:<Name>` or `none`: read as `auth.fallback` for every surface; `auth.fallback` wins when both are set), `websiteUrl`, `instructions`. `envPrefix` and `tokenEnv` here no longer rename the server's env variables: the server reads the kit's own names. An unknown key is an error. See [mcp-server.md](mcp-server.md) | `mode: auto`, destructive operations denied |
-| `generate.fullDocs` | Write spec descriptions, param text, and `@returns` | `true` |
-| `generate.conventionalOrder` | Reorder methods to create, get, update, delete, list, action | `false` |
-| `generate.blankLineRhythm` | Blank line between resource interface members | `false` |
+| `generate.fullDocs` | Write spec descriptions, param text, and `@returns`. The SDKs write one-line method docs and ignore it | `true` |
+| `generate.conventionalOrder` | Reorder methods to create, get, update, delete, list, action. The SDKs ignore it | `false` |
+| `generate.blankLineRhythm` | Blank line between resource interface members. The SDKs ignore it | `false` |
 | `publish.envPrefix` | The `<PREFIX>` of every env name the kit reads, in upper snake case, such as `ACME` | from the spec title |
 | `publish.version` | Exact SDK semantic version. Local generation may derive a version, but live publish requires this field | derived locally |
 | `publish.license` | SPDX license expression written to both package manifests | unset |
@@ -128,12 +128,34 @@ scenarios: ./scenarios/proposed.yaml
 | `idempotency.mint` | `never`: the caller passes the idempotency key. `when-declared`: a generated client makes one when the operation declares the header | `never` |
 | `idempotency.header` | The idempotency header name when the spec does not declare one | unset |
 | `auth.fallback` | What a client sends when the spec declares no security scheme: `bearer` (`Authorization: Bearer <credential>`, only when the credential is set), `none`, or `{ header: <Name> }` | `bearer` |
+| `sdk.apiVersion` | The API version header the SDKs send on every call: `{ header, value }`, or `false` to send none. A caller overrides the value with the `apiVersion` client option | lifted from a one-value required header the spec puts on every operation |
+| `sdk.requestIdHeaders` | Header names the SDKs read the request id from, before the runtime's own list | unset |
+| `sdk.platformHeaders` | Send `x-<slug>-client-lang`, `-package-version`, `-os`, `-arch`, `-runtime` and `-runtime-version` | `true` |
+| `sdk.streamDialect` | How event streams end and report errors: `default`, `openai` or `anthropic` | `default` |
+| `sdk.errorDocUrl` | An http(s) URL the SDK errors link to | unset |
+| `sdk.otel` | Write the OpenTelemetry bridge (Go `go/otel` module). Off means no file, no import, no dependency | `false` |
+| `sdk.int64` | TypeScript int64 outputs: `string-when-unsafe` or `bigint-when-unsafe` | `string-when-unsafe` |
+| `sdk.strictResponses` | Python: validate responses strictly and raise `ValidationError` | `false` |
+| `sdk.tests` | Write the per-method and mechanics tests into the kit | `true` |
 | `overlay.auth` | Replace declared auth. `kind` is `none`, `bearer`, `basic`, or `apiKey` | unset |
 | `overlay.servers` | Replace servers / swagger host | unset |
 | `overlay.operationIds` | Map `METHOD /path` to an operationId after local `$ref` files are inlined | unset |
 | `overlay.refs` | Rewrite `$ref` URL prefixes to local directories next to the spec. Remote URLs are not fetched unless the command is run with `--fetch-refs`, and a mapped prefix is never fetched. A rewritten path that leaves the spec directory is refused | unset |
 | `overlay.waiveOmissions` | Accept named compiler omissions as `METHOD /path`. A waived omission lets `audit` and `trust` run and is named as waived in the report. An omission not named here still refuses those runs. Only operation rows (`ir.omitted`) refuse; `degraded` and `info` rows never do. See `docs/omissions.md`. `check` runs either way: it verifies the modeled operations, lists every omission, and a waived one does not count against `--max-omitted`. `diff` is predicted and never refuses: it names every omission, waived or not, and reports a removed or changed omitted operation as a finding | unset |
 | `scenarios` | Audit scenario file or directory | unset |
+
+## SDK settings
+
+The `sdk:` block tunes the TypeScript, Python and Go SDKs together. Every key is optional, and an unknown key or a wrong type is an error.
+
+```yaml
+sdk:
+  platformHeaders: false
+  apiVersion: { header: Api-Version, value: "2026-01-01" }
+  otel: true
+```
+
+The runtimes themselves are not configured here: their retry, timeout, redaction and error names live in `runtime/contract.json`, the same for every kit. See [typescript-sdk.md](typescript-sdk.md), [python-sdk.md](python-sdk.md) and [go-sdk.md](go-sdk.md).
 
 ## Kit env names
 
@@ -142,6 +164,16 @@ A kit reads one credential name and one base URL name, and every surface reads t
 ## Generate
 
 `lockstep generate` prints, per target, how many constructs the kit keeps, degrades or omits. `lockstep generate --strict` exits 1 and writes nothing when a target omits something the spec declares, and lists those rows.
+
+After writing, `generate` checks the kit and exits 1 when a check fails. Three levels; each runs what the one before it runs:
+
+| Flag | What runs |
+| --- | --- |
+| none (default) | Offline; no package is downloaded and no generated code runs. TypeScript: strict tsc over `sdk/**`, `sdk.ts` and `tests/ts` with the kit's `tsconfig.sdk.json` settings (`tsc-strict`) and a strict compile of `cli.ts`, `mcp.ts` and `mcp-server.ts` (`kit-surfaces`). Python: every import of the package must name a module the kit wrote and a name that module defines (`py-links`), and every module must compile (`py-compile`, the `python.floor` interpreter through `uv run --offline`, nothing installed; skipped when that interpreter is not installed). Go: `gofmt -l`, `go vet` and `go build` (`GOPROXY=off`) |
+| `--gate=fast` | Also the import of every Python module through uv with pinned `httpx`, `pydantic` and `typing-extensions` (`py-import`; uv may download them into its cache, `UV_OFFLINE=1` stays offline) |
+| `--gate=full` | Also `node --test`, pyright, pytest and `go test` |
+
+`--skip-gates` skips every language, `--skip-gates=ts,python,go` the languages named, and `--skip-go-gate` is `--skip-gates=go`. A TypeScript failure is written to `COMPILE.md` in the kit.
 
 Besides the SDKs, CLI, MCP and docs, a kit holds:
 

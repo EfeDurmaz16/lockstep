@@ -1,0 +1,45 @@
+{
+  "id": "request/path-empty-refused",
+  "area": "request",
+  "title": "An empty path value is refused before any request is sent.",
+  "spec": "request",
+  "opKey": "GET /v1/files/{name}",
+  "call": {
+    "args": {
+      "path": {
+        "name": ""
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/files/"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 0,
+    "error": {
+      "kind": "validation"
+    }
+  },
+  "covers": [
+    "go-sdk/T7",
+    "ts-sdk/A4"
+  ]
+}

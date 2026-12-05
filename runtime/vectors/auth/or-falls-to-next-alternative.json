@@ -1,0 +1,55 @@
+{
+  "id": "auth/or-falls-to-next-alternative",
+  "area": "auth",
+  "title": "When the first alternative has no credential, the next alternative that has one is used.",
+  "spec": "auth",
+  "opKey": "GET /v1/me",
+  "client": {
+    "credentials": {
+      "headerKey": "hk_1"
+    },
+    "env": {
+      "VAUTH_API_KEY": null
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/me"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "x-api-key": "hk_1",
+          "authorization": null
+        }
+      }
+    ]
+  },
+  "covers": [
+    "py-sdk/A3",
+    "go-sdk/A2",
+    "ts-sdk/A2"
+  ]
+}

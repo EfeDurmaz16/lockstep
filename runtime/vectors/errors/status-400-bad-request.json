@@ -1,0 +1,59 @@
+{
+  "id": "errors/status-400-bad-request",
+  "area": "errors",
+  "title": "A 400 raises the bad-request error with the server's code, message and the request-id header value.",
+  "spec": "errors",
+  "opKey": "GET /v1/accounts/{account_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "account_id": "acct_1"
+      }
+    }
+  },
+  "script": {
+    "name": "errors/status-400-bad-request",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/accounts/acct_1"
+        },
+        "respond": [
+          {
+            "status": 400,
+            "headers": {
+              "request-id": "req_400"
+            },
+            "body": {
+              "json": {
+                "error_code": "invalid_param",
+                "error_message": "limit must be positive"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "bad-request",
+      "status": 400,
+      "code": "invalid_param",
+      "requestId": "req_400",
+      "retryable": false,
+      "messageIncludes": [
+        "limit must be positive"
+      ]
+    }
+  },
+  "covers": [
+    "ts-sdk/E1",
+    "ts-sdk/E2",
+    "py-sdk/E1",
+    "go-sdk/E3"
+  ]
+}

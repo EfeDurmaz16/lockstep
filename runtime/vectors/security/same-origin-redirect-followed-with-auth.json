@@ -1,0 +1,66 @@
+{
+  "id": "security/same-origin-redirect-followed-with-auth",
+  "area": "security",
+  "title": "A redirect to the same origin is followed and keeps the Authorization header.",
+  "spec": "security",
+  "opKey": "GET /v1/report",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/report"
+        },
+        "respond": [
+          {
+            "status": 302,
+            "headers": {
+              "location": "/v1/report/latest"
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/report/latest"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "rep_2"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "requests": [
+      {
+        "path": "/v1/report"
+      },
+      {
+        "path": "/v1/report/latest",
+        "headers": {
+          "authorization": "/^Bearer vk_test$/"
+        }
+      }
+    ],
+    "result": {
+      "value": {
+        "id": "rep_2"
+      }
+    }
+  },
+  "covers": [
+    "security/SEC-04"
+  ]
+}

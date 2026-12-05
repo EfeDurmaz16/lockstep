@@ -30,6 +30,7 @@ import { isRecord } from "../source/json.js";
 import type { SubjectSpec } from "../subjects/types.js";
 import type { Contract } from "../contract/types.js";
 import { kitBindings } from "../subjects/bindings.js";
+import { isArgShapeError, paramsObject } from "../wirekit/params.js";
 import { bindingsFor, readSurfaceManifest, type SurfaceManifestV2 } from "../surface/manifest.js";
 import type { EvidenceRecord } from "../targets/types.js";
 import { bodyText } from "../wirekit/exchange.js";
@@ -192,10 +193,27 @@ function vitestOf(finding: Finding, wireCase: WireCase, subject: SubjectSpec, ki
   const answers = answersOf(wireCase);
   if (!pkg || !binding || !answers) return undefined;
   const input = wireCase.input;
+  // A native method's params slot is one object of query, header, cookie and body fields under their SDK names,
+  // built by the one params rule the kernel host runs (src/wirekit/params.ts). A body the fields cannot say ({} or
+  // null) and a call the rule refuses are not exported.
+  const fieldsBody = binding.args.some((slot) => slot.slot === "params" && slot.body?.mode === "fields");
+  if (fieldsBody && (input.body === null || (isRecord(input.body) && Object.keys(input.body).length === 0))) return undefined;
+  let refused = false;
   const args = binding.args.map((slot) => {
+    if (slot.slot === "params") {
+      let params: Record<string, unknown> = {};
+      try {
+        params = paramsObject(slot, { query: input.query, headers: input.headers, cookies: input.cookies, body: input.body });
+      } catch (error) {
+        if (!isArgShapeError(error)) throw error;
+        refused = true;
+      }
+      return { text: js(params), optional: !has(params) };
+    }
     const value = slot.slot === "path" ? input.path[slot.name] : slot.slot === "body" ? input.body : slot.slot === "query" ? input.query : slot.slot === "headers" ? input.headers : input.cookies;
     return { text: value === undefined ? "undefined" : js(value), optional: value === undefined || (slot.slot !== "path" && slot.slot !== "body" && !has(value as Record<string, unknown>)) };
   });
+  if (refused) return undefined;
   // Trailing arguments the case gives no value for are left out, as a caller would.
   while (args.length > 0 && args.at(-1)!.optional) args.pop();
   const expect = wireCase.expect.request;

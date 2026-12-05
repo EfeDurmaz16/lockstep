@@ -102,7 +102,7 @@ const MIXED = new RegExp(`(?:^|[a-z0-9])(${INITIALISMS.join("|")})(?=[A-Z0-9]|$)
 export const n2 = defineCriterion({
   id: "go-sdk/N2",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -135,7 +135,7 @@ export const n2 = defineCriterion({
       describe: "ID fields and URL names are spelled Id and Url",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFiles(["go/models.go"], /\b(\w*)ID(\s)/g, "$1Id$2", "spell ID as Id"));
+        return fx.mutate(base, replaceInFiles(["go/models_*.go"], /\b(\w*)ID(\s)/g, "$1Id$2", "spell ID as Id"));
       },
     },
   ],

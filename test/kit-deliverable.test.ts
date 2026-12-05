@@ -21,7 +21,9 @@ describe("kit deliverable", () => {
     expect(first["openapi.yaml"]).toContain("Cold Notes");
     expect(first["lockstep.yaml"]).toContain("spec: ./openapi.yaml");
     expect(first["lockstep.yaml"]).toContain("out: .");
-    expect(first["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(ir), version: "0.1.0", auth: (ir.authScheme?.kind ?? ir.auth) !== "none" }));
+    // The kit's nightly job reads the kit's own variables (surface-contract.json identity).
+    const identity = (JSON.parse(first["surface-contract.json"]!) as { identity: { credentialEnv: string; baseUrlEnv: string } }).identity;
+    expect(first["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(ir), version: "0.1.0", auth: (ir.authScheme?.kind ?? ir.auth) !== "none", credentialEnv: identity.credentialEnv, baseUrlEnv: identity.baseUrlEnv }));
     expect(first["ci/canonicalize-npm.mjs"]).toBe(renderCanonicalNpmScript());
     // Maintainer mechanics live beside the user README, never inside it.
     expect(first["MAINTAINING.md"]).toContain("## Ownership");
@@ -35,8 +37,14 @@ describe("kit deliverable", () => {
     expect(first["README.md"]).toContain("[`MAINTAINING.md`](MAINTAINING.md)");
     expect(first["README.md"]).not.toMatch(/beats the (vendor|hand-written)/i);
     expect(first["AGENTS.md"]).toContain("lockstep diff --observe");
-    expect(first["sdk.ts"]).toContain("listNotes");
-    expect(first["sdk.py"]).toContain("listNotes");
+    // Both SDKs offer the operation: the surface contract names its TypeScript and Python methods (sdk.ts and sdk.py
+    // are re-export files now, design-pr6 decision 13).
+    type Contract = { operations: { operationId: string; names: { ts?: { path: string[] }; python?: { path: string[] } } }[] };
+    const methodsOf = (files: Record<string, string>, operationId: string) => {
+      const op = (JSON.parse(files["surface-contract.json"] ?? "{}") as Contract).operations.find((row) => row.operationId === operationId);
+      return { ts: op?.names.ts?.path.length ?? 0, python: op?.names.python?.path.length ?? 0 };
+    };
+    expect(methodsOf(first, "listNotes")).toEqual({ ts: 2, python: 2 });
 
     const dir = mkdtempSync(join(tmpdir(), "lockstep-kit-"));
     writeGenerated(dir, first);
@@ -46,7 +54,7 @@ describe("kit deliverable", () => {
 
     const copied = readFileSync(join(dir, "openapi.yaml"), "utf8");
     const again = generateSurfaces(parseOpenApi(join(dir, "openapi.yaml"), copied), { specText: copied }).files;
-    expect(again["sdk.ts"]).toContain("getNote");
+    expect(methodsOf(again, "getNote")).toEqual({ ts: 2, python: 2 });
     expect(again["ci/lockstep.yml"]).toBe(first["ci/lockstep.yml"]);
 
     const report = await engineCheck(join(dir, "openapi.yaml"));
@@ -58,7 +66,7 @@ describe("kit deliverable", () => {
     const harborText = readFileSync(harborPath, "utf8");
     const harbor = parseOpenApi(harborPath, harborText);
     const files = generateSurfaces(harbor).files;
-    expect(files["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(harbor), version: "0.1.0", auth: true }));
+    expect(files["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(harbor), version: "0.1.0", auth: true, credentialEnv: "HARBOR_API_KEY", baseUrlEnv: "HARBOR_BASE_URL" }));
     expect(files["openapi.yaml"]).toBeUndefined();
     expect(files["MAINTAINING.md"]).toContain("You own this folder");
     const report = await engineCheck(harborPath);

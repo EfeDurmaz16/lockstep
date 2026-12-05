@@ -1,0 +1,80 @@
+{
+  "id": "idempotency/minted-key-reused-across-attempts",
+  "area": "idempotency",
+  "title": "When minting is on, one key is minted per call and the same key is sent on every retry.",
+  "spec": "retry",
+  "opKey": "POST /v1/items",
+  "call": {
+    "args": {
+      "body": {
+        "name": "a"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 500,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_500",
+                  "message": "status 500"
+                }
+              }
+            }
+          },
+          {
+            "status": 502,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_502",
+                  "message": "status 502"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "idempotency-key": null
+        }
+      }
+    ]
+  },
+  "expectWhenMinting": {
+    "attempts": 3,
+    "sameHeaderAcrossAttempts": {
+      "name": "idempotency-key",
+      "pattern": "^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  },
+  "covers": [
+    "ts-sdk/R3",
+    "py-sdk/R2",
+    "go-sdk/R3",
+    "div/3"
+  ]
+}

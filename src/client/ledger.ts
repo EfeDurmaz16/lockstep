@@ -25,7 +25,7 @@
  * Pure: no file read, no environment, no module state.
  */
 import type { ApiGraph, AuthSchemeDecl, MediaKind, OperationNode, ParamDecl, ParamLocation, TypeDecl, Use } from "../graph/types.js";
-import { sentMedia } from "../graph/resolve.js";
+import { rawBodyMedia, sentMedia } from "../graph/resolve.js";
 import { isTypeRef } from "../graph/types.js";
 import type { JsonPointer } from "../source/pointers.js";
 import type { OperationContract } from "./model.js";
@@ -174,12 +174,19 @@ function bodyRow(graph: ApiGraph, node: OperationNode, target: TargetId, caps: C
 }
 
 /**
- * Targets that emit no method at all for an operation, with the reason. Today only Go, which skips GraphQL
- * operations. planClient leaves these targets' symbols out; every other omission keeps the symbol, because
- * the emitters write the method and refuse the input at call time.
+ * Targets that emit no method at all for an operation, with the reason: Go skips GraphQL operations, and the
+ * CLI, MCP and docs emitters, which read the legacy view, skip an operation whose request body is raw text or
+ * bytes (the view refuses it; the SDKs send it). planClient leaves these targets' symbols out; every other
+ * omission keeps the symbol, because the emitters write the method and refuse the input at call time.
  */
 export function targetsWithoutMethod(node: OperationNode): ReadonlyMap<TargetId, string> {
-  return node.graphql ? new Map([["go", "GraphQL operations are not generated for Go yet"]]) : new Map();
+  if (node.graphql) return new Map([["go", "GraphQL operations are not generated for Go yet"]]);
+  const media = rawBodyMedia(node.body);
+  if (media) {
+    const why = `the ${media.mediaType} request body is sent by the SDKs only; the CLI, MCP and docs read the legacy view, which refuses it`;
+    return new Map([["cli", why], ["mcp", why], ["docs", why]]);
+  }
+  return new Map();
 }
 
 function operationLedgerRows(graph: ApiGraph, contract: OperationContract, profiles: typeof PROFILES, out: LedgerRow[]): void {
@@ -203,7 +210,7 @@ function operationLedgerRows(graph: ApiGraph, contract: OperationContract, profi
         status === "kept" ? undefined : `the target cannot follow ${contract.page.scheme.kind} pages: a plain call returns one page`));
     } else if (node.pagination) {
       out.push(entry("pagination", key, target, "degraded", node.pagination.pointer,
-        "no pager: the SDKs walk only a top-level list with no path parameter, no other body, no stream and a row field; a call returns one page"));
+        "no pager: the SDKs walk only a list (or an operation whose owner declared its pages) with no other body, no stream and a row field; a call returns one page"));
     }
     for (const param of node.params) paramRow(param, key, target, caps, out);
     const ranged = node.responses.some((use) => use.status === "2XX") && !node.responses.some((use) => typeof use.status === "number" && use.status >= 200 && use.status < 300);

@@ -1,3 +1,4 @@
+import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -68,8 +69,8 @@ describe("generated public-surface DX", () => {
     expect(surface.mismatches.filter((item) =>
       item.operationRef === "listOrderItems" || item.operationRef === "addOrderItem",
     ).some((item) => item.code === "primary.path-fragment-pseudo-resource")).toBe(false);
-    expect(files["sdk.ts"]).not.toContain("ordersItems:");
-    expect(files["sdk.py"]).not.toContain("self.orders_items =");
+    expect(tsSdkSource(files)).not.toContain("ordersItems:");
+    expect(pySdkSource(files)).not.toContain("self.orders_items =");
   });
 
   it("inflects nested entity names conservatively across every generated surface", () => {
@@ -98,22 +99,26 @@ describe("generated public-surface DX", () => {
 
   it("uses one generated query shape across Python sync, async, raw, and pager entrypoints", () => {
     const { api, files } = harbor();
-    const py = files["sdk.py"] ?? "";
-    const rawDeclarations = py.match(/(?:async )?def listOrders\(self, query: Optional\[OrdersListParams\] = None/g) ?? [];
-
-    expect(py).toContain("class OrdersListParams(TypedDict):");
-    expect(py).toContain("cursor: NotRequired[str]");
-    expect(py).toContain("limit: NotRequired[int]");
-    // Sync and async raw operation mixins (RawAPI inherits them) and their with_raw_response wrappers.
-    expect(rawDeclarations).toHaveLength(4);
-    expect(py.match(/def paginate\(self, query: Optional\[OrdersListParams\] = None, \*, max_retries: Optional\[int\] = None, timeout: Optional\[float\] = None\) -> (?:Async)?Iterator\[(?!object\])[^\]]+\]/g)).toHaveLength(2);
-    // The resource class defines list(), so its annotations use the shadow-safe typing.List.
-    expect(py.match(/def list_all\(self, query: Optional\[OrdersListParams\] = None, \*, max_retries: Optional\[int\] = None, timeout: Optional\[float\] = None\) -> List\[(?!object\])[^\]]+\]/g)).toHaveLength(2);
-    expect(py).toMatch(/def list\(self, \*, cursor: Union\[str, _NotGiven\]/);
-    expect(py).not.toMatch(/def listOrders\(self, query: Optional\[dict\[str, object\]\]/);
-
     const surface = gatePublicSdkSurface(api, files);
+    const py = surface.manifests.find((manifest) => manifest.language === "python")!;
+    const list = py.operations.find((operation) => operation.operationRef === "listOrders")!;
+    // Read from the kit's own annotations: the query fields are typed keywords, the same on every entry point.
+    const shape = (callable: typeof list.primary) => callable.parameters.map(({ name, location, type, keywordOnly }) => ({ name, location, type, keywordOnly }));
+    expect(shape(list.primary).filter((parameter) => parameter.location === "query")).toEqual([
+      { name: "cursor", location: "query", type: "Union[str, NotGiven]", keywordOnly: true },
+      { name: "limit", location: "query", type: "Union[int, NotGiven]", keywordOnly: true },
+      { name: "status", location: "query", type: expect.stringMatching(/^Union\[Literal\[/), keywordOnly: true },
+      { name: "sort", location: "query", type: "Union[str, NotGiven]", keywordOnly: true },
+    ]);
+    for (const callable of [list.asyncPrimary!, list.raw, list.asyncRaw!]) {
+      expect(callable.present, callable.coordinate).toBe(true);
+      expect(shape(callable), callable.coordinate).toEqual(shape(list.primary));
+    }
+    // The pager is the list itself (a lazy paginator in both classes) and yields the planned item type.
+    expect(list.capabilities.pagination.present).toBe(true);
+    expect(list.primary.returnType).toBe("SyncPaginator[OrderType]");
+    expect(list.asyncPrimary!.returnType).toBe("AsyncPaginator[OrderType]");
     const listOrderMismatches = surface.mismatches.filter((item) => item.operationRef === "listOrders");
-    expect(listOrderMismatches.flatMap((item) => Array.isArray(item.actual) ? item.actual : [])).not.toContain("query:object");
+    expect(listOrderMismatches).toEqual([]);
   });
 });

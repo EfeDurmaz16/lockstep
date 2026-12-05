@@ -1,0 +1,48 @@
+{
+  "id": "decode/declared-binary-is-bytes",
+  "area": "decode",
+  "title": "A download declared as application/octet-stream returns the exact bytes the server sent.",
+  "spec": "decode",
+  "opKey": "GET /v1/files/{file_id}/content",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "file_id": "f_1"
+      }
+    }
+  },
+  "script": {
+    "name": "decode/declared-binary-is-bytes",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/files/f_1/content"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "application/octet-stream"
+            },
+            "body": {
+              "base64": "iVBORw0KGgr//gCAwyg="
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "bytesBase64": "iVBORw0KGgr//gCAwyg="
+    }
+  },
+  "covers": [
+    "ts-sdk/S4",
+    "go-sdk/S2",
+    "py-sdk/T5"
+  ]
+}

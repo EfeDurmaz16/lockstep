@@ -1,0 +1,81 @@
+{
+  "id": "idempotency/unkeyed-post-timeout-not-retried",
+  "area": "idempotency",
+  "title": "A POST without a key that times out is not retried by default, and is retried with a minted key when minting is on.",
+  "spec": "retry",
+  "opKey": "POST /v1/items",
+  "client": {
+    "options": {
+      "timeoutMs": 300
+    }
+  },
+  "call": {
+    "args": {
+      "body": {
+        "name": "a"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ],
+        "fault": {
+          "kind": "hang",
+          "ms": 3000
+        },
+        "faultOn": [
+          0
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "timeout"
+    }
+  },
+  "expectWhenMinting": {
+    "attempts": 2,
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    },
+    "sameHeaderAcrossAttempts": {
+      "name": "idempotency-key",
+      "pattern": "^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  },
+  "covers": [
+    "ts-sdk/R3",
+    "py-sdk/R2",
+    "go-sdk/R3",
+    "div/3",
+    "go-sdk/R4"
+  ]
+}
