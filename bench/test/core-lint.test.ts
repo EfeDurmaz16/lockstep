@@ -1,5 +1,6 @@
 // The kernel lint on small trees: a second kernel definition, a src import of bench, a measuring bench
-// file importing non-kernel src, a fat cli.ts, a stale debt entry. And the repo itself is clean.
+// file importing non-kernel src, a fat cli.ts, a stale debt entry, a renderer reading the graph, a kit
+// runtime file reaching outside itself. And the repo itself is clean.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -51,6 +52,41 @@ describe("kernel lint", () => {
       "bench/lab/y.ts": 'import { generateSurfaces } from "../../src/generate.js";\n',
     });
     expect(rules(root).sort()).toEqual(["cli-size src/cli.ts", "imports bench/core/x.ts", "imports src/a.ts"]);
+  });
+
+  // PR 7 (design-pr7.md 1.2): a renderer never reads the graph, the source, the IR or the legacy emitters.
+  it("flags a renderer under src/surfaces that imports src/graph, src/source, src/ir.ts or src/legacy-emit, types included", () => {
+    const root = tree({
+      "src/surfaces/cli/render.ts": 'import { buildGraph } from "../../graph/index.js";\nexport const x = buildGraph;\n',
+      "src/surfaces/docs/readme.ts": 'import type { ApiIR } from "../../ir.js";\nexport type X = ApiIR;\n',
+      "src/surfaces/mcp/describe.ts": 'import { readSource } from "../../source/read.js";\nexport const y = readSource;\n',
+      "src/surfaces/registry.ts": 'export { emitCli } from "../legacy-emit/cli.js";\n',
+      "src/surfaces/mcp/render.ts": 'import type { ClientModel } from "../../client/model.js";\nimport type { KitTable } from "../../kit-runtime/core/row.js";\nimport { layout } from "../layout.js";\nexport type Z = [ClientModel, KitTable, typeof layout];\n',
+      "src/kit/generate.ts": 'import { buildGraph } from "../graph/index.js";\nexport const g = buildGraph;\n',
+    });
+    expect(rules(root).sort()).toEqual(["imports src/surfaces/cli/render.ts", "imports src/surfaces/docs/readme.ts", "imports src/surfaces/mcp/describe.ts", "imports src/surfaces/registry.ts"]);
+  });
+
+  // PR 7 (design-pr7.md 1.3): the kit runtime is copied into kits, so it imports only itself and Node.
+  it("flags a kit runtime file that imports src outside src/kit-runtime, or a package other than Node built-ins and the MCP package in mcp/server.ts", () => {
+    const root = tree({
+      "src/kit-runtime/core/invoke.ts": 'import { planClient } from "../../client/plan.js";\nimport { gate } from "./safety.js";\nexport const i = [planClient, gate];\n',
+      "src/kit-runtime/core/safety.ts": 'import type { Finding } from "../../findings/types.js";\nimport { readFileSync } from "node:fs";\nimport { join } from "path";\nexport const gate = (f: Finding) => [f, readFileSync, join];\n',
+      "src/kit-runtime/core/paging.ts": 'import { z } from "zod";\nexport const p = z;\n',
+      "src/kit-runtime/cli/main.ts": 'import { invoke } from "../core/invoke.js";\nimport { spawn } from "node:child_process";\nexport const m = [invoke, spawn];\n',
+      "src/kit-runtime/mcp/server.ts": 'import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";\nimport { tools } from "./tools.js";\nexport const s = [McpServer, tools];\n',
+      "src/kit-runtime/mcp/tools.ts": 'import type { Tool } from "@modelcontextprotocol/sdk/types.js";\nexport const tools: Tool[] = [];\n',
+      "src/kit-runtime/mcp/era.ts": 'export { startWorker } from "../../wirekit/index.js";\n',
+      "src/kit-runtime/cli/help.ts": 'const load = () => import("../../../runtime/ts/src/index.js");\nexport const h = load;\n',
+    });
+    expect(rules(root).sort()).toEqual([
+      "imports src/kit-runtime/cli/help.ts",
+      "imports src/kit-runtime/core/invoke.ts",
+      "imports src/kit-runtime/core/paging.ts",
+      "imports src/kit-runtime/core/safety.ts",
+      "imports src/kit-runtime/mcp/era.ts",
+      "imports src/kit-runtime/mcp/tools.ts",
+    ]);
   });
 
   it("skips a listed duplicate and flags a debt entry whose symbol is gone or a list that grew", () => {

@@ -1,6 +1,8 @@
 // The kernel lint (design-pr1.md 7.4): exactly one of each kernel module, the import rules, the
 // cli.ts size, nothing of the lab piles in dist/src, and a kernel-debt list that only shrinks.
+// PR 7 adds two import patterns (design-pr7.md 1.2 and 1.3): the renderers and the kit runtime.
 import { existsSync, readFileSync } from "node:fs";
+import { builtinModules } from "node:module";
 import { join } from "node:path";
 import { listFiles } from "./paths.js";
 
@@ -60,6 +62,28 @@ const MEASURING = ["bench/core/", "bench/criteria/", "bench/facts/", "bench/jour
 const KERNEL_DIRS = ["src/wirekit/", "src/findings/", "src/suppress/", "src/stats/", "src/match/", "src/surface/manifest.ts"];
 /** What a kernel module may import from src outside the kernel (value imports). */
 const KERNEL_MAY_IMPORT = ["src/ir.ts", "src/python-floor.ts", "src/mcp-client.ts"];
+
+/** A renderer under src/surfaces reads the client model and the kit table, never these (design-pr7.md 1.2). Type imports count. */
+const SURFACES_MAY_NOT_IMPORT = ["src/graph/", "src/source/", "src/ir.ts", "src/legacy-emit/"];
+/**
+ * The kit runtime is copied into every kit (design-pr7.md 1.3): it imports nothing under src outside
+ * itself, type imports included, and no package but Node's built-ins, except that mcp/server.ts alone
+ * imports the official MCP server package.
+ */
+const KIT_RUNTIME = "src/kit-runtime/";
+const KIT_RUNTIME_MCP_SERVER = "src/kit-runtime/mcp/server.ts";
+const NODE_BUILTINS = new Set(builtinModules);
+
+/** A resolved import target inside dir ("src/graph/") or equal to a file ("src/ir.ts"), with or without its extension. */
+const under = (target: string, entry: string): boolean => (entry.endsWith("/") ? `${target}/`.startsWith(entry) : target === entry || target === entry.replace(/\.ts$/, ""));
+
+/** Why a kit runtime file may not import specifier, or undefined when it may. */
+function kitRuntimeImport(file: string, specifier: string, target: string | undefined): string | undefined {
+  if (target !== undefined) return target.startsWith(KIT_RUNTIME) ? undefined : `${target} is outside src/kit-runtime`;
+  if (specifier.startsWith("node:") || NODE_BUILTINS.has(specifier.split("/")[0]!)) return undefined;
+  if (specifier.startsWith("@modelcontextprotocol/")) return file === KIT_RUNTIME_MCP_SERVER ? undefined : `only ${KIT_RUNTIME_MCP_SERVER} imports the MCP server package`;
+  return `${specifier} is a package, and the kit runtime imports only Node built-ins`;
+}
 
 /** Lab piles 1 (deleted) and 3 (moved to bench/lab): none of these names may be built into dist/src. */
 export const LAB_FILES = [
@@ -154,6 +178,16 @@ export function kernelLint(repoRoot: string): LintResult {
       if (inKernel(file) && target.startsWith("src/") && !inKernel(target) && !typeOnly && !KERNEL_MAY_IMPORT.includes(target)) {
         problems.push({ rule: "imports", file, message: `${file} imports ${target}: a kernel module imports outside the kernel only ir.ts, python-floor.ts, mcp-client.ts or types` });
       }
+      if (file.startsWith("src/surfaces/") && SURFACES_MAY_NOT_IMPORT.some((entry) => under(target, entry))) {
+        problems.push({ rule: "imports", file, message: `${file} imports ${target}: a renderer under src/surfaces reads the client model and the kit table, never src/graph, src/source, src/ir.ts or src/legacy-emit` });
+      }
+    }
+  }
+  for (const [file, text] of texts) {
+    if (!file.startsWith(KIT_RUNTIME)) continue;
+    for (const { specifier } of importsOf(text)) {
+      const why = kitRuntimeImport(file, specifier, resolveSpecifier(file, specifier));
+      if (why) problems.push({ rule: "imports", file, message: `${file} imports ${specifier}: ${why} (the kit runtime is copied into kits as it is)` });
     }
   }
 
