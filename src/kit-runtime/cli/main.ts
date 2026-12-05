@@ -125,7 +125,7 @@ function failureOf(error: unknown): Failure {
 function unknownCommand(s: Session, at: readonly string[], word: string, suggestions: readonly string[][]): Failure {
   const where = at.length ? `${s.bin} ${at.join(" ")}` : s.bin;
   const near = suggestions.map((path) => `${s.bin} ${path.join(" ")}`);
-  return makeFailure("usage", `unknown command ${JSON.stringify(word.slice(0, 60))} for ${where}${near.length ? `; did you mean ${near.join(", ")}?` : ""}. Nothing was sent.`, {
+  return makeFailure("usage", `unknown command ${JSON.stringify(word.slice(0, 60))} for ${where}${near.length ? `; did you mean ${near.join(", ")}?` : "."} Nothing was sent.`, {
     next: [...near.map((text) => ({ text })), { text: `${where} --help` }],
   });
 }
@@ -266,7 +266,7 @@ async function contextCommand(s: Session, words: readonly string[], globals: Glo
       for (const [at, name] of names.entries()) {
         if (!rows.some((row) => row.name === name)) {
           const near = closest(name, rows.map((row) => row.name));
-          return fail(s, makeFailure("usage", `${JSON.stringify(name.slice(0, 40))} is not a context value of this API${near.length ? `; did you mean ${near.join(", ")}?` : ""}. Nothing was written.`), globals);
+          return fail(s, makeFailure("usage", `${JSON.stringify(name.slice(0, 40))} is not a context value of this API${near.length ? `; did you mean ${near.join(", ")}?` : "."} Nothing was written.`), globals);
         }
         const value = sub === "set" ? pairs[at]!.slice(name.length + 1) : undefined;
         if (sub === "set" && (!pairs[at]!.includes("=") || value === "")) return fail(s, makeFailure("usage", `context set ${name} needs a value: ${name}=<value>. Nothing was written.`), globals);
