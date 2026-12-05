@@ -71,12 +71,14 @@ export function docsInput(model: ClientModel, table: KitTable, examples: Example
 /** One line of prose for a table cell: whitespace collapsed, pipes escaped, no fence can open. */
 /**
  * The command as a reader copies it: the path, each positional as <name>, each required flag the context cannot
- * fill as --flag <name>. The same line the CLI prints as the next step after a usage error.
+ * fill as --flag <name>, and --data <json> for a required body no field flag covers.
  */
 export function cliUsage(bin: string, row: OperationRow): string {
   const positionals = row.inputs.filter((input) => input.position !== undefined).sort((a, b) => a.position! - b.position!).map((input) => `<${input.wire}>`);
   const flags = row.inputs.filter((input) => input.position === undefined && input.flag && input.required && !input.context).flatMap((input) => [input.flag!, `<${input.wire}>`]);
-  return [bin, ...row.cli.path, ...positionals, ...flags].join(" ");
+  // A required body that no field flag covers is given whole with --data.
+  const data = row.body?.required && !row.inputs.some((input) => input.in === "body" && input.flag) ? ["--data", "<json>"] : [];
+  return [bin, ...row.cli.path, ...positionals, ...flags, ...data].join(" ");
 }
 
 export function cell(text: string | undefined): string {
