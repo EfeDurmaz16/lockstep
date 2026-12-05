@@ -2513,3 +2513,52 @@ the table format for large APIs.
   other host fails at start. The token verifier (`verify-token.ts`) is built and tested but not yet called by the
   transport, so serving a network would serve it unchecked. Design 5.15 lets another host bind once a token check
   is configured; that waits for the verifier to be wired in.
+
+## The kit's agent surfaces come from one contract; code mode, classic mode and the legacy emitters are gone (2026-12-05). This replaces "Classic MCP mode is opt in (2026-08-24)" and the code-mode lines above
+
+Stage x1-switch-cut of PR 7 deleted the second way of writing a kit's CLI, MCP server and docs. It rests on the draft
+defaults D1 to D11 above; it does not decide any of them again.
+
+What is gone: `src/cli-kit/**`, `src/mcp-server.ts`, `src/mcp-server-runtime.ts`, `src/mcp-budget.ts`,
+`src/kit-docs.ts`, `src/llms-txt.ts` (moved), `src/legacy-emit/cli.ts` and `mcp-code.ts`, the renderer switch and
+its hidden `--renderer` flag, the v1 `surface-manifest.json` writer, and the test and lab compat helpers. A kit has
+no `cli.ts`, `mcp.ts` or `mcp-server.ts`: the CLI and the MCP server are `bin/<name>.mjs` and `bin/<name>-mcp.mjs`
+over the kit table and the kit runtime. The MCP server lists one tool per operation while the list fits the token
+budget and four search tools otherwise; nothing runs caller code, so the code-mode sandbox rules (the worker that
+holds no token, the ambient marker) have nothing left to guard. The earlier lines that call code mode the default
+(the MCP lines near the top of this file, "Classic MCP mode is opt in", and the code-mode sandbox entry) describe
+kits generated before this stage.
+
+What stays, and why:
+
+- `generate.mcp` and `--mcp` are still parsed (`code` or `classic`) and recorded in `surface-manifest.v2.json`, so
+  an existing `lockstep.yaml` still loads. They change nothing. `mcp.searchThreshold`, `mcp.destructive` and
+  `mcp.groups` are parsed and not read: the token budget picks the surface, and `safety:` sets an operation's class.
+- `src/doc-calls.ts` stays for `src/kit-changelog.ts` (PR 8's). `src/legacy-emit/docs.ts` stays for the
+  quickstarts and the release notes. `src/example-synth.ts` stays for `src/client/examples.ts`,
+  `src/graph/legacy.ts`, `src/legacy-emit/plan.ts` and `src/legacy-emit/docs.ts`. Each goes when its last reader
+  moves.
+
+What a kit says differently, and why:
+
+- The README's quickstart is the golden path of design-pr3 3.10, which ranks a safe list before a create. The
+  legacy README led with the write. A call that would need a made-up value for a required header is not a
+  quickstart step.
+- The README has a "Not in this kit" section: operations the spec declares and the kit omits, and operations only
+  the SDKs cover (a raw text or byte body). Design 5.11 has no such section; a reader should not find out from a
+  missing command.
+- An example value of a secret-named field reads `your-<name>`, never the spec's sample.
+- `MAINTAINING.md` no longer prints the install-by-path lines, the publish flags or a release manifest sample:
+  publishing is PR 8's.
+
+Not met here, each for its owner:
+
+- `lockstep publish` refuses every kit generated now: `publishGate` in `src/publish.ts` (PR 8) still requires
+  `cli.ts` and `mcp.ts`. It fails closed. The fix is one line, the list `agent/cli.ts` and `agent/mcp-server.ts`;
+  until it lands, three cases of `test/publish-toolchain.test.ts` fail. `src/github/kit.ts` still classifies the
+  old paths, and `src/impact.ts` names the MCP surface by the TypeScript method, not the tool.
+- A secret-named field's declared default still reaches `agent/table`, `cli-surface.json`, `surface-contract.json`
+  and the MCP input schema.
+- `ExampleValues` carries no cookies, so a required cookie is missing from the Python, Go and CLI examples.
+- The CLI help example of a binary multipart field is refused by the CLI itself, with a message that names
+  TypeScript types. It fails closed (nothing is sent).
