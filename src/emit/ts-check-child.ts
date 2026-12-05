@@ -8,15 +8,17 @@
  * as is, and under the test runner the TypeScript source runs with its types stripped.
  *
  * Input (the first argument, JSON): { options, typeRoot, jobFile }. The job file (JSON) is
- * { kitDir, roots, unreported, reported?, overlayFile? } (kit-relative paths), or { abort: true }.
+ * { kitDir, roots, unreported, reported?, overlayFile?, self? } (kit-relative paths), or { abort: true }. `self`
+ * resolves the kit's own package name to its SDK source.
  *
  * An early job (src/emit/ts-check.ts TsChecks.early) comes before the kit is written: its overlay file holds the files
- * as the folder will hold them, and every other path is read from disk. The child then answers with every file
+ * as the folder will hold them ({ files, present }: kit-relative path to text, and the other files the written kit
+ * will hold, whose text no check reads), and every other path is read from disk. The child then answers with every file
  * system question it asked outside the standard library and node's types, with the answer it got, so the parent
  * can tell whether the written kit gives the same answers (the compiler's result is a function of them).
  */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type * as TypeScript from "typescript";
@@ -34,6 +36,7 @@ interface Job {
   readonly unreported: readonly string[];
   readonly reported?: readonly string[];
   readonly overlayFile?: string;
+  readonly self?: { readonly name: string; readonly source: string };
 }
 
 type Observation = readonly [kind: "file" | "read" | "dir" | "dirs" | "realpath", path: string, answer: string];
@@ -43,6 +46,17 @@ const WARM_ROOT = "/__lockstep_typecheck_warm__.ts";
 
 function forward(path: string): string {
   return sep === "/" ? path : Array.from(path, (char) => (char === "\\" ? "/" : char)).join("");
+}
+
+/** The real path of `path`: its nearest folder on disk resolved, then the rest as written (the kit may not exist yet). */
+function realRoot(path: string): string {
+  let base = path;
+  while (dirname(base) !== base && !existsSync(base)) base = dirname(base);
+  try {
+    return forward(join(realpathSync(base), relative(base, path)));
+  } catch {
+    return forward(path);
+  }
 }
 
 function waitFor(path: string): Promise<Job> {
@@ -91,6 +105,7 @@ async function main(): Promise<void> {
   // An early job's overlay and what the job asked the file system (both unset until an early job arrives).
   let overlay: Map<string, string> | undefined;
   let overlayDirs: Map<string, Set<string>> | undefined;
+  let overlayPresent: Set<string> | undefined;
   let observed: Map<string, Observation> | undefined;
   const typeRoot = forward(input.typeRoot);
   const fixed = (path: string) => path.startsWith(libraryDir) || path.startsWith(`${typeRoot}/`);
@@ -101,7 +116,7 @@ async function main(): Promise<void> {
   const exists = host.fileExists.bind(host);
   host.fileExists = (fileName) => {
     if (fileName === WARM_ROOT) return true;
-    return note("file", fileName, String(overlay?.has(fileName) || exists(fileName))) === "true";
+    return note("file", fileName, String(overlay?.has(fileName) || overlayPresent?.has(fileName) || exists(fileName))) === "true";
   };
   const readText = host.readFile.bind(host);
   host.readFile = (fileName) => {
@@ -139,19 +154,27 @@ async function main(): Promise<void> {
   const started = performance.now();
   const at = (rel: string) => forward(join(resolve(job.kitDir), rel));
   if (job.overlayFile) {
-    const files = JSON.parse(readFileSync(job.overlayFile, "utf8")) as Record<string, string>;
-    overlay = new Map(Object.entries(files).map(([rel, text]) => [at(rel), text] as const));
+    const { files, present } = JSON.parse(readFileSync(job.overlayFile, "utf8")) as { files: Record<string, string>; present: readonly string[] };
+    // The compiler asks for a file under node_modules (a vendored package) by its real path, so every overlay path
+    // is known under the kit's real root as well (/tmp is /private/tmp on macOS), as host.realpath spells it.
+    const roots = [...new Set([forward(resolve(job.kitDir)), realRoot(resolve(job.kitDir))])];
+    const under = (rel: string) => roots.map((root) => `${root}/${rel}`);
+    overlay = new Map(Object.entries(files).flatMap(([rel, text]) => under(rel).map((path) => [path, text] as const)));
+    overlayPresent = new Set(present.flatMap(under));
     overlayDirs = new Map();
-    const kitRoot = forward(resolve(job.kitDir));
-    for (const path of overlay.keys()) {
-      for (let child = path, parent = dirname(path); child !== kitRoot && parent.length >= kitRoot.length; child = parent, parent = dirname(parent)) {
-        if (!overlayDirs.has(parent)) overlayDirs.set(parent, new Set());
-        if (child !== path) overlayDirs.get(parent)!.add(basename(child));
+    for (const kitRoot of roots) {
+      for (const path of [...overlay.keys(), ...overlayPresent]) {
+        if (!path.startsWith(`${kitRoot}/`)) continue;
+        for (let child = path, parent = dirname(path); child !== kitRoot && parent.length >= kitRoot.length; child = parent, parent = dirname(parent)) {
+          if (!overlayDirs.has(parent)) overlayDirs.set(parent, new Set());
+          if (child !== path) overlayDirs.get(parent)!.add(basename(child));
+        }
       }
     }
     observed = new Map();
   }
-  const program = ts.createProgram({ rootNames: job.roots.map(at), options, host });
+  const jobOptions = job.self ? { ...options, paths: { [job.self.name]: [at(job.self.source)] } } : options;
+  const program = ts.createProgram({ rootNames: job.roots.map(at), options: jobOptions, host });
   const skip = new Set(job.unreported.map(at));
   const only = job.reported ? new Set(job.reported.map(at)) : undefined;
   const all: TypeScript.Diagnostic[] = [...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics()];
