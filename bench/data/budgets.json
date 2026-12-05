@@ -79,6 +79,29 @@
       "tiers": ["nightly"],
       "anchor": { "commit": "fa44b9b", "maxRatio": 1, "dueAtPr": 5 },
       "absolute": { "wallS": 60 }
+    },
+    {
+      "id": "parity-github",
+      "note": "Gate G7-22 (design-pr7.md 9.3): lockstep parity on the GitHub kit with 4 jobs ends inside 10 minutes. The gate is the absolute number. The kit is generated first, untimed, with the same build (prepare); parity is timed. Neither the base this file names nor anchor fa44b9b has the parity command, so rules 1 and 2 cannot be checked and this budget reads not ok until bench/perf runs prepare and gates absolute numbers on their own (core change requests of PR 5 stage C0 and PR 7 stage s0-labels-traps).",
+      "prepare": ["generate", "{spec}", "--out", "{out}"],
+      "command": ["parity", "{out}", "--jobs", "4", "--json"],
+      "specId": "github",
+      "rounds": 1,
+      "warmup": false,
+      "tiers": ["nightly"],
+      "anchor": { "commit": "fa44b9b", "maxRatio": 1, "dueAtPr": 7 },
+      "absolute": { "wallS": 600 }
+    },
+    {
+      "id": "kit-generate-stripe",
+      "note": "Gate G7-15 (design-pr7.md 9.3): a full generate of the Stripe kit, default gates, under 3 GB peak resident memory (5.6 GB at the PR 1 head, with a 168 MB MCP file written twice). The gate is the absolute rssMb, no slack against the anchor, like the check budgets of PR 5; the no-file-written-twice half is read by gate G7-15 from the kit, not here. Speed is G7-16, read from the generate-* budgets. bench/perf reports rssMb and does not gate it yet, so this budget reads not ok until bench/perf gates absolute numbers on their own (core change request of PR 5 stage C0).",
+      "command": ["generate", "{spec}", "--out", "{out}"],
+      "specId": "stripe",
+      "rounds": 1,
+      "warmup": false,
+      "tiers": ["nightly"],
+      "anchor": { "commit": "fa44b9b", "maxRatio": 1, "dueAtPr": 7 },
+      "absolute": { "rssMb": 3072 }
     }
   ]
 }
