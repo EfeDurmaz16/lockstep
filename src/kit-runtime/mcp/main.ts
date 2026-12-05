@@ -15,6 +15,7 @@ import type { ContractEvidenceFile, IdentityRow, OperationRow, TableSource } fro
 import type { SdkBridge } from "../core/sdk-bridge.js";
 import { createTsBridge, type TsClientLike } from "../core/ts-bridge.js";
 import { createApprovalDesk } from "./approval.js";
+import { unmatchedSelector } from "./gate.js";
 import { createMcpApp, type McpApp } from "./app.js";
 import { MCP_OPTIONS, resolveMcpConfig, type McpConfig, type McpKitDefaults } from "./config.js";
 import { conformanceFixtures } from "./conformance.js";
@@ -73,6 +74,8 @@ export async function runMcp(io: { argv: string[]; env: Record<string, string | 
     process.stderr.write(usage(identity));
     return 0;
   }
+  const unmatched = await unmatchedSelector(deps.table, config.policy);
+  if (unmatched !== undefined) return fail(makeFailure("usage", unmatched));
   let target: ResolvedTarget;
   try {
     target = resolveTarget(identity, { flags: { ...(config.baseUrl !== undefined ? { baseUrl: config.baseUrl } : {}), ...(config.profile !== undefined ? { profile: config.profile } : {}) }, env: io.env, configDir: configDirOf(identity, io.env) });

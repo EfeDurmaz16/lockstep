@@ -12,7 +12,7 @@
  * Runs inside the customer's process: no import from the rest of src.
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import type { OperationRow } from "../core/row.js";
+import type { OperationRow, TableSource } from "../core/row.js";
 import type { Consent } from "../core/safety.js";
 
 export interface McpPolicy {
@@ -54,6 +54,28 @@ export function listed(row: OperationRow, policy: McpPolicy): boolean {
   if (policy.toolsets?.length && !policy.toolsets.includes(row.mcp.toolset)) return false;
   if (policy.tools?.length && !policy.tools.some((selector) => selectorMatches(selector, row))) return false;
   return true;
+}
+
+/**
+ * Why a --toolsets or --tools value selects nothing, or undefined when each one selects at least one operation. A
+ * selector that matches nothing would start a server with fewer tools than asked, or none, and say nothing; the
+ * server refuses to start instead and names the value.
+ */
+export async function unmatchedSelector(table: Pick<TableSource, "all">, policy: Pick<McpPolicy, "toolsets" | "tools">): Promise<string | undefined> {
+  if (!policy.toolsets?.length && !policy.tools?.length) return undefined;
+  const toolsets = new Set<string>();
+  const rows: OperationRow[] = [];
+  for await (const row of table.all()) {
+    toolsets.add(row.mcp.toolset);
+    rows.push(row);
+  }
+  for (const name of policy.toolsets ?? []) {
+    if (!toolsets.has(name)) return `the toolset ${JSON.stringify(name.slice(0, 80))} has no tools; the toolsets are ${[...toolsets].sort().join(", ").slice(0, 600)}`;
+  }
+  for (const selector of policy.tools ?? []) {
+    if (!rows.some((row) => selectorMatches(selector, row))) return `the tool selector ${JSON.stringify(selector.slice(0, 80))} matches no operation; give a tool name, an operationId, "METHOD /path" or "group.*"`;
+  }
+  return undefined;
 }
 
 /** The consent of one MCP call. `approved` is a verified approval of exactly this call's arguments, when there is one. */
