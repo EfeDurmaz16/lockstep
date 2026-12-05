@@ -1,3 +1,4 @@
+import { setImmediate as turn } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { addInto, contractFor, emptyResult, labelPlans, runPlan, specPath } from "./fixtures/targets/readonly-plans.js";
 
@@ -10,13 +11,16 @@ describe("admit over all 10,000 read-only plans", () => {
   const total = emptyResult();
   let ran = 0;
   for (const [index, id] of plans.specs.entries()) {
-    it.skipIf(!specPath(id))(`${id}: RO-1 to RO-4 hold on every plan`, () => {
+    it.skipIf(!specPath(id))(`${id}: RO-1 to RO-4 hold on every plan`, async () => {
       const contract = contractFor(id);
       const part = emptyResult();
       for (let seed = plans.from; seed <= plans.to; seed += 1) {
         if ((seed - 1) % plans.specs.length !== index) continue;
         addInto(part, runPlan(seed, contract));
         ran += 1;
+        // runPlan is synchronous, and whop's 1,667 plans held the worker's event loop 24 to 42 s on a CI runner,
+        // close to the 60 s vitest gives its worker RPC (test/helpers/yield-between-tests.ts). Turn it after each plan.
+        await turn();
       }
       addInto(total, part);
       expect(part.nonRead).toEqual([]);
