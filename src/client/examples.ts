@@ -176,9 +176,27 @@ class Synth {
   }
 }
 
-function paramValue(param: ParamDecl, synth: Synth): JsonValue {
-  if (param.examples?.length) return param.examples[0]!;
-  if (param.default !== undefined) {
+/**
+ * The members of the enum `use` names (through aliases), or undefined when it names none. A spec example or default
+ * outside them loses to the synthesized value, the first member: the kit's own CLI and MCP server refuse a value the
+ * enum does not hold, so the example they document must be one they accept.
+ */
+function enumMembers(use: Use, index: GraphIndex): ReadonlyArray<string | number> | undefined {
+  let at: Use | undefined = use;
+  for (let hops = 0; at && isTypeRef(at) && hops < MAX_DEPTH; hops += 1) {
+    const shape: Shape | undefined = index.graph.types.get(at.id)?.shape;
+    if (shape?.kind === "enum") return shape.values;
+    at = shape?.kind === "alias" ? shape.target : undefined;
+  }
+  return undefined;
+}
+
+function paramValue(param: ParamDecl, synth: Synth, index: GraphIndex): JsonValue {
+  const members = enumMembers(param.type, index);
+  const fits = (value: JsonValue): boolean => !members || members.some((member) => member === value);
+  const example = param.examples?.find(fits);
+  if (example !== undefined) return example;
+  if (param.default !== undefined && fits(param.default)) {
     synth.tracker.note("spec-default");
     return param.default;
   }
@@ -203,12 +221,12 @@ export function exampleValues(node: OperationNode, index: GraphIndex): ExampleVa
   const headers: Record<string, string> = {};
   for (const param of node.params) {
     if (param.in === "path") {
-      const value = paramValue(param, synth);
+      const value = paramValue(param, synth, index);
       path[param.wire] = isPathScalar(value) ? value : JSON.stringify(value);
     } else if (param.in === "query" && param.required) {
-      query[param.wire] = paramValue(param, synth);
+      query[param.wire] = paramValue(param, synth, index);
     } else if (param.in === "header" && param.required && !owned.has(param.wire.toLowerCase())) {
-      const value = paramValue(param, synth);
+      const value = paramValue(param, synth, index);
       headers[param.wire] = isPathScalar(value) ? String(value) : JSON.stringify(value);
     }
   }
