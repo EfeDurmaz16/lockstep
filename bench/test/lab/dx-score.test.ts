@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "../../../test/helpers/compat.js";
+import { specView, viewKit } from "../../../test/helpers/kit-gen.js";
 import { writeGenerated } from "../../../src/write.js";
 import { parseDxSpec } from "../../lab/dx-spec.js";
 import { formatDxScore, scoreDirectory } from "../../lab/dx-score.js";
@@ -137,9 +137,9 @@ export class Client {}
   });
 
   it("scores a generated Harbor kit with the same path and prints failing ids", () => {
-    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const ir = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const root = mkdtempSync(join(tmpdir(), "dx-harbor-"));
-    writeGenerated(root, generateSurfaces(ir).files);
+    writeGenerated(root, viewKit(ir).files);
     const report = scoreDirectory(root, { specPath: SPEC, house: true });
     expect(report.surfaces.TS).toBeDefined();
     expect(report.surfaces.PY).toBeDefined();
@@ -160,9 +160,9 @@ export class Client {}
   });
 
   it("scores CLI-01 and CLI-03 on a use of the failure exit, not on the exit-code table", () => {
-    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const ir = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const root = mkdtempSync(join(tmpdir(), "dx-cli-exit-"));
-    writeGenerated(root, generateSurfaces(ir).files);
+    writeGenerated(root, viewKit(ir).files);
     const status = (id: string) => scoreDirectory(root, { specPath: SPEC, house: true }).results.find((item) => item.id === id)?.status;
     expect([status("CLI-01"), status("CLI-03")]).toEqual(["pass", "pass"]);
     // A CLI whose failures all exit 0 keeps its EXIT table; the rules must still fail it.
