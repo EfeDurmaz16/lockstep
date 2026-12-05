@@ -3,4 +3,4 @@
  * it once, in a commit of its own, so a red switch is reverted by one line. `generate --renderer docs=<kind>`
  * (hidden, until stage x1-switch-cut) overrides it for one run.
  */
-export const RENDERER: "legacy" | "contract" = "legacy";
+export const RENDERER: "legacy" | "contract" = "contract";
