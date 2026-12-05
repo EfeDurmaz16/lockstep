@@ -134,7 +134,7 @@ pointer into the spec. The full list is in the IR (lockstep analyze --out).
 --fetch-refs reads remote $ref URLs first (https, or http on loopback; every redirect hop is checked and private addresses are refused).
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  generate: `lockstep generate [spec] [--out dir] [--previous old-spec] [--mcp code|classic] [--strict] [--python-lie] [--no-sanitize]
+  generate: `lockstep generate [spec] [--out dir] [--previous old-spec] [--mcp code|classic] [--strict] [--python-lie] [--no-sanitize] [--gate=fast|full] [--skip-gates[=ts,python,go]]
 
 Write the kit folder: TypeScript, Python, Go, CLI, an mcp.ts dispatch module,
 docs, skills, ci/lockstep.yml, package.json, dist/, src/<import>/py.typed, and, when the spec
@@ -159,6 +159,16 @@ notes print once. Every surface reads one credential name, <PREFIX>_API_KEY
 (or api.tokenEnv), and one base URL name, <PREFIX>_BASE_URL.
 Prints kept, degraded and omitted counts per target. --strict exits 1 and
 writes nothing when a target omits something the spec declares.
+After writing, each SDK is checked offline and generate exits 1 when a check
+fails; no package is downloaded and no generated code runs: TypeScript strict
+tsc (kit surfaces too), every Python import resolved against the files the
+kit wrote and every module compiled (uv --offline), Go gofmt, vet and build.
+--gate=fast adds the import of every Python module through uv with pinned
+httpx, pydantic and typing-extensions (uv may download them; UV_OFFLINE=1
+stays offline). --gate=full adds pyright, pytest, node --test and go test.
+--skip-gates skips them all, --skip-gates=ts,python,go the languages named
+(--skip-go-gate is --skip-gates=go). A model name a language cannot declare
+exits 1 and writes nothing.
 --previous old-spec diffs the old spec against this one: CHANGELOG.md gets a
 grouped entry on top of the existing history, and MIGRATION.md shows before
 and after code for each breaking change.

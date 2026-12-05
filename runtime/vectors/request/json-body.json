@@ -1,0 +1,58 @@
+{
+  "id": "request/json-body",
+  "area": "request",
+  "title": "A JSON body is sent with a JSON content type and the fields the caller gave.",
+  "spec": "request",
+  "opKey": "POST /v1/notes",
+  "call": {
+    "args": {
+      "body": {
+        "title": "hello",
+        "pinned": false
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/notes"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "method": "POST",
+        "headers": {
+          "content-type": "/^application\\/json/"
+        },
+        "body": {
+          "json": {
+            "title": "hello",
+            "pinned": false
+          }
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/W1",
+    "py-sdk/W1",
+    "go-sdk/W1"
+  ]
+}

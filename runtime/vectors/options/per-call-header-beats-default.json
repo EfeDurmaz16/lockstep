@@ -1,0 +1,57 @@
+{
+  "id": "options/per-call-header-beats-default",
+  "area": "options",
+  "title": "A header given on one call replaces the client's default header of the same name.",
+  "spec": "options",
+  "opKey": "GET /v1/widgets",
+  "client": {
+    "options": {
+      "defaultHeaders": {
+        "x-team": "core"
+      }
+    }
+  },
+  "call": {
+    "args": {},
+    "options": {
+      "headers": {
+        "x-team": "edge"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "x-team": "edge"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/C1",
+    "go-sdk/C2"
+  ]
+}

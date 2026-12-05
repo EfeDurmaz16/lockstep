@@ -102,10 +102,10 @@ describe("generated CLI behavior", () => {
     const server = await startReferenceServer(ir);
     try {
       const mod = await import(pathToFileURL(join(dir, "sdk.js")).href);
-      const Client = mod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string }) => {
+      const Client = mod[clientClassName(ir)] as new (opts: { baseUrl: string; apiKey?: string }) => {
         customers: { get: (id: string) => Promise<unknown>; list: () => Promise<unknown> };
       };
-      const client = new Client({ baseUrl: server.url, token: server.token });
+      const client = new Client({ baseUrl: server.url, apiKey: server.token });
       const env = cliProcessEnv(generateSurfaces(ir).files, server.url, server.token);
       const [id] = await seededIds(server, "/v1/customers");
       const got = await client.customers.get(id!);

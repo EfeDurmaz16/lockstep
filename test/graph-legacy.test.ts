@@ -184,9 +184,10 @@ describe("legacyExampleHints equals v1's side reader", () => {
 
 describe("legacy-emit modes", () => {
   it("names every legacy emitter file and gives each the resolved view", () => {
-    // shared.ts holds helpers; modes.ts is this table; adapter.ts (M1) holds the model lookups;
+    // shared.ts and docs-helpers.ts (the type printers PR 6 moved out of ts.ts and py-types.ts) hold helpers;
+    // modes.ts is this table; adapter.ts (M1) holds the model lookups;
     // reference-values.ts (PR 5) holds the example and seed functions moved out of src/serve.ts, and emits no file.
-    const emitters = readdirSync("src/legacy-emit").filter((name) => name.endsWith(".ts") && !["shared.ts", "modes.ts", "adapter.ts", "reference-values.ts"].includes(name)).map((name) => name.slice(0, -3)).sort();
+    const emitters = readdirSync("src/legacy-emit").filter((name) => name.endsWith(".ts") && !["shared.ts", "docs-helpers.ts", "modes.ts", "adapter.ts", "reference-values.ts"].includes(name)).map((name) => name.slice(0, -3)).sort();
     expect(Object.keys(LEGACY_MODES).sort()).toEqual(emitters);
     expect(new Set(Object.values(LEGACY_MODES))).toEqual(new Set(["resolved"]));
   });
@@ -217,6 +218,37 @@ describe("toLegacyIr with a model", () => {
     expect(api.resources[0]!.operations.map((op) => op.name)).toEqual(["billing_accounts.verb0", "billing_accounts.verb1"]);
     expect(api.resources[1]!.operations).toHaveLength(keys.length - 2);
     expect(legacyOrigin(api)?.model).toBe(model);
+  });
+});
+
+describe("the resolved view builds an operation's error bodies when they are read", () => {
+  it("builds nothing until a read, keeps the node it built, and gives the same tree in any read order", () => {
+    let lazy = 0;
+    for (const { id, file } of specs) {
+      const { doc, graph } = graphOf(file);
+      const ops = (view: ApiIR) => view.resources.flatMap((resource) => resource.operations);
+      const first = toLegacyIr(graph, { doc });
+      for (const op of ops(first)) {
+        for (const status of Object.keys(op.errorBodies ?? {})) {
+          // An accessor: the view holds how to build the body, not the body.
+          expect(typeof Object.getOwnPropertyDescriptor(op.errorBodies!, status)?.get, `${id} ${op.id} ${status}`).toBe("function");
+          lazy += 1;
+        }
+      }
+      // Read last to first in one view and first to last in another: each body is a root of its own, so the
+      // order the reads come in does not change a node.
+      const reversed = ops(first).reverse().map((op) => Object.entries(op.errorBodies ?? {}).reverse());
+      const second = toLegacyIr(graph, { doc });
+      const inOrder = ops(second).map((op) => Object.entries(op.errorBodies ?? {}));
+      expect(JSON.stringify(reversed.reverse().map((entries) => entries.reverse())), id).toBe(JSON.stringify(inOrder));
+      for (const op of ops(second)) {
+        for (const [status, body] of Object.entries(op.errorBodies ?? {})) {
+          expect(op.errorBodies![status], `${id} ${op.id} ${status}`).toBe(body);
+          expect(Object.isFrozen(body)).toBe(true);
+        }
+      }
+    }
+    expect(lazy).toBeGreaterThan(50);
   });
 });
 

@@ -1,0 +1,106 @@
+[
+  {
+    "id": "pure/path-plain-value",
+    "kind": "path",
+    "input": {
+      "template": "/v1/files/{file_id}/content",
+      "values": {
+        "file_id": "f_1"
+      }
+    },
+    "expect": {
+      "path": "/v1/files/f_1/content"
+    }
+  },
+  {
+    "id": "pure/path-slash-encoded",
+    "kind": "path",
+    "input": {
+      "template": "/v1/files/{file_id}/content",
+      "values": {
+        "file_id": "a/b"
+      }
+    },
+    "expect": {
+      "path": "/v1/files/a%2Fb/content"
+    }
+  },
+  {
+    "id": "pure/path-space-encoded",
+    "kind": "path",
+    "input": {
+      "template": "/v1/files/{file_id}/content",
+      "values": {
+        "file_id": "a b"
+      }
+    },
+    "expect": {
+      "path": "/v1/files/a%20b/content"
+    }
+  },
+  {
+    "id": "pure/path-unicode-encoded",
+    "kind": "path",
+    "input": {
+      "template": "/v1/files/{file_id}/content",
+      "values": {
+        "file_id": "café"
+      }
+    },
+    "expect": {
+      "path": "/v1/files/caf%C3%A9/content"
+    }
+  },
+  {
+    "id": "pure/path-query-and-fragment-encoded",
+    "kind": "path",
+    "input": {
+      "template": "/v1/files/{file_id}/content",
+      "values": {
+        "file_id": "a?b#c"
+      }
+    },
+    "expect": {
+      "path": "/v1/files/a%3Fb%23c/content"
+    }
+  },
+  {
+    "id": "pure/path-dot-dot-refused",
+    "kind": "path",
+    "input": {
+      "template": "/v1/files/{file_id}/content",
+      "values": {
+        "file_id": ".."
+      }
+    },
+    "expect": {
+      "error": "validation"
+    }
+  },
+  {
+    "id": "pure/path-dot-refused",
+    "kind": "path",
+    "input": {
+      "template": "/v1/files/{file_id}/content",
+      "values": {
+        "file_id": "."
+      }
+    },
+    "expect": {
+      "error": "validation"
+    }
+  },
+  {
+    "id": "pure/path-empty-refused",
+    "kind": "path",
+    "input": {
+      "template": "/v1/files/{file_id}/content",
+      "values": {
+        "file_id": ""
+      }
+    },
+    "expect": {
+      "error": "validation"
+    }
+  }
+]

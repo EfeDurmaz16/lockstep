@@ -1,0 +1,51 @@
+{
+  "id": "compat/sunset-header-warns-once",
+  "area": "compat",
+  "title": "A 'Sunset' response header logs one warning that names the sunset date, once per operation.",
+  "spec": "compat",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {},
+    "then": [
+      {}
+    ]
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "sunset": "Sat, 31 Dec 2033 23:59:59 GMT"
+            },
+            "body": {
+              "json": {
+                "id": "i_1"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "result": {
+      "warnings": {
+        "count": 1,
+        "includes": [
+          "2033"
+        ]
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/T6",
+    "py-sdk/D4"
+  ]
+}

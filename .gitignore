@@ -32,6 +32,10 @@ apps/web/dist/
 __pycache__/
 *.pyc
 .pytest_cache/
+.ruff_cache/
+runtime/python/.venv/
+runtime/go/bin/
+.vector-cache/
 experiments/dx-score/vendor/
 experiments/dx-score/generated/
 experiments/benchmark/specs/

@@ -261,7 +261,8 @@ describe("faz3 bug 6: 401 and 403 are distinct error classes", () => {
         unauth = e;
       }
       expect(unauth?.status).toBe(401);
-      expect(unauth?.type).toBe("authentication_error");
+      // The native error names its kind from the shared contract (runtime/contract.json errors.byStatus).
+      expect(unauth?.kind).toBe("authentication");
 
       let forbidden: any;
       try {
@@ -271,7 +272,7 @@ describe("faz3 bug 6: 401 and 403 are distinct error classes", () => {
       }
       expect(forbidden?.status).toBe(403);
       // A 403 is authenticated-but-forbidden; re-authenticating cannot fix it.
-      expect(forbidden?.type).toBe("permission_error");
+      expect(forbidden?.kind).toBe("permission-denied");
       expect(forbidden?.constructor?.name).toBe("ForbiddenError");
     } finally {
       await server.close();

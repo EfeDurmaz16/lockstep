@@ -1,0 +1,56 @@
+{
+  "id": "streaming/server-drop-raises",
+  "area": "streaming",
+  "title": "A stream the server cuts in the middle of an event raises a connection error instead of ending quietly, and an unsafe stream is not opened again.",
+  "spec": "streaming",
+  "opKey": "POST /v1/jobs/{job_id}/logs",
+  "call": {
+    "mode": "stream",
+    "args": {
+      "path": {
+        "job_id": "job_1"
+      }
+    }
+  },
+  "script": {
+    "name": "streaming/server-drop-raises",
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/jobs/job_1/logs"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "text/event-stream"
+            },
+            "body": {
+              "text": "id: 1\ndata: {\"line\":\"starting\"}\n\nid: 2\ndata: {\"line\":\"half"
+            }
+          }
+        ],
+        "fault": {
+          "kind": "truncate",
+          "afterBytes": 45
+        },
+        "faultOn": [
+          0,
+          1,
+          2
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "connection"
+    }
+  },
+  "covers": [
+    "ts-sdk/S2",
+    "go-sdk/E4"
+  ]
+}

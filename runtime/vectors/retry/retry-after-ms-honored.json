@@ -1,0 +1,56 @@
+{
+  "id": "retry/retry-after-ms-honored",
+  "area": "retry",
+  "title": "A 'retry-after-ms: 1500' response delays the retry by about 1.5 seconds.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "headers": {
+              "retry-after-ms": "1500"
+            },
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "timing": {
+      "minMs": 1400,
+      "maxMs": 15000
+    }
+  },
+  "covers": [
+    "ts-sdk/R2",
+    "go-sdk/R2"
+  ]
+}

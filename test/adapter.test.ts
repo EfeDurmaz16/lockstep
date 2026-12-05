@@ -1,7 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { formatInspect, invoke, routesFromIr } from "../src/adapter.js";
+import { formatInspect, generateAdapterPy, invoke, routesFromIr } from "../src/adapter.js";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
 
@@ -111,5 +112,21 @@ paths:
     expect(text).toContain("Harbor 2026-08");
     expect(text).toContain("listOrders");
     expect(text).toContain("cursor:cursor");
+  });
+});
+
+describe("adapter.py", () => {
+  // G6-09: on Cloudflare the pretty-printed map was 91,930 lines; it also spelled JSON's false, true and null,
+  // which are not Python names, so the module raised NameError on import.
+  it("is one line per route and a Python literal that evaluates to the same routes", () => {
+    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const routes = routesFromIr(ir);
+    const text = generateAdapterPy(ir);
+    expect(text.split("\n").length).toBeLessThanOrEqual(routes.length + 10);
+    if (spawnSync("uv", ["--version"]).status !== 0) return;
+    const run = spawnSync("uv", ["run", "--offline", "--no-project", "--python", "3.9", "python", "-I", "-S", "-B", "-c", "import json, sys\nns = {}\nexec(sys.stdin.read(), ns)\nprint(json.dumps(ns['ROUTES']))"], { input: text, encoding: "utf8" });
+    if (run.stderr.includes("No interpreter found")) return;
+    expect(run.status, run.stderr).toBe(0);
+    expect(JSON.parse(run.stdout)).toEqual(Object.fromEntries(routes.map((route) => [route.operationId, JSON.parse(JSON.stringify(route))])));
   });
 });

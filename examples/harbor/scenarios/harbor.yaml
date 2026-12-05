@@ -50,7 +50,10 @@ scenarios:
         name: set phone null
         args:
           id: cus_2
+        # The update body is NewCustomer, which requires email and name; the step keeps them and nulls the phone.
         body:
+          email: ben@example.com
+          name: Ben
           phone: null
 
   - id: create-order

@@ -1,0 +1,92 @@
+openapi: 3.0.3
+info:
+  title: Vector Seed
+  version: 1.0.0
+  description: Fixture for the five seed vectors of the vectors runner. One read with a declared error body and one cursor list, behind a bearer token.
+servers:
+  - url: https://api.seed.example.test
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Item:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    ItemPage:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        next_cursor:
+          type: string
+          nullable: true
+    Failure:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [type, message]
+          properties:
+            type:
+              type: string
+            message:
+              type: string
+paths:
+  /v1/items:
+    get:
+      operationId: listItems
+      tags: [items]
+      summary: List items
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: A page of items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemPage"
+  /v1/items/{item_id}:
+    get:
+      operationId: getItem
+      tags: [items]
+      summary: Retrieve an item
+      parameters:
+        - name: item_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        "404":
+          description: No such item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Failure"

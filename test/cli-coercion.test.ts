@@ -152,7 +152,7 @@ describe("generated CLI argument types", () => {
   it("leaves a string path param alone", () => {
     const source = cli("string");
     expect(idType(source)).toBe("string");
-    expect(source).toContain('"things get": (client, input) => client.getThing(input.path[0] as never, input.opts)');
+    expect(source).toContain('"things get": (client, input) => client["things"]["get"](input.path[0] as never, input.opts)');
   });
 });
 

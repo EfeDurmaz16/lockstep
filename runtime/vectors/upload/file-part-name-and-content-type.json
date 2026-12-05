@@ -1,0 +1,80 @@
+{
+  "id": "upload/file-part-name-and-content-type",
+  "area": "upload",
+  "title": "A file given with a file name and content type is sent as a multipart part carrying both, beside the plain fields.",
+  "spec": "upload",
+  "opKey": "POST /v1/files",
+  "call": {
+    "mode": "call",
+    "args": {
+      "body": {
+        "file": {
+          "$file": {
+            "base64": "aGVsbG8=",
+            "filename": "notes.txt",
+            "contentType": "text/plain",
+            "as": "file"
+          }
+        },
+        "purpose": "assistants"
+      }
+    }
+  },
+  "script": {
+    "name": "upload/file-part-name-and-content-type",
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/files"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "file_1",
+                "bytes": 5
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/files",
+        "headers": {
+          "content-type": "/^multipart\\/form-data; boundary=/"
+        },
+        "body": {
+          "multipart": [
+            {
+              "name": "file",
+              "filename": "notes.txt",
+              "contentType": "text/plain",
+              "text": "hello"
+            },
+            {
+              "name": "purpose",
+              "text": "assistants"
+            }
+          ]
+        }
+      }
+    ],
+    "result": {
+      "value": {
+        "id": "file_1"
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/S3",
+    "go-sdk/S2"
+  ]
+}

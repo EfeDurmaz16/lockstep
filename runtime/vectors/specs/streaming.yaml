@@ -1,0 +1,116 @@
+openapi: 3.1.0
+info:
+  title: Vector Streaming
+  version: 1.0.0
+  description: Fixture for the streaming vectors. A dual JSON or SSE operation, a safe event stream and an unsafe log stream.
+servers:
+  - url: https://api.streaming.example.test
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Message:
+      type: object
+      required: [role, content]
+      properties:
+        role:
+          type: string
+        content:
+          type: string
+    CompletionRequest:
+      type: object
+      required: [model, messages]
+      properties:
+        model:
+          type: string
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Message"
+        stream:
+          type: boolean
+    Completion:
+      type: object
+      required: [id, object]
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+        text:
+          type: string
+    CompletionChunk:
+      type: object
+      required: [id, delta]
+      properties:
+        id:
+          type: string
+        delta:
+          type: string
+    Event:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+        value:
+          type: integer
+    LogLine:
+      type: object
+      required: [line]
+      properties:
+        line:
+          type: string
+paths:
+  /v1/completions:
+    post:
+      operationId: createCompletion
+      summary: Create a completion, as one JSON body or as a stream when stream is true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompletionRequest"
+      responses:
+        "200":
+          description: The completion, or its chunks as server-sent events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Completion"
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/CompletionChunk"
+  /v1/events:
+    get:
+      operationId: streamEvents
+      summary: Stream account events as server-sent events
+      responses:
+        "200":
+          description: A stream of events
+          content:
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/Event"
+  /v1/jobs/{job_id}/logs:
+    post:
+      operationId: streamJobLogs
+      summary: Start a job log stream (not safe to repeat)
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: A stream of log lines
+          content:
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/LogLine"

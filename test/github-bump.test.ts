@@ -58,7 +58,8 @@ describe("semver bump from the diff", () => {
     const ts = impact.surfaces.find((row) => row.surface === "typescript");
     expect(ts?.methods.find((method) => method.operationId === "listShipments")).toMatchObject({ name: "client.shipments.list", status: "added", breaking: false });
     expect(ts?.methods.find((method) => method.operationId === "createShipment")).toMatchObject({ status: "changed", breaking: true, changeIds: ["C06"] });
-    expect(ts?.files.map((file) => file.file)).toContain("sdk.ts");
+    // sdk.ts re-exports the module tree; the files that change are under sdk/.
+    expect(ts?.files.some((file) => file.file.startsWith("sdk/"))).toBe(true);
     // Operations the diff does not touch are not listed.
     expect(ts?.methods.some((method) => method.operationId === "getHealth")).toBe(false);
   });

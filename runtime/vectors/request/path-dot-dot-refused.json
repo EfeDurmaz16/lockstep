@@ -1,0 +1,45 @@
+{
+  "id": "request/path-dot-dot-refused",
+  "area": "request",
+  "title": "A path value of '..' is refused before any request is sent.",
+  "spec": "request",
+  "opKey": "GET /v1/files/{name}",
+  "call": {
+    "args": {
+      "path": {
+        "name": ".."
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/files/.."
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 0,
+    "error": {
+      "kind": "validation"
+    }
+  },
+  "covers": [
+    "ts-sdk/A4",
+    "go-sdk/T7"
+  ]
+}

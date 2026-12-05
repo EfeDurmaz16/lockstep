@@ -512,7 +512,9 @@ describe("cold-start probe black box", () => {
       schema_version: 3,
       determinism_evidence: { mode: "producer_owned" },
     });
-    expect(readFileSync(join(fixture.kitA, "sdk.ts"), "utf8")).toContain("export class HarborClient");
+    // sdk.ts re-exports the native module tree (design-pr6 D4); the client class is declared in sdk/client.ts.
+    expect(readFileSync(join(fixture.kitA, "sdk.ts"), "utf8")).toContain("export * from \"./sdk/index.ts\"");
+    expect(readFileSync(join(fixture.kitA, "sdk/client.ts"), "utf8")).toContain("export class HarborClient");
 
     writeSuccessfulEvidence(fixture);
     const generationPath = join(fixture.bundle, "generation.json");

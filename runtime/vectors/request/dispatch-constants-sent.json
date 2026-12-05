@@ -1,0 +1,49 @@
+{
+  "id": "request/dispatch-constants-sent",
+  "area": "request",
+  "title": "A required one-value query and header parameter is sent without the caller passing it.",
+  "spec": "request",
+  "opKey": "GET /v1/constants",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/constants"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "query": {
+          "kind": "fixed"
+        },
+        "headers": {
+          "x-channel": "stable"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/W1",
+    "py-sdk/W1",
+    "go-sdk/W1"
+  ]
+}

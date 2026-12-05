@@ -22,6 +22,7 @@ export type DeltaCode =
   | "deep-ref-renamed"
   | "stream-event-from-item-schema"
   | "pagination-from-owner-hint"
+  | "auth-alternatives-in-spec-order"
   | "pagination-link-header-dropped-in-v1-shape"
   | "pagination-relay-page-info"
   | "diagnostic-now-carried"
@@ -493,6 +494,21 @@ export const INTENDED_DELTAS: readonly IntendedDelta[] = [
         const sse = content?.["text/event-stream"];
         return isRecord(sse) && sse.itemSchema !== undefined && sse.schema === undefined;
       });
+    },
+  },
+  {
+    code: "auth-alternatives-in-spec-order",
+    why: "an OR of security requirements is tried first to last and the first satisfied one is sent (auth/or-picks-first-satisfied-alternative), so the graph keeps the spec's order where v1 sorted the alternatives by their JSON text; the same alternatives, reordered",
+    matches: (entry, context) => {
+      const at = entry.path.indexOf("authRequirements");
+      if (at !== 0 && at !== 2) return false;
+      const lists = at === 0
+        ? [context.v1.authRequirements, context.legacy.authRequirements]
+        : [context.v1Ops.get(String(entry.path[1]))?.authRequirements, context.legacyOps.get(String(entry.path[1]))?.authRequirements];
+      const [v1, graph] = lists;
+      if (!v1 || !graph || v1.length !== graph.length) return false;
+      const text = (list: readonly unknown[]): string[] => list.map((item) => JSON.stringify(item)).sort();
+      return JSON.stringify(text(v1)) === JSON.stringify(text(graph)) && JSON.stringify(v1) !== JSON.stringify(graph);
     },
   },
   {

@@ -1,6 +1,9 @@
 import { createServer, type Server } from "node:http";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { strictTypeErrors } from "../src/typecheck.js";
+import { writeGenerated } from "../src/write.js";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { loadScenarios } from "../src/audit.js";
@@ -265,16 +268,24 @@ paths:
 
   it("types Harbor list query params instead of a bag of strings", () => {
     const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
-    const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    expect(ts).toContain("cursor?:");
-    expect(ts).toContain("limit?:");
-    expect(ts).not.toMatch(/listOrders\([^)]*Record<string, string/);
-    // The pagers live on the resource; the client keeps the operation-id names as aliases.
-    expect(ts).toContain("  async *paginate(");
-    expect(ts).toContain("  async listAll(");
-    expect(ts).toContain('paginateOrders: OrdersResource["paginate"];');
-    expect(ts).toContain('listAllOrders: OrdersResource["listAll"];');
-    expect(ts).toContain("AsyncGenerator<Order>");
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-impact-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    // A caller's file, compiled strictly against the kit: the list params are typed, the pager yields Orders.
+    writeFileSync(join(dir, "caller.ts"), [
+      'import { HarborClient, type Order } from "./sdk/index.ts";',
+      'const client = new HarborClient({ baseUrl: "http://127.0.0.1:9", apiKey: "k" });',
+      "export async function walk(): Promise<Order[]> {",
+      "  const rows: Order[] = [];",
+      '  for await (const row of client.orders.paginate({ cursor: "c1", limit: 2 })) rows.push(row);',
+      "  return rows;",
+      "}",
+      "// @ts-expect-error limit is a number, not a string",
+      'export const wrongLimit = client.orders.list({ limit: "2" });',
+      "// @ts-expect-error no such query parameter",
+      'export const unknownParam = client.orders.list({ colour: "red" });',
+      "",
+    ].join("\n"));
+    expect(strictTypeErrors(dir, ["caller.ts"])).toEqual([]);
   });
 
   it("observes Harbor required country and cancelled enum against the v2 reference API", async () => {

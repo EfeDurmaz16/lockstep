@@ -1,0 +1,57 @@
+{
+  "id": "request/query-form-explode-repeats-key",
+  "area": "request",
+  "title": "An exploded form array is sent as a repeated key (tags=a&tags=b).",
+  "spec": "request",
+  "opKey": "GET /v1/search",
+  "call": {
+    "args": {
+      "query": {
+        "tags": [
+          "a",
+          "b"
+        ]
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/search"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "query": {
+          "tags": [
+            "a",
+            "b"
+          ]
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/W1",
+    "py-sdk/W1",
+    "go-sdk/W1",
+    "go-sdk/T2"
+  ]
+}

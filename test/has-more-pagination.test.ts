@@ -92,11 +92,10 @@ function kit(spec: string): { dir: string; className: string } {
 }
 
 async function tsEmails(dir: string): Promise<{ list(query?: Record<string, unknown>): AsyncIterable<{ id?: string; subject?: string }> }> {
-  const core = await import(pathToFileURL(join(dir, "dist/sdk/core/client.mjs")).href) as Record<string, new (options: unknown) => unknown>;
-  const resource = await import(pathToFileURL(join(dir, "dist/sdk/resources/emails.mjs")).href) as Record<string, new (client: unknown) => unknown>;
-  const Core = Object.entries(core).find(([name]) => name.endsWith("Core"))![1];
-  const Emails = resource.EmailsResource!;
-  return new Emails(new Core({ baseUrl, apiKey: "k" })) as never;
+  // The kit's own client class, from the compiled module tree the package ships; a list method is its own pager.
+  const sdk = await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href) as Record<string, unknown>;
+  const Client = Object.entries(sdk).find(([name, value]) => typeof value === "function" && name.endsWith("Client") && name !== "BaseClient")![1] as new (options: unknown) => { emails: never };
+  return new Client({ baseUrl, apiKey: "k" }).emails;
 }
 
 function python(dir: string, code: string): Promise<{ status: number | null; stdout: string; stderr: string }> {
@@ -146,10 +145,10 @@ describe("a has_more page with no cursor field", () => {
     const run = await python(withIds.dir, `import asyncio, json, sdk
 
 def sync_rows():
-    return [row["id"] for row in sdk.${withIds.className}(${JSON.stringify(baseUrl)}, token="k").emails.paginate({"limit": 2})]
+    return [row["id"] for row in sdk.${withIds.className}(base_url=${JSON.stringify(baseUrl)}, api_key="k").emails.paginate(limit=2)]
 
 async def async_rows():
-    return [row["id"] async for row in sdk.Async${withIds.className}(${JSON.stringify(baseUrl)}, token="k").emails.paginate({"limit": 2})]
+    return [row["id"] async for row in sdk.Async${withIds.className}(base_url=${JSON.stringify(baseUrl)}, api_key="k").emails.paginate(limit=2)]
 
 print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
 `);
@@ -180,15 +179,15 @@ describe("a has_more page that nothing can continue", () => {
 
 def sync_error():
     try:
-        list(sdk.${noIds.className}(${JSON.stringify(baseUrl)}, token="k").emails.paginate({"limit": 2}))
-    except RuntimeError as error:
+        list(sdk.${noIds.className}(base_url=${JSON.stringify(baseUrl)}, api_key="k").emails.paginate(limit=2))
+    except sdk.ResponseDecodeError as error:
         return str(error)
     return "no error"
 
 async def async_error():
     try:
-        [row async for row in sdk.Async${noIds.className}(${JSON.stringify(baseUrl)}, token="k").emails.paginate({"limit": 2})]
-    except RuntimeError as error:
+        [row async for row in sdk.Async${noIds.className}(base_url=${JSON.stringify(baseUrl)}, api_key="k").emails.paginate(limit=2)]
+    except sdk.ResponseDecodeError as error:
         return str(error)
     return "no error"
 

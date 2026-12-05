@@ -1,0 +1,59 @@
+{
+  "id": "timeout/every-attempt-times-out",
+  "area": "timeout",
+  "title": "When every attempt exceeds the timeout, the call fails with kind timeout after three attempts.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "client": {
+    "options": {
+      "timeoutMs": 300
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ],
+        "fault": {
+          "kind": "hang",
+          "ms": 3000
+        },
+        "faultOn": [
+          0,
+          1,
+          2
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 3,
+    "error": {
+      "kind": "timeout"
+    },
+    "timing": {
+      "maxMs": 9000
+    }
+  },
+  "covers": [
+    "py-sdk/R3",
+    "go-sdk/E4",
+    "go-sdk/R4"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "id": "retry/budget-caps-retries",
+  "area": "retry",
+  "title": "One call never makes more than 20 retries in 10 seconds, even with maxRetries 30.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {},
+    "options": {
+      "maxRetries": 30
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "headers": {
+              "retry-after-ms": "0"
+            },
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 21,
+    "error": {
+      "kind": "server",
+      "status": 503
+    }
+  },
+  "covers": [
+    "ts-sdk/R4",
+    "py-sdk/R3"
+  ]
+}

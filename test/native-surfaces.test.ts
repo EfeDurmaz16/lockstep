@@ -1,6 +1,8 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { pySdkSource, readMcpCatalog } from "./helpers/kit-source.js";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { buildSurfacePlan } from "./helpers/compat.js";
@@ -71,10 +73,10 @@ const SPEC = JSON.stringify({
   },
 });
 
-const PY_ENV = { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" };
+const PY_ENV = { ...process.env, UV_CACHE_DIR: process.env.UV_CACHE_DIR ?? "/tmp/lockstep-uv-cache" };
 
 describe("one native surface plan", () => {
-  it("drives the SDKs, CLI, MCP, docs, and deterministic manifest", () => {
+  it("drives the SDKs, CLI, MCP, docs, and deterministic manifest", async () => {
     const ir = parseOpenApi("native.json", SPEC);
     const first = generateSurfaces(ir, { sanitizeIds: true }).files;
     const second = generateSurfaces(parseOpenApi("native.json", SPEC), { sanitizeIds: true }).files;
@@ -83,7 +85,7 @@ describe("one native surface plan", () => {
       operations: Array<{
         operationId: string;
         raw: { ts: string; py: string };
-        semantic: { ts: { resource: string; method: string }; py: { resource: string; method: string } };
+        semantic: { ts: { resource: string; method: string; resourceClass: string }; py: { resource: string; method: string } };
         cli: { resource: string; command: string };
         mcp: { resource: string; verb: string };
         docs: { resource: string; method: string };
@@ -97,87 +99,71 @@ describe("one native surface plan", () => {
     expect(row.cli.resource).toBe(kebab(row.mcp.resource));
     expect(row.cli.command).toBe(kebab(row.mcp.verb));
     expect(row.docs).toEqual({ resource: row.semantic.ts.resource, method: row.semantic.ts.method });
-    expect(first["sdk.ts"]).toContain(`export class ${row.semantic.ts.resource[0]!.toUpperCase()}${row.semantic.ts.resource.slice(1)}Resource`);
-    expect(first["sdk.ts"]).toContain("readonly raw: ");
-    expect(first["sdk.ts"]).toMatch(new RegExp(`^  ${row.raw.ts}: \\w+Resource\\["${row.semantic.ts.method}"\\];$`, "m"));
-    expect(first["sdk.py"]).toContain(`def ${row.semantic.py.method}(self, user_id: str, *`);
-    // RawAPI is composed of one operations mixin per resource module.
-    expect(first["sdk.py"]).toMatch(/^class RawAPI\(_[A-Za-z]+Operations[^)]*\):$/m);
-    expect(first["sdk.py"]).toMatch(/^class AsyncRawAPI\(_Async[A-Za-z]+Operations[^)]*\):$/m);
-    expect(first["sdk.py"]).not.toContain("SimpleNamespace");
+    // The SDKs take the plan's names: the surface contract gives the same method paths the v1 plan does.
+    const contract = JSON.parse(first["surface-contract.json"] ?? "{}") as { operations: Array<{ operationId: string; names: { ts?: { path: string[] }; python?: { path: string[] } } }> };
+    const names = contract.operations.find((operation) => operation.operationId === "getUser")!.names;
+    expect(names.ts?.path).toEqual([row.semantic.ts.resource, row.semantic.ts.method]);
+    expect(names.python?.path).toEqual([row.semantic.py.resource, row.semantic.py.method]);
+    expect(pySdkSource(first)).not.toContain("SimpleNamespace");
+    // The TypeScript resource class the plan names; the raw response is per call (asResponse, withResponse), not a
+    // `raw` namespace of positional methods (design-pr6 4.12).
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-native-ts-"));
+    writeGenerated(dir, first);
+    const mod = await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href) as Record<string, unknown>;
+    const Client = mod.NativeClient as new (options: { baseUrl: string }) => Record<string, { constructor: { name: string }; [method: string]: unknown }>;
+    const client = new Client({ baseUrl: "https://native.example" });
+    expect(client[row.semantic.ts.resource]!.constructor.name).toBe(row.semantic.ts.resourceClass);
+    expect(typeof client[row.semantic.ts.resource]![row.semantic.ts.method]).toBe("function");
+    const promise = (mod.APIPromise as { prototype: Record<string, unknown> }).prototype;
+    expect([typeof promise.asResponse, typeof promise.withResponse]).toEqual(["function", "function"]);
     expect(readCliSpec(first["cli.ts"] ?? "")?.commands.map((command) => command.key)).toContain(`${row.cli.resource} ${row.cli.command}`);
-    expect(first["mcp.ts"]).toContain(`"verb": ${JSON.stringify(row.mcp.verb)}`);
+    expect(readMcpCatalog(first["mcp.ts"] ?? "").find((entry) => entry.operationId === "getUser")).toMatchObject({ resource: row.mcp.resource, verb: row.mcp.verb });
     expect(first["README.md"]).toContain(row.docs.method);
   });
 
   it("exports permissive Pydantic v2 semantic models with opt-in strict parsing", () => {
     const ir = parseOpenApi("native.json", SPEC);
-    const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    expect(files["pyproject.toml"]).toContain('"pydantic>=2.11,<2.14"');
 
-    expect(py).toContain("from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field");
-    // ClassVar matches BaseModel's own declaration; defer_build compiles the schema on first use, not at import.
-    expect(py).toContain('model_config: ClassVar[_ConfigDict] = _ConfigDict(extra="allow", validate_by_alias=True, validate_by_name=True, defer_build=True)');
-    expect(py).toContain('display_name: str = _Field(alias="display-name")');
-    expect(py).toContain("future: Optional[str] = _Field(default=None)");
-    expect(py).toContain('future_value: Optional[str] = _Field(default=None, alias="future-value")');
-    expect(py).toContain('future_ref: Optional[dict[str, object]] = _Field(default=None, alias="future-ref")');
-    expect(py).toContain("maybe: Optional[str] = _Field(default=None)");
-    expect(py).toContain('@_field_validator("future", "future_value", "future_ref", mode="before")');
-    expect(py).not.toContain('@_field_validator("maybe", mode="before")');
-    expect(py).toContain("strict_response_validation: bool = False");
-    expect(py).toContain("model_validate(_data, strict=self._client._strict_response_validation)");
-    expect(py).toMatch(/class \w+Resource:/);
-    expect(py).toMatch(/class Async\w+Resource:/);
-    expect(generateSurfaces(ir, { sanitizeIds: true }).files["pyproject.toml"]).toContain('"pydantic>=2.11,<2.14"');
-
+    // The kit's own package, imported from src/ the way sdk.py and an installed wheel do (design-pr6 1.3). Field
+    // attributes are read through their wire aliases: the spelling is the kit's, the behavior is what is pinned.
     const dir = mkdtempSync(join(tmpdir(), "lockstep-native-py-"));
-    const file = join(dir, "sdk.py");
-    writeFileSync(file, py);
-    const compiled = spawnSyncPython(["-c", "import pathlib, sys; compile(pathlib.Path(sys.argv[1]).read_text(), sys.argv[1], 'exec')", file], { encoding: "utf8", env: PY_ENV });
-    expect(compiled.status, String(compiled.stderr || compiled.stdout)).toBe(0);
+    writeGenerated(dir, files);
     const probe = [
-      "import importlib.util, inspect, sys",
-      "spec = importlib.util.spec_from_file_location('sdk', sys.argv[1])",
-      "sdk = importlib.util.module_from_spec(spec)",
-      "sys.modules['sdk'] = sdk",
-      "spec.loader.exec_module(sdk)",
-      "client = sdk.NativeClient('https://native.example')",
+      "import inspect, sys",
+      "sys.path.insert(0, sys.argv[1])",
+      "import native_api",
+      "from native_api import types as kit_types",
+      "import pydantic",
+      "client = native_api.NativeClient(base_url='https://native.example')",
       "assert type(client.users).__name__ == 'UsersResource'",
-      "assert callable(client.raw.getUser)",
+      "assert callable(client.users.with_raw_response.get)",
       "assert inspect.signature(type(client.users).get).parameters['user_id'].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD",
       "create_params = inspect.signature(type(client.users).create).parameters",
       "assert create_params['email'].kind is inspect.Parameter.KEYWORD_ONLY",
-      "assert create_params['display_name'].kind is inspect.Parameter.KEYWORD_ONLY",
-      "assert create_params['display_name'].default is sdk.NOT_GIVEN",
+      "display = next(name for name in create_params if name not in ('self', 'email') and create_params[name].kind is inspect.Parameter.KEYWORD_ONLY)",
+      "assert create_params[display].default is native_api.NOT_GIVEN",
       "assert 'extra_body' not in create_params",
-      "async_client = sdk.AsyncNativeClient('https://native.example')",
-      "assert type(async_client.users).__name__ == 'AsyncUsersResource' and callable(async_client.raw.getUser)",
-      "model = next(value for name, value in vars(sdk).items() if name.endswith('ResponseModel') and isinstance(value, type) and 'display_name' in getattr(value, 'model_fields', {}))",
+      "async_client = native_api.AsyncNativeClient(base_url='https://native.example')",
+      "assert type(async_client.users).__name__ == 'AsyncUsersResource' and callable(async_client.users.with_raw_response.get)",
+      "model = next(value for value in (getattr(kit_types, name) for name in kit_types.__all__) if isinstance(value, type) and issubclass(value, pydantic.BaseModel) and any(field.alias == 'display-name' for field in value.model_fields.values()))",
+      "assert model.model_config.get('extra') == 'allow'",
+      "attr = {(field.alias or name): name for name, field in model.model_fields.items()}",
       "value = model.model_validate({'id': 'u_1', 'display-name': 'Ada', 'new_field': 7})",
-      "assert value.display_name == 'Ada' and value.model_extra == {'new_field': 7}",
+      "assert getattr(value, attr['display-name']) == 'Ada' and value.model_extra == {'new_field': 7}",
       "assert value.future is None and 'future' not in value.model_fields_set",
       "assert 'future' not in value.model_dump(by_alias=True, exclude_unset=True)",
       "present = model.model_validate({'id': 'u_1', 'display-name': 'Ada', 'future': 'kept', 'future-value': 'aliased', 'future-ref': {'kept': True}}, strict=True)",
-      "assert present.future.upper() == 'KEPT' and present.future_value.upper() == 'ALIASED' and present.future_ref == {'kept': True}",
+      "assert present.future.upper() == 'KEPT' and getattr(present, attr['future-value']).upper() == 'ALIASED' and getattr(present, attr['future-ref']) == {'kept': True}",
       "for strict in (False, True):",
-      "    try:",
-      "        model.model_validate({'id': 'u_1', 'display-name': 'Ada', 'future': None}, strict=strict)",
-      "    except Exception:",
-      "        pass",
-      "    else:",
-      "        raise AssertionError('optional non-null field accepted explicit null')",
-      "    try:",
-      "        model.model_validate({'id': 'u_1', 'display-name': 'Ada', 'future-value': None}, strict=strict)",
-      "    except Exception:",
-      "        pass",
-      "    else:",
-      "        raise AssertionError('aliased optional non-null field accepted explicit null')",
-      "    try:",
-      "        model.model_validate({'id': 'u_1', 'display-name': 'Ada', 'future-ref': None}, strict=strict)",
-      "    except Exception:",
-      "        pass",
-      "    else:",
-      "        raise AssertionError('unresolved-ref optional non-null field accepted explicit null')",
+      "    for wire in ('future', 'future-value', 'future-ref'):",
+      "        try:",
+      "            model.model_validate({'id': 'u_1', 'display-name': 'Ada', wire: None}, strict=strict)",
+      "        except Exception:",
+      "            pass",
+      "        else:",
+      "            raise AssertionError(f'optional non-null field {wire} accepted explicit null (strict={strict})')",
       "    nullable = model.model_validate({'id': 'u_1', 'display-name': 'Ada', 'maybe': None}, strict=strict)",
       "    assert nullable.maybe is None and 'maybe' in nullable.model_fields_set",
       "try:",
@@ -187,22 +173,19 @@ describe("one native surface plan", () => {
       "else:",
       "    raise AssertionError('strict validation accepted an integer id')",
     ].join("\n");
-    const executed = spawnSyncPython(["-c", probe, file], { encoding: "utf8", env: PY_ENV });
+    const executed = spawnSyncPython(["-c", probe, join(dir, "src")], { encoding: "utf8", env: PY_ENV });
     expect(executed.status, String(executed.stderr || executed.stdout)).toBe(0);
   });
 
   it("keeps semantic and raw Python calls equal on live HTTP", () => {
     const ir = parseOpenApi("native.json", SPEC);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-native-py-http-"));
-    const file = join(dir, "sdk.py");
-    writeFileSync(file, generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "");
+    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
     const probe = [
-      "import importlib.util, json, sys, threading",
+      "import json, sys, threading",
       "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
-      "spec = importlib.util.spec_from_file_location('sdk', sys.argv[1])",
-      "sdk = importlib.util.module_from_spec(spec)",
-      "sys.modules['sdk'] = sdk",
-      "spec.loader.exec_module(sdk)",
+      "sys.path.insert(0, sys.argv[1])",
+      "import native_api",
       "class Handler(BaseHTTPRequestHandler):",
       "    def do_GET(self):",
       "        payload = json.dumps({'id': 'u_1', 'display-name': 'Ada', 'future': 'kept', 'maybe': None}).encode()",
@@ -217,17 +200,18 @@ describe("one native surface plan", () => {
       "thread = threading.Thread(target=server.serve_forever, daemon=True)",
       "thread.start()",
       "try:",
-      "    client = sdk.NativeClient(f'http://127.0.0.1:{server.server_port}')",
+      "    url = f'http://127.0.0.1:{server.server_port}'",
+      "    client = native_api.NativeClient(base_url=url, max_retries=0)",
       "    semantic = client.users.get('u_1')",
-      "    raw = client.raw.getUser('u_1')",
-      "    assert semantic == raw",
-      "    validating = sdk.NativeClient(f'http://127.0.0.1:{server.server_port}', validate=True)",
+      "    raw = client.users.with_raw_response.get('u_1').json()",
+      "    assert semantic.to_dict() == raw, (semantic.to_dict(), raw)",
+      "    validating = native_api.NativeClient(base_url=url, max_retries=0, strict_responses=True)",
       "    validated = validating.users.get('u_1')",
       "    assert validated.model_dump(by_alias=True, exclude_unset=True) == raw",
       "finally:",
       "    server.shutdown()",
     ].join("\n");
-    const executed = spawnSyncPython(["-c", probe, file], { encoding: "utf8", env: PY_ENV });
+    const executed = spawnSyncPython(["-c", probe, join(dir, "src")], { encoding: "utf8", env: PY_ENV });
     expect(executed.status, String(executed.stderr || executed.stdout)).toBe(0);
   });
 

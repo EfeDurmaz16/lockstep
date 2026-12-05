@@ -1,0 +1,111 @@
+openapi: 3.1.0
+info:
+  title: Vector Upload
+  version: 1.0.0
+  description: Fixture for the upload vectors. A multipart file upload, a raw octet-stream body and a form-urlencoded body.
+servers:
+  - url: https://api.upload.example.test
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    StoredFile:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+        bytes:
+          type: integer
+paths:
+  /v1/files:
+    post:
+      operationId: uploadFile
+      summary: Upload a file with its purpose
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, purpose]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                purpose:
+                  type: string
+      responses:
+        "200":
+          description: The stored file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoredFile"
+  /v1/objects/{object_key}:
+    put:
+      operationId: putObject
+      summary: Store raw bytes under a key
+      parameters:
+        - name: object_key
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The stored object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoredFile"
+  /v1/contacts:
+    post:
+      operationId: createContact
+      summary: Create a contact from a form-urlencoded body with a nested address and a tag list
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                address:
+                  type: object
+                  properties:
+                    city:
+                      type: string
+                    zip:
+                      type: string
+                tags:
+                  type: array
+                  items:
+                    type: string
+            encoding:
+              address:
+                style: deepObject
+                explode: true
+              tags:
+                style: form
+                explode: true
+      responses:
+        "200":
+          description: The contact
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoredFile"

@@ -1,0 +1,107 @@
+{
+  "id": "pagination/resume-from-cursor",
+  "area": "pagination",
+  "title": "A list started with a cursor the caller saved earlier begins at that page and continues from there.",
+  "spec": "pagination",
+  "opKey": "GET /v1/cursor-items",
+  "call": {
+    "mode": "iterate",
+    "args": {
+      "query": {
+        "cursor": "c2"
+      }
+    }
+  },
+  "script": {
+    "name": "pagination/resume-from-cursor",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items",
+          "query": {
+            "cursor": "^c3$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i5"
+                  }
+                ],
+                "next_cursor": null,
+                "has_more": false
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items",
+          "query": {
+            "cursor": "^c2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i3"
+                  },
+                  {
+                    "id": "i4"
+                  }
+                ],
+                "next_cursor": "c3",
+                "has_more": true
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "requests": [
+      {
+        "query": {
+          "cursor": "c2"
+        }
+      },
+      {
+        "query": {
+          "cursor": "c3"
+        }
+      }
+    ],
+    "result": {
+      "items": [
+        {
+          "id": "i3"
+        },
+        {
+          "id": "i4"
+        },
+        {
+          "id": "i5"
+        }
+      ],
+      "itemCount": 3
+    }
+  },
+  "covers": [
+    "ts-sdk/P2",
+    "py-sdk/P2",
+    "go-sdk/P2"
+  ]
+}

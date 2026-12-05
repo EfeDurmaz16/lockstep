@@ -17,6 +17,20 @@ const harborPath = resolve("examples/harbor/openapi.yaml");
 const whopPath = resolve("examples/whop/openapi.yaml");
 const supermemoryContainerTagsPath = resolve("test/fixtures/supermemory-container-tags.yaml");
 
+/** The kit file with `from` swapped for `to`; fails when the sold text no longer holds `from`. */
+function tampered(files: Record<string, string>, path: string, from: string | RegExp, to: string): Record<string, string> {
+  const source = files[path];
+  if (source === undefined) throw new Error(`the kit has no ${path}`);
+  const changed = typeof from === "string" ? source.replace(from, to) : source.replace(from, to);
+  if (changed === source) throw new Error(`${path} does not contain ${String(from)}`);
+  return { ...files, [path]: changed };
+}
+
+/** The sold TypeScript declarations of one resource: dist/sdk/resources/<chain>.d.mts. */
+function tsResource(chain: string): string {
+  return `dist/sdk/resources/${chain}.d.mts`;
+}
+
 /** The package module whose source contains `needle`: the Python SDK is split across modules. */
 function pythonModuleWith(files: Record<string, string>, needle: string | RegExp): string {
   const found = Object.keys(files)
@@ -307,30 +321,40 @@ describe("public SDK quality surface", () => {
 
     const tsGet = ts.operations.find((operation) => operation.operationRef === "getCustomer")!;
     expect(tsGet.primary.coordinate).toBe("client.customers.get");
-    expect(tsGet.raw.coordinate).toBe("client.raw.getCustomer");
+    // The raw response is the same call's APIPromise, read with asResponse() (design-pr6 4.12).
+    expect(tsGet.raw.coordinate).toBe("client.customers.get().asResponse");
+    expect(tsGet.raw.present).toBe(true);
     expect(tsGet.primary.completion).toEqual({ client: true, resource: true, operation: true });
     expect(tsGet.primary.parameters).toEqual(expect.arrayContaining([
       expect.objectContaining({ name: "id", wireNames: ["id"], location: "path", required: true, type: "string" }),
     ]));
     expect(tsGet.primary.returnType).toContain("Customer");
-    expect(tsGet.primary.documentation).toMatchObject({ present: true, summary: "Fetch a customer" });
+    // The one-line doc carries the route after the summary, as api.md does.
+    expect(tsGet.primary.documentation).toMatchObject({ present: true, summary: expect.stringMatching(/^Fetch a customer\b/), returns: true });
 
     const tsCustomers = ts.operations.find((operation) => operation.operationRef === "listCustomers")!;
     expect(tsCustomers.capabilities.pagination).toEqual({ present: false, coordinates: [] });
     const tsList = ts.operations.find((operation) => operation.operationRef === "listOrders")!;
     expect(tsList.capabilities.pagination).toEqual({
       present: true,
-      coordinates: ["client.orders.paginate", "client.orders.listAll"],
+      coordinates: ["client.orders.list", "client.orders.paginate"],
     });
+    const tsItems = ts.operations.find((operation) => operation.operationRef === "addOrderItem")!;
+    // Coordinates follow the planned chain in the kit's surface contract, nested or not.
+    const contract = JSON.parse(files["surface-contract.json"]!) as { operations: Array<{ operationId: string; names: { ts: { path: string[] } } }> };
+    const planned = contract.operations.find((operation) => operation.operationId === "addOrderItem")!.names.ts.path;
+    expect(tsItems.primary.coordinate).toBe(`client.${planned.join(".")}`);
     expect(tsList.capabilities.auth).toEqual({ clientConfiguration: true, required: true });
     expect(tsList.capabilities.error.apiError).toBe(true);
 
     const pyGet = py.operations.find((operation) => operation.operationRef === "getCustomer")!;
     expect(pyGet.primary.coordinate).toBe("client.customers.get");
     expect(pyGet.asyncPrimary?.coordinate).toBe("asyncClient.customers.get");
+    expect(pyGet.raw.coordinate).toBe("client.customers.with_raw_response.get");
     expect(pyGet.syncAsyncParity).toEqual({ applicable: true, primary: true, raw: true });
     expect(pyGet.primary.parameters[0]).toMatchObject({ name: "id", wireNames: ["id"], required: true, type: "str" });
-    expect(pyGet.primary.documentation).toMatchObject({ present: true, summary: "Fetch a customer" });
+    // The Python docstring's first line carries the route after the summary (as api.md does).
+    expect(pyGet.primary.documentation).toMatchObject({ present: true, summary: expect.stringMatching(/^Fetch a customer\b/) });
     expect(py.typeEscapes).not.toContain("SimpleNamespace");
 
     const tsComparison = comparePublicSurfaceManifest(api, ts);
@@ -344,23 +368,9 @@ describe("public SDK quality surface", () => {
   it("fails closed when a sold TypeScript completion disagrees with SurfacePlan", () => {
     const { api, files } = harbor();
     const plan = buildSurfacePlan(api);
-    const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
-    const declaration = files["dist/sdk.d.mts"]!;
-    const classStart = declaration.indexOf(`export declare class ${target.semantic.ts.resourceClass}`);
-    const classEnd = declaration.indexOf("\n}", classStart);
-    expect(classStart).toBeGreaterThanOrEqual(0);
-    const block = declaration.slice(classStart, classEnd);
-    const changed = block.replace(
-      `    ${target.semantic.ts.method}(id: string, opts?: RequestOptions)`,
-      `    ${target.semantic.ts.method}Broken(id: string, opts?: RequestOptions)`,
-    );
-    expect(changed).not.toBe(block);
-    const tampered = {
-      ...files,
-      "dist/sdk.d.mts": declaration.slice(0, classStart) + changed + declaration.slice(classEnd),
-    };
+    const broken = tampered(files, tsResource("customers"), "    get(id: string, options?: RequestOptions)", "    getBroken(id: string, options?: RequestOptions)");
 
-    const manifest = inspectTypeScriptPublicSurface(api, tampered, plan);
+    const manifest = inspectTypeScriptPublicSurface(api, broken, plan);
     const get = manifest.operations.find((operation) => operation.operationRef === "getCustomer")!;
     expect(get.primary.completion).toEqual({ client: true, resource: false, operation: false });
     expect(manifest.unplannedCoordinates).toContain("client.customers.getBroken");
@@ -391,23 +401,12 @@ describe("public SDK quality surface", () => {
   it("reads Python annotations with ast and rejects sync-async drift from the branded artifact", () => {
     const { api, files } = harbor();
     const plan = buildSurfacePlan(api);
-    const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
-    const artifact = pythonModuleWith(files, `class ${target.semantic.py.asyncResourceClass}:`);
-    const source = files[artifact]!;
-    const classStart = source.indexOf(`class ${target.semantic.py.asyncResourceClass}:`);
-    const classEnd = source.indexOf("\nclass ", classStart + 1);
-    const block = source.slice(classStart, classEnd);
-    const changed = block.replace(
-      `async def ${target.semantic.py.method}(self, id: str, *,`,
-      `async def ${target.semantic.py.method}(self, customer_id: str, *,`,
-    );
-    expect(changed).not.toBe(block);
-    const tampered = {
-      ...files,
-      [artifact]: source.slice(0, classStart) + changed + source.slice(classEnd),
-    };
+    // The async twin of customers.get renames its path argument; the sync method keeps `id`.
+    const drifted = tampered(files, "src/harbor/resources/customers.py",
+      "    async def get(\n        self,\n        id: str,",
+      "    async def get(\n        self,\n        customer_id: str,");
 
-    const manifest = inspectPythonPublicSurface(api, tampered, plan);
+    const manifest = inspectPythonPublicSurface(api, drifted, plan);
     const get = manifest.operations.find((operation) => operation.operationRef === "getCustomer")!;
     expect(get.syncAsyncParity.primary).toBe(false);
     expect(comparePublicSurfaceManifest(api, manifest, plan).mismatches).toEqual(expect.arrayContaining([
@@ -430,13 +429,8 @@ describe("public SDK quality surface", () => {
       properties: { id: { type: "string" } },
     }));
     const structuredFiles = generateSurfaces(structured).files;
-    const declaration = structuredFiles["dist/sdk.d.mts"]!;
-    const method = declaration.match(/^    list\(opts\?: RequestOptions\): [^;]+;/m)?.[0];
-    expect(method).toBeTruthy();
-    const structuredGate = gatePublicSdkSurface(structured, {
-      ...structuredFiles,
-      "dist/sdk.d.mts": declaration.replace(method!, "    list(opts?: RequestOptions): unknown;"),
-    });
+    const structuredGate = gatePublicSdkSurface(structured, tampered(structuredFiles, tsResource("widgets"),
+      /^    list\(options\?: RequestOptions\): [^;]+;/m, "    list(options?: RequestOptions): APIPromise<unknown>;"));
     expect(structuredGate.mismatches).toEqual(expect.arrayContaining([
       expect.objectContaining({ language: "typescript", operationRef: "listWidgets", code: "primary.type-escapes" }),
     ]));
@@ -526,9 +520,8 @@ describe("public SDK quality surface", () => {
       "from_",
       "class_",
       "match_",
-      "max_retries",
-      "timeout",
-      "idempotency_key",
+      // Per-call options arrive as one typed **request_options (RequestOptionsArgs: max_retries, timeout, idempotency_key).
+      "**request_options",
     ]);
     expect(operation.primary.documentation.parameters).toEqual(["class_", "from_", "match_"]);
     expect(comparePublicSurfaceManifest(api, manifest).mismatches).not.toContainEqual(expect.objectContaining({
@@ -569,30 +562,30 @@ describe("public SDK quality surface", () => {
   it("accepts one named TypeScript request object for body and query inputs", () => {
     const api = parseOpenApi("named-request.json", namedRequestSpec());
     const files = generateSurfaces(api).files;
-    const declaration = files["dist/sdk.d.mts"]!;
-    const splitManifest = inspectTypeScriptPublicSurface(api, files);
-    expect(comparePublicSurfaceManifest(api, splitManifest).mismatches).toContainEqual(expect.objectContaining({
-      operationRef: "createWidget",
-      code: "primary.positional-request-parameters",
-    }));
-    const current = "    create(body: WidgetsCreateBody, query?: WidgetsCreateParams, opts?: RequestOptions): APIPromise<WidgetsCreateResponse>;";
-    const replacement = "    create(request: { body: WidgetsCreateBody; query?: WidgetsCreateParams }, opts?: RequestOptions): APIPromise<WidgetsCreateResponse>;";
-    expect(declaration).toContain(current);
-    // The raw surface is typed by reference to the resource method, so pin it to its
-    // wire signature first: this case changes the primary call only.
-    const rawCurrent = "    createWidget: WidgetsResource[\"create\"];";
-    const rawPinned = "    createWidget: (body: WidgetsCreateBody, query?: WidgetsCreateParams, opts?: RequestOptions) => APIPromise<WidgetsCreateResponse>;";
-    expect(declaration).toContain(rawCurrent);
-    const manifest = inspectTypeScriptPublicSurface(api, {
-      ...files,
-      "dist/sdk.d.mts": declaration.replace(rawCurrent, rawPinned).replace(current, replacement),
-    });
-
+    // The native call takes the query and body fields in one params object (design-pr6 4.12).
+    const manifest = inspectTypeScriptPublicSurface(api, files);
     expect(manifest.operations[0]?.primary.parameters).toEqual([
-      expect.objectContaining({ name: "request", wireNames: ["body", "expand"], required: true }),
-      expect.objectContaining({ name: "opts", location: "control", required: false }),
+      expect.objectContaining({ name: "params", wireNames: ["expand", "name"], required: true, members: ["expand", "name"] }),
+      expect.objectContaining({ name: "options", location: "control", required: false }),
     ]);
     expect(comparePublicSurfaceManifest(api, manifest)).toEqual({ ok: true, mismatches: [] });
+
+    // Split back into positional body and query values, the call shape no longer matches the plan.
+    const split = inspectTypeScriptPublicSurface(api, tampered(files, tsResource("widgets"),
+      "    create(params: WidgetsCreateParams, options?: RequestOptions)",
+      "    create(body: { name: string }, query?: { expand?: boolean }, options?: RequestOptions)"));
+    expect(comparePublicSurfaceManifest(api, split).mismatches).toEqual(expect.arrayContaining([
+      expect.objectContaining({ operationRef: "createWidget", code: "primary.positional-request-parameters" }),
+      expect.objectContaining({ operationRef: "createWidget", code: "primary.parameters" }),
+    ]));
+    // A params object that drops a planned field is caught by name.
+    const dropped = inspectTypeScriptPublicSurface(api, tampered(files, tsResource("widgets"), "    expand?: boolean;\n", ""));
+    expect(comparePublicSurfaceManifest(api, dropped).mismatches).toContainEqual(expect.objectContaining({
+      operationRef: "createWidget",
+      code: "primary.request-members",
+      expected: ["expand", "name"],
+      actual: ["name"],
+    }));
   });
 
   it("accepts sole typed body and query objects but rejects a structured loose bag", () => {
@@ -606,14 +599,9 @@ describe("public SDK quality surface", () => {
       }));
     }
 
-    const declaration = files["dist/sdk.d.mts"]!;
-    const current = "    list(query?: OrdersListParams, opts?: RequestOptions): PagePromise<OrderPage, Order>;";
-    const changed = "    list(query?: unknown, opts?: RequestOptions): PagePromise<OrderPage, Order>;";
-    expect(declaration).toContain(current);
-    const loose = inspectTypeScriptPublicSurface(api, {
-      ...files,
-      "dist/sdk.d.mts": declaration.replace(current, changed),
-    });
+    const loose = inspectTypeScriptPublicSurface(api, tampered(files, tsResource("orders"),
+      "    list(params?: OrdersListParams, options?: RequestOptions)",
+      "    list(params?: unknown, options?: RequestOptions)"));
     expect(comparePublicSurfaceManifest(api, loose).mismatches).toEqual(expect.arrayContaining([
       expect.objectContaining({ operationRef: "listOrders", code: "primary.type-escapes" }),
       expect.objectContaining({ operationRef: "listOrders", code: "primary.positional-request-parameters" }),
@@ -680,16 +668,12 @@ describe("public SDK quality surface", () => {
       });
       const api = parseOpenApi(`${item.name}.json`, spec);
       const files = generateSurfaces(api).files;
-      const declaration = files["dist/sdk.d.mts"]!;
-      expect(declaration).toContain("APIPromise<void>;");
+      expect(files[tsResource("widgets")]).toContain("APIPromise<void>;");
       const returnFindings = (gate: ReturnType<typeof gatePublicSdkSurface>) =>
         gate.mismatches.filter((finding) => finding.operationRef === item.operationId && finding.code.endsWith("return-type"));
       const accepted = gatePublicSdkSurface(api, files);
       expect(returnFindings(accepted), JSON.stringify(returnFindings(accepted))).toEqual([]);
-      const drifted = gatePublicSdkSurface(api, {
-        ...files,
-        "dist/sdk.d.mts": declaration.replaceAll("APIPromise<void>;", "APIPromise<Record<string, unknown>>;"),
-      });
+      const drifted = gatePublicSdkSurface(api, tampered(files, tsResource("widgets"), "APIPromise<void>;", "APIPromise<Record<string, unknown>>;"));
       expect(returnFindings(drifted)).toContainEqual(expect.objectContaining({ language: "typescript", code: "primary.return-type" }));
     }
   });
@@ -697,34 +681,17 @@ describe("public SDK quality surface", () => {
   it("rejects concrete type drift in TypeScript and Python annotations", () => {
     const { api, files } = harbor();
     const plan = buildSurfacePlan(api);
-    const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
-    const declaration = files["dist/sdk.d.mts"]!;
-    const tsCurrent = "    get(id: string, opts?: RequestOptions): APIPromise<Customer>;";
-    const tsChanged = "    get(id: number, opts?: RequestOptions): APIPromise<boolean>;";
-    expect(declaration).toContain(tsCurrent);
-    const tsManifest = inspectTypeScriptPublicSurface(api, {
-      ...files,
-      "dist/sdk.d.mts": declaration.replace(tsCurrent, tsChanged),
-    }, plan);
+    const tsManifest = inspectTypeScriptPublicSurface(api, tampered(files, tsResource("customers"),
+      "    get(id: string, options?: RequestOptions): APIPromise<Customer>;",
+      "    get(id: number, options?: RequestOptions): APIPromise<boolean>;"), plan);
     expect(comparePublicSurfaceManifest(api, tsManifest, plan).mismatches).toEqual(expect.arrayContaining([
       expect.objectContaining({ operationRef: "getCustomer", code: "primary.parameter-types" }),
       expect.objectContaining({ operationRef: "getCustomer", code: "primary.return-type" }),
     ]));
 
-    const artifact = pythonModuleWith(files, `class ${target.semantic.py.resourceClass}:`);
-    const source = files[artifact]!;
-    const classStart = source.indexOf(`class ${target.semantic.py.resourceClass}:`);
-    const classEnd = source.indexOf("\nclass ", classStart + 1);
-    const block = source.slice(classStart, classEnd);
-    const pyChanged = block.replace(
-      `def ${target.semantic.py.method}(self, id: str, *,`,
-      `def ${target.semantic.py.method}(self, id: int, *,`,
-    ).replace(" -> Union[CustomerType, CustomersGetResponseModel]:", " -> bool:");
-    expect(pyChanged).not.toBe(block);
-    const pyManifest = inspectPythonPublicSurface(api, {
-      ...files,
-      [artifact]: source.slice(0, classStart) + pyChanged + source.slice(classEnd),
-    }, plan);
+    // The sync customers.get: an int id and a bool result, where the spec has a string and a Customer.
+    const pyManifest = inspectPythonPublicSurface(api, tampered(files, "src/harbor/resources/customers.py",
+      /(    def get\(\n        self,\n        id: )str(,\n        \*\*request_options: Unpack\[RequestOptionsArgs\],\n    \) -> )CustomerType:/, "$1int$2bool:"), plan);
     expect(comparePublicSurfaceManifest(api, pyManifest, plan).mismatches).toEqual(expect.arrayContaining([
       expect.objectContaining({ operationRef: "getCustomer", code: "primary.parameter-types" }),
       expect.objectContaining({ operationRef: "getCustomer", code: "primary.return-type" }),
@@ -733,35 +700,17 @@ describe("public SDK quality surface", () => {
 
   it("rejects undeclared union branches and accepts only IR-authorized branches", () => {
     const { api, files } = harbor();
-    const declaration = files["dist/sdk.d.mts"]!;
-    const tsCurrent = "    get(id: string, opts?: RequestOptions): APIPromise<Customer>;";
-    const tsWidened = "    get(id: string | number, opts?: RequestOptions): APIPromise<Customer | number>;";
-    expect(declaration).toContain(tsCurrent);
-    const tsManifest = inspectTypeScriptPublicSurface(api, {
-      ...files,
-      "dist/sdk.d.mts": declaration.replace(tsCurrent, tsWidened),
-    });
+    const tsManifest = inspectTypeScriptPublicSurface(api, tampered(files, tsResource("customers"),
+      "    get(id: string, options?: RequestOptions): APIPromise<Customer>;",
+      "    get(id: string | number, options?: RequestOptions): APIPromise<Customer | number>;"));
     expect(comparePublicSurfaceManifest(api, tsManifest).mismatches).toEqual(expect.arrayContaining([
       expect.objectContaining({ language: "typescript", operationRef: "getCustomer", code: "primary.parameter-types" }),
       expect.objectContaining({ language: "typescript", operationRef: "getCustomer", code: "primary.return-type" }),
     ]));
 
     const plan = buildSurfacePlan(api);
-    const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
-    const artifact = pythonModuleWith(files, `class ${target.semantic.py.resourceClass}:`);
-    const source = files[artifact]!;
-    const classStart = source.indexOf(`class ${target.semantic.py.resourceClass}:`);
-    const classEnd = source.indexOf("\nclass ", classStart + 1);
-    const block = source.slice(classStart, classEnd);
-    const pyWidened = block.replace(
-      `def ${target.semantic.py.method}(self, id: str, *,`,
-      `def ${target.semantic.py.method}(self, id: Union[str, int], *,`,
-    ).replace(" -> Union[CustomerType, CustomersGetResponseModel]:", " -> Union[Customer, CustomersGetResponseModel, int]:");
-    expect(pyWidened).not.toBe(block);
-    const pyManifest = inspectPythonPublicSurface(api, {
-      ...files,
-      [artifact]: source.slice(0, classStart) + pyWidened + source.slice(classEnd),
-    }, plan);
+    const pyManifest = inspectPythonPublicSurface(api, tampered(files, "src/harbor/resources/customers.py",
+      /(    def get\(\n        self,\n        id: )str(,\n        \*\*request_options: Unpack\[RequestOptionsArgs\],\n    \) -> )CustomerType:/, "$1Union[str, int]$2Union[CustomerType, int]:"), plan);
     expect(comparePublicSurfaceManifest(api, pyManifest, plan).mismatches).toEqual(expect.arrayContaining([
       expect.objectContaining({ language: "python", operationRef: "getCustomer", code: "primary.parameter-types" }),
       expect.objectContaining({ language: "python", operationRef: "getCustomer", code: "primary.return-type" }),
@@ -777,68 +726,57 @@ describe("public SDK quality surface", () => {
   it("proves Python client wiring, asyncness, and keyword-only semantics", () => {
     const { api, files } = harbor();
     const plan = buildSurfacePlan(api);
-    const target = plan.operations.find((operation) => operation.operationId === "getCustomer")!;
-    const clientModule = pythonModuleWith(files, `self.${target.semantic.py.resource}: ${target.semantic.py.resourceClass} = `);
-    const clientSource = files[clientModule]!;
-    const assignment = [
-      `        self.${target.semantic.py.resource}: ${target.semantic.py.resourceClass} = ${target.semantic.py.resourceClass}(self)\n`,
-      `        self.${target.semantic.py.resource} = ${target.semantic.py.resourceClass}(self)\n`,
-    ].find((candidate) => clientSource.includes(candidate));
-    expect(assignment).toBeTruthy();
-    const unwired = inspectPythonPublicSurface(api, { ...files, [clientModule]: clientSource.replace(assignment!, "") }, plan);
+    // The sync client loses its customers accessor: the resource class is still declared, the client does not reach it.
+    const unwired = inspectPythonPublicSurface(api, tampered(files, "src/harbor/_client.py",
+      "    @cached_property\n    def customers(self) -> CustomersResource:",
+      "    def customers_helper(self) -> CustomersResource:"), plan);
     const unwiredGet = unwired.operations.find((operation) => operation.operationRef === "getCustomer")!;
-    expect(unwiredGet.primary.completion).toMatchObject({ client: false, resource: true, operation: true });
+    expect(unwiredGet.primary.completion).toMatchObject({ client: false });
+    expect(comparePublicSurfaceManifest(api, unwired, plan).mismatches).toContainEqual(expect.objectContaining({
+      operationRef: "getCustomer",
+      code: "primary.completion",
+    }));
 
-    const artifact = pythonModuleWith(files, `class ${target.semantic.py.asyncResourceClass}:`);
-    const source = files[artifact]!;
-    const classStart = source.indexOf(`class ${target.semantic.py.asyncResourceClass}:`);
-    const classEnd = source.indexOf("\nclass ", classStart + 1);
-    const block = source.slice(classStart, classEnd);
-    const changed = block.replace(
-      `async def ${target.semantic.py.method}(self, id: str, *,`,
-      `def ${target.semantic.py.method}(self, id: str,`,
-    );
-    expect(changed).not.toBe(block);
-    const drifted = inspectPythonPublicSurface(api, {
-      ...files,
-      [artifact]: source.slice(0, classStart) + changed + source.slice(classEnd),
-    }, plan);
+    // The async update turns into a plain def whose body fields are positional.
+    const drifted = inspectPythonPublicSurface(api, tampered(files, "src/harbor/resources/customers.py",
+      "    async def update(\n        self,\n        id: str,\n        *,\n",
+      "    def update(\n        self,\n        id: str,\n"), plan);
     expect(comparePublicSurfaceManifest(api, drifted, plan).mismatches).toEqual(expect.arrayContaining([
-      expect.objectContaining({ operationRef: "getCustomer", code: "asyncPrimary.async" }),
-      expect.objectContaining({ operationRef: "getCustomer", code: "asyncPrimary.keyword-only" }),
-      expect.objectContaining({ operationRef: "getCustomer", code: "sync-async-parity" }),
+      expect.objectContaining({ operationRef: "updateCustomer", code: "asyncPrimary.async" }),
+      expect.objectContaining({ operationRef: "updateCustomer", code: "asyncPrimary.keyword-only" }),
+      expect.objectContaining({ operationRef: "updateCustomer", code: "sync-async-parity" }),
     ]));
   });
 
   it("requires TypeScript pagination helpers to match parameters and yielded item types", () => {
     const { api, files } = harbor();
-    const declaration = files["dist/sdk.d.mts"]!;
-    const helper = declaration.match(/^    paginate\(.*;$/m)?.[0];
-    expect(helper).toBeTruthy();
-    const manifest = inspectTypeScriptPublicSurface(api, {
-      ...files,
-      "dist/sdk.d.mts": declaration.replace(helper!, "    paginate(wrong: number): AsyncGenerator<string>;"),
-    });
-    const list = manifest.operations.find((operation) => operation.operationRef === "listOrders")!;
-    expect(list.capabilities.pagination.present).toBe(false);
-    expect(comparePublicSurfaceManifest(api, manifest).mismatches).toContainEqual(expect.objectContaining({
-      operationRef: "listOrders",
-      code: "pagination",
-    }));
+    const baseline = inspectTypeScriptPublicSurface(api, files);
+    expect(baseline.operations.find((operation) => operation.operationRef === "listOrders")!.capabilities.pagination.present).toBe(true);
+    // The list yields the wrong item, or its paginate twin takes other arguments: either way the pager is not the planned one.
+    for (const [from, to] of [
+      ["    list(params?: OrdersListParams, options?: RequestOptions): PagePromise<Order, OrderPage>;", "    list(params?: OrdersListParams, options?: RequestOptions): PagePromise<string, OrderPage>;"],
+      ["    paginate(params?: OrdersListParams, options?: RequestOptions): PagePromise<Order, OrderPage>;", "    paginate(wrong: number): PagePromise<Order, OrderPage>;"],
+    ] as const) {
+      const manifest = inspectTypeScriptPublicSurface(api, tampered(files, tsResource("orders"), from, to));
+      const list = manifest.operations.find((operation) => operation.operationRef === "listOrders")!;
+      expect(list.capabilities.pagination.present).toBe(false);
+      expect(comparePublicSurfaceManifest(api, manifest).mismatches).toContainEqual(expect.objectContaining({
+        operationRef: "listOrders",
+        code: "pagination",
+      }));
+    }
   });
 
   it("requires Python sync and async pagination helpers to match their full contracts", () => {
     const { api, files } = harbor();
-    const artifact = pythonModuleWith(files, /^    (?:async )?def paginate\(self, /m);
-    const source = files[artifact]!;
-    const signatures = [...source.matchAll(/^    (?:async )?def paginate\(self, [^\n]+\) -> (?:Async)?Iterator\[[^\]]+\]:$/gm)]
-      .map((match) => match[0]);
-    expect(signatures).toHaveLength(2);
-    for (const signature of signatures) {
-      const tampered = source.replace(signature, signature.includes("AsyncIterator")
-        ? "    def paginate(self, wrong: int) -> AsyncIterator[str]:"
-        : "    def paginate(self, wrong: int) -> Iterator[str]:");
-      const manifest = inspectPythonPublicSurface(api, { ...files, [artifact]: tampered });
+    const artifact = pythonModuleWith(files, ") -> SyncPaginator[OrderType]:");
+    const baseline = inspectPythonPublicSurface(api, files);
+    expect(baseline.operations.find((operation) => operation.operationRef === "listOrders")?.capabilities.pagination.present).toBe(true);
+    for (const [from, to] of [
+      [") -> SyncPaginator[OrderType]:", ") -> SyncPaginator[str]:"],
+      [") -> AsyncPaginator[OrderType]:", ") -> AsyncPaginator[str]:"],
+    ] as const) {
+      const manifest = inspectPythonPublicSurface(api, tampered(files, artifact, from, to));
       expect(manifest.operations.find((operation) => operation.operationRef === "listOrders")?.capabilities.pagination.present).toBe(false);
       expect(comparePublicSurfaceManifest(api, manifest).mismatches).toContainEqual(expect.objectContaining({
         language: "python",
@@ -851,20 +789,11 @@ describe("public SDK quality surface", () => {
   it("validates stream helper parameters, sync shape, and event item types", () => {
     const api = parseOpenApi("stream-contract.json", simpleSpec({ type: "string" }, "text/event-stream"));
     const files = generateSurfaces(api).files;
-    const declaration = files["dist/sdk.d.mts"]!;
-    // The emitter types the events from the spec's SSE schema; nothing is hand-typed here.
-    const typedDeclaration = declaration;
-    expect(typedDeclaration).toMatch(/^    stream\([^\n]+\): Promise<SSEStream<string>>;$/m);
-    expect(typedDeclaration).toMatch(/^    iterate\([^\n]+\): AsyncIterable<string>;$/m);
-    const typedTs = inspectTypeScriptPublicSurface(api, { ...files, "dist/sdk.d.mts": typedDeclaration });
-    expect(typedTs.operations[0]?.capabilities.stream.present).toBe(true);
-    const brokenTs = inspectTypeScriptPublicSurface(api, {
-      ...files,
-      "dist/sdk.d.mts": typedDeclaration.replace(
-        /^    iterate\(.*;$/m,
-        "    iterate(wrong: number): AsyncGenerator<number>;",
-      ),
-    });
+    // A stream is the method itself: it resolves to a Stream of the spec's event type.
+    expect(files[tsResource("widgets")]).toMatch(/^    list\([^\n]*\): APIPromise<Stream<string>>;$/m);
+    const typedTs = inspectTypeScriptPublicSurface(api, files);
+    expect(typedTs.operations[0]?.capabilities.stream).toEqual({ present: true, coordinates: ["client.widgets.list"] });
+    const brokenTs = inspectTypeScriptPublicSurface(api, tampered(files, tsResource("widgets"), "APIPromise<Stream<string>>", "APIPromise<Stream<number>>"));
     expect(brokenTs.operations[0]?.capabilities.stream.present).toBe(false);
     expect(comparePublicSurfaceManifest(api, brokenTs).mismatches).toContainEqual(expect.objectContaining({
       language: "typescript",
@@ -872,21 +801,11 @@ describe("public SDK quality surface", () => {
       code: "stream",
     }));
 
-    const artifact = pythonModuleWith(files, /def iterate\(/);
-    const source = files[artifact]!;
-    const typedPython = source
-      .replace(/(def iterate\([^\n]+\) -> Iterator)\[object\]/g, "$1[str]")
-      .replace(/(def iterate\([^\n]+\) -> AsyncIterator)\[object\]/g, "$1[str]");
-    expect(typedPython).not.toBe(source);
-    const typedPy = inspectPythonPublicSurface(api, { ...files, [artifact]: typedPython });
+    const artifact = pythonModuleWith(files, ") -> Stream[str]:");
+    const typedPy = inspectPythonPublicSurface(api, files);
     expect(typedPy.operations[0]?.capabilities.stream.present).toBe(true);
-    for (const returnType of ["Iterator", "AsyncIterator"] as const) {
-      const broken = typedPython.replace(
-        new RegExp(`^    def iterate\\(self, [^\\n]+\\) -> ${returnType}\\[str\\]:$`, "m"),
-        `    def iterate(self, wrong: int) -> ${returnType}[int]:`,
-      );
-      expect(broken).not.toBe(typedPython);
-      const manifest = inspectPythonPublicSurface(api, { ...files, [artifact]: broken });
+    for (const [from, to] of [[") -> Stream[str]:", ") -> Stream[int]:"], [") -> AsyncStream[str]:", ") -> AsyncStream[int]:"]] as const) {
+      const manifest = inspectPythonPublicSurface(api, tampered(files, artifact, from, to));
       expect(manifest.operations[0]?.capabilities.stream.present).toBe(false);
       expect(comparePublicSurfaceManifest(api, manifest).mismatches).toContainEqual(expect.objectContaining({
         language: "python",
@@ -896,35 +815,23 @@ describe("public SDK quality surface", () => {
     }
   });
 
-  it("expects per-operation Python stream helpers when a resource carries multiple streams", () => {
+  it("expects each stream on its own method when a resource carries multiple streams", () => {
     const api = parseOpenApi("multiple-streams.json", multipleStreamsSpec());
     const files = generateSurfaces(api).files;
-    const manifest = inspectPythonPublicSurface(api, files);
-    const mismatches = comparePublicSurfaceManifest(api, manifest).mismatches;
-
-    expect(manifest.operations).toHaveLength(2);
-    expect(inspectTypeScriptPublicSurface(api, files).operations.map((operation) => operation.capabilities.stream.coordinates))
-      .toEqual([
-        ["client.widgetsEvents.createStream", "client.widgetsEvents.createIterate"],
-        ["client.widgetsEvents.listStream", "client.widgetsEvents.listIterate"],
-      ]);
-    for (const operation of manifest.operations) {
-      const method = operation.operationRef === "listWidgetEvents" ? "list" : "create";
-      expect(operation.capabilities.stream).toEqual({
-        present: false,
-        coordinates: [
-          `client.widgets_events.${method}_stream`,
-          `client.widgets_events.${method}_iterate`,
-          `asyncClient.widgets_events.${method}_stream`,
-          `asyncClient.widgets_events.${method}_iterate`,
-        ],
-      });
-      expect(mismatches).toContainEqual(expect.objectContaining({
-        language: "python",
-        operationRef: operation.operationRef,
-        code: "stream",
-      }));
+    const contract = JSON.parse(files["surface-contract.json"]!) as { operations: Array<{ operationId: string; names: { ts: { path: string[] }; python: { path: string[] } } }> };
+    const planned = (operationId: string) => contract.operations.find((operation) => operation.operationId === operationId)!.names;
+    const ts = inspectTypeScriptPublicSurface(api, files);
+    const py = inspectPythonPublicSurface(api, files);
+    expect(py.operations).toHaveLength(2);
+    for (const operation of ts.operations) {
+      expect(operation.capabilities.stream).toEqual({ present: true, coordinates: [`client.${planned(operation.operationRef).ts.path.join(".")}`] });
     }
+    for (const operation of py.operations) {
+      const path = planned(operation.operationRef).python.path.join(".");
+      expect(operation.capabilities.stream).toEqual({ present: true, coordinates: [`client.${path}`, `asyncClient.${path}`] });
+    }
+    expect([...comparePublicSurfaceManifest(api, ts).mismatches, ...comparePublicSurfaceManifest(api, py).mismatches]
+      .filter((item) => item.code === "stream")).toEqual([]);
   });
 
   it("follows explicit IR pagination authority for body and complete-list operations", () => {

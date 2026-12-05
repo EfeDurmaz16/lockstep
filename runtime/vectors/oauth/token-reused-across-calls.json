@@ -1,0 +1,94 @@
+{
+  "id": "oauth/token-reused-across-calls",
+  "area": "oauth",
+  "title": "A second call reuses the cached token instead of fetching a new one.",
+  "spec": "oauth",
+  "opKey": "GET /v1/items",
+  "client": {
+    "credentials": {
+      "clientId": "cid_1",
+      "clientSecret": "csec_1"
+    }
+  },
+  "call": {
+    "args": {},
+    "then": [
+      {}
+    ]
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/oauth/token",
+          "bodyContains": "grant_type=client_credentials"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "access_token": "tok_1",
+                "token_type": "bearer",
+                "expires_in": 3600
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "access_token": "tok_2",
+                "token_type": "bearer",
+                "expires_in": 3600
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 3,
+    "requests": [
+      {
+        "path": "/oauth/token"
+      },
+      {
+        "path": "/v1/items",
+        "headers": {
+          "authorization": "Bearer tok_1"
+        }
+      },
+      {
+        "path": "/v1/items",
+        "headers": {
+          "authorization": "Bearer tok_1"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/A2",
+    "go-sdk/A3",
+    "py-sdk/A3"
+  ]
+}

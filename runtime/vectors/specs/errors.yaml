@@ -1,0 +1,91 @@
+openapi: 3.1.0
+info:
+  title: Vector Errors
+  version: 1.0.0
+  description: Fixture for the error vectors. One operation with a declared error body, one with none.
+servers:
+  - url: https://api.errors.example.test
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Account:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+    ApiFailure:
+      type: object
+      required: [error_code, error_message]
+      properties:
+        error_code:
+          type: string
+        error_message:
+          type: string
+  responses:
+    Failure:
+      description: An error with a declared code and message
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiFailure"
+paths:
+  /v1/accounts/{account_id}:
+    get:
+      operationId: getAccount
+      summary: Retrieve an account
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          $ref: "#/components/responses/Failure"
+        "401":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+        "404":
+          $ref: "#/components/responses/Failure"
+        "409":
+          $ref: "#/components/responses/Failure"
+        "422":
+          $ref: "#/components/responses/Failure"
+        "429":
+          $ref: "#/components/responses/Failure"
+        "500":
+          $ref: "#/components/responses/Failure"
+  /v1/charges:
+    post:
+      operationId: createCharge
+      summary: Create a charge (declares no error body)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount:
+                  type: integer
+      responses:
+        "200":
+          description: The charge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"

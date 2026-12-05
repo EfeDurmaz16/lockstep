@@ -8,8 +8,9 @@
  * reference server, or carries an `unrunnable` label the claim counts. Values come
  * from example-synth.ts through doc-calls.ts, ids from the reference store.
  */
+import type { TsBinding } from "./emit/ts/calls.js";
 import type { ApiIR, Operation, Param, Resource, Schema } from "./ir.js";
-import { IDEMPOTENCY_HEADER, SAFE_METHODS } from "./ir.js";
+import { IDEMPOTENCY_HEADER, operationAnswersNothing, SAFE_METHODS } from "./ir.js";
 import { jsIdent, pyIdent } from "./ident.js";
 import { asObject, declaredArg, resolveSchema, scalarKind } from "./schema.js";
 import { itemSchema, notFoundStatus, referenceExample, seedRecord, bodySurvivesEncoding } from "./legacy-emit/reference-values.js";
@@ -19,6 +20,8 @@ import { fidelityReadme } from "./fidelity.js";
 import { IR_FORMAT, irSha256Of } from "./release-artifacts.js";
 import { docsAuthScheme } from "./legacy-emit/shared.js";
 import { isAuthFallbackView } from "./legacy-emit/adapter.js";
+import { legacyOrigin } from "./graph/legacy.js";
+import { rawBodyMedia } from "./graph/resolve.js";
 import { buildDocCall, cliLine, seededPathValue, synthOptionsFor, type DocCall, type DocCallNames } from "./doc-calls.js";
 import { containsFile, synthesizeParam, type ExampleHints, type Scalar } from "./example-synth.js";
 import { renderLlmsTxt, renderSkillFrontmatter, skillName, type LlmsLink } from "./llms-txt.js";
@@ -85,6 +88,10 @@ export interface KitDocsInput {
   readonly migration?: string;
   /** How the kit CLI (#93) takes an operation's arguments: positional path ids and flag names. */
   readonly cliShape?: (plan: SurfaceOperationPlan) => { positional: readonly string[]; flags: Readonly<Record<string, string>> } | undefined;
+  /** The native TypeScript method an operation's examples call (design-pr6): its binding. */
+  readonly tsShape?: (plan: SurfaceOperationPlan) => TsBinding | undefined;
+  /** The native Python method's accessor chain from the client, the method name last (design-pr6). */
+  readonly pyPath?: (plan: SurfaceOperationPlan) => readonly string[] | undefined;
   /** The variables the kit CLI reads. They follow its command name, not the API title. */
   readonly cliEnv?: { readonly apiKey: string; readonly baseUrl: string };
 }
@@ -129,7 +136,23 @@ function fallbackCredentialSentence(api: ApiIR, env: string): string {
 }
 
 function namesOf(input: KitDocsInput, plan: SurfaceOperationPlan): DocCallNames {
-  return { ts: plan.semantic.ts, py: plan.semantic.py, cli: { ...plan.cli, ...(input.cliShape?.(plan) ?? {}) } };
+  const binding = input.tsShape?.(plan);
+  const pyPath = input.pyPath?.(plan);
+  return {
+    ts: { ...plan.semantic.ts, ...(binding ? { binding } : {}) },
+    py: { ...plan.semantic.py, ...(pyPath ? { chain: pyPath } : {}) },
+    cli: { ...plan.cli, ...(input.cliShape?.(plan) ?? {}) },
+  };
+}
+
+/** The accessor an operation's resource is reached by from `client`, in the native SDKs when they nest it. */
+function accessorsOf(input: KitDocsInput, plan: SurfaceOperationPlan): { ts: string; py: string } {
+  const tsPath = input.tsShape?.(plan)?.path;
+  const pyPath = input.pyPath?.(plan);
+  return {
+    ts: tsPath && tsPath.length > 1 ? ["client", ...tsPath.slice(0, -1)].join(".") : `client.${jsIdent(plan.semantic.ts.resource)}`,
+    py: pyPath && pyPath.length > 1 ? ["client", ...pyPath.slice(0, -1)].join(".") : `client.${plan.semantic.py.resource}`,
+  };
 }
 
 /** The variable the kit CLI reads its key from. */
@@ -248,8 +271,9 @@ export function docExample(
   const filter = query && Object.keys(query).length ? query : undefined;
   // The reference server answers reads from its seeded store and creates by
   // shaping the sent body, so those are the calls whose output can be printed.
-  // A create whose body is not an object has nothing to shape.
-  const predictable = !op.stream && (op.kind === "get" || op.kind === "list" || (op.kind === "create" && (!op.body || bodyRecord !== undefined)));
+  // A create whose body is not an object has nothing to shape, and a success that
+  // answers nothing (operationAnswersNothing) prints nothing: the typed clients return nothing.
+  const predictable = !op.stream && !operationAnswersNothing(op) && (op.kind === "get" || op.kind === "list" || (op.kind === "create" && (!op.body || bodyRecord !== undefined)));
   const expected = !predictable
     ? undefined
     : op.kind === "create"
@@ -366,7 +390,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 function outputPlan(input: KitDocsInput, example: DocExample): OutputPlan {
   const whole: OutputPlan = {
     ts: (variable) => `console.log(JSON.stringify(${variable}, null, 2));`,
-    py: (variable) => `print(json.dumps(${variable}, indent=2))`,
+    py: (variable) => `print(json.dumps(${variable}, indent=2, default=lambda model: model.to_dict()))`,
     expected: example.expected,
   };
   const expected = example.expected;
@@ -398,7 +422,7 @@ function tsClientConstruction(input: KitDocsInput, brand: KitBrand, extra: strin
   return [
     `const client = new ${input.className}({`,
     `  baseUrl: process.env.${brand.baseUrlEnv} ?? ${JSON.stringify(input.api.baseUrl)},`,
-    ...(hasAuth(input.api) ? [`  token: process.env.${brand.apiKeyEnv},`] : []),
+    ...(hasAuth(input.api) ? [`  apiKey: process.env.${brand.apiKeyEnv},`] : []),
     ...extra.map((line) => `  ${line}`),
     "});",
   ].join("\n");
@@ -406,8 +430,8 @@ function tsClientConstruction(input: KitDocsInput, brand: KitBrand, extra: strin
 
 function pyClientConstruction(input: KitDocsInput, brand: KitBrand, className = input.className, extra: string[] = [], indent = ""): string {
   const args = [
-    `os.environ.get(${JSON.stringify(brand.baseUrlEnv)}) or ${JSON.stringify(input.api.baseUrl)}`,
-    ...(hasAuth(input.api) ? [`token=os.environ.get(${JSON.stringify(brand.apiKeyEnv)})`] : []),
+    `base_url=os.environ.get(${JSON.stringify(brand.baseUrlEnv)}) or ${JSON.stringify(input.api.baseUrl)}`,
+    ...(hasAuth(input.api) ? [`api_key=os.environ.get(${JSON.stringify(brand.apiKeyEnv)})`] : []),
     ...extra,
   ];
   return [`${indent}client = ${className}(`, ...args.map((arg) => `${indent}    ${arg},`), `${indent})`].join("\n");
@@ -430,8 +454,9 @@ function callFences(input: KitDocsInput, example: DocExample): string[] {
   const tsVar = varName(example.resource, example.op, "js");
   const pyVar = varName(example.resource, example.op, "py");
   const output = outputPlan(input, example);
-  const ts = [...tsUploadImport(input, example), `const ${tsVar} = await ${example.call.ts};`, output.ts(tsVar)].join("\n");
-  const py = example.call.py ? [`${pyVar} = ${example.call.py}`, output.py(pyVar)].join("\n") : undefined;
+  const paged = input.isPageable(example.op);
+  const ts = [...tsUploadImport(input, example), paged ? `const ${tsVar} = (await ${example.call.ts}).body;` : `const ${tsVar} = await ${example.call.ts};`, output.ts(tsVar)].join("\n");
+  const py = example.call.py ? [paged ? `${pyVar} = ${example.call.py}.first_page().body` : `${pyVar} = ${example.call.py}`, output.py(pyVar)].join("\n") : undefined;
   if (!example.runnable || example.expected === undefined) {
     return [...unrunnable("ts", ts), ...(py ? unrunnable("python", py) : [])];
   }
@@ -504,7 +529,7 @@ function authSection(input: KitDocsInput, brand: KitBrand): string[] {
     `Keep your ${brand.product} API key in the environment, never in code:`,
     "",
     ...fence("bash", `export ${brand.apiKeyEnv}="your-api-key"`),
-    `The examples below read \`${brand.apiKeyEnv}\` and pass it to the client as \`token\`. ${authSentence(input.api)} A token that already carries a scheme, such as \`Basic xyz\`, is sent as is.`,
+    `The examples below read \`${brand.apiKeyEnv}\` and pass it to the client as \`apiKey\` (TypeScript) or \`api_key\` (Python). ${authSentence(input.api)}`,
     "",
     `Requests go to \`${input.api.baseUrl}\`. Set \`${brand.baseUrlEnv}\` to send them somewhere else, such as a sandbox.`,
     "",
@@ -537,10 +562,10 @@ function usageSection(input: KitDocsInput, brand: KitBrand, write: DocExample | 
         "",
         "async def main() -> None:",
         `    async with ${input.asyncClassName}(`,
-        `        os.environ.get(${JSON.stringify(brand.baseUrlEnv)}) or ${JSON.stringify(input.api.baseUrl)},`,
-        ...(hasAuth(input.api) ? [`        token=os.environ.get(${JSON.stringify(brand.apiKeyEnv)}),`] : []),
+        `        base_url=os.environ.get(${JSON.stringify(brand.baseUrlEnv)}) or ${JSON.stringify(input.api.baseUrl)},`,
+        ...(hasAuth(input.api) ? [`        api_key=os.environ.get(${JSON.stringify(brand.apiKeyEnv)}),`] : []),
         "    ) as client:",
-        `        ${pyVar} = await ${asyncExample.call.py}`,
+        input.isPageable(asyncExample.op) ? `        ${pyVar} = (await ${asyncExample.call.py}).body` : `        ${pyVar} = await ${asyncExample.call.py}`,
         `        ${output.py(pyVar)}`,
         "",
         "",
@@ -587,8 +612,9 @@ function paginationSection(input: KitDocsInput): string[] {
   const pathArgs = candidate.op.pathParams.map((param) => seededPathValue(input.api, candidate.resource, param));
   const tsArgs = pathArgs.map((value) => JSON.stringify(value)).join(", ");
   const pyArgs = pathArgs.map((value) => JSON.stringify(value)).join(", ");
-  const tsMember = `client.${jsIdent(plan.semantic.ts.resource)}.${input.pagerName.js}(${tsArgs})`;
-  const pyMember = `client.${plan.semantic.py.resource}.${input.pagerName.py}(${pyArgs})`;
+  const accessors = accessorsOf(input, plan);
+  const tsMember = `${accessors.ts}.${input.pagerName.js}(${tsArgs})`;
+  const pyMember = `${accessors.py}.${input.pagerName.py}(${pyArgs})`;
   const singular = jsIdent(candidate.resource.singular || "row");
   const row = ["client", "ids", "count"].includes(singular) ? "row" : singular;
   const pyRow = pyIdent(row.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase());
@@ -705,13 +731,15 @@ function retriesSection(input: KitDocsInput, brand: KitBrand, read: DocExample |
   const tsVar = varName(read.resource, read.op, "js");
   const pyVar = varName(read.resource, read.op, "py");
   const output = outputPlan(input, example);
+  // A list returns its first page, as in callFences: the documented output is that page's body.
+  const paged = input.isPageable(read.op);
   return [
     ...lines,
     ...fence("ts", [
       `import { ${input.className} } from ${JSON.stringify(input.names.npm)};`,
       "",
       tsClientConstruction(input, brand, ["maxRetries: 4,", "timeout: 20_000,"]),
-      `const ${tsVar} = await ${example.call.ts};`,
+      paged ? `const ${tsVar} = (await ${example.call.ts}).body;` : `const ${tsVar} = await ${example.call.ts};`,
       output.ts(tsVar),
     ].join("\n")),
     ...fence("python", [
@@ -721,7 +749,7 @@ function retriesSection(input: KitDocsInput, brand: KitBrand, read: DocExample |
       `from ${input.names.pythonImport} import ${input.className}`,
       "",
       pyClientConstruction(input, brand, input.className, ["max_retries=4", "timeout=20.0"]),
-      `${pyVar} = ${example.call.py}`,
+      paged ? `${pyVar} = ${example.call.py}.first_page().body` : `${pyVar} = ${example.call.py}`,
       output.py(pyVar),
     ].join("\n")),
     "Output:",
@@ -953,15 +981,25 @@ function versioningSection(input: KitDocsInput): string[] {
 }
 
 function omittedSection(input: KitDocsInput): string[] {
-  const omitted = input.api.omitted ?? [];
+  // An operation with a raw text or bytes body is refused by the legacy view the CLI, MCP and docs read, but the
+  // SDKs send it (src/graph/legacy.ts rawBodyRefusal): the README says so instead of calling it not covered.
+  const graph = legacyOrigin(input.api)?.graph;
+  const sdkOnly = (pointer: string | undefined): boolean => graph !== undefined && pointer !== undefined
+    && [...graph.operations.values()].some((node) => node.pointer === pointer && rawBodyMedia(node.body) !== undefined);
+  const rows = input.api.omitted ?? [];
+  const omitted = rows.filter((row) => !sdkOnly(row.pointer));
+  const partial = rows.filter((row) => sdkOnly(row.pointer));
   // Constructs kept with less fidelity than the spec states (#80): a pass is a pass for what the kit carries.
   const reduced = fidelityReadme(input.api);
-  if (!omitted.length && !reduced.length) return [];
+  if (!omitted.length && !partial.length && !reduced.length) return [];
   return [
     "## Not in this package",
     "",
     ...(omitted.length
       ? [`The spec declares ${omitted.length} operation${omitted.length === 1 ? "" : "s"} this package does not cover yet:`, "", ...omitted.map((row) => `- ${omissionLine(row)}`), ""]
+      : []),
+    ...(partial.length
+      ? [`The SDKs send ${partial.length === 1 ? "this operation's" : "these operations'"} raw request body; the CLI and the MCP server do not cover ${partial.length === 1 ? "it" : "them"} yet:`, "", ...partial.map((row) => `- ${row.method ? `${row.method.toUpperCase()} ` : ""}${row.path}`), ""]
       : []),
     ...reduced,
     ...(reduced.length ? [""] : []),
@@ -1223,9 +1261,9 @@ function renderAgentsMd(input: KitDocsInput, write: DocExample | undefined, read
     `When a task needs the ${brand.product} API, call it through these surfaces, not raw HTTP. Do not invent operations or ids: list or create first, or ask the user. Confirm with the user before any delete.`,
     "",
     ...(fallbackAuthOnly(input.api)
-      ? [`- This API does not declare authentication. If a key is needed anyway, read it from \`${brand.apiKeyEnv}\` and pass it as \`token\` (TypeScript and Python); the CLI reads \`${cliKeyEnv(input, brand)}\` itself. Every surface sends it only when it is set. Never print it, log it, or write it into this folder, reports, or traces.`]
+      ? [`- This API does not declare authentication. If a key is needed anyway, read it from \`${brand.apiKeyEnv}\` and pass it as \`apiKey\` (TypeScript) or \`api_key\` (Python); the CLI reads \`${cliKeyEnv(input, brand)}\` itself. Every surface sends it only when it is set. Never print it, log it, or write it into this folder, reports, or traces.`]
       : hasAuth(input.api)
-      ? [`- Credentials: read the key from \`${brand.apiKeyEnv}\` and pass it as \`token\` (TypeScript and Python). The CLI reads \`${cliKeyEnv(input, brand)}\` itself. Never print it, log it, or write it into this folder, reports, or traces.`]
+      ? [`- Credentials: read the key from \`${brand.apiKeyEnv}\` and pass it as \`apiKey\` (TypeScript) or \`api_key\` (Python). The CLI reads \`${cliKeyEnv(input, brand)}\` itself. Never print it, log it, or write it into this folder, reports, or traces.`]
       : ["- This API does not declare authentication."]),
     `- Base URL: \`${input.api.baseUrl}\`. \`${brand.baseUrlEnv}\` points the examples at a sandbox.`,
     "- Errors are typed by status (`NotFoundError`, `RateLimitError`, ...). A 4xx other than 408, 409 and 429 will not succeed on retry; fix the input instead.",
@@ -1329,7 +1367,7 @@ Do not load every endpoint into context. This API has ${modeledCount(input.api)}
 Two tools.${hasAuth(input.api) ? " Credentials come from the environment variables named in the `AUTH_SCHEMES` table in `mcp.ts`. Never write them into this folder." : " This API does not declare authentication."}
 
 1. \`search\`: pass a JavaScript async function. \`spec\` is the catalog ({resource, verb, method, path, summary, pathParams, queryParams, body, operationId}). Return only matching rows.
-2. \`execute\`: pass a JavaScript async function. \`client\` is the generated SDK. Call \`client[resource][verb]\` using the catalog verb. For no token, \`new Client({ baseUrl: options.baseUrl })\`.
+2. \`execute\`: pass a JavaScript async function. \`client\` is the generated SDK. Call the method at \`client.<resource>.<verb>\` (resource may be a dotted chain) with the path values first, then one params object. For no token, \`new Client({ baseUrl: options.baseUrl })\`.
 
 Example search: \`async () => spec.filter((op) => op.resource === ${JSON.stringify(groups[0]?.name ?? "customers")})\`
 Example execute: \`${read ? `async () => ${read.call.ts}` : "async () => undefined"}\`
@@ -1392,7 +1430,7 @@ export function renderKitDocs(rawInput: KitDocsInput, skillPerResourceMax: numbe
   const brand = input.brand;
   const summary = `Typed TypeScript and Python SDKs, the \`${input.names.npmBin}\` CLI and MCP tools for the ${brand.product} API: ${modeledCount(input.api)} operations across ${input.api.resources.length} resources.`;
   const details = [
-    `Install with \`${installCommand(input, "ts")}\` or \`${installCommand(input, "py")}\`${unpublished(input).length ? ` (not on ${unpublished(input).join(" or ")} yet; the path is this folder)` : ""}.${hasAuth(input.api) ? ` Authenticate by passing the key from \`${brand.apiKeyEnv}\` as \`token\`.` : ""} Requests go to \`${input.api.baseUrl}\` unless \`${brand.baseUrlEnv}\` says otherwise.`,
+    `Install with \`${installCommand(input, "ts")}\` or \`${installCommand(input, "py")}\`${unpublished(input).length ? ` (not on ${unpublished(input).join(" or ")} yet; the path is this folder)` : ""}.${hasAuth(input.api) ? ` Authenticate by passing the key from \`${brand.apiKeyEnv}\` as \`apiKey\` (TypeScript) or \`api_key\` (Python).` : ""} Requests go to \`${input.api.baseUrl}\` unless \`${brand.baseUrlEnv}\` says otherwise.`,
   ];
   const docsLinks: LlmsLink[] = [
     { title: "README", url: "README.md", notes: "install, authentication, the first call, pagination, errors, retries, CLI" },

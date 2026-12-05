@@ -9,6 +9,7 @@ import { generateSurfaces } from "./helpers/compat.js";
 import { parseGraphql } from "../src/graphql.js";
 import { loadProjectFile } from "../src/project.js";
 import { writeGenerated } from "../src/write.js";
+import { manifestOps, pyKit, recorder, tsKit } from "./helpers/kit-wire.js";
 
 const SLICE = resolve("examples/linear/schema.graphql");
 
@@ -19,17 +20,30 @@ describe("a GraphQL schema compiles to a kit", () => {
     expect(JSON.parse(result.stdout)).toMatchObject({ openapi: "graphql", operations: 11, resources: 4 });
   });
 
-  it("strict-compiles the generated surfaces", () => {
+  it("strict-compiles the generated surfaces", async () => {
     const ir = parseGraphql(SLICE, readFileSync(SLICE, "utf8"));
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
     const dir = mkdtempSync(join(tmpdir(), "gqlkit-"));
     writeGenerated(dir, files);
     expect(strictTypeErrors(dir, ["sdk.ts", "cli.ts", "mcp.ts"])).toEqual([]);
-    expect(files["sdk.ts"]).toContain("GRAPHQL_DOCUMENTS");
-    expect(files["sdk.py"]).toContain("_GRAPHQL_DOCUMENTS");
-    expect(files["sdk.ts"]).not.toContain("paginateIssueLabels");
-    expect(files["sdk.py"]).not.toContain("paginate_issue_labels");
-  });
+    // GraphQL has no pager yet: the issue labels connection is one call, not a pageable list, on every surface.
+    const labels = manifestOps(files).find((op) => op.key === "POST /graphql#issueLabels")!;
+    expect(labels.pageable).toBe(false);
+    // Each SDK sends the operation's GraphQL document, not only its variables.
+    const server = await recorder(() => ({ type: "application/json", body: JSON.stringify({ data: { issueLabels: { nodes: [] } } }) }));
+    try {
+      const Client = await tsKit(files);
+      const client = new Client({ baseUrl: server.url, apiKey: "k-1", maxRetries: 0 }) as unknown as Record<string, Record<string, () => Promise<unknown>>>;
+      await client[labels.ts.path[0]!]![labels.ts.path[1]!]!();
+      const run = await pyKit(files, server.url, [`client.${labels.python.path.join(".")}()`]);
+      expect(run.status, run.output).toBe(0);
+      const documents = server.seen.map((row) => (JSON.parse(row.body) as { query?: string }).query ?? "");
+      expect(documents).toHaveLength(2);
+      for (const document of documents) expect(document).toMatch(/\bissueLabels\b[\s\S]*\{/);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
 
   it("check says it cannot judge a GraphQL schema, and sends nothing", async () => {
     // The engine before this one ran sampled checks against a GraphQL reference server. The evidence

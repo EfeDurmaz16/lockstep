@@ -5,6 +5,7 @@
  */
 import { spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
+import { constants as osConstants, getPriority, setPriority } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
 import type { EnvView } from "./env.js";
 
@@ -18,6 +19,12 @@ export interface SpawnOptions {
   /** stdout plus stderr; default 16 MiB; the child is killed when exceeded. */
   outputCapBytes?: number;
   stdin?: string | Uint8Array;
+  /**
+   * Run the child below normal CPU priority (nice 10 on Unix, below-normal on Windows), so other work gets the
+   * cores first; the processes it starts inherit it. Where the OS refuses, the child runs at this process's
+   * priority. Never above it: a parent already below normal keeps its own.
+   */
+  lowPriority?: boolean;
   /** Kills the group when aborted (a caller watching disk use, for example). The result then has `aborted: true`. */
   signal?: AbortSignal;
 }
@@ -76,6 +83,19 @@ function killGroup(pid: number | undefined): void {
   }
 }
 
+/**
+ * Set a child's priority below normal, right after it starts and before it has had time to start its own
+ * children. A refusal (no such process any more, a platform without priorities) leaves it as it is.
+ */
+function lower(pid: number | undefined): void {
+  if (pid === undefined) return;
+  try {
+    setPriority(pid, Math.max(getPriority(), osConstants.priority.PRIORITY_BELOW_NORMAL));
+  } catch {
+    // runs at normal priority
+  }
+}
+
 export function createSpawner(env: EnvView): Spawner {
   const which = (command: string): string | undefined => {
     checkCommand(command);
@@ -99,6 +119,7 @@ export function createSpawner(env: EnvView): Spawner {
       const started = Date.now();
       return new Promise<SpawnResult>((resolve, reject) => {
         const child = spawn(program, [...args], { cwd: options.cwd, env: childEnv, shell: false, detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+        if (options.lowPriority) lower(child.pid);
         const out: Buffer[] = [];
         const err: Buffer[] = [];
         let total = 0;

@@ -1,0 +1,50 @@
+{
+  "id": "options/api-version-default",
+  "area": "options",
+  "title": "Every call sends the API version the spec pins, without the caller passing it.",
+  "spec": "options",
+  "opKey": "GET /v1/widgets/{id}",
+  "call": {
+    "args": {
+      "path": {
+        "id": "w_1"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets/w_1"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "x-vopts-version": "2024-06-01"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/V2",
+    "py-sdk/V3",
+    "go-sdk/V2"
+  ]
+}

@@ -1,5 +1,5 @@
 // A kit whose Go SDK has no service (GraphQL: one operation is kept for Go) writes a Client struct with
-// only its config. The emitter used to leave two blank lines in it, and gofmt (every Go we gate on, from
+// only what it always holds. The legacy emitter used to leave two blank lines in it, and gofmt (every Go we gate on, from
 // 1.26.4 to 1.26.11) refused client.go: the go gate of `generate` failed on examples/linear in CI.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -19,7 +19,8 @@ describe("the Go client of a kit with no service", () => {
     const out = join(box.dir, "kit");
     const result = await lockstep(box, ["generate", join(REPO, "examples", "linear", "schema.graphql"), "--out", out]);
     const client = readFileSync(join(out, "go", "client.go"), "utf8");
-    expect(client).toMatch(/type Client struct \{\n\tcfg config\n\}/);
+    // The native Go client holds its runtime client and its construction error, and no service field here.
+    expect(client).toMatch(/type Client struct \{\n\truntime \*runtime\.Client\n\terr +error\n\}/);
     expect(result.stdout + result.stderr).not.toMatch(/go gate FAILED/);
     if (GO) expect(spawnSync("gofmt", ["-l", join(out, "go")], { encoding: "utf8" }).stdout).toBe("");
   }, 180_000);

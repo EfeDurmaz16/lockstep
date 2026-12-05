@@ -1,0 +1,51 @@
+{
+  "id": "pagination/link-header-without-next-stops",
+  "area": "pagination",
+  "title": "A Link header that only has rel=\"prev\" and rel=\"first\" ends the list after one page.",
+  "spec": "pagination",
+  "opKey": "GET /v1/linked",
+  "call": {
+    "mode": "iterate"
+  },
+  "script": {
+    "name": "pagination/link-header-without-next-stops",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/linked"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "link": "</v1/linked?page=1>; rel=\"first\", </v1/linked?page=1>; rel=\"prev\""
+            },
+            "body": {
+              "json": [
+                {
+                  "id": "l1"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "items": [
+        {
+          "id": "l1"
+        }
+      ],
+      "itemCount": 1,
+      "pages": 1
+    }
+  },
+  "covers": [
+    "ts-sdk/P3"
+  ]
+}

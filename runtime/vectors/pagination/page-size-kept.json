@@ -1,0 +1,108 @@
+{
+  "id": "pagination/page-size-kept",
+  "area": "pagination",
+  "title": "The page size the caller sends (per_page=2) is sent again on every later page.",
+  "spec": "pagination",
+  "opKey": "GET /v1/numbered",
+  "call": {
+    "mode": "iterate",
+    "args": {
+      "query": {
+        "per_page": 2
+      }
+    }
+  },
+  "script": {
+    "name": "pagination/page-size-kept",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/numbered",
+          "query": {
+            "page": "^2$",
+            "per_page": "^2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "items": [
+                  {
+                    "id": "p3"
+                  }
+                ],
+                "page": 2,
+                "total_pages": 2
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/numbered",
+          "query": {
+            "per_page": "^2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "items": [
+                  {
+                    "id": "p1"
+                  },
+                  {
+                    "id": "p2"
+                  }
+                ],
+                "page": 1,
+                "total_pages": 2
+              }
+            }
+          }
+        ],
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "requests": [
+      {
+        "query": {
+          "per_page": "2"
+        }
+      },
+      {
+        "query": {
+          "per_page": "2",
+          "page": "2"
+        }
+      }
+    ],
+    "result": {
+      "items": [
+        {
+          "id": "p1"
+        },
+        {
+          "id": "p2"
+        },
+        {
+          "id": "p3"
+        }
+      ],
+      "itemCount": 3
+    }
+  },
+  "covers": [
+    "ts-sdk/P3"
+  ]
+}

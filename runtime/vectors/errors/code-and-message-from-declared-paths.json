@@ -1,0 +1,59 @@
+{
+  "id": "errors/code-and-message-from-declared-paths",
+  "area": "errors",
+  "title": "The code and message come from the fields the spec's error body declares (error_code, error_message).",
+  "spec": "errors",
+  "opKey": "GET /v1/accounts/{account_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "account_id": "acct_1"
+      }
+    }
+  },
+  "script": {
+    "name": "errors/code-and-message-from-declared-paths",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/accounts/acct_1"
+        },
+        "respond": [
+          {
+            "status": 409,
+            "body": {
+              "json": {
+                "error_code": "version_conflict",
+                "error_message": "The account changed since you read it"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "conflict",
+      "status": 409,
+      "code": "version_conflict",
+      "messageIncludes": [
+        "The account changed since you read it"
+      ]
+    }
+  },
+  "covers": [
+    "ts-sdk/E2",
+    "ts-sdk/E4",
+    "py-sdk/E3",
+    "go-sdk/E1"
+  ],
+  "client": {
+    "options": {
+      "maxRetries": 0
+    }
+  }
+}

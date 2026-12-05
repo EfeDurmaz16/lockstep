@@ -1,0 +1,52 @@
+{
+  "id": "retry/client-max-retries",
+  "area": "retry",
+  "title": "maxRetries 4 on the client allows five attempts.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "client": {
+    "options": {
+      "maxRetries": 4
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "headers": {
+              "retry-after-ms": "0"
+            },
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 5,
+    "error": {
+      "kind": "server",
+      "status": 503
+    }
+  },
+  "covers": [
+    "ts-sdk/R1",
+    "go-sdk/R4"
+  ]
+}

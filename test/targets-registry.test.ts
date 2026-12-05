@@ -5,15 +5,12 @@ import {
   GENERATED_ERROR_TYPES,
   GENERATED_PY_RUNTIME_TYPES,
   GENERATED_TS_RUNTIME_TYPES,
-  GO_KEYWORDS,
   JS_CLIENT_MEMBERS,
   LANGUAGES,
   languageOf,
   PROFILES,
   PY_CLIENT_MEMBERS,
-  PY_HARD_KEYWORDS,
   PY_OPERATION_CONTROL_NAMES,
-  PY_SOFT_KEYWORDS,
   PY_TYPE_RESERVED,
   PYDANTIC_MODEL_RESERVED,
   TARGETS,
@@ -24,8 +21,6 @@ import {
 import { typePascalOf } from "../src/client/names/collisions.js";
 import { goExported, kebab, pyMember, snake, tsMember } from "../src/client/names/words.js";
 import * as ident from "../src/ident.js";
-import * as pyNames from "../src/py-sdk/names.js";
-import * as goNames from "../src/go/names.js";
 import * as cliModel from "../src/cli-kit/model.js";
 import * as shared from "../src/legacy-emit/shared.js";
 import { SURFACE_NAMES } from "../src/surface/manifest.js";
@@ -99,9 +94,6 @@ describe("target registry", () => {
   test("every moved constant is still reachable from its old file, as the same object", () => {
     expect(ident.TS_TYPE_RESERVED).toBe(TS_TYPE_RESERVED);
     expect(ident.PY_TYPE_RESERVED).toBe(PY_TYPE_RESERVED);
-    expect(pyNames.PY_HARD_KEYWORDS).toBe(PY_HARD_KEYWORDS);
-    expect(pyNames.PY_SOFT_KEYWORDS).toBe(PY_SOFT_KEYWORDS);
-    expect(goNames.GO_KEYWORDS).toBe(GO_KEYWORDS);
     expect(cliModel.CLI_BUILTINS).toBe(CLI_BUILTINS);
     expect(cliModel.CLI_GLOBAL_FLAGS).toBe(CLI_GLOBAL_FLAGS);
     expect(shared.JS_CLIENT_MEMBERS).toBe(JS_CLIENT_MEMBERS);
@@ -111,10 +103,6 @@ describe("target registry", () => {
     expect(shared.PYDANTIC_MODEL_RESERVED).toBe(PYDANTIC_MODEL_RESERVED);
     // The functions that read the private moved sets still see them.
     expect(ident.jsIdent("delete")).toBe("delete_");
-    expect(goNames.goLocal("ctx")).toBe("ctxValue");
-    expect(goNames.goLocal("string")).toBe("stringValue");
-    expect(goNames.goPackageName("Http API")).toBe("httpapi");
-    expect(pyNames.pyModuleName("type")).toBe("type_");
   });
 
   test("the runtime's own type names and the pascal rule have one copy, which src/legacy-emit/shared.ts re-exports", () => {
@@ -134,14 +122,16 @@ describe("target registry", () => {
     expect(PROFILES.go.reserved.has("func")).toBe(true);
   });
 
-  test("capabilities: only TypeScript and Python nest; only they verify webhooks; no target reads a Link header", () => {
+  test("capabilities: only TypeScript and Python nest; only they verify webhooks; no target reads a Link header; only the SDKs send raw bodies", () => {
     expect(TARGETS.filter((target) => PROFILES[target].capabilities.nestedResources)).toEqual(["ts", "python"]);
     expect(TARGETS.filter((target) => PROFILES[target].capabilities.webhooks)).toEqual(["ts", "python", "docs"]);
     for (const target of TARGETS) {
       expect(PROFILES[target].capabilities.paging.has("linkHeader")).toBe(false);
       expect(PROFILES[target].capabilities.statusRanges).toBe(false);
-      expect(PROFILES[target].capabilities.bodies.has("bytes")).toBe(false);
     }
+    // The native runtimes send a text or bytes body as it is; the legacy CLI, MCP and docs emitters do not.
+    expect(TARGETS.filter((target) => PROFILES[target].capabilities.bodies.has("bytes"))).toEqual(["ts", "python", "go"]);
+    expect(TARGETS.filter((target) => PROFILES[target].capabilities.bodies.has("text"))).toEqual(["ts", "python", "go"]);
     expect(PROFILES.go.capabilities.paging.has("nextUrl")).toBe(false);
     expect(PROFILES.go.capabilities.responses.has("jsonOrSse")).toBe(false);
   });

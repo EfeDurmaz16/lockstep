@@ -1,0 +1,52 @@
+{
+  "id": "streaming/data-not-json-yields-text",
+  "area": "streaming",
+  "title": "An event whose data is not JSON is yielded as its text instead of failing the stream.",
+  "spec": "streaming",
+  "opKey": "GET /v1/events",
+  "call": {
+    "mode": "stream"
+  },
+  "script": {
+    "name": "streaming/data-not-json-yields-text",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/events"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "sse": [
+                {
+                  "data": "plain words"
+                },
+                {
+                  "data": "{\"type\":\"tick\",\"value\":1}"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "chunks": [
+        "plain words",
+        {
+          "type": "tick",
+          "value": 1
+        }
+      ],
+      "chunkCount": 2
+    }
+  },
+  "covers": [
+    "ts-sdk/S1"
+  ]
+}

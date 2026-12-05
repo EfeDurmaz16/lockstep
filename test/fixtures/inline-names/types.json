@@ -1,0 +1,62 @@
+{
+  "i:GET /payments/res.200/p.data/items/p.attributes": {
+    "ts": "DataAttributesResponse",
+    "python": "DataAttributesResponseType",
+    "go": "DataAttributesResponse"
+  },
+  "i:GET /payments/res.200/p.data/items": {
+    "ts": "DataResponseSchema",
+    "python": "DataResponseTypeSchema",
+    "go": "DataResponseSchema"
+  },
+  "i:GET /payments/res.200/p.data": {
+    "ts": "DataResponse",
+    "python": "DataResponseType",
+    "go": "DataResponse"
+  },
+  "i:GET /payments/res.200": {
+    "ts": "ResponseSchema2",
+    "python": "ResponseTypeSchema",
+    "go": "ResponseSchema"
+  },
+  "i:GET /payments/res.402": {
+    "ts": "ErrorSchema",
+    "python": "ErrorType",
+    "go": "Error"
+  },
+  "i:GET /audits/res.200/p.entries/items": {
+    "ts": "EntriesResponseSchema",
+    "python": "EntriesResponseTypeSchema",
+    "go": "EntriesResponseSchema"
+  },
+  "i:GET /audits/res.200/p.entries": {
+    "ts": "EntriesResponse",
+    "python": "EntriesResponseType",
+    "go": "EntriesResponse"
+  },
+  "i:GET /audits/res.200": {
+    "ts": "ResponseSchema",
+    "python": "ResponseType",
+    "go": "Response"
+  },
+  "i:POST /cancels/body": {
+    "ts": "RequestSchema",
+    "python": "RequestType",
+    "go": "Request"
+  },
+  "i:POST /cancels/res.200": {
+    "ts": "ResponseSchema3",
+    "python": "ResponseTypeSchema2",
+    "go": "ResponseSchema2"
+  },
+  "i:POST /refunds/body": {
+    "ts": "RequestSchema",
+    "python": "RequestType",
+    "go": "Request"
+  },
+  "i:POST /refunds/res.200": {
+    "ts": "ResponseSchema3",
+    "python": "ResponseTypeSchema2",
+    "go": "ResponseSchema2"
+  }
+}

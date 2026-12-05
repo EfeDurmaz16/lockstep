@@ -1,0 +1,46 @@
+{
+  "id": "security/path-slash-cannot-change-route",
+  "area": "security",
+  "title": "A path value of '../admin' stays inside its segment and is sent as '..%2Fadmin'.",
+  "spec": "security",
+  "opKey": "GET /v1/files/{id}",
+  "call": {
+    "args": {
+      "path": {
+        "id": "../admin"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/files/..%2Fadmin"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "path": "/v1/files/..%2Fadmin"
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/A4"
+  ]
+}

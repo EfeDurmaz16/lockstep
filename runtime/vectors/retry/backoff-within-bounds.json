@@ -1,0 +1,65 @@
+{
+  "id": "retry/backoff-within-bounds",
+  "area": "retry",
+  "title": "Without server hints, two retries wait between one and eight seconds in total.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 3,
+    "timing": {
+      "minMs": 1000,
+      "maxMs": 8000
+    }
+  },
+  "covers": [
+    "ts-sdk/R1",
+    "py-sdk/R1",
+    "go-sdk/R1"
+  ]
+}

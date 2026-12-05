@@ -1,0 +1,54 @@
+{
+  "id": "request/query-pipe-delimited",
+  "area": "request",
+  "title": "A pipeDelimited array is sent as one pipe-joined value (colors=red|blue).",
+  "spec": "request",
+  "opKey": "GET /v1/search",
+  "call": {
+    "args": {
+      "query": {
+        "colors": [
+          "red",
+          "blue"
+        ]
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/search"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "query": {
+          "colors": "red|blue"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/W1",
+    "py-sdk/W1",
+    "go-sdk/W1",
+    "go-sdk/T2"
+  ]
+}

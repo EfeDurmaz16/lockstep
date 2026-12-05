@@ -14,7 +14,7 @@
  *
  * The kit-root lockstep.yaml is the user's file once it exists: it is output
  * only when the inputs say the kit dir has none, and writeKit never writes over
- * one. CHANGELOG.md is rendered from the release state the inputs carry
+ * one. A file with ownership "user" (a hooks stub) is handled the same way. CHANGELOG.md is rendered from the release state the inputs carry
  * (src/kit/release.ts); generateKit never reads the file.
  */
 import { createHash } from "node:crypto";
@@ -41,6 +41,16 @@ import { MCP_CLASSIC_MAX } from "./options.js";
 export interface KitFile {
   readonly path: string;
   text(): string;
+  /**
+   * "user": the file is the user's once it exists (a hooks stub). writeKit writes it only when absent and the
+   * artifact manifest does not list it, the way lockstep.yaml is handled.
+   */
+  readonly ownership?: "user";
+  /**
+   * Begins the work text() does (a compile on generate's transpile workers, src/ts-transpile.ts) without waiting
+   * for it, so the work overlaps what renders before text() is read. text() is the same with or without it.
+   */
+  readonly start?: () => void;
 }
 
 export interface GeneratedKit {
@@ -51,8 +61,12 @@ export interface GeneratedKit {
   readonly notices: readonly string[];
   /** The capability ledger: what each target keeps, degrades or omits (design-pr3 4.15). */
   readonly ledger: readonly LedgerRow[];
-  /** Lazy, in a fixed order: source copy, graph, lock, SDKs, CLI, MCP, docs, manifests last. Each emitter group renders when first reached. */
-  files(): Iterable<KitFile>;
+  /**
+   * Lazy, in a fixed order: source copy, graph, lock, SDKs, CLI, MCP, docs, manifests last. Each emitter group
+   * renders when first reached. `rendered` is called with a group's name once its last file was taken, before the
+   * next group renders.
+   */
+  files(rendered?: (group: string) => void): Iterable<KitFile>;
 }
 
 /** `generate --strict` on a kit in which a target omits something the spec declares. Nothing is written. */
@@ -112,7 +126,8 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
     const omitted = strictFailures(model.ledger);
     if (omitted.length) throw new StrictError(omitted);
   }
-  const lock = lockFrom(model, indexGraph(graph), inputs.lock);
+  const index = indexGraph(graph);
+  const lock = lockFrom(model, index, inputs.lock);
   const sanitize = inputs.options.sanitizeIds;
   const planned = legacyNamesOf(view, graph, model, sanitize);
   if (inputs.previousSpec && !loaded.previous) throw new Error("generateKit: inputs.previousSpec needs its loaded view");
@@ -129,6 +144,8 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
     writeProjectFile: inputs.options.writeProjectFile,
     ...(inputs.options.projectFileText !== undefined ? { projectFileText: inputs.options.projectFileText } : {}),
     generator: inputs.generator,
+    index,
+    inputs,
   }, MCP_CLASSIC_MAX);
   return {
     model,
@@ -138,14 +155,16 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
       return notices();
     },
     ledger: model.ledger,
-    files: function* (): Iterable<KitFile> {
+    files: function* (rendered?: (group: string) => void): Iterable<KitFile> {
       const seen = new Set<string>();
       for (const emitter of groups) {
+        const owned = new Set(emitter.userOwned?.() ?? []);
         for (const [path, text] of Object.entries(emitter.files())) {
           if (seen.has(path)) throw new Error(`generateKit: ${path} is written by two emitter groups (${emitter.name} is the second)`);
           seen.add(path);
-          yield { path, text: () => text };
+          yield owned.has(path) ? { path, text: () => text, ownership: "user" } : { path, text: () => text };
         }
+        rendered?.(emitter.name);
       }
     },
   };
@@ -196,8 +215,16 @@ const RETIRED_FILES = ["ir.json", "ir.skipped.txt"] as const;
  * when the folder's artifact-manifest.json says Lockstep wrote it with these exact bytes, so an upgraded kit
  * does not keep a stale IR its manifest no longer lists. Returns the paths written, left and removed.
  */
-export function writeKit(kit: GeneratedKit, outDir: string): { written: string[]; skipped: string[]; removed: string[] } {
-  const files = kitFiles(kit);
+export function writeKit(kit: GeneratedKit, outDir: string, hooks: WriteKitHooks = {}): { written: string[]; skipped: string[]; removed: string[] } {
+  const files: Record<string, string> = {};
+  const userOwned = new Set<string>();
+  const rendered = new Map<string, RenderedKitFile>();
+  const afterGroup = hooks.afterGroup;
+  for (const file of kit.files(afterGroup ? (group) => afterGroup(group, rendered) : undefined)) {
+    files[file.path] = file.text();
+    if (file.ownership === "user") userOwned.add(file.path);
+    if (afterGroup) rendered.set(file.path, { text: files[file.path]!, userOwned: file.ownership === "user" });
+  }
   ensureSafeDirectory(outDir);
   const retired = files["graph.ndjson"] !== undefined ? retiredFiles(outDir) : [];
   const written: string[] = [];
@@ -210,7 +237,7 @@ export function writeKit(kit: GeneratedKit, outDir: string): { written: string[]
       // Absent, or not a regular file: atomicWriteGenerated decides whether it may be replaced.
       existing = undefined;
     }
-    if (path === PROJECT_FILE && existing !== undefined) {
+    if (keptWhenPresent(path, userOwned.has(path)) && existing !== undefined) {
       skipped.push(path);
       continue;
     }
@@ -223,6 +250,40 @@ export function writeKit(kit: GeneratedKit, outDir: string): { written: string[]
   }
   for (const path of retired) unlinkSync(join(outDir, path));
   return { written, skipped, removed: retired };
+}
+
+/** A kit file as rendered, before writeKit writes anything. */
+export interface RenderedKitFile {
+  readonly text: string;
+  readonly userOwned: boolean;
+}
+
+export interface WriteKitHooks {
+  /**
+   * Called each time an emitter group has rendered, before anything is written, with every file rendered so far.
+   * generate starts kit gates here on what the folder will hold (src/emit/early-gates.ts).
+   */
+  afterGroup?(group: string, rendered: ReadonlyMap<string, RenderedKitFile>): void;
+}
+
+/** writeKit never replaces an existing lockstep.yaml or user-owned file. */
+function keptWhenPresent(path: string, userOwned: boolean): boolean {
+  return path === PROJECT_FILE || userOwned;
+}
+
+/**
+ * The text `path` holds once writeKit is done with `outDir`: the file's existing bytes when writeKit keeps them,
+ * else the rendered text.
+ */
+export function textAfterWrite(outDir: string, path: string, file: RenderedKitFile): string {
+  if (keptWhenPresent(path, file.userOwned)) {
+    try {
+      return readRegularFileWithin(outDir, path, "generated file").toString("utf8");
+    } catch {
+      // Absent: writeKit writes the rendered text.
+    }
+  }
+  return file.text;
 }
 
 /** The retired files the folder's own artifact-manifest.json lists with the bytes they still have. */

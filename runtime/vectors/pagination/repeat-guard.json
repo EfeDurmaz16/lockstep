@@ -1,0 +1,126 @@
+{
+  "id": "pagination/repeat-guard",
+  "area": "pagination",
+  "title": "A server that answers the same next_cursor twice ends the list instead of looping forever.",
+  "spec": "pagination",
+  "opKey": "GET /v1/cursor-items",
+  "call": {
+    "mode": "iterate"
+  },
+  "script": {
+    "name": "pagination/repeat-guard",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items",
+          "query": {
+            "cursor": "^loop$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i3"
+                  }
+                ],
+                "next_cursor": "loop",
+                "has_more": true
+              }
+            }
+          }
+        ],
+        "times": 1
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items",
+          "query": {
+            "cursor": "^loop$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i4"
+                  }
+                ],
+                "next_cursor": "loop",
+                "has_more": true
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i1"
+                  },
+                  {
+                    "id": "i2"
+                  }
+                ],
+                "next_cursor": "loop",
+                "has_more": true
+              }
+            }
+          }
+        ],
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "requests": [
+      {
+        "query": {
+          "cursor": null
+        }
+      },
+      {
+        "query": {
+          "cursor": "loop"
+        }
+      }
+    ],
+    "result": {
+      "items": [
+        {
+          "id": "i1"
+        },
+        {
+          "id": "i2"
+        },
+        {
+          "id": "i3"
+        }
+      ],
+      "itemCount": 3
+    }
+  },
+  "covers": [
+    "ts-sdk/P3",
+    "go-sdk/P3",
+    "py-sdk/P2"
+  ]
+}

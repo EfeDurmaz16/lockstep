@@ -1,0 +1,57 @@
+{
+  "id": "auth/operation-without-security-sends-nothing",
+  "area": "auth",
+  "title": "An operation with 'security: []' sends no credential even when one is set.",
+  "spec": "auth",
+  "opKey": "GET /v1/health",
+  "client": {
+    "credentials": {
+      "apiKey": "vk_test",
+      "headerKey": "hk_1"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/health"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "authorization": null,
+          "x-api-key": null,
+          "cookie": null
+        },
+        "query": {
+          "api_key": null
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/A4",
+    "py-sdk/A2",
+    "go-sdk/A2"
+  ]
+}

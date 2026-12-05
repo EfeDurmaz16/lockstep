@@ -22,14 +22,15 @@ import {
   decodeReply,
   encodeMessage,
   type CallArgs,
+  type CallControl,
   type CallMode,
-  type CallOptions,
   type ClientSpec,
   type HostLanguage,
   type HostReply,
   type HostRequest,
   type OpBinding,
   type Outcome,
+  type WireCallOptions,
 } from "./protocol.js";
 import type { Script } from "./script.js";
 import type { RecordingServer } from "./server.js";
@@ -56,9 +57,9 @@ export interface CallResult {
   ms: number;
 }
 
-export interface CallExtra {
+export interface CallExtra extends CallControl {
   limit?: number;
-  options?: CallOptions;
+  options?: WireCallOptions;
   script?: Script;
   variant?: "sync" | "async";
 }
@@ -351,6 +352,10 @@ class Worker implements WorkerClient {
         ...(variant !== undefined ? { variant } : {}),
         ...(extra.limit !== undefined ? { limit: extra.limit } : {}),
         ...(extra.options !== undefined ? { options: extra.options } : {}),
+        ...(extra.via !== undefined ? { via: extra.via } : {}),
+        ...(extra.alias !== undefined ? { alias: extra.alias } : {}),
+        ...(extra.abortAfterMs !== undefined ? { abortAfterMs: extra.abortAfterMs } : {}),
+        ...(extra.concurrent !== undefined ? { concurrent: extra.concurrent } : {}),
       };
       this.server.openWindow(callId);
       let reply: HostReply;

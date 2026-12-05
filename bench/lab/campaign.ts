@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
-import { formatGoGate, runGoGate } from "../../src/go/gate.js";
+import { formatGates, gatesFailed, runKitGates } from "../../src/emit/gates.js";
+import type { KitIdentity } from "../../src/client/model.js";
+import { createRuntimeContext } from "../../src/runtime/index.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
@@ -323,10 +325,13 @@ export async function processApi(
   stages.py_sdk = stage(py.ok ? "pass" : "fail", 0, py.detail);
 
   // gofmt -e only proved the file parsed. The gate is gofmt -l, vet and build.
-  const goGate = runGoGate(join(generation, "go"), { test: false });
-  stages.go_sdk = goGate.status === "skipped"
-    ? stage("skip", 0, goGate.reason)
-    : stage(goGate.status === "clean" ? "pass" : "fail", 0, formatGoGate(goGate));
+  // generate's own Go gate (src/emit/gates.ts) at the default level: gofmt -l, go vet, go build. The Go pack's
+  // commands read only the kit folder, so no identity is needed.
+  const goOutcomes = await runKitGates(generation, {} as KitIdentity, { level: "offline", spawn: createRuntimeContext({ processEnv: process.env }).spawn, targets: ["go"] });
+  const goRan = goOutcomes.filter((outcome) => !outcome.skipped);
+  stages.go_sdk = goRan.length === 0
+    ? stage("skip", 0, goOutcomes[0]?.skipped ?? "no Go gate ran")
+    : stage(gatesFailed(goOutcomes) ? "fail" : "pass", 0, formatGates(goOutcomes));
 
   stages.execute = stage("skip", 0, "compile only in corpus pass");
   stages.http = stage("skip", 0, "no credentials in corpus pass");

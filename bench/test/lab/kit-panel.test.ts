@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "../../../test/helpers/compat.js";
+import { tsSdkSource } from "../../lab/compat.js";
 import {
   K14_DROPS,
   K14_FROZEN,
@@ -57,7 +58,7 @@ export class Client {
 
   it("builds a generated excerpt from the error types plus that resource only", () => {
     const sliced = sliceFirstResource(harbor);
-    const sdk = generateSurfaces(sliced).files["sdk.ts"] ?? "";
+    const sdk = tsSdkSource(generateSurfaces(sliced).files);
     const prepared = prepareK14Excerpt({
       id: "harbor",
       sdk,
@@ -80,7 +81,7 @@ export class Client {
 
   it("keeps a 30-line resource budget even when errors are long and the vendor side is short", () => {
     const sliced = sliceFirstResource(harbor);
-    const sdk = generateSurfaces(sliced).files["sdk.ts"] ?? "";
+    const sdk = tsSdkSource(generateSurfaces(sliced).files);
     const vendor = mkdtempSync(join(tmpdir(), "k14-vendor-"));
     mkdirSync(join(vendor, "src", "resources"), { recursive: true });
     writeFileSync(join(vendor, "src", "error.ts"), "export class VendorError extends Error {}\n");
@@ -108,7 +109,7 @@ export class Client {
 
   it("records a shortfall instead of backfilling when a category is missing", () => {
     const sliced = sliceFirstResource(harbor);
-    const sdk = generateSurfaces(sliced).files["sdk.ts"] ?? "";
+    const sdk = tsSdkSource(generateSurfaces(sliced).files);
     const vendor = mkdtempSync(join(tmpdir(), "k14-noerr-"));
     mkdirSync(join(vendor, "src", "resources"), { recursive: true });
     writeFileSync(join(vendor, "src", "resources", "customers.ts"), "export class Customers {\n  async list() { return []; }\n}\n");

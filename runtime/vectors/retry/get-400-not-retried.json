@@ -1,0 +1,55 @@
+{
+  "id": "retry/get-400-not-retried",
+  "area": "retry",
+  "title": "A 400 is returned after one attempt and is marked not retryable.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 400,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_400",
+                  "message": "status 400"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "bad-request",
+      "status": 400,
+      "retryable": false
+    }
+  },
+  "covers": [
+    "ts-sdk/R1",
+    "py-sdk/R1",
+    "go-sdk/R1"
+  ]
+}

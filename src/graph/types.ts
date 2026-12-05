@@ -171,7 +171,10 @@ export type PaginationScheme =
   | { kind: "cursor"; in: ParamSlot; nextPath: ValuePath; donePath?: ValuePath }
   | { kind: "afterId"; in: ParamSlot; idPath: ValuePath; hasMorePath: ValuePath }      // Stripe starting_after + has_more
   | { kind: "page"; in: ParamSlot; start: 0 | 1;
-      terminal: { currentPath: ValuePath; totalPagesPath: ValuePath } | { totalPagesPath: ValuePath } | "emptyPage" }
+      terminal: { currentPath: ValuePath; totalPagesPath: ValuePath } | { totalPagesPath: ValuePath } | "emptyPage";
+      /** The response field that names the next page number: null, absent or the page just sent ends the list,
+       *  and the first request sends `start` (the legacy pager did). Absent: the number counts up from `start`. */
+      nextPath?: ValuePath }
   | { kind: "offset"; in: ParamSlot; totalPath?: ValuePath }
   | { kind: "linkHeader"; rel: "next" }                                                // RFC 8288, GitHub
   | { kind: "nextUrl"; nextPath: ValuePath; sameOrigin: true };                        // a client refuses a next URL on another origin

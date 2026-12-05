@@ -1,0 +1,65 @@
+{
+  "id": "retry/retry-after-capped",
+  "area": "retry",
+  "title": "A Retry-After of one hour is capped at 60 seconds instead of stalling the call (slow vector, about 60 s).",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {},
+    "options": {
+      "maxRetries": 1
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "headers": {
+              "retry-after": "3600"
+            },
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    },
+    "timing": {
+      "minMs": 50000,
+      "maxMs": 90000
+    }
+  },
+  "covers": [
+    "ts-sdk/R2",
+    "go-sdk/R2",
+    "py-sdk/R3"
+  ]
+}

@@ -389,6 +389,11 @@ function readKitFiles(dir: string): Record<string, string> {
 export function readSurfaceManifest(kitDir: string): { manifest: SurfaceManifestV2; source: "v2" | "v1-upgraded" } {
   const v2 = join(kitDir, SURFACE_MANIFEST_V2_FILE);
   if (existsSync(v2)) return { manifest: parseSurfaceManifest(readFileSync(v2, "utf8")), source: "v2" };
+  // A native kit stamps its vendored runtime. Its SDKs take the native call shapes (one TypeScript params object, no
+  // Python paginate()), which a v1 plan does not describe, so an upgrade would bind calls the SDK refuses.
+  if (existsSync(join(kitDir, ".lockstep", "runtime.json"))) {
+    throw new Error(`${kitDir} is a native kit (.lockstep/runtime.json) without ${SURFACE_MANIFEST_V2_FILE}; its bindings come from the generator, so regenerate the kit instead of upgrading surface-manifest.json`);
+  }
   const v1Path = join(kitDir, "surface-manifest.json");
   const irPath = join(kitDir, "ir.json");
   if (!existsSync(v1Path)) throw new Error(`${kitDir} has neither ${SURFACE_MANIFEST_V2_FILE} nor surface-manifest.json`);
@@ -452,6 +457,9 @@ export function loadSpecFor(manifest: SurfaceManifestV2, target: WorkerTarget, k
       if (!packages.mcp) throw new Error("the manifest names no MCP server");
       // A tool binding names one tool per operation, which the server lists only in tools mode. Over
       // MCP_SEARCH_THRESHOLD operations the server starts in search mode by default and lists none of them.
+      // The server also denies a destructive operation the operator has not listed, and in tools mode does not
+      // list its tool: every operation is enabled, as the bindings name every operation. What keeps a delete off a
+      // live API is the caller's target (a recording server, or the check proxy's admission policy).
       const toolBound = manifest.operations.some((row) => row.mcp?.mode === "tool");
       return {
         target,
@@ -460,7 +468,7 @@ export function loadSpecFor(manifest: SurfaceManifestV2, target: WorkerTarget, k
           options: {
             ...(env.mcp?.baseUrl ? { baseUrlEnv: env.mcp.baseUrl } : {}),
             ...(env.mcp?.credential ? { credentialEnv: env.mcp.credential } : {}),
-            ...(toolBound ? { args: ["--mode", "tools"] } : {}),
+            args: [...(toolBound ? ["--mode", "tools"] : []), "--allow-destructive", "*"],
           },
         },
       };

@@ -6,7 +6,9 @@ import { buildCliModel, pathParamsInPathOrder } from "../cli-kit/model.js";
 import { renderKitDocs } from "../kit-docs.js";
 import type { ExampleHints } from "../example-synth.js";
 import { viewExampleHints } from "../graph/legacy.js";
-import { buildDocCall } from "../doc-calls.js";
+import { buildDocCall, nativeTsCall } from "../doc-calls.js";
+import type { ExampleArgs } from "../example-synth.js";
+import { tsBindingOf } from "../emit/ts/calls.js";
 import { renderChangelogEntry, renderInitialChangelogEntry, renderMigrationGuide, type ChangeSide } from "../kit-changelog.js";
 import { parseChangelog, renderChangelog, withEntry, type ReleaseState } from "../kit/release.js";
 import { diffIr } from "../impact.js";
@@ -74,6 +76,8 @@ interface GeneratedExample {
   ts: string;
   tsExpr: string;
   py: string;
+  /** The async client's form of `py`. */
+  pyAsync: string;
   expected?: unknown;
   checkBody?: unknown;
   checkStatus: number;
@@ -95,7 +99,7 @@ export function exampleCall(api: ApiIR, planned: LegacyNames): GeneratedExample 
   const safe = (op: Operation): boolean => !op.stream && op.method !== "delete" && !op.destructive;
   const candidates = golden.length ? golden : api.resources.flatMap((resource) => resource.operations.filter(safe).map((op) => ({ resource, op })));
   for (const candidate of candidates) {
-    const example = exampleFor(api, candidate.resource, candidate.op, { surfacePlan });
+    const example = exampleFor(api, candidate.resource, candidate.op, { surfacePlan, names: planned });
     if (!example) continue;
     fallback ??= example;
     if (example.runnable) return example;
@@ -109,6 +113,8 @@ function exampleFor(
   op: Operation,
   options: {
     surfacePlan: SurfacePlan;
+    /** The generation's names, to call the native TypeScript method and read whether the operation is paged. */
+    names?: LegacyNames;
     /** The caller passes Idempotency-Key itself (the idempotency section does), so
      *  its absence from the example does not make the example unrunnable. */
     keySupplied?: boolean;
@@ -234,11 +240,26 @@ function exampleFor(
     const scheme = api.authSchemes?.[required.name] ?? authOf(api);
     return scheme.kind === "none" ? [] : [{ name: required.name, kind: scheme.kind }];
   }) ?? [];
-  const tsExpr = `client.${ns}.${verb}(${tsArgs})`;
+  // The native TypeScript method (design-pr6): path values, then one params object. A list answers with a page:
+  // the example prints its body, what the API sent.
+  const key = options.names?.routes.get(`${op.method.toUpperCase()} ${op.path} ${op.id}`);
+  const contract = key ? options.names?.model.operations.get(key) : undefined;
+  const list = Boolean(contract?.page);
+  const nativeArgs = {
+    path: op.pathParams.map((param) => ({ name: param.name, value: seedArg(api, resource, param) })),
+    query: exampleQuery,
+    headers: exampleHeaders,
+    cookies: exampleCookies,
+    ...(passBody && body ? { body } : {}),
+  } as unknown as ExampleArgs;
+  const tsCall = contract?.names.ts ? nativeTsCall(tsBindingOf(contract), nativeArgs, undefined, undefined) : `client.${ns}.${verb}(${tsArgs})`;
+  const tsExpr = list ? `${tsCall}.then((page) => page.body)` : tsCall;
+  const pyCall = `client.${pyNs}.${pyVerb}(${pyArgs})`;
   return {
     ts: `const row = await ${tsExpr};`,
     tsExpr,
-    py: `row = client.${pyNs}.${pyVerb}(${pyArgs})`,
+    py: list ? `row = ${pyCall}.first_page().body` : `row = ${pyCall}`,
+    pyAsync: list ? `row = (await ${pyCall}).body` : `row = await ${pyCall}`,
     expected,
     checkBody: op.graphql ? { data: { [op.graphql.field]: expected } } : expected,
     checkStatus: op.successStatus,
@@ -253,6 +274,8 @@ function exampleFor(
 }
 
 export interface KitCall {
+  /** The operation, so a caller can find its native binding in the kit's surface manifest. */
+  op: Pick<Operation, "method" | "path" | "id">;
   resource: string;
   verb: string;
   seed: string;
@@ -264,6 +287,8 @@ export interface KitCall {
   toolArgs: Record<string, string | number | boolean | Record<string, unknown>>;
   /** The same path values the CLI flags and the tool args carry. */
   pathArgs: (string | number | boolean)[];
+  /** The path parameter name of each pathArgs entry. */
+  pathNames: string[];
   /** The positional args after the path params: body, dispatch query, dispatch
    *  headers, trimmed at trailing gaps. sdkValue replays exactly this. */
   tail: unknown[];
@@ -302,11 +327,13 @@ function toKitCall(
   // The documented CLI grammar: path params are positional, in the order the path names them.
   const positionals = pathParamsInPathOrder(op).map((param) => String(seedArg(api, resource, param)));
   return {
+    op: { method: op.method, path: op.path, id: op.id },
     resource: ns,
     verb,
     seed,
     pathCount: op.pathParams.length,
     pathArgs: op.pathParams.map((param) => seedArg(api, resource, param)),
+    pathNames: op.pathParams.map((param) => param.name),
     tsExpr: `client.${ns}.${verb}(${args})`,
     cliArgs: [planned.cli.resource, planned.cli.command, ...positionals, ...(body ? ["--data", JSON.stringify(body)] : []), "--json"],
     toolName: classicToolBase(ns, verb),
@@ -381,29 +408,17 @@ export function generateQuickstarts(api: ApiIR, _publish: PublishConfig | undefi
   const runnablePy = example?.runnable
     ? example.py
     : 'raise RuntimeError("this API has no deterministic quickstart operation; choose an operation from README.md")';
-  const runnableAsyncPy = runnablePy.replace(/^row = /, "row = await ");
-  const pyClientArgs = "base_url";
+  const runnableAsyncPy = example?.runnable ? example.pyAsync : runnablePy;
   const checkBody = JSON.stringify(example?.checkBody ?? null);
   const expected = JSON.stringify(example?.expected ?? null);
   const checkStatus = example?.checkStatus ?? 200;
   const checkAuth = example?.checkAuth ?? [];
-  const checkAuthTs = JSON.stringify(Object.fromEntries(checkAuth.map(({ name, kind }) => [
-    name,
-    kind === "bearer"
-      ? { kind, token: "lockstep-check" }
-      : kind === "apiKey"
-        ? { kind, value: "lockstep-check" }
-        : { kind: "basic", username: "lockstep-check", password: "" },
-  ])));
-  const pyAuthTypes = [...new Set(checkAuth.map(({ kind }) => kind === "bearer" ? "BearerAuth" : kind === "apiKey" ? "ApiKeyAuth" : "BasicAuth"))];
-  const checkAuthPy = `{${checkAuth.map(({ name, kind }) => {
-    const value = kind === "bearer"
-      ? 'BearerAuth("lockstep-check")'
-      : kind === "apiKey"
-        ? 'ApiKeyAuth("lockstep-check")'
-        : 'BasicAuth("lockstep-check")';
-    return `${JSON.stringify(name)}: ${value}`;
-  }).join(", ")}}`;
+  // In --check mode the client reads a placeholder credential from each variable the example's auth needs: the
+  // native clients resolve every scheme from its own environment variable (design-pr6 5.3).
+  const identity = planned.model.identity;
+  const checkEnv: Record<string, string> = auth ? { [identity.credentialEnv]: "lockstep-check" } : {};
+  for (const { name, kind } of checkAuth) checkEnv[identity.extraCredentialEnv[name] ?? identity.credentialEnv] = kind === "basic" ? "lockstep-check:" : "lockstep-check";
+  const checkEnvJson = JSON.stringify(checkEnv);
   const pythonServer = `CHECKING = "--check" in sys.argv
 EXPECTED = json.loads(${JSON.stringify(expected)})
 CHECK_BODY = ${JSON.stringify(checkBody)}.encode("utf-8")
@@ -436,44 +451,40 @@ def start_check_server():
     thread.start()
     return server, thread
 `;
+  // The native clients refuse to construct without a credential when the API requires one (design-pr6 4.12). The
+  // smoke test proves the installed package exports a client it can build, so it fills the kit's credential
+  // variable with a fixed non-secret placeholder when the caller left it unset; nothing is sent.
+  const smokeCredential = auth ? (authOf(api).kind === "basic" ? "lockstep-smoke:" : "lockstep-smoke") : undefined;
+  const smokeEnvTs = smokeCredential ? `process.env[${JSON.stringify(identity.credentialEnv)}] ??= ${JSON.stringify(smokeCredential)};\n` : "";
+  const smokeEnvPy = smokeCredential ? `import os\n\nos.environ.setdefault(${JSON.stringify(identity.credentialEnv)}, ${JSON.stringify(smokeCredential)})\n\n` : "";
   return {
     "tests/smoke.mjs": `import { ${className} } from ${JSON.stringify(names.npm)};
 
-const client = new ${className}({ baseUrl: "http://127.0.0.1:1" });
+${smokeEnvTs}const client = new ${className}({ baseUrl: "http://127.0.0.1:1" });
 if (typeof client !== "object") throw new Error("package did not export ${className}");
-client.close();
+client.close?.();
 console.log(JSON.stringify({ client: ${JSON.stringify(className)}, ok: true }));
 `,
-    "tests/smoke.py": `from ${names.pythonImport} import ${className}
+    "tests/smoke.py": `${smokeEnvPy}from ${names.pythonImport} import ${className}
 
 
-with ${className}("http://127.0.0.1:1") as client:
+with ${className}(base_url="http://127.0.0.1:1") as client:
     if client.__class__.__name__ != ${JSON.stringify(className)}:
         raise RuntimeError("package did not export ${className}")
 print(${JSON.stringify(JSON.stringify({ client: className, ok: true }))})
 `,
     "tests/typecheck.py": `# pyright: strict
-from ${names.pythonImport} import ApiKeyAuth, Async${className}, BasicAuth, BearerAuth, ${className}, Upload
+from ${names.pythonImport} import Async${className}, ${className}
 
 
 def build_sync_client() -> ${className}:
     """Construct a typed sync client from the installed distribution."""
-    return ${className}("https://api.example.test")
+    return ${className}(base_url="https://api.example.test")
 
 
 def build_async_client() -> Async${className}:
     """Construct a typed async client from the installed distribution."""
-    return Async${className}("https://api.example.test")
-
-
-def build_credentials() -> tuple[BearerAuth, ApiKeyAuth, BasicAuth]:
-    """Construct every public credential type."""
-    return BearerAuth("token"), ApiKeyAuth("key"), BasicAuth("user")
-
-
-def build_upload() -> Upload:
-    """Construct a typed multipart upload."""
-    return Upload(b"payload", "payload.bin")
+    return Async${className}(base_url="https://api.example.test")
 `,
     "quickstart.mjs": `import { createServer } from "node:http";
 import { ${className} } from ${JSON.stringify(names.npm)};
@@ -487,7 +498,7 @@ function stableJson(value) {
 }
 
 const checking = process.argv.includes("--check");
-const checkAuth = ${checkAuthTs};
+if (checking) for (const [name, value] of Object.entries(${checkEnvJson})) process.env[name] = value;
 const expected = ${expected};
 const checkBody = ${checkBody};
 const server = checking ? createServer((_request, response) => {
@@ -503,16 +514,14 @@ const address = server?.address();
 const baseUrl = address && typeof address === "object"
   ? "http://127.0.0.1:" + address.port
   : process.env.${brand.baseUrlEnv} ?? ${JSON.stringify(api.baseUrl)};
-const client = new ${className}({
-  baseUrl,
-${auth ? `  token: checking ? (Object.keys(checkAuth).length ? undefined : "lockstep-check") : process.env.${brand.apiKeyEnv},\n  auth: checking && Object.keys(checkAuth).length ? checkAuth : undefined,\n` : ""}});
+const client = new ${className}({ baseUrl });
 try {
   ${runnableTs}
   const actualJson = JSON.stringify(stableJson(row));
   if (checking && actualJson !== JSON.stringify(stableJson(expected))) throw new Error("quickstart result did not match the generated check oracle");
   console.log(actualJson);
 } finally {
-  client.close();
+  client.close?.();
   if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
 }
 `,
@@ -522,7 +531,7 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from ${names.pythonImport} import ${[className, ...pyAuthTypes].join(", ")}
+from ${names.pythonImport} import ${className}
 
 ${pythonServer}
 
@@ -537,11 +546,12 @@ def json_value(value):
     return json.loads(json.dumps(value, default=json_default, sort_keys=True, separators=(",", ":")))
 
 
-CHECK_AUTH = ${checkAuthPy}
+if CHECKING:
+    os.environ.update(${checkEnvJson})
 server, thread = start_check_server()
 base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("${brand.baseUrlEnv}") or ${JSON.stringify(api.baseUrl)}
 try:
-    with ${className}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("${brand.apiKeyEnv}")' : ""}) as client:
+    with ${className}(base_url=base_url) as client:
         ${runnablePy}
         actual = json_value(row)
         if CHECKING and actual != EXPECTED:
@@ -560,7 +570,7 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from ${names.pythonImport} import ${[asyncClass, ...pyAuthTypes].join(", ")}
+from ${names.pythonImport} import ${asyncClass}
 
 ${pythonServer}
 
@@ -576,11 +586,12 @@ def json_value(value):
 
 
 async def main():
-    CHECK_AUTH = ${checkAuthPy}
+    if CHECKING:
+        os.environ.update(${checkEnvJson})
     server, thread = start_check_server()
     base_url = f"http://127.0.0.1:{server.server_port}" if server else os.environ.get("${brand.baseUrlEnv}") or ${JSON.stringify(api.baseUrl)}
     try:
-        async with ${asyncClass}(${pyClientArgs}, auth=CHECK_AUTH if CHECKING and CHECK_AUTH else None${auth ? ', token=(None if CHECK_AUTH else "lockstep-check") if CHECKING else os.environ.get("${brand.apiKeyEnv}")' : ""}) as client:
+        async with ${asyncClass}(base_url=base_url) as client:
             ${runnableAsyncPy}
             actual = json_value(row)
             if CHECKING and actual != EXPECTED:
@@ -654,6 +665,16 @@ export function kitDocFiles(
       };
     },
     cliEnv: { apiKey: cliEnv.apiKey, baseUrl: cliEnv.baseUrl },
+    tsShape: (plan) => {
+      const key = planned.routes.get(`${plan.method} ${plan.path} ${plan.operationId}`);
+      const contract = key ? planned.model.operations.get(key) : undefined;
+      return contract?.names.ts ? tsBindingOf(contract) : undefined;
+    },
+    pyPath: (plan) => {
+      const key = planned.routes.get(`${plan.method} ${plan.path} ${plan.operationId}`);
+      const path = key ? planned.model.operations.get(key)?.names.python?.path : undefined;
+      return path?.length ? path : undefined;
+    },
   }, SKILL_PER_RESOURCE_MAX).files;
   emitted?.push({ target: "docs", operations: referenceHeadings(planned, files) });
   return files;

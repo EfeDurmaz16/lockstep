@@ -11,6 +11,7 @@ import { DEFAULT_PYTHON_FLOOR, parsePythonFloor } from "./python-floor.js";
 import type { GenerateStyle, McpMode } from "./kit/options.js";
 import { parseMcpServerConfig, type McpServerConfig } from "./mcp-server-config.js";
 import type { PaginationFact, PaginationScheme, ParamSlot, ValuePath } from "./graph/types.js";
+import { parseSdkConfig, type SdkConfig } from "./emit/config.js";
 
 export interface ProjectEvolve {
   before?: string;
@@ -47,6 +48,8 @@ export interface ProjectConfig {
   idempotency?: IdempotencySettings;
   /** `auth:` what a client sends when the spec declares no security scheme. Default: `Authorization: Bearer` when the credential is set. */
   auth?: AuthSettings;
+  /** `sdk:` transport and emitter settings of the generated SDKs (src/emit/config.ts). */
+  sdk?: SdkConfig;
 }
 
 export type SafetyClass = "read" | "write" | "destructive" | "money";
@@ -98,6 +101,7 @@ type RawProject = {
   pagination?: unknown;
   idempotency?: unknown;
   auth?: unknown;
+  sdk?: unknown;
 };
 
 const CONFIG_NAMES = ["lockstep.yaml", "lockstep.yml", "lockstep.json"] as const;
@@ -187,6 +191,7 @@ export function loadProjectFile(path: string): ProjectConfig {
     naming: namingFrom(raw.naming, parseNamesConfig(raw.names)),
     publish: parsePublishConfig(raw.publish),
     ...clientSettingsFrom(raw),
+    ...sdkSettingsFrom(raw),
     style: {
       fullDocs: raw.generate?.fullDocs,
       conventionalOrder: raw.generate?.conventionalOrder,
@@ -306,6 +311,11 @@ function clientSettingsFrom(raw: RawProject): Pick<ProjectConfig, "hints" | "saf
     ...(idempotency ? { idempotency } : {}),
     ...(auth ? { auth } : {}),
   };
+}
+
+function sdkSettingsFrom(raw: RawProject): Pick<ProjectConfig, "sdk"> {
+  const sdk = parseSdkConfig(raw.sdk);
+  return sdk ? { sdk } : {};
 }
 
 /** `hints: off` or `hints: on`; YAML 1.1 readers also write the booleans. */

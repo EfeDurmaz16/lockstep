@@ -1,0 +1,113 @@
+{
+  "id": "streaming/json-or-sse-flag-on-streams",
+  "area": "streaming",
+  "title": "With stream: true, the operation asks for text/event-stream and yields typed chunks until [DONE].",
+  "spec": "streaming",
+  "opKey": "POST /v1/completions",
+  "call": {
+    "mode": "stream",
+    "args": {
+      "body": {
+        "model": "m-1",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "stream": true
+      }
+    }
+  },
+  "script": {
+    "name": "streaming/json-or-sse-flag-on-streams",
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/completions",
+          "header": {
+            "accept": "event-stream"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "sse": [
+                {
+                  "data": "{\"id\":\"cmpl_1\",\"delta\":\"hel\"}"
+                },
+                {
+                  "data": "{\"id\":\"cmpl_1\",\"delta\":\"lo\"}"
+                },
+                {
+                  "data": "[DONE]"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/completions"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "cmpl_1",
+                "object": "completion",
+                "text": "hello"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "accept": "/text\\/event-stream/"
+        },
+        "body": {
+          "json": {
+            "model": "m-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": "hi"
+              }
+            ],
+            "stream": true
+          }
+        }
+      }
+    ],
+    "result": {
+      "chunks": [
+        {
+          "id": "cmpl_1",
+          "delta": "hel"
+        },
+        {
+          "id": "cmpl_1",
+          "delta": "lo"
+        }
+      ],
+      "chunkCount": 2
+    }
+  },
+  "covers": [
+    "ts-sdk/S1",
+    "py-sdk/S2",
+    "go-sdk/S1",
+    "div/1"
+  ]
+}
