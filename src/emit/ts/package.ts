@@ -23,7 +23,9 @@ export const CHECK_CONFIG = "tsconfig.sdk.json";
 /** The pyright the Python package pins too (src/emit/python/package.ts PY_DEV). */
 const PYRIGHT_VERSION = "1.1.411";
 const NODE_TYPES = "24.13.3";
-const ENGINES_NODE = ">=22.12";
+/** The oldest Node the TypeScript package, the CLI and the MCP server run on (the engines floor). */
+export const NODE_FLOOR = "22.12";
+const ENGINES_NODE = `>=${NODE_FLOOR}`;
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 

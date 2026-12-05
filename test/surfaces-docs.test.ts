@@ -46,10 +46,14 @@ describe("the documents", () => {
     for (const files of [harborFiles, kindsFiles]) {
       const readme = files.get("README.md")!;
       const headings = [...readme.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
-      expect(headings).toEqual(["Install", "Quickstart", "Authentication", "Usage", "CLI", "AI agents", "Overview", "Versioning", "Contributing"]);
+      expect(headings).toEqual(["Install", "Quickstart", "Authentication", "Usage", "CLI", "AI agents", "Overview", "Versioning", "Requirements", "Contributing"]);
     }
     const description = harbor.graph.api.description!.trim();
     const readme = harborFiles.get("README.md")!;
+    // The floors are the ones the manifests declare, and the generator is named once, under Contributing.
+    expect(readme).toContain(`Node.js 22.12 or later`);
+    expect(readme).toContain(`Python ${harbor.inputs.options.pythonFloor} or later`);
+    expect(readme).not.toMatch(/lockstep (parity|generate)/);
     expect(readme.indexOf(description)).toBeGreaterThan(readme.indexOf("## Overview"));
     expect(readme.indexOf("## Install")).toBeLessThan(readme.indexOf(description));
   });

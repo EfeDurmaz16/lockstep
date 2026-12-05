@@ -34,6 +34,14 @@ export interface DocsInput {
   readonly types: ReadonlyMap<string, TypeRow>;
   /** The page slug of each operation the docs keep. */
   readonly pageOf: ReadonlyMap<string, string>;
+  /** The oldest runtime each package supports, as its manifest declares it. */
+  readonly requirements: Requirements;
+}
+
+export interface Requirements {
+  readonly node: string;
+  readonly python: string;
+  readonly go: string;
 }
 
 /** The docs pages of a model: every operation the docs target keeps, grouped by OperationContract.docs.page. */
@@ -52,7 +60,7 @@ export function docsPages(model: ClientModel, table: KitTable): DocsPage[] {
   return [...pages.values()];
 }
 
-export function docsInput(model: ClientModel, table: KitTable, examples: ExampleSet, install: InstallPlan, clients: ClientConfigs, description: string | undefined): DocsInput {
+export function docsInput(model: ClientModel, table: KitTable, examples: ExampleSet, install: InstallPlan, clients: ClientConfigs, description: string | undefined, requirements: Requirements): DocsInput {
   const pages = docsPages(model, table);
   return {
     model,
@@ -60,6 +68,7 @@ export function docsInput(model: ClientModel, table: KitTable, examples: Example
     examples,
     install,
     clients,
+    requirements,
     pages,
     pageOf: new Map(pages.flatMap((page) => page.operations.map((row) => [row.key, page.slug] as const))),
     ...(description?.trim() ? { description } : {}),

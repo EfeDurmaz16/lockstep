@@ -69,7 +69,7 @@ function quickstart(input: DocsInput, golden: readonly OperationContract[]): str
     `${first.prose.summary ? `${first.prose.summary.replace(/\.$/, "")}: ` : ""}\`${first.route.method.toUpperCase()} ${first.route.path}\`, with a client \`client\` built as in Usage.`,
     "",
     ...fences(input, id, ["ts", "python", "go"]),
-    ...(output ? ["It prints:", "", output, ""] : [`Run \`lockstep parity --record\` in this folder, then \`lockstep generate\`, to show what it prints here.`, ""]),
+    ...(output ? ["It prints:", "", output, ""] : []),
     `The same call from the command line: \`${identity.bins.cli} ${first.cli.group.join(" ")} ${first.cli.command}\`.`.replace(/\s+`$/, "`"),
   ];
 }
@@ -105,11 +105,17 @@ function usage(input: DocsInput, golden: readonly OperationContract[]): string[]
       pager.go ? `\`client.${pager.go.path.join(".")}()\` in Go` : undefined,
     ].filter((call): call is string => call !== undefined);
     const id = exampleIdOf(paged, "page");
-    lines.push("", `List calls are paged. ${calls.length ? `To walk every page, iterate the list call as below, or call its pager: ${calls.join(", ")}.` : ""}`.trimEnd(), "", ...fences(input, id, ["ts", "python"]));
+    lines.push("", "### Pagination", "", `List calls are paged. ${calls.length ? `To walk every page, iterate the list call as below, or call its pager: ${calls.join(", ")}.` : ""}`.trimEnd(), "", ...fences(input, id, ["ts", "python"]));
   }
   lines.push(
     "",
-    "A call that fails raises an error that carries the HTTP status, the API's error code and message when the answer has them, and the request id. Reads and other safe calls are retried on 429 and 5xx, honoring `Retry-After`; a write is retried only when it carries an idempotency key.",
+    "### Errors",
+    "",
+    "A call that fails raises an error that carries the HTTP status, the API's error code and message when the answer has them, and the request id.",
+    "",
+    "### Retries",
+    "",
+    "Reads and other safe calls are retried on 429 and 5xx, honoring `Retry-After`; a write is retried only when it carries an idempotency key.",
   );
   return lines;
 }
@@ -151,7 +157,7 @@ export function readmeText(input: DocsInput): string {
   const sections = [
     `# ${identity.product}`,
     "",
-    `Typed TypeScript, Python and Go clients for the ${identity.product} API, a \`${identity.bins.cli}\` command line and a \`${identity.bins.mcp}\` MCP server for agents: ${operations} operation${operations === 1 ? "" : "s"}. Every example below is a tagged program in \`examples/\` that \`lockstep parity\` runs.`,
+    `Typed TypeScript, Python and Go clients for the ${identity.product} API, a \`${identity.bins.cli}\` command line and a \`${identity.bins.mcp}\` MCP server for agents: ${operations} operation${operations === 1 ? "" : "s"}. Every example below is a tested program in \`examples/\`.`,
     "",
     ...install(input),
     "",
@@ -171,7 +177,11 @@ export function readmeText(input: DocsInput): string {
     "",
     "## Versioning",
     "",
-    `This kit is version ${identity.version}, generated from version ${input.table.identity.apiVersion} of the spec. [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.`,
+    `This kit is version ${identity.version}, generated from version ${input.table.identity.apiVersion} of the spec. Releases follow semantic versioning: a breaking change to a call, a command or a tool comes in a new major version. While the version is 0.x, a breaking change raises the minor version instead. [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.`,
+    "",
+    "## Requirements",
+    "",
+    `Node.js ${input.requirements.node} or later for the TypeScript package, the \`${identity.bins.cli}\` command and the \`${identity.bins.mcp}\` server; Python ${input.requirements.python} or later; Go ${input.requirements.go} or later.`,
     "",
     "## Contributing",
     "",

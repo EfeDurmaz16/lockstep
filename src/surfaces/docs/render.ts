@@ -9,6 +9,8 @@
  * in src/legacy-emit/kit.ts, not written here.
  */
 import type { EmittedSymbol, EmittedSymbols } from "../../client/bind.js";
+import { GO_FLOOR } from "../../emit/go/kit.js";
+import { NODE_FLOOR } from "../../emit/ts/package.js";
 import { codeSamplesOverlay, OVERLAY_FILE } from "../../examples/overlay.js";
 import type { KitFile } from "../../kit/generate.js";
 import { LAYOUT } from "../layout.js";
@@ -33,7 +35,7 @@ function kitFile(path: string, text: string): KitFile {
 export function renderDocs(ctx: SurfaceContext): { files: KitFile[]; written: EmittedSymbol[] } {
   const { model, table, examples } = ctx;
   const facts = lintFactsOf(ctx);
-  const input = docsInput(model, table, examples, facts.install, facts.clients!, ctx.description);
+  const input = docsInput(model, table, examples, facts.install, facts.clients!, ctx.description, { node: NODE_FLOOR, python: ctx.inputs.options.pythonFloor, go: GO_FLOOR });
   const docs = new Map<string, string>();
   const written: EmittedSymbol[] = [];
   const readme = readmeText(input);
