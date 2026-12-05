@@ -140,9 +140,8 @@ export function kitLlmsTxt(meta: { product: string; summary: string; pages: Read
       {
         name: "Optional",
         links: [
+          // Links point at Markdown or text only (llmstxt.org); the catalog is named in the details line above.
           { title: "Full text", url: "llms-full.txt", notes: "the README and every reference page in one file" },
-          { title: "Example catalog", url: "examples/catalog.yaml" },
-          { title: "Code samples overlay", url: "openapi.overlay.yaml", notes: "x-codeSamples for the spec" },
         ],
       },
     ],
