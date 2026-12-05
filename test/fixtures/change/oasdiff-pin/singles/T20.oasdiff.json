@@ -1,0 +1,36 @@
+[
+ {
+  "id": "response-success-status-removed",
+  "text": "removed the success response with the status `201`",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 52,
+   "column": 9,
+   "endLine": 56,
+   "endColumn": 62
+  },
+  "fingerprint": "19e2f4848f44"
+ },
+ {
+  "id": "response-success-status-added",
+  "text": "added the success response with the status `200`",
+  "level": 1,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "revisionSource": {
+   "file": "T20.yaml",
+   "line": 52,
+   "column": 9,
+   "endLine": 56,
+   "endColumn": 62
+  },
+  "fingerprint": "03cec202b59f"
+ }
+]

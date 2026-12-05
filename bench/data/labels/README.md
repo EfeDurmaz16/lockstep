@@ -60,6 +60,9 @@ the score is recall only.
 | `wire/change-impact/real-pairs.json` | diff | the combined Acme pair, 23 rows | CH-05, CH-06, CH-13 |
 | `wire/change-impact/observe.json` | diff --observe | Acme counts | CH-12 |
 | `surface/change-impact/compile-breaks.json` | bump | 40 cases, errors per language | CH-03 |
+| `surface/change-impact/cli-flags.json` | diff, pr-check | 7 CLI flag changes (T05 to T11) | G8-09 |
+| `surface/custom-code/plan.json` | generate, verify | 20 scripted spec edits, 1 planted overlap | G8-12 |
+| `wire/train/fleets.json` | sync | 3 fleets of 4 targets, 20 changes, 240 cells | G8-16 |
 | `wire/check-engine/mutants.json` | check | 20 kit mutants, 3 model mutants | CE-02 |
 | `wire/check-engine/false-reds.json` (+ `recorded/`) | check | 12 failed rows on 3 specs | CE-01 |
 | `wire/published-audit/adapt-ops.json` (+ `recorded/`) | adapt | 1,142 operations, 3 npm SDKs | PA-04, PA-06 |

@@ -1,0 +1,42 @@
+{
+  "base": [
+    {
+      "package": "go:github.com/acme/acme-go",
+      "target": "go",
+      "lines": [
+        {
+          "id": "w_newwidget_name",
+          "symbols": [
+            "go:NewWidget.Name"
+          ],
+          "line": 11,
+          "text": "_ = acme.NewWidget{Name: \"w\"}"
+        },
+        {
+          "id": "w_newwidget_size",
+          "symbols": [
+            "go:NewWidget.Size"
+          ],
+          "line": 12,
+          "text": "_ = acme.NewWidget{Size: acme.String(\"large\")}"
+        }
+      ]
+    }
+  ],
+  "head": [
+    {
+      "package": "go:github.com/acme/acme-go",
+      "target": "go",
+      "lines": [
+        {
+          "id": "w_newwidget_name",
+          "symbols": [
+            "go:NewWidget.Name"
+          ],
+          "line": 11,
+          "text": "_ = acme.NewWidget{Name: \"w\"}"
+        }
+      ]
+    }
+  ]
+}

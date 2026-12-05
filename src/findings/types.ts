@@ -14,6 +14,7 @@ export type Tool =
   | "trust"
   | "sync"
   | "org"
+  | "migrate"
   | "audit-surface"
   | "triangulate";
 
@@ -104,6 +105,7 @@ export const TOOLS: readonly Tool[] = [
   "trust",
   "sync",
   "org",
+  "migrate",
   "audit-surface",
   "triangulate",
 ];

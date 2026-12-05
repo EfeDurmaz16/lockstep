@@ -8,6 +8,8 @@ import { isMap, isScalar, isSeq, lineCounter, parseDocument, type Node } from ".
  */
 export interface SpecLines {
   readonly root: unknown;
+  /** The text parsed with no error, so `root` is what parseSpecText reads (a caller may hand it to the loader as `parsed`). */
+  readonly clean: boolean;
   /** 1-based line of the deepest node on `pointer` (unescaped tokens) that exists, and how many tokens resolved. */
   locate(pointer: readonly string[]): { line: number; depth: number } | undefined;
 }
@@ -44,5 +46,5 @@ export function specLines(text: string): SpecLines {
     return best;
   };
 
-  return { root: doc.toJS() as unknown, locate };
+  return { root: doc.toJS() as unknown, clean: doc.errors.length === 0, locate };
 }

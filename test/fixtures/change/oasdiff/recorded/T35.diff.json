@@ -1,0 +1,24 @@
+{
+  "mode": "predicted",
+  "breaking": 1,
+  "warning": 0,
+  "safe": 1,
+  "changes": [
+    {
+      "id": "C01",
+      "kind": "breaking",
+      "category": "field-removed",
+      "operationId": "listWidgets",
+      "path": "schema.WidgetPage.next_cursor",
+      "before": "next_cursor"
+    },
+    {
+      "id": "C02",
+      "kind": "safe",
+      "category": "field-added",
+      "operationId": "listWidgets",
+      "path": "schema.WidgetPage.next_page_token",
+      "after": "next_page_token"
+    }
+  ]
+}

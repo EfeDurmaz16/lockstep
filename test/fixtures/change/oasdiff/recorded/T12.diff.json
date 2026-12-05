@@ -1,0 +1,16 @@
+{
+  "mode": "predicted",
+  "breaking": 1,
+  "warning": 0,
+  "safe": 0,
+  "changes": [
+    {
+      "id": "C01",
+      "kind": "breaking",
+      "category": "enum-removed",
+      "operationId": "createWidget",
+      "path": "schema.NewWidget.color",
+      "before": "green"
+    }
+  ]
+}

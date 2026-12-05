@@ -10,6 +10,8 @@ import type { ToolchainMode } from "./toolchain.js";
 import type { ApiIR } from "./ir.js";
 import { generateKit, kitFiles } from "./kit/generate.js";
 import { projectLoadOptions, resolveInputs, type GenerationInputs } from "./kit/inputs.js";
+import { ARTIFACT_MANIFEST_FILE, readArtifactManifest } from "./kit/manifest.js";
+import { treeOfFiles } from "./kit/tree.js";
 import { kitIdentity } from "./client/identity.js";
 import { clientConfigOf } from "./client/plan.js";
 import { readGraph, GRAPH_FILE } from "./graph/serialize.js";
@@ -356,7 +358,21 @@ export function proofInputs(dir: string, release: ReleaseManifest, api: ApiIR = 
     // The kit preserves the input text under the name generate chose for it.
     specText: readRegularFile(specPath, `${sourceName} authority`).toString("utf8"),
     version: release.version,
+    // The proof asks whether these bytes are what generation writes; the generator the record names is part of the bytes.
+    ...recordedGenerator(dir),
   });
+}
+
+/** The generator a kit's format 2 record names, so the regenerated record can equal it byte for byte. */
+function recordedGenerator(dir: string): { generator?: NonNullable<GenerationInputs["generator"]> } {
+  let text: string;
+  try {
+    text = readRegularFile(join(dir, ARTIFACT_MANIFEST_FILE), "artifact manifest").toString("utf8");
+  } catch {
+    return {};
+  }
+  const read = readArtifactManifest(treeOfFiles({ [ARTIFACT_MANIFEST_FILE]: text }));
+  return read.ok && read.from === 2 ? { generator: read.manifest.generator } : {};
 }
 
 /**
@@ -711,7 +727,22 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
     const pythonDist = join(temp, "python-dist");
     const buildPython = (): ReleaseManifest => {
       const expected = requireManifest();
-      runOrThrow(runner, "python3", ["-m", "build", "--wheel", "--sdist", "--outdir", pythonDist], dir, env);
+      // Hatchling always adds the nearest .gitignore up to the repository root to the sdist, so a kit
+      // inside a git work tree built in place ships the repository's .gitignore. The package is built
+      // from a staging copy of exactly the files the sdist lists. The temp dir itself may sit inside a
+      // work tree (TMPDIR under a checkout), so empty .git and .hg markers stop hatchling's search at
+      // the staging folder.
+      const stage = join(temp, "python-source");
+      mkdirSync(stage, { recursive: true });
+      writeFileSync(join(stage, ".git"), "");
+      writeFileSync(join(stage, ".hg"), "");
+      for (const entry of expected.python.sdistFiles) {
+        const rel = entry.slice(entry.indexOf("/") + 1);
+        if (rel === "PKG-INFO") continue;
+        mkdirSync(dirname(join(stage, rel)), { recursive: true });
+        writeFileSync(join(stage, rel), readFileSync(join(dir, rel)));
+      }
+      runOrThrow(runner, "python3", ["-m", "build", "--wheel", "--sdist", "--outdir", pythonDist, stage], dir, env);
       const entries = existsSync(pythonDist) ? readdirSync(pythonDist) : [];
       wheel = entries.find((entry) => entry.endsWith(".whl")) ?? "";
       sdist = entries.find((entry) => entry.endsWith(".tar.gz")) ?? "";

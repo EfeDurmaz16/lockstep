@@ -17,6 +17,10 @@ export interface Pair {
   head: string;
   /** Own pairs only: request or response side, for the direction rows. */
   direction?: "request" | "response";
+  /** Labeled singles only: the bucket (break, warn, safe, sdk-break). */
+  bucket?: string;
+  /** Labeled singles only: the oasdiff rules the pinned engine reports for this change, with the labeled severity. */
+  oasdiff?: Array<{ rule: string; severity: string }>;
 }
 
 interface OwnEdit {
@@ -103,7 +107,14 @@ interface SinglesFile {
   schema?: string;
   /** Relative to bench/data/labels/wire/change-impact/. */
   base: string;
-  cases: Array<{ id: string; change: string; bucket: string; spec: string }>;
+  cases: Array<{ id: string; change: string; bucket: string; spec: string; judged?: Array<{ kind?: string; note?: string; match?: { severity?: string } }> }>;
+}
+
+/** The labeled oasdiff rules of one single: the judged rows whose note names oasdiff, one per rule. */
+function oasdiffRules(judged: SinglesFile["cases"][number]["judged"]): Array<{ rule: string; severity: string }> {
+  const out = new Map<string, string>();
+  for (const row of judged ?? []) if (row.kind && /^oasdiff\b/.test(row.note ?? "")) out.set(row.kind, row.match?.severity ?? "");
+  return [...out].map(([rule, severity]) => ({ rule, severity }));
 }
 
 /** The 40 labeled single-change pairs (wire/change-impact/singles.json), with absolute paths. */
@@ -111,7 +122,7 @@ export function labeledSingles(ctx: RunContext): Pair[] | undefined {
   const file = labelsOf<SinglesFile>(ctx, "wire/change-impact/singles");
   if (!file) return undefined;
   const root = ctx.subject.kind === "fixture" ? join(ctx.subject.root, "labels", "wire", "change-impact") : dataPath(join("labels", "wire", "change-impact"));
-  return file.cases.map((row) => ({ id: row.id, change: row.change, base: join(root, file.base), head: join(root, row.spec) }));
+  return file.cases.map((row) => ({ id: row.id, change: row.change, base: join(root, file.base), head: join(root, row.spec), bucket: row.bucket, oasdiff: oasdiffRules(row.judged) }));
 }
 
 /** pr-check --json on a pair (shared for the tool subject). */

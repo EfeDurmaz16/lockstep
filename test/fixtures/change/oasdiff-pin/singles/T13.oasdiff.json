@@ -1,0 +1,12 @@
+[
+ {
+  "id": "request-property-enum-value-added",
+  "text": "added the new `yellow` enum value to the request property `color`",
+  "level": 1,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "eaeed6eff658"
+ }
+]

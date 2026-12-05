@@ -1,0 +1,22 @@
+[
+ {
+  "id": "request-body-became-required",
+  "text": "request body became required",
+  "level": 3,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 85,
+   "column": 9
+  },
+  "revisionSource": {
+   "file": "T31.yaml",
+   "line": 85,
+   "column": 9
+  },
+  "fingerprint": "eb6dc3cf998e"
+ }
+]

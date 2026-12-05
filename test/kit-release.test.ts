@@ -1,21 +1,19 @@
-// Release state as data (design-pr3 3.12, cut C4): renderChangelog writes CHANGELOG.md byte for byte as today's
-// writers do (generateSurfaces' release notes for a fresh kit, a kept history and a --previous entry, and the
-// changelog `lockstep bump` writes), and readRelease reads release.json when it exists and the legacy sources
+// Release state as data (design-pr3 3.12, cut C4): renderChangelog writes CHANGELOG.md byte for byte as the
+// writers did (generateSurfaces' release notes for a fresh kit and a kept history, and the changelog the old
+// `lockstep bump` wrote, kept below as its recorded bytes since that writer is retired), and readRelease reads release.json when it exists and the legacy sources
 // (publish.version, info.version, CHANGELOG.md) when it does not. Nothing writes release.json. No HTTP: this is a
 // file format; the kits are generated in process and written to a temporary folder.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { changelogEntry, mergeChangelog as bumpMerge } from "../src/github/bump.js";
 import type { ApiIR } from "../src/ir.js";
-import { renderInitialChangelogEntry } from "../src/kit-changelog.js";
-import { formatRelease, parseChangelog, parseRelease, readRelease, RELEASE_FILE, RELEASE_SCHEMA, renderChangelog, withEntry, type ReleaseState } from "../src/kit/release.js";
+import { initialReleaseEntry } from "../src/kit/generate.js";
+import { formatRelease, parseChangelog, parseRelease, readRelease, RELEASE_FILE, RELEASE_SCHEMA, renderChangelog, renderMigration, withEntry, type ReleaseState } from "../src/kit/release.js";
 import type { ProjectConfig } from "../src/project.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 
 const HARBOR = resolve("examples/harbor/openapi.yaml");
-const HARBOR_V2 = resolve("examples/harbor/openapi-v2.yaml");
 const WIDGET = resolve("examples/widget/openapi.yaml");
 const dirs: string[] = [];
 
@@ -48,16 +46,12 @@ function rendered(dir: string, current: ApiIR, entry?: string): string {
   const { state, from } = readRelease(dir, undefined, current.version);
   expect(from).toBe("legacy");
   // Generation's rule: the first-release entry goes only on a state that came from no changelog at all.
-  const added = entry ?? (state.entries.length || state.preamble !== undefined ? undefined : renderInitialChangelogEntry(current, state.version));
-  return renderChangelog(added ? withEntry(state, parseChangelog(added).entries[0]!) : state, current.name);
+  const added = entry !== undefined ? parseChangelog(entry).entries[0]! : state.entries.length || state.preamble !== undefined ? undefined : initialReleaseEntry(current, state.version);
+  return renderChangelog(added ? withEntry(state, added) : state, current.name);
 }
 
-const BUMPED = bumpMerge(
-  bumpMerge(undefined, "0.1.0", changelogEntry("0.1.0", [], "First cut.")),
-  "0.2.0",
-  changelogEntry("0.2.0", [], undefined, { from: "0.1.0", base: "0123456789abcdef" }),
-  "0.1.0",
-);
+/** The CHANGELOG.md the retired github/bump.ts wrote for 0.1.0 then 0.2.0 (its recorded bytes). */
+const BUMPED = "<!-- lockstep:changelog -->\n# Changelog\n\n## [0.2.0]\n<!-- lockstep:bump from=0.1.0 base=0123456789abcdef -->\n\n- Regenerated from the API spec. No API change.\n\n## [0.1.0]\n\n- First cut.\n";
 const KEEP_A_CHANGELOG = [
   "# Changelog",
   "",
@@ -100,24 +94,7 @@ describe("renderChangelog equals today's CHANGELOG.md", () => {
     expect(rendered(kitDir({ "CHANGELOG.md": history }), current)).toBe(today);
   });
 
-  it("for a --previous entry on top of the kit's history, the same version's old entry replaced", () => {
-    const v2 = api(HARBOR_V2);
-    const history = todays(api(HARBOR));
-    const today = todays(v2, { history, previous: HARBOR });
-    // The entry --previous adds comes from kit-changelog, as today; the new path puts it on the state and renders.
-    const newest = (text: string): string => {
-      const sections = text.replace(/^# Changelog\n\n/, "");
-      return sections.slice(0, sections.indexOf("\n## [") + 1);
-    };
-    expect(newest(today)).toContain("Compared with");
-    expect(rendered(kitDir({ "CHANGELOG.md": history }), v2, newest(today))).toBe(today);
-    // A second run over that output heads its entry with the kit version and replaces the old entry of that version.
-    const again = todays(v2, { history: today, previous: HARBOR });
-    expect(again.match(/^## \[0\.1\.0\]/gm)?.length).toBe(1);
-    expect(rendered(kitDir({ "CHANGELOG.md": today }), v2, newest(again))).toBe(again);
-  });
-
-  it("keeps the bump marker title above a --previous entry (today's merge wrote a second title under it)", () => {
+  it("keeps the bump marker title above a new entry (the old merge wrote a second title under it)", () => {
     const state = readRelease(kitDir({ "CHANGELOG.md": BUMPED }), undefined, "1").state;
     const text = renderChangelog(withEntry(state, { version: "0.3.0", notes: "New things." }), "Harbor");
     expect(text.startsWith("<!-- lockstep:changelog -->\n# Changelog\n\n## [0.3.0]\n\nNew things.\n\n## [0.2.0]\n<!-- lockstep:bump from=0.1.0 base=0123456789abcdef -->")).toBe(true);
@@ -197,5 +174,69 @@ describe("readRelease", () => {
     const current = api(HARBOR);
     const files = generateSurfaces(current, { sanitizeIds: true }).files;
     expect(JSON.parse(files["package.json"]!).version).toBe(readRelease(kitDir(), undefined, current.version).state.version);
+  });
+});
+
+const ENTRY_DIGEST_A = `sha256:${"a".repeat(64)}` as const;
+const ENTRY_DIGEST_B = `sha256:${"b".repeat(64)}` as const;
+
+describe("release.json entries carry the change engine's fields", () => {
+  const state: ReleaseState = {
+    schema: RELEASE_SCHEMA,
+    version: "2.0.0",
+    entries: [
+      {
+        version: "2.0.0",
+        date: "2026-12-01",
+        level: "major",
+        base: ENTRY_DIGEST_A,
+        head: ENTRY_DIGEST_B,
+        changeSet: ENTRY_DIGEST_A,
+        packages: { "ts:notes": "major", "cli:notes": "minor", "go:example.com/notes": "none" },
+        notes: "### Breaking\n\n- `client.notes.list` now requires `limit`.",
+        migration: "### client.notes.list\n\nBefore:\n\n    client.notes.list()\n\nAfter:\n\n    client.notes.list({ limit: 10 })",
+      },
+      { version: "1.1.0", level: "minor", notes: "### Features\n\n- `client.notes.get`." },
+    ],
+  };
+
+  it("round-trips head, changeSet, packages and migration, with package keys sorted", () => {
+    const text = formatRelease(state);
+    expect(parseRelease(text)).toEqual(state);
+    expect(formatRelease(parseRelease(text))).toBe(text);
+    expect(Object.keys((JSON.parse(text) as { entries: { packages: Record<string, string> }[] }).entries[0]!.packages)).toEqual(["cli:notes", "go:example.com/notes", "ts:notes"]);
+  });
+
+  it("refuses a package level that is not a level and a head that is not a digest", () => {
+    const bad = (entry: Record<string, unknown>) => () => parseRelease(JSON.stringify({ schema: RELEASE_SCHEMA, version: "1.0.0", entries: [{ version: "1.0.0", notes: "", ...entry }] }));
+    expect(bad({ packages: { "ts:notes": "huge" } })).toThrow(/packages\.ts:notes must be major, minor, patch or none/);
+    expect(bad({ packages: ["ts:notes"] })).toThrow(/packages must map/);
+    expect(bad({ head: "abc" })).toThrow(/head must be a sha256 digest/);
+    expect(bad({ changeSet: 3 })).toThrow(/changeSet must be a sha256 digest/);
+    expect(bad({ migration: 3 })).toThrow(/migration must be a string/);
+  });
+
+  it("renders MIGRATION.md from the entries that carry migration text, newest first", () => {
+    const older = { version: "1.0.0", date: "2026-01-02", notes: "", migration: "\n### old\n\nchange it\n\n" };
+    const text = renderMigration({ ...state, entries: [...state.entries, older] }, "Notes");
+    expect(text).toBe([
+      "# Migrating Notes",
+      "",
+      "Each section lists what a release breaks and the code to change, newest release first.",
+      "",
+      "## [2.0.0] - 2026-12-01",
+      "",
+      state.entries[0]!.migration,
+      "",
+      "## [1.0.0] - 2026-01-02",
+      "",
+      "### old\n\nchange it",
+      "",
+    ].join("\n"));
+  });
+
+  it("renders nothing when no entry carries migration text, so the kit has no MIGRATION.md", () => {
+    expect(renderMigration({ schema: RELEASE_SCHEMA, version: "0.1.0", entries: [] }, "Notes")).toBe("");
+    expect(renderMigration({ schema: RELEASE_SCHEMA, version: "1.1.0", entries: [state.entries[1]!, { version: "1.0.0", notes: "", migration: "  \n" }] }, "Notes")).toBe("");
   });
 });

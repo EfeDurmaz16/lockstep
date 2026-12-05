@@ -174,6 +174,8 @@ export function rejectFlagsOutside(command: string, argv: string[], specs: reado
       continue;
     }
     if (value === "-h" || value === "--help" || booleans.has(value)) continue;
+    // `--skip-gates=ts,go`: the languages are checked by gateTargets (src/emit/gate-flags.ts).
+    if (booleans.has("--skip-gates") && value.startsWith("--skip-gates=")) continue;
     if (value.startsWith("--")) {
       process.stderr.write(`unknown flag ${value} for ${command}. Run lockstep help ${command}.\n`);
       process.exit(2);

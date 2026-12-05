@@ -11,6 +11,7 @@ import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFile, writeFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { repoRoot } from "../../core/paths.js";
+import { asChangeDoc, isChangeSet, surfaceChanges } from "../change-impact/changeset.js";
 import { kitSpec, operationOf, otherOperation, type SpecDoc } from "./regen.js";
 import { ref } from "./refs.js";
 import { changelogDocs, isSemver, packageInfo, packageRoot, readRoots, repoScopeGap, repoTree } from "./scope.js";
@@ -27,10 +28,14 @@ interface DiffChange {
 // v4: a diff killed at its time limit is run once more with the rest of the deadline. A second timeout is a fail
 // (a drift tool that hangs is a defect a user hits), not an unknown: v3 made every timeout unknown, so a
 // hanging drift tool could hide in the gap counts.
+// v5: the diff may print the ChangeSet (design-pr8 2.5) instead of the legacy `changes` list. There the
+// removal is a wire cause or a surface change, and the MCP tool level is a surface change of an mcp
+// package that names the removed tool. The question is unchanged: is the removed operation reported at
+// the MCP tool level. A ChangeSet that reports the removal on other packages only fails as before.
 export const v3 = defineCriterion({
   id: "mcp/V3",
   area: "mcp",
-  version: 4,
+  version: 5,
   owner: 8,
   mode: "machine",
   buyerFirst: true,
@@ -85,7 +90,21 @@ export const v3 = defineCriterion({
     }
     let changes: DiffChange[];
     try {
-      changes = (result.json() as { changes?: DiffChange[] }).changes ?? [];
+      const doc = asChangeDoc(result.json());
+      if (isChangeSet(doc)) {
+        const rows = surfaceChanges(doc);
+        const tools = rows.filter((row) => row.lang === "mcp" && (row.symbolKind === "tool" || /\.tool\./.test(row.rule ?? "")));
+        const removedTool = tools.find((row) => row.change === "removed" || /tool\.removed/.test(row.rule ?? "")) ?? tools[0];
+        const reported = (doc?.wire?.length ?? 0) + rows.length;
+        const packages = [...new Set(rows.map((row) => row.lang ?? row.package ?? "?"))];
+        evidence.push({ kind: "result", summary: `diff printed a ChangeSet: ${doc?.wire?.length ?? 0} wire rows, ${rows.length} surface changes on ${packages.join(", ") || "no package"}; MCP tool changes: ${tools.map((row) => `${row.rule ?? row.change} ${row.before?.name ?? row.after?.name ?? row.symbol ?? ""}`.trim()).join("; ") || "none"}` });
+        if (!reported) return ctx.fail("the diff reported no change for a removed operation", evidence);
+        if (!removedTool) return ctx.fail("the diff reports the change on other surfaces but not at the MCP tool level", evidence);
+        const name = removedTool.before?.name ?? removedTool.after?.name ?? removedTool.symbol ?? "a tool";
+        if (!JSON.stringify(doc).toLowerCase().includes("alias")) return ctx.partial(`drift is reported at the MCP tool level (${name}); no tool alias is emitted for renames`, evidence);
+        return ctx.pass(`drift between the spec and the MCP surface is reported at the tool level (${name}) with an alias`, evidence);
+      }
+      changes = (doc as { changes?: DiffChange[] } | undefined)?.changes ?? [];
     } catch {
       if (killed(result)) return ctx.fail(`the diff command did not finish within ${Math.round(firstLimit / 1000)} s, nor within ${Math.round(secondLimit / 1000)} s on a second run: the drift tool hangs on a one-operation change`, evidence);
       return ctx.fail(`the diff command did not return JSON (exit ${result.exit}): ${(result.stderr || result.stdout).slice(0, 160)}`, evidence);
@@ -107,6 +126,13 @@ export const v3 = defineCriterion({
       describe: "the diff reports the change on other surfaces but never names the MCP tool",
       async build(fx) {
         return fx.canned(join(repoRoot(), "bench/criteria/mcp/red/v3-no-mcp-delta"));
+      },
+    },
+    {
+      id: "changeset-no-mcp-delta",
+      describe: "the diff prints a ChangeSet that reports the removal on the wire and the TypeScript package but names no MCP tool",
+      async build(fx) {
+        return fx.canned(join(repoRoot(), "bench/criteria/mcp/red/v3-changeset-no-mcp-delta"));
       },
     },
   ],

@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import type { Change, ImpactReport } from "../impact.js";
 
 /**
  * Text a spec controls (the API title and version, schema, field and
@@ -21,33 +20,6 @@ const CONTROLS = /[\u0000-\u0008\u000e-\u001f\u007f]/g;
 
 export function oneLine(text: string): string {
   return text.replace(BREAKS, " ").replace(CONTROLS, "");
-}
-
-function oneLineValue(value: unknown): unknown {
-  return typeof value === "string" ? oneLine(value) : value;
-}
-
-export function oneLineChange<T extends Change>(change: T): T {
-  return {
-    ...change,
-    path: oneLine(change.path),
-    ...(change.operationId !== undefined ? { operationId: oneLine(change.operationId) } : {}),
-    ...(change.before !== undefined ? { before: oneLineValue(change.before) } : {}),
-    ...(change.after !== undefined ? { after: oneLineValue(change.after) } : {}),
-  };
-}
-
-/** The report with every name a spec controls on one line. Counts and kinds are unchanged. */
-export function oneLineReport(report: ImpactReport): ImpactReport {
-  const side = (row: ImpactReport["from"]): ImpactReport["from"] => ({ ...row, name: oneLine(row.name), version: oneLine(row.version) });
-  return {
-    ...report,
-    from: side(report.from),
-    to: side(report.to),
-    changes: report.changes.map(oneLineChange),
-    ...(report.omitted ? { omitted: report.omitted.map(oneLine) } : {}),
-    ...(report.waived ? { waived: report.waived.map(oneLine) } : {}),
-  };
 }
 
 /**

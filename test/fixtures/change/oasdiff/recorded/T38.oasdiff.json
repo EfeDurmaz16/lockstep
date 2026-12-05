@@ -1,0 +1,38 @@
+[
+  {
+    "id": "response-property-became-required",
+    "text": "the response property `data/items/color` became required for the status `200`",
+    "level": 1,
+    "operation": "GET",
+    "operationId": "listWidgets",
+    "path": "/v1/widgets",
+    "section": "paths"
+  },
+  {
+    "id": "response-property-became-required",
+    "text": "the response property `color` became required for the status `201`",
+    "level": 1,
+    "operation": "POST",
+    "operationId": "createWidget",
+    "path": "/v1/widgets",
+    "section": "paths"
+  },
+  {
+    "id": "response-property-became-required",
+    "text": "the response property `color` became required for the status `200`",
+    "level": 1,
+    "operation": "GET",
+    "operationId": "getWidget",
+    "path": "/v1/widgets/{id}",
+    "section": "paths"
+  },
+  {
+    "id": "response-property-became-required",
+    "text": "the response property `color` became required for the status `200`",
+    "level": 1,
+    "operation": "PATCH",
+    "operationId": "updateWidget",
+    "path": "/v1/widgets/{id}",
+    "section": "paths"
+  }
+]

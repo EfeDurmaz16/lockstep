@@ -18,7 +18,7 @@ import { loadProjectFile, type ProjectConfig } from "../src/project.js";
 import { readSurfaceManifest } from "../src/surface/manifest.js";
 import { parseLock } from "../src/lock/v2.js";
 import { typescript } from "../src/typescript-lazy.js";
-import { verifyKit } from "../src/verify.js";
+import { verifyKit } from "../src/kit/verify.js";
 
 const SPECS: ReadonlyArray<readonly [string, string]> = [
   ["harbor", "examples/harbor/openapi.yaml"],
@@ -192,8 +192,8 @@ describe.each(SPECS)("generateKit on %s", (id, path) => {
     const entry = (await import(pathToFileURL(join(kit, "dist/sdk/index.mjs")).href)) as Record<string, unknown>;
     expect(typeof entry.MissingError).toBe("function");
     expect(entry.NotFoundError).toBeUndefined();
-    const report = verifyKit({ spec: loaded.spec!, out: kit, project: loaded, cwd: kit });
-    expect(report.drift).toEqual([]);
+    const report = verifyKit({ kitDir: kit, cwd: kit, project: loaded, specOverride: loaded.spec! });
+    expect(report.rows).toEqual([]);
     expect(report.ok).toBe(true);
   });
 });

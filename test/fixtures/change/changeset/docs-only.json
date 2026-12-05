@@ -1,0 +1,135 @@
+{
+  "format": "lockstep.changeset/1",
+  "base": {
+    "label": "specs/acme-v1.yaml",
+    "digest": "sha256:000940f39ef7164c8e5c1c4395785ff57e022200bcdacfab5f04ded451e91bab",
+    "graph": "sha256:cfffdafeeb69987b9124697ed96608b5386352aecaf8afe94e7e8dc92702ca02"
+  },
+  "head": {
+    "label": "specs/T33.yaml",
+    "digest": "sha256:ff69925ffc13295b802948dfa674c020c89a017050cf725f7f615cb447b99241",
+    "graph": "sha256:a1719b83021418e429b7869ceeb25b5dab062c0328f3f1c90accf23d04fc22e2"
+  },
+  "engine": {
+    "name": "oasdiff",
+    "version": "1.38.0",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "from": "cache",
+    "table": "1.38.0"
+  },
+  "wire": [],
+  "causes": [],
+  "surface": {},
+  "decisions": {
+    "ts:@acme/sdk": {
+      "package": {
+        "key": "ts:@acme/sdk",
+        "target": "ts",
+        "name": "@acme/sdk",
+        "version": "1.4.2"
+      },
+      "required": "patch",
+      "level": "patch",
+      "from": "1.4.2",
+      "to": "1.4.3",
+      "reasons": [
+        {
+          "level": "patch",
+          "source": "generated-text",
+          "refs": [
+            "sdk/resources/widgets.ts"
+          ],
+          "note": "1 generated file change with no surface change"
+        }
+      ],
+      "gate": "pass",
+      "unproven": "surface ledger not built yet"
+    },
+    "python:acme": {
+      "package": {
+        "key": "python:acme",
+        "target": "python",
+        "name": "acme",
+        "version": "1.4.2"
+      },
+      "required": "none",
+      "level": "none",
+      "from": "1.4.2",
+      "to": "1.4.2",
+      "reasons": [],
+      "gate": "pass",
+      "unproven": "surface ledger not built yet"
+    },
+    "go:github.com/acme/acme-go": {
+      "package": {
+        "key": "go:github.com/acme/acme-go",
+        "target": "go",
+        "name": "github.com/acme/acme-go",
+        "version": "1.4.2"
+      },
+      "required": "none",
+      "level": "none",
+      "from": "1.4.2",
+      "to": "1.4.2",
+      "reasons": [],
+      "gate": "pass",
+      "unproven": "surface ledger not built yet"
+    }
+  },
+  "silentWire": {
+    "ts:@acme/sdk": [],
+    "python:acme": [],
+    "go:github.com/acme/acme-go": []
+  },
+  "unexplained": {
+    "ts:@acme/sdk": [],
+    "python:acme": [],
+    "go:github.com/acme/acme-go": []
+  },
+  "files": {
+    "ts:@acme/sdk": [
+      {
+        "path": "sdk/resources/widgets.ts",
+        "status": "changed",
+        "added": 1,
+        "removed": 1
+      }
+    ],
+    "python:acme": [],
+    "go:github.com/acme/acme-go": [],
+    "docs": [
+      {
+        "path": "docs/reference.md",
+        "status": "changed",
+        "added": 2,
+        "removed": 2
+      }
+    ],
+    "release": []
+  },
+  "snapshots": {},
+  "witness": {},
+  "api": {
+    "breaking": [],
+    "approved": [],
+    "warnings": [],
+    "affected": []
+  },
+  "kit": {
+    "from": "1.4.2",
+    "required": "patch",
+    "level": "patch",
+    "to": "1.4.3",
+    "satisfied": true
+  },
+  "verdict": {
+    "conclusion": "success",
+    "title": "No API or signature change. 2 generated files change (docs or comments)",
+    "noChange": false,
+    "reducedCoverage": false
+  },
+  "findings": [],
+  "notes": [
+    "Built by hand: a description edit, so the engine reports nothing while two generated files move."
+  ]
+}

@@ -151,8 +151,7 @@ export async function dispatch(argv: readonly string[], options: DispatchOptions
   if (entry) return exitOf(await (await entry.load()).run(context(command, args, await runtimeFor(options), options)));
   if (looksLikeSpec(command)) {
     const { runSpec } = await import("./shared.js");
-    await runSpec(command);
-    return exitOf(undefined);
+    return exitOf(await runSpec(command, await runtimeFor(options)));
   }
   process.stderr.write(`unknown command ${command}\n\n`);
   return usage();

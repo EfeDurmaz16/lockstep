@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { commandOnPath } from "../src/python-floor.js";
 import { bodyJson, header } from "../src/wirekit/exchange.js";
 import type { OpBinding } from "../src/wirekit/protocol.js";
@@ -150,7 +150,8 @@ for (const target of ["python", "python-async"] as const) {
       await worker.load({ ...spec, adapter, bindings: { ...bindings, "LOUD /noise": { kind: "adapter" }, "RAW /garbage": { kind: "adapter" } } });
       const loud = await worker.call("LOUD /noise", {});
       expect(loud.outcome).toEqual({ kind: "value", value: "ok" });
-      expect(worker.stderr()).toContain("chatty sdk line");
+      // stderr and the protocol travel on two pipes, so the print may land after the reply: wait for it.
+      await vi.waitFor(() => expect(worker.stderr()).toContain("chatty sdk line"), { timeout: 5_000, interval: 20 });
       const crash = await worker.call("RAW /garbage", {}).catch((error: unknown) => error);
       expect(crash).toBeInstanceOf(WirekitError);
       expect((crash as WirekitError).code).toBe("host-crash");

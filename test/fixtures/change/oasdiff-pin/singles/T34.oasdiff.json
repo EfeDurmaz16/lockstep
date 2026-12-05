@@ -1,0 +1,26 @@
+[
+ {
+  "id": "request-property-type-changed",
+  "text": "the `tags/items` request property `type` changed from `string` to `integer`",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 42,
+   "column": 5,
+   "endLine": 57,
+   "endColumn": 40
+  },
+  "revisionSource": {
+   "file": "T34.yaml",
+   "line": 42,
+   "column": 5,
+   "endLine": 57,
+   "endColumn": 40
+  },
+  "fingerprint": "34990b1ee2e1"
+ }
+]

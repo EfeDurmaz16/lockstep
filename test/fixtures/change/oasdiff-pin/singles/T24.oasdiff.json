@@ -1,0 +1,26 @@
+[
+ {
+  "id": "response-property-type-changed",
+  "text": "the `amount` response's property `format` changed from `int32` to `int64` for status `201`",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createPayment",
+  "path": "/v1/payments",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 120,
+   "column": 5,
+   "endLine": 134,
+   "endColumn": 63
+  },
+  "revisionSource": {
+   "file": "T24.yaml",
+   "line": 120,
+   "column": 5,
+   "endLine": 134,
+   "endColumn": 63
+  },
+  "fingerprint": "49e880150d42"
+ }
+]

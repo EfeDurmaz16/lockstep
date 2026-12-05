@@ -1,0 +1,16 @@
+{
+  "mode": "predicted",
+  "breaking": 0,
+  "warning": 1,
+  "safe": 0,
+  "changes": [
+    {
+      "id": "C01",
+      "kind": "warning",
+      "category": "required-removed",
+      "operationId": "getWidget",
+      "path": "schema.WidgetPage.data[].created_at",
+      "before": "created_at"
+    }
+  ]
+}

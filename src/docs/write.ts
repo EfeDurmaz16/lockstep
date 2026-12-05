@@ -2,7 +2,7 @@
 // sources only, for findings blamed on docs only, and only when the replacement lands on one place. Opening
 // a pull request is the sync flow's job, not this file's.
 import type { Finding } from "../findings/types.js";
-import { unifiedPatch } from "../github/patch.js";
+import { unifiedPatch } from "./patch.js";
 import { atomicWriteGenerated, readRegularFileWithin } from "../safe-write.js";
 import type { DocBlock, DocsModel, PageRef } from "./types.js";
 
