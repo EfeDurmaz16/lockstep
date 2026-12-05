@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { arg, argsAll, positionals, rejectUnknownFlags } from "../../src/commands/flags.js";
 import { fetchRemoteDocsFor, loadOpenApi, prefetchSpecs, projectOf, specFrom } from "../../src/commands/shared.js";
 import { canonicalJson } from "../../src/corpus-registry.js";
-import { parseOpenApi } from "./compat.js";
+import { specView } from "../../test/helpers/kit-gen.js";
 import { polarToken } from "./polar-token.js";
 import { LAB_HELP } from "./help.js";
 
@@ -172,7 +172,7 @@ export const LAB_COMMANDS: readonly LabCommand[] = [
     async run() {
       const { formatIncidentRules, measureMi, scoreIncidentKit, writeIncidentReport } = await import("./incident-rules.js");
       const spec = resolve("examples/harbor/openapi.yaml");
-      const ir = parseOpenApi("harbor", readFileSync(spec, "utf8"));
+      const ir = specView("harbor", readFileSync(spec, "utf8"));
       const { verdicts } = scoreIncidentKit(ir);
       const mi = measureMi(verdicts);
       const written = writeIncidentReport(process.cwd(), ir);

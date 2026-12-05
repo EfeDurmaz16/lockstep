@@ -5,7 +5,7 @@ import { officialPolarRoutes } from "../../src/adapt.js";
 import { jsonEqual } from "../../src/normalize.js";
 import { polarToken } from "./polar-token.js";
 import { firstId, firstSlug, POLAR_SAFE_LISTS_EXPANDED, polarGet, type PolarListTarget, type PolarProbe } from "./polar-live.js";
-import { parseOpenApi } from "./compat.js";
+import { specView } from "../../test/helpers/kit-gen.js";
 import type { Schema } from "../../src/ir.js";
 import { specWireFindings, type SpecWireFinding } from "../../src/spec-wire.js";
 
@@ -72,7 +72,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function polarOrganizationSchema(cwd = process.cwd()): Schema {
   const path = resolve(cwd, "test/fixtures/polar-organization.yaml");
-  const ir = parseOpenApi(path, readFileSync(path, "utf8"));
+  const ir = specView(path, readFileSync(path, "utf8"));
   const schema = ir.schemas.Organization;
   if (!schema) throw new Error("Polar Organization schema missing from test/fixtures/polar-organization.yaml");
   return schema;

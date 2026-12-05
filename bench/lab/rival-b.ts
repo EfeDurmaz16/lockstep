@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { introspectNpm, mapOpsToExports } from "../../src/adapt.js";
 import { loadK10Slice } from "./compare-b.js";
 import { deriveCompareTasks, type CompareTask, type CompareTaskKind } from "./compare-tasks.js";
-import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { specView, viewKit } from "../../test/helpers/kit-gen.js";
 import { generatedMethodPaths } from "../../src/legacy-emit/plan.js";
 import { jsIdent } from "../../src/ident.js";
 import type { ApiIR } from "../../src/ir.js";
@@ -90,7 +90,7 @@ export function loadRivalBSlice(root: string, pair: RivalBPair): ApiIR {
   if (pair.specKind === "k10") return loadK10Slice(root, pair.id);
   const specPath = resolve(root, pair.spec);
   if (!existsSync(specPath)) throw new Error(`missing snapshot ${pair.spec}`);
-  return sliceIr(parseOpenApi(pair.id, readFileSync(specPath, "utf8")), pair.prefer, SLICE_MAX_OPS);
+  return sliceIr(specView(pair.id, readFileSync(specPath, "utf8")), pair.prefer, SLICE_MAX_OPS);
 }
 
 function takeBalanced(text: string, start: number): string {
@@ -384,7 +384,7 @@ export interface RivalBPrepared {
 export function prepareRivalBPair(root: string, pair: RivalBPair, outRoot?: string): RivalBPrepared {
   const ir = loadRivalBSlice(root, pair);
   const tasks = deriveCompareTasks(ir);
-  const generated = generateSurfaces(ir);
+  const generated = viewKit(ir);
   const sdk = generated.files["sdk.ts"] ?? "";
   const oursMethods = generatedMethodPaths(ir, "js");
   const sandbox = pair.vendorRoot.startsWith("/") ? pair.vendorRoot : resolve(root, pair.vendorRoot);

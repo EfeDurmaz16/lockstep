@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { ApiIR } from "../../src/ir.js";
-import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { specView, viewKit } from "../../test/helpers/kit-gen.js";
 import { declaredPythonPackages } from "../../src/package-artifacts.js";
 import { writeGenerated } from "../../src/write.js";
 import { parseDxSpec, type DxKind, type DxRule, type DxSurface } from "./dx-spec.js";
@@ -630,10 +630,10 @@ export function formatDxScore(report: DxReport): string {
 
 export function generateScoringKit(repo: string, id: string, specRel: string, outRoot: string): string {
   const spec = resolve(repo, specRel);
-  const ir = parseOpenApi(id, readFileSync(spec, "utf8"));
+  const ir = specView(id, readFileSync(spec, "utf8"));
   const dest = join(outRoot, id);
   mkdirSync(dest, { recursive: true });
-  writeGenerated(dest, generateSurfaces(ir).files);
+  writeGenerated(dest, viewKit(ir).files);
   return dest;
 }
 

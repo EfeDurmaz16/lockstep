@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { specView, viewKit } from "../../test/helpers/kit-gen.js";
 import {
   decodeK14Handwritten,
   decodeK14Ship,
@@ -64,11 +64,11 @@ export function excerptPair(
   repo: string,
   vendor: { id: string; npm: string; spec: string },
 ): ParityPanelPair {
-  const ir = parseOpenApi(vendor.id, readFileSync(join(repo, vendor.spec), "utf8"));
+  const ir = specView(vendor.id, readFileSync(join(repo, vendor.spec), "utf8"));
   const first = firstResourceName(ir);
   const resource = ir.resources.find((row) => row.name === first);
   const sliced = sliceFirstResource(ir);
-  const files = generateSurfaces(sliced, { sanitizeIds: true }).files;
+  const files = viewKit(sliced, { sanitizeIds: true }).files;
   const prepared = prepareK14Excerpt({
     id: vendor.id,
     sdk: files["sdk.ts"] ?? "",

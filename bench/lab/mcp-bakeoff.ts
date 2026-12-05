@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseOpenApi, generateSurfaces } from "./compat.js";
+import { specView, viewKit } from "../../test/helpers/kit-gen.js";
 import { writeGenerated } from "../../src/write.js";
 import { startHarborServer } from "../../examples/harbor/server.js";
 import { startReferenceServer } from "../../src/serve.js";
@@ -361,8 +361,8 @@ async function runGeneratedSession(opts: {
   keepServer?: boolean;
 }): Promise<McpSessionReport> {
   const specPath = resolve(opts.root, opts.specRel);
-  const ir = parseOpenApi(specPath, readFileSync(specPath, "utf8"));
-  const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+  const ir = specView(specPath, readFileSync(specPath, "utf8"));
+  const files = viewKit(ir, { sanitizeIds: true }).files;
   const dir = resolve(opts.out ?? join(tmpdir(), `lockstep-mcp-${Date.now()}`));
   // The kit ships its own build: dist/mcp.mjs loads dist/sdk.mjs, which re-exports the dist/sdk module tree.
   writeGenerated(dir, files);
@@ -462,7 +462,7 @@ export async function runMcpBakeoff(opts?: { root?: string; out?: string; keepSe
 export async function runPolarSliceBakeoff(opts?: { root?: string; out?: string; keepServer?: boolean }): Promise<McpSessionReport> {
   const root = opts?.root ?? packageRoot();
   const specPath = resolve(root, "test/fixtures/polar-slice.yaml");
-  const ir = parseOpenApi(specPath, readFileSync(specPath, "utf8"));
+  const ir = specView(specPath, readFileSync(specPath, "utf8"));
   return runGeneratedSession({
     root,
     specRel: "test/fixtures/polar-slice.yaml",

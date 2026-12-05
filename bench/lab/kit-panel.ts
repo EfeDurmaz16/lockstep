@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, join, relative, resolve } from "node:path";
 import type { ApiIR, Resource } from "../../src/ir.js";
 import { jsIdent } from "../../src/ident.js";
-import { parseOpenApi, generateSurfaces, tsSdkSource } from "./compat.js";
+import { specView, viewKit } from "../../test/helpers/kit-gen.js";
+import { tsSdkSource } from "./sdk-source.js";
 import { writeGenerated } from "../../src/write.js";
 import { packageRoot } from "../../src/project.js";
 
@@ -830,11 +831,11 @@ export async function runK14Prepare(opts?: { root?: string; dir?: string }): Pro
     }
     try {
       const spec = await resolveSpec(repo, config);
-      const full = parseOpenApi(id, spec.text);
+      const full = specView(id, spec.text);
       const first = firstResourceName(full);
       const resource: Resource | undefined = full.resources.find((item) => item.name === first);
       const sliced = sliceFirstResource(full);
-      const files = generateSurfaces(sliced, { sanitizeIds: true }).files;
+      const files = viewKit(sliced, { sanitizeIds: true }).files;
       const out = resolve(repo, outDir, "out", id);
       mkdirSync(out, { recursive: true });
       writeGenerated(out, files);

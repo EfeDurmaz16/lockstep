@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiIR } from "../../src/ir.js";
-import { generateSurfaces, pySdkSource, tsSdkSource } from "./compat.js";
+import { viewKit } from "../../test/helpers/kit-gen.js";
+import { pySdkSource, tsSdkSource } from "./sdk-source.js";
 
 export const INCIDENT_RULES_VERSION = "incident-rules-0.1";
 
@@ -192,7 +193,7 @@ function withoutHasMoreFallback(text: string): string {
 }
 
 function kitFrom(ir: ApiIR): GeneratedKit {
-  const files = generateSurfaces(ir).files;
+  const files = viewKit(ir).files;
   const pyFiles = Object.keys(files).filter((path) => /^src\/[^/]+\/.+\.py$/.test(path)).map((path) => files[path]!);
   return { ir, ts: tsSdkSource(files), py: pySdkSource(files), cli: files["cli.ts"] ?? "", mcp: files["mcp.ts"] ?? "", ...(pyFiles.length ? { pyFiles } : {}) };
 }

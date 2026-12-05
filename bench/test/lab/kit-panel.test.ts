@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { specView, viewKit } from "../../../test/helpers/kit-gen.js";
-import { tsSdkSource } from "../../lab/compat.js";
+import { tsSdkSource } from "../../lab/sdk-source.js";
 import {
   K14_DROPS,
   K14_FROZEN,

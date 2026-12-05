@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
-import { parseOpenApi, generateSurfaces } from "./compat.js";
+import { specView, viewKit } from "../../test/helpers/kit-gen.js";
 import { writeGenerated } from "../../src/write.js";
 import { strictTypeErrors, type KitTypeError } from "../../src/typecheck.js";
 import { needsSanitizing } from "../../src/ident.js";
@@ -516,7 +516,7 @@ export async function processLabApi(
       : entry.file
         ? resolve(opts.root, entry.file)
         : entry.id;
-    ir = parseOpenApi(source, loaded.text, entry.overlay);
+    ir = specView(source, loaded.text, { overlay: entry.overlay });
     result.timings.parse_ms = Date.now() - parseStarted;
   } catch (error) {
     result.timings.parse_ms = Date.now() - parseStarted;
@@ -558,7 +558,7 @@ export async function processLabApi(
   const genStarted = Date.now();
   let files: Record<string, string> = {};
   try {
-    files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    files = viewKit(ir, { sanitizeIds: true }).files;
     if (files["ir.json"] && files["ir.json"].length > 1_500_000) {
       delete files["ir.json"];
       files["ir.skipped.txt"] = "ir.json omitted\n";

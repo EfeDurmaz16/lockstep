@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { specView, viewKit } from "../../test/helpers/kit-gen.js";
 import {
   decodeK14Handwritten,
   decodeK14Ship,
@@ -61,7 +61,7 @@ export function selectSharedPair(
   repo: string,
   vendor: { id: string; npm: string; spec: string; installPrefix: string },
 ): { selection: RivalFinalSelection; pair?: ParityPanelPair } {
-  const ir = parseOpenApi(vendor.id, readFileSync(join(repo, vendor.spec), "utf8"));
+  const ir = specView(vendor.id, readFileSync(join(repo, vendor.spec), "utf8"));
   const mismatched = firstResourceName(ir);
   const vendorDir = rivalVendorRoot(repo, vendor);
   const shared = existsSync(vendorDir) ? firstSharedResource(ir, vendorDir) : null;
@@ -78,7 +78,7 @@ export function selectSharedPair(
     };
   }
   const sliced = sliceNamedResource(ir, shared.name);
-  const files = generateSurfaces(sliced, { sanitizeIds: true }).files;
+  const files = viewKit(sliced, { sanitizeIds: true }).files;
   const prepared = prepareK14Excerpt({
     id: vendor.id,
     sdk: files["sdk.ts"] ?? "",
