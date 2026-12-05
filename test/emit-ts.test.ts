@@ -197,9 +197,11 @@ describe("the TypeScript kit layout and surface", () => {
     const pkg = JSON.parse(result.packageFiles!.find((file) => file.path === "package.json")!.text()) as Record<string, unknown>;
     expect(pkg).toMatchObject({ name: "harbor", type: "module", engines: { node: ">=22.12" } });
     // The npm allowlist is what release-manifest.json's npmFiles says the package holds (the publish proof binds it).
+    // Founder default D10 (campaign 2 PR 7): the agent runtime, the examples and the docs ship in the package too.
     expect(pkg.files).toEqual([
-      "dist", "bin", "tests/smoke.mjs", "README.md", "CLI.md", "MCP.md", "CHANGELOG.md", "quickstart.mjs",
-      "artifact-manifest.json", "release-manifest.json", "surface-manifest.json",
+      "dist", "bin", "agent", "tests/smoke.mjs", "README.md", "CLI.md", "MCP.md", "AGENTS.md", "api.md", "llms.txt",
+      "reference", "examples", "CHANGELOG.md", "quickstart.mjs", "artifact-manifest.json", "release-manifest.json",
+      "surface-manifest.v2.json",
     ]);
   });
 
