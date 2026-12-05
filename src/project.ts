@@ -12,6 +12,7 @@ import type { GenerateStyle, McpMode } from "./kit/options.js";
 import { parseMcpServerConfig, type McpServerConfig } from "./mcp-server-config.js";
 import type { PaginationFact, PaginationScheme, ParamSlot, ValuePath } from "./graph/types.js";
 import { parseSdkConfig, type SdkConfig } from "./emit/config.js";
+import type { CliConfig } from "./client/plan.js";
 
 export interface ProjectEvolve {
   before?: string;
@@ -50,6 +51,8 @@ export interface ProjectConfig {
   auth?: AuthSettings;
   /** `sdk:` transport and emitter settings of the generated SDKs (src/emit/config.ts). */
   sdk?: SdkConfig;
+  /** `cli:` the generated CLI's context parameters, flag renames and verb style (design-pr7 4.2). */
+  cli?: CliConfig;
 }
 
 export type SafetyClass = "read" | "write" | "destructive" | "money";
@@ -102,6 +105,7 @@ type RawProject = {
   idempotency?: unknown;
   auth?: unknown;
   sdk?: unknown;
+  cli?: unknown;
 };
 
 const CONFIG_NAMES = ["lockstep.yaml", "lockstep.yml", "lockstep.json"] as const;
@@ -192,6 +196,7 @@ export function loadProjectFile(path: string): ProjectConfig {
     publish: parsePublishConfig(raw.publish),
     ...clientSettingsFrom(raw),
     ...sdkSettingsFrom(raw),
+    ...cliSettingsFrom(raw),
     style: {
       fullDocs: raw.generate?.fullDocs,
       conventionalOrder: raw.generate?.conventionalOrder,
@@ -316,6 +321,67 @@ function clientSettingsFrom(raw: RawProject): Pick<ProjectConfig, "hints" | "saf
 function sdkSettingsFrom(raw: RawProject): Pick<ProjectConfig, "sdk"> {
   const sdk = parseSdkConfig(raw.sdk);
   return sdk ? { sdk } : {};
+}
+
+function cliSettingsFrom(raw: RawProject): Pick<ProjectConfig, "cli"> {
+  const cli = parseCliConfig(raw.cli);
+  return cli ? { cli } : {};
+}
+
+const CLI_FLAG_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/**
+ * The `cli:` block. Unknown keys are errors at every level, as in the `mcp:` block: a typo must not silently
+ * change what the CLI takes.
+ *
+ *   cli:
+ *     context: { add: [merchant-account], remove: [org], minShare: 0.3 }
+ *     flags: { "createPayment#body:merchantAccount": merchant }
+ *     verbs: standard
+ */
+export function parseCliConfig(value: unknown): CliConfig | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error("cli must be a mapping");
+  const rec = value as Record<string, unknown>;
+  rejectUnknown(rec, ["context", "flags", "verbs"], "cli");
+  const names = (list: unknown, label: string): string[] | undefined => {
+    if (list === undefined || list === null) return undefined;
+    if (!Array.isArray(list) || list.some((item) => typeof item !== "string" || !item.trim())) throw new Error(`${label} must be a list of non-empty strings`);
+    return (list as string[]).map((item) => item.trim());
+  };
+  const contextRec = objectField(rec, "context", "cli.context");
+  let context: NonNullable<CliConfig["context"]> | undefined;
+  if (contextRec) {
+    rejectUnknown(contextRec, ["add", "remove", "minShare"], "cli.context");
+    const add = names(contextRec.add, "cli.context.add");
+    const remove = names(contextRec.remove, "cli.context.remove");
+    const minShare = contextRec.minShare;
+    if (minShare !== undefined && (typeof minShare !== "number" || !(minShare > 0 && minShare <= 1))) {
+      throw new Error("cli.context.minShare must be a number above 0 and at most 1");
+    }
+    context = { ...(add ? { add } : {}), ...(remove ? { remove } : {}), ...(typeof minShare === "number" ? { minShare } : {}) };
+  }
+  const flagsRec = objectField(rec, "flags", "cli.flags");
+  let flags: Record<string, string> | undefined;
+  if (flagsRec) {
+    flags = {};
+    for (const [key, flag] of Object.entries(flagsRec)) {
+      if (!/^[^#]+#(?:body|(?:path|query|header|cookie|body):.+)$/.test(key)) {
+        throw new Error(`cli.flags key ${JSON.stringify(key)} must be "<operationId or METHOD /path>#<field id>", such as "createPayment#body:merchantAccount"`);
+      }
+      if (typeof flag !== "string" || !CLI_FLAG_NAME.test(flag.replace(/^--/, ""))) throw new Error(`cli.flags.${key} must be a kebab-case flag name`);
+      flags[key] = flag.replace(/^--/, "");
+    }
+  }
+  const verbs = rec.verbs;
+  if (verbs !== undefined && verbs !== null && verbs !== "pinned" && verbs !== "standard") {
+    throw new Error(`cli.verbs must be pinned or standard, got ${JSON.stringify(verbs)}`);
+  }
+  return {
+    ...(context ? { context } : {}),
+    ...(flags ? { flags } : {}),
+    ...(verbs === "pinned" || verbs === "standard" ? { verbs } : {}),
+  };
 }
 
 /** `hints: off` or `hints: on`; YAML 1.1 readers also write the booleans. */

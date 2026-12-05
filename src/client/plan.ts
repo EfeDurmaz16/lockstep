@@ -71,6 +71,8 @@ import { operationUnitKeys, pinnedOperationUnit, typeUnitKeyFor } from "./units.
 import { spellInputTypes } from "./names/inputs.js";
 import { transportPlan } from "./transport.js";
 import { sdkConfigOf, type SdkConfig } from "../emit/config.js";
+import { contextParams, type ContextConfig } from "./context.js";
+import { operationLinks } from "./links.js";
 
 export interface ClientConfig {
   identity: IdentityConfig;
@@ -94,6 +96,19 @@ export interface ClientConfig {
   mcpServerName?: string;
   /** lockstep.yaml `sdk:` (src/emit/config.ts): the transport and emitter settings of the generated SDKs. */
   sdk?: SdkConfig;
+  /**
+   * lockstep.yaml `cli:` (design-pr7 4.2). `context` adds, removes or sets the share of context parameters
+   * (src/client/context.ts); `flags` renames one field's flag, keyed "<operationId or OperationKey>#<WireField.id>";
+   * `verbs: standard` opts a kit with pinned names into the standard verbs (decision D6). Only `context` is read
+   * by the planner today; `flags` and `verbs` are carried for the CLI front (stage c1).
+   */
+  cli?: CliConfig;
+}
+
+export interface CliConfig {
+  readonly context?: ContextConfig;
+  readonly flags?: Readonly<Record<string, string>>;
+  readonly verbs?: "pinned" | "standard";
 }
 
 /** Retries the generated runtimes make on a retryable call: 408, 409, 429 and the 5xx they meet. */
@@ -143,11 +158,12 @@ export function clientConfigOf(project: ProjectConfig | undefined, flags?: { mcp
     ...(project?.hints !== undefined ? { readOwnerHints: project.hints } : {}),
     ...(project?.mcp?.serverName ? { mcpServerName: project.mcp.serverName } : {}),
     ...(project?.sdk ? { sdk: sdkConfigOf(project) } : {}),
+    ...(project?.cli ? { cli: project.cli } : {}),
   };
 }
 
 /** Planner settings a generation may set beyond the compat defaults; the product path sets nesting and owner hints (M1.7). */
-export type PlannerSettings = Partial<Pick<ClientConfig, "defaultNesting" | "readOwnerHints" | "auth" | "idempotency" | "safety" | "pagination">>;
+export type PlannerSettings = Partial<Pick<ClientConfig, "defaultNesting" | "readOwnerHints" | "auth" | "idempotency" | "safety" | "pagination" | "cli">>;
 
 /** What a generation hands the planner: generate's naming overlay, identity and MCP options, and planner settings. */
 export interface GenerationSettings {
@@ -197,6 +213,7 @@ export function productPlannerSettings(project: ProjectConfig | undefined): Plan
     ...(config.idempotency ? { idempotency: config.idempotency } : {}),
     ...(config.safety ? { safety: config.safety } : {}),
     ...(config.pagination ? { pagination: config.pagination } : {}),
+    ...(config.cli ? { cli: config.cli } : {}),
   };
 }
 
@@ -852,6 +869,9 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     return out;
   };
   const transport = transportPlan(graph, config, identity, { ts: takenByCodes("ts"), python: takenByCodes("python"), go: takenByCodes("go") });
+  // After the operations are built (design-pr7 4.2): the CLI's context parameters and the links between operations.
+  const context = contextParams(operations, identity, config.cli?.context, index);
+  const links = operationLinks(graph, index, operations);
 
   const model = deepFreeze<ClientModel>({
     format: CLIENT_FORMAT,
@@ -864,6 +884,8 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     ledger,
     style: { nesting: canonical.style.nesting, maxDepth: canonical.style.maxDepth, mcpMode: config.mcpMode },
     transport,
+    context,
+    links,
   });
   return { model, canonical };
 }

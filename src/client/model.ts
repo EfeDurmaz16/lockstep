@@ -32,6 +32,8 @@ import type { NameRule } from "./names/solve.js";
 import type { TargetId } from "./targets/registry.js";
 import type { LedgerRow } from "./ledger.js";
 import type { TransportPlan } from "./transport.js";
+import type { ContextParam } from "./context.js";
+import type { OperationLinks } from "./links.js";
 
 export const CLIENT_FORMAT = "lockstep.client/1" as const;
 
@@ -234,4 +236,8 @@ export interface ClientModel {
   readonly style: { readonly nesting: "flat" | "nested"; readonly maxDepth: number; readonly mcpMode: McpMode };
   /** The API-dependent transport decisions every SDK runtime shares (src/client/transport.ts). */
   readonly transport: TransportPlan;
+  /** Inputs most operations take with one value per user, most shared first (src/client/context.ts). */
+  readonly context: readonly ContextParam[];
+  /** Per operation: its list, its get, its parent and where its path inputs' values come from (src/client/links.ts). */
+  readonly links: ReadonlyMap<OperationKey, OperationLinks>;
 }
