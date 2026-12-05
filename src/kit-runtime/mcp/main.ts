@@ -16,7 +16,7 @@ import type { SdkBridge } from "../core/sdk-bridge.js";
 import { createTsBridge, type TsClientLike } from "../core/ts-bridge.js";
 import { createApprovalDesk } from "./approval.js";
 import { createMcpApp, type McpApp } from "./app.js";
-import { MCP_FLAGS, resolveMcpConfig, type McpConfig, type McpKitDefaults } from "./config.js";
+import { MCP_OPTIONS, resolveMcpConfig, type McpConfig, type McpKitDefaults } from "./config.js";
 import { conformanceFixtures } from "./conformance.js";
 import { metaToolNames } from "./search.js";
 import { serve, type HttpAuth, type ServerHandle, type ServerInfo } from "./server.js";
@@ -38,12 +38,22 @@ export interface McpDeps {
   started?(handle: ServerHandle, app: McpApp, config: McpConfig): void;
 }
 
+/** --help: one option per line with its environment twin, then the API's own variables. */
 function usage(identity: IdentityRow): string {
+  const twin = (env: string | undefined): string => (env === "BASE_URL" ? identity.baseUrlEnv : env === "PROFILE" ? identity.cliEnv.profile : env ? `${identity.envPrefix}_MCP_${env}` : "");
+  const rows = MCP_OPTIONS.map((option) => [option.value ? `${option.flag} ${option.value}` : option.flag, twin(option.env), option.doc] as const);
+  const flagWidth = Math.max(...rows.map((row) => row[0].length));
+  const envWidth = Math.max(...rows.map((row) => row[1].length));
   return [
     `${identity.bins.mcp}: the ${identity.product} MCP server.`,
     "",
-    `Options: ${MCP_FLAGS.join(" ")}`,
-    `Environment: ${identity.credentialEnv} (credential), ${identity.baseUrlEnv} (base URL), ${identity.envPrefix}_MCP_* (the options above).`,
+    `Usage: ${identity.bins.mcp} [options]`,
+    "",
+    "Options, each with the environment variable that sets it too. A flag beats its environment variable.",
+    ...rows.map(([flag, env, doc]) => `  ${flag.padEnd(flagWidth)}  ${env.padEnd(envWidth)}  ${doc}`.trimEnd()),
+    "",
+    "Environment:",
+    `  ${identity.credentialEnv}  the API credential, read from this name only`,
     "",
   ].join("\n");
 }

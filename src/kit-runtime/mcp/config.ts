@@ -70,12 +70,38 @@ export interface McpConfig {
 /** The hosts the HTTP transport may listen on when it checks no token. */
 export const LOOPBACK_HOSTS: readonly string[] = Object.freeze(["127.0.0.1", "localhost", "::1"]);
 
-export const MCP_FLAGS = Object.freeze([
-  "--transport <stdio|http>", "--port <n>", "--host <host>", "--public-url <url>", "--read-only", "--toolsets <a,b>", "--tools <a,b>",
-  "--allow-unapproved <selector>", "--approval <require|off>", "--approval-port <n>", "--no-approval-page", "--mode <auto|tools|search>",
-  "--max-list-tokens <n>", "--max-result-tokens <n>", "--timeout-ms <n>", "--output-schemas <verified|always|never>", "--base-url <url>",
-  "--profile <name>", "--auth-server <url>", "--audience <url>", "--auth-scopes <a,b>", "--conformance", "--help",
-] as const);
+/**
+ * Every option of the server, for --help: the flag, its value, its environment twin (<PREFIX>_MCP_<env>; `base-url`
+ * and `profile` name the kit's own BASE_URL and PROFILE variables) and what it does. A flag beats its twin.
+ */
+export interface McpOption { readonly flag: string; readonly value?: string; readonly env?: string; readonly doc: string }
+export const MCP_OPTIONS: readonly McpOption[] = Object.freeze([
+  { flag: "--transport", value: "<stdio|http>", env: "TRANSPORT", doc: "how a client connects (default stdio)" },
+  { flag: "--port", value: "<n>", env: "PORT", doc: "the HTTP port (default 3000)" },
+  { flag: "--host", value: "<host>", env: "HOST", doc: "the HTTP host: a loopback address unless a bearer token is checked" },
+  { flag: "--public-url", value: "<url>", env: "PUBLIC_URL", doc: "the URL clients reach this server at" },
+  { flag: "--read-only", env: "READ_ONLY", doc: "list only the tools that read" },
+  { flag: "--toolsets", value: "<a,b>", env: "TOOLSETS", doc: "list only the tools of these toolsets" },
+  { flag: "--tools", value: "<a,b>", env: "TOOLS", doc: "list only these tools" },
+  { flag: "--allow-unapproved", value: "<selector>", env: "ALLOW_UNAPPROVED", doc: "run these operations without a human's approval" },
+  { flag: "--approval", value: "<require|off>", env: "APPROVAL", doc: "require a human's approval for money and destructive calls (default require)" },
+  { flag: "--approval-port", value: "<n>", env: "APPROVAL_PORT", doc: "the port of the local approval page (default any free port)" },
+  { flag: "--no-approval-page", env: "NO_APPROVAL_PAGE", doc: "ask only through the client, never through the local page" },
+  { flag: "--mode", value: "<auto|tools|search>", env: "MODE", doc: "one tool per operation, or search and call tools (default auto)" },
+  { flag: "--max-list-tokens", value: "<n>", env: "MAX_LIST_TOKENS", doc: "the tools/list budget in tokens" },
+  { flag: "--max-result-tokens", value: "<n>", env: "MAX_RESULT_TOKENS", doc: "the size a tool result is cut to, in tokens" },
+  { flag: "--timeout-ms", value: "<n>", env: "TIMEOUT_MS", doc: "how long one API call may take" },
+  { flag: "--output-schemas", value: "<verified|always|never>", env: "OUTPUT_SCHEMAS", doc: "which tools declare an output schema (default verified)" },
+  { flag: "--base-url", value: "<url>", env: "BASE_URL", doc: "the API base URL" },
+  { flag: "--profile", value: "<name>", env: "PROFILE", doc: "the stored profile to read the credential and base URL from" },
+  { flag: "--auth-server", value: "<url>", env: "AUTH_SERVERS", doc: "an issuer whose bearer tokens the HTTP transport accepts" },
+  { flag: "--audience", value: "<url>", env: "AUDIENCE", doc: "the audience a bearer token must name (default the public URL)" },
+  { flag: "--auth-scopes", value: "<a,b>", env: "AUTH_SCOPES", doc: "the scopes every bearer token must carry" },
+  { flag: "--conformance", doc: "answer the MCP conformance suite's test tools" },
+  { flag: "--help", doc: "print this help" },
+]);
+
+export const MCP_FLAGS: readonly string[] = Object.freeze(MCP_OPTIONS.map((option) => (option.value ? `${option.flag} ${option.value}` : option.flag)));
 
 function list(text: string): string[] {
   return text.split(",").map((item) => item.trim()).filter((item) => item !== "");
