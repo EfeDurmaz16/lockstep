@@ -34,12 +34,6 @@ type GoBinding = Extract<OpBinding, { kind: "go" }>;
  */
 export interface SurfaceBindingExtras {
   go?: ReadonlyMap<OperationKey, Partial<Pick<GoBinding, "pathArgs" | "body" | "params">>>;
-  /**
-   * The renderer that wrote the kit's MCP server (src/surfaces/registry.ts). "contract": every operation is bound
-   * as its own tool, by the name the model planned (OperationContract.mcp.tool). Absent or "legacy": the tool the
-   * legacy server reported, else the code-mode call.
-   */
-  mcpRenderer?: "legacy" | "contract";
 }
 
 /** Where a kit puts its package entry points (the emitters' layout). */
@@ -106,7 +100,6 @@ function surfaceRow(
   const python = boundPathOf("python");
   const go = boundPathOf("go");
   const cli = boundPathOf("cli");
-  const mcp = boundPathOf("mcp");
   const docs = boundPathOf("docs");
 
   const pythonPager = boundPagerOf("python");
@@ -200,11 +193,9 @@ function surfaceRow(
         },
       }
       : {}),
-    mcp: extras?.mcpRenderer === "contract"
-      ? { kind: "mcp", mode: "tool", tool: contract.mcp.tool }
-      : mcp?.length
-        ? { kind: "mcp", mode: "tool", tool: mcp.at(-1)! }
-        : { kind: "mcp", mode: "code", call: [...(ts ?? [])] },
+    // Every operation is its own tool, by the name the model planned (OperationContract.mcp.tool); the MCP renderer
+    // registers exactly these names, and bind checks them.
+    mcp: { kind: "mcp", mode: "tool", tool: contract.mcp.tool },
     ...(docs && docs.length >= 2 ? { docs: { resource: docs[0]!, method: docs.at(-1)! } } : {}),
   };
 }

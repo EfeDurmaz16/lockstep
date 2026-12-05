@@ -18,8 +18,6 @@ export const LEGACY_MODES = {
   plan: "resolved",
   /** The emitter groups generateKit renders, and the files no other emitter owns. */
   kit: "resolved",
-  cli: "resolved",
-  "mcp-code": "resolved",
   docs: "resolved",
   "webhook-events": "resolved",
 } as const satisfies Record<string, LegacyMode>;

@@ -9,10 +9,9 @@
  * last. bind() runs once every emitter
  * group has rendered, before the manifests.
  *
- * The CLI, MCP and docs groups come from the surface registry (src/surfaces/registry.ts): the legacy emitters
- * below, today's bytes, unless the switch files or the generation's overrides pick a surface's contract
- * renderer. With a contract CLI or MCP renderer an agent group (the kit runtime and the kit table) renders
- * before them, and the CLI and MCP modules are no longer compiled into the package.
+ * The CLI, MCP and docs groups come from the surface registry (src/surfaces/registry.ts): each surface's
+ * renderer prints the model and the kit table as files. An agent group (the kit runtime and the kit table)
+ * renders before them; the CLI and the MCP server run the kit runtime, so no CLI or MCP module is compiled.
  *
  * Pure: every input is in the KitBuild. It reads no file and no environment.
  * It imports src/legacy-emit/plan.ts for types only.
@@ -24,7 +23,6 @@ import { parseLockstepActionPin, renderReleaseWorkflow } from "../ci-workflow.js
 import type { GeneratorIdentity } from "../generator-identity.js";
 import { renderCanonicalNpmScript } from "../canonical-npm.js";
 import { packageArtifactFiles, startTypeScriptArtifacts, packageNamesOf, type PackageArtifactOptions, type PackageArtifactSources } from "../package-artifacts.js";
-import { buildMcpServerPlan, generateMcpDoc, generateMcpServer, generateMcpServerBin, mcpServerBinName, type McpServerPlan } from "../mcp-server.js";
 import { renderArtifactManifest, renderReleaseManifest } from "../release-artifacts.js";
 import { viewExampleHints } from "../graph/legacy.js";
 import { graphLines, GRAPH_FILE } from "../graph/serialize.js";
@@ -39,9 +37,7 @@ import { SURFACE_MANIFEST_V2_FILE } from "../surface/manifest.js";
 import type { McpMode } from "../kit/options.js";
 import type { ReleaseState } from "../kit/release.js";
 import { authOf, declaredRegistries, kitSourceName } from "./shared.js";
-import { generateCli } from "./cli.js";
-import { generateMcp, mcpServerAuthSchemes, mcpOperationSeeds, generateClassicMcp } from "./mcp-code.js";
-import { generateQuickstarts, kitDocFiles, kitReleaseNoteFiles, type PreviousKit } from "./docs.js";
+import { generateQuickstarts, kitReleaseNoteFiles, type PreviousKit } from "./docs.js";
 import { buildCatalog } from "../examples/catalog.js";
 import { capturingPacks, exampleDeps, exampleSet, packPrograms, type PackPrograms } from "../examples/render.js";
 import type { ExampleCatalog } from "../examples/types.js";
@@ -59,7 +55,7 @@ import { tableKitFiles } from "../kit-table/write.js";
 import type { KitTable } from "../kit-runtime/core/row.js";
 import { LAYOUT } from "../surfaces/layout.js";
 import { installPlan } from "../surfaces/mcp/install.js";
-import { needsAgentFiles, selectRenderers, SURFACES, type SurfaceContext, type SurfaceId, type SurfaceRenderer } from "../surfaces/registry.js";
+import { SURFACES, type SurfaceContext, type SurfaceId, type SurfaceRenderer } from "../surfaces/registry.js";
 
 /** Everything one kit is rendered from. Built by generateKit (src/kit/generate.ts) from the generation inputs. */
 export interface KitBuild {
@@ -99,7 +95,7 @@ export interface KitGroup {
 
 export interface KitGroups {
   readonly groups: readonly KitGroup[];
-  /** The operator notices of this generation (the MCP server plan's). Renders the MCP group when first read. */
+  /** The operator notices of this generation (the MCP renderer's: its mode and token count). */
   notices(): readonly string[];
 }
 
@@ -279,31 +275,21 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   const { view: api, planned, options } = build;
   const mode = build.mcpMode;
   refuseUnemittable(api, mode, classicCap);
-  // Which renderer writes the CLI, the MCP server and the docs (src/surfaces/registry.ts): the switch files, with
-  // this generation's overrides. Legacy is today's groups, byte for byte.
-  const renderers = selectRenderers(build.inputs.options.renderers);
   let table: KitTable | undefined;
   let context: SurfaceContext | undefined;
-  // Built when a contract renderer first asks: a generation with the legacy renderers never builds the table.
   // The example catalog, and the programs the language packs print while each SDK group's EmitContext is alive
-  // (design-pr7 S6-5): only when the docs or the CLI come from a contract renderer (CLI.md, cli-surface.json and leaf
-  // help include tested examples too).
-  let examples: { catalog: ExampleCatalog; programs: PackPrograms } | undefined;
-  if (renderers.docs === "contract" || renderers.cli === "contract") {
-    const catalog = buildCatalog(planned.model);
-    examples = { catalog, programs: packPrograms(planned.model, catalog) };
-  }
+  // (design-pr7 S6-5): the docs, CLI.md, cli-surface.json and leaf help include tested examples.
+  const catalog = buildCatalog(planned.model);
+  const examples: { catalog: ExampleCatalog; programs: PackPrograms } = { catalog, programs: packPrograms(planned.model, catalog) };
   const surfaceContext = (): SurfaceContext => {
     if (context) return context;
     const kitTable = (table ??= buildKitTable(build.graph, build.index, planned.model));
-    const catalog = examples?.catalog ?? buildCatalog(planned.model);
-    const deps = exampleDeps({ graph: build.graph, index: build.index, inputs: build.inputs }, examples?.programs ?? packPrograms(planned.model, catalog));
+    const deps = exampleDeps({ graph: build.graph, index: build.index, inputs: build.inputs }, examples.programs);
     return (context = {
       model: planned.model,
       table: kitTable,
       catalog,
       inputs: build.inputs,
-      renderers,
       examples: exampleSet(planned.model, kitTable, catalog, deps, build.inputs.recordings),
       ...(build.graph.api.description !== undefined ? { description: build.graph.api.description } : {}),
     });
@@ -335,7 +321,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
 
   // The three SDK packs (src/emit/registry.ts). Each renders once; its account of what it wrote joins the
   // collectors when it renders.
-  const sdk = new Map(sdkGroups(planned.model, build.graph, build.index, build.inputs, examples ? { registry: capturingPacks(examples.programs) } : {}).map((entry) => [entry.target, entry] as const));
+  const sdk = new Map(sdkGroups(planned.model, build.graph, build.index, build.inputs, { registry: capturingPacks(examples.programs) }).map((entry) => [entry.target, entry] as const));
   const reported = new Set<SdkTarget>();
   const sdkOf = (target: SdkTarget): SdkGroupRun => {
     const run = sdk.get(target)!.run();
@@ -371,41 +357,14 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       [STATS_FILE]: formatStats(kitStats(planned.model, build.inputs, runs, projectText)),
     };
   });
-  // The shared agent files: the kit runtime and the kit table, once, when the CLI or the MCP server is a contract renderer.
+  // The shared agent files: the kit runtime and the kit table, once, for the CLI and the MCP server.
   const agent = group("agent", () => ({
     ...agentRuntimeFiles(build.inputs),
     ...tableKitFiles((table ??= buildKitTable(build.graph, build.index, planned.model)), LAYOUT.agent.table),
   }));
-  const cli = group("cli", renderers.cli === "contract" ? contractGroup("cli") : () => {
-    const out = generateCli(sent, planned, resolvedNames.npmBin, version, emitted);
-    return { "cli.ts": out.cliTs, "CLI.md": out.reference };
-  });
-  let mcpPlan: McpServerPlan | undefined;
-  const mcp = group("mcp", renderers.mcp === "contract" ? contractGroup("mcp") : () => {
-    const plan = buildMcpServerPlan(api, mcpOperationSeeds(api, planned), {
-      config: options.mcpServer,
-      version,
-      authSchemes: mcpServerAuthSchemes(api),
-      bin: mcpServerBinName(resolvedNames.npmBin),
-      kit: identity,
-    });
-    mcpPlan = plan;
-    // The MCP server's tool table, for bind: one tool per operation.
-    emitted.push({
-      target: "mcp",
-      operations: plan.operations.flatMap((row) => {
-        const key = planned.routes.get(`${row.method.toUpperCase()} ${row.path} ${row.operationId}`);
-        return key ? [{ key, path: [row.tool] }] : [];
-      }),
-    });
-    return {
-      "mcp.ts": mode === "classic" ? generateClassicMcp(api, planned) : generateMcp(api, planned),
-      "mcp-server.ts": generateMcpServer(plan, identity.clientClass.ts),
-      [`bin/${mcpServerBinName(resolvedNames.npmBin)}.mjs`]: generateMcpServerBin(),
-      "MCP.md": generateMcpDoc(plan, { npm: resolvedNames.npm, bin: mcpServerBinName(resolvedNames.npmBin) }),
-    };
-  });
-  // What the packages and compiled groups read: the SDK, CLI and MCP sources and the native packs' package files.
+  const cli = group("cli", contractGroup("cli"));
+  const mcp = group("mcp", contractGroup("mcp"));
+  // What the packages and compiled groups read: the SDK sources and the native packs' package files.
   let artifactInputs: { sources: PackageArtifactSources; options: PackageArtifactOptions } | undefined;
   const packageInputs = () => {
     if (artifactInputs) return artifactInputs;
@@ -418,14 +377,11 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       ...(tsRun.packageFiles ? { ts: tsRun.packageFiles } : {}),
       ...(pyRun.packageFiles ? { python: pyRun.packageFiles } : {}),
     };
-    // The CLI and MCP compile inputs come only from the legacy renderers; a contract renderer ships the compiled
-    // kit runtime instead, and writes its own launcher (src/surfaces/layout.ts).
+    // The CLI and the MCP server ship the compiled kit runtime and their own launchers (src/surfaces/layout.ts).
     return (artifactInputs = {
       sources: {
         sdkTs: tsFiles["sdk.ts"] ?? "",
         sdkPy: pyFiles["sdk.py"] ?? "",
-        ...(renderers.cli === "legacy" ? { cliTs: cli.files()["cli.ts"]! } : {}),
-        ...(renderers.mcp === "legacy" ? { mcpTs: mcp.files()["mcp.ts"]!, mcpServerTs: mcp.files()["mcp-server.ts"]! } : {}),
         ...(tsFiles["webhooks.ts"] !== undefined ? { webhooksTs: tsFiles["webhooks.ts"] } : {}),
         ...(pyFiles["webhooks.py"] !== undefined ? { webhooksPy: generateWebhooksPy(api, planned, pythonFloor) } : {}),
         ...(native.ts || native.python ? { native } : {}),
@@ -439,11 +395,10 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       },
     });
   };
-  // The package files without the compiled surfaces, so everything a typecheck of the kit reads (package.json
-  // included) has rendered before the compile, the slowest part of generation, starts (src/emit/early-gates.ts).
-  // The compile of the CLI and MCP modules starts once their sources and the package files have rendered (on
-  // generate's transpile workers, src/ts-transpile.ts); the compiled group, rendered last, waits for it, so the
-  // compile overlaps the docs, the manifests and the release files.
+  // The package files without the compiled SDK root, so everything a typecheck of the kit reads (package.json
+  // included) has rendered before the compile starts (src/emit/early-gates.ts). The compile runs on generate's
+  // transpile workers (src/ts-transpile.ts); the compiled group, rendered last, waits for it, so the compile overlaps
+  // the docs, the manifests and the release files.
   let compiling: (() => Record<string, string>) | undefined;
   const startCompile = () => (compiling ??= startTypeScriptArtifacts(packageInputs().sources));
   const packages = group("packages", () => {
@@ -451,26 +406,20 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     startCompile();
     return files;
   });
-  // The compiled CLI and MCP modules, less the files the packages group writes in their place (a native SDK's
-  // root entries).
+  // The compiled SDK root, less the files the packages group writes in their place (a native SDK's root entries).
   const compiled = group("compiled", () => {
     const own = packages.files();
     return Object.fromEntries(Object.entries(startCompile()()).filter(([path]) => !(path in own)));
   });
   const docsGroup = group("docs", () => {
     const docOptions = hints ? { ...options, exampleHints: hints } : options;
-    const files: Record<string, string> = renderers.docs === "contract"
-      ? {
-        // What the contract renderer does not replace keeps its writer: the quickstart programs and package tests
-        // the release workflow runs, and the release notes (design-pr7 stage d1).
-        ...generateQuickstarts(sent, options.publish, planned),
-        ...kitReleaseNoteFiles(sent, { planned, version, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: docOptions }),
-        ...contractGroup("docs")(),
-      }
-      : {
-        ...generateQuickstarts(sent, options.publish, planned),
-        ...kitDocFiles(sent, { planned, mode, names: resolvedNames, version, pythonFloor, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: docOptions }, emitted),
-      };
+    const files: Record<string, string> = {
+      // What the docs renderer does not replace keeps its writer: the quickstart programs and package tests the
+      // release workflow runs, and the release notes (design-pr7 stage d1).
+      ...generateQuickstarts(sent, options.publish, planned),
+      ...kitReleaseNoteFiles(sent, { planned, version, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: docOptions }),
+      ...contractGroup("docs")(),
+    };
     // api.md: the docs' route tables, then one section per native SDK in the line form the api.md reader parses.
     const sections = (["ts", "python", "go"] as const).map((target) => sdkOf(target).apiMd).filter((section): section is string => section !== undefined);
     if (files["api.md"] !== undefined && sections.length > 0) files["api.md"] = `${files["api.md"].trimEnd()}\n\n${sections.join("\n")}`;
@@ -488,14 +437,12 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   const manifests = group("manifests", () => {
     bindAll();
     return {
-      [SURFACE_MANIFEST_V2_FILE]: `${JSON.stringify(surfaceManifestOf(planned.model, planned.graph, emitted, renderers.mcp === "contract" ? { mcpRenderer: "contract" } : undefined), null, 2)}\n`,
+      [SURFACE_MANIFEST_V2_FILE]: `${JSON.stringify(surfaceManifestOf(planned.model, planned.graph, emitted), null, 2)}\n`,
       [SURFACE_CONTRACT_FILE]: `${JSON.stringify(surfaceContractOf(planned.model, contractSections()), null, 2)}\n`,
     };
   });
-  // The CLI and MCP sections of surface-contract.json come from their contract renderers; a legacy surface leaves its own empty.
-  const contractSections = (): SurfaceContractSections => Object.assign({}, ...(["cli", "mcp"] as const)
-    .filter((surface) => renderers[surface] === "contract")
-    .map((surface) => rendererOf(surface).contract?.(surfaceContext()) ?? {}));
+  // The CLI and MCP sections of surface-contract.json come from their renderers.
+  const contractSections = (): SurfaceContractSections => Object.assign({}, ...(["cli", "mcp"] as const).map((surface) => rendererOf(surface).contract?.(surfaceContext()) ?? {}));
   const release = group("release", () => ({
     "ci/lockstep.yml": renderReleaseWorkflow({
       publish: options.publish ?? {},
@@ -507,8 +454,8 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       auth: authOf(api).kind !== "none",
       credentialEnv: identity.credentialEnv,
       baseUrlEnv: identity.baseUrlEnv,
-      // The packed-kit CLI and MCP jobs, only for a surface a contract renderer writes (src/surfaces/kit-ci.ts).
-      ...(needsAgentFiles(renderers) ? { agentSurfaces: { identity, plan: installPlan(identity, build.inputs.options.registries), renderers: { cli: renderers.cli, mcp: renderers.mcp } } } : {}),
+      // The packed-kit CLI and MCP jobs (src/surfaces/kit-ci.ts).
+      agentSurfaces: { identity, plan: installPlan(identity, build.inputs.options.registries), renderers: { cli: "contract", mcp: "contract" } },
     }),
     "ci/canonicalize-npm.mjs": renderCanonicalNpmScript(),
     ...(projectText !== undefined ? { "lockstep.yaml": projectText } : {}),
@@ -516,8 +463,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   const source = group("source", () => (options.specText !== undefined ? { [kitSourceName(api)]: storedSpec(options.specText)! } : {}));
   const graphFile = group("graph", () => ({ [GRAPH_FILE]: [...graphLines(kitGraph(build.graph, kitSourceName(api), storedSpec(options.specText)))].map((line) => `${line}\n`).join("") }));
   const lockFile = group("lock", () => ({ [LOCKFILE_NAME]: formatLock(build.lock) }));
-  // The agent group exists only when a contract renderer needs it, so a legacy generation renders the groups it always did.
-  const ordered = [source, graphFile, lockFile, ts, python, go, runtimeFiles, ...(needsAgentFiles(renderers) ? [agent] : []), cli, mcp, packages, docsGroup, manifests, release, compiled];
+  const ordered = [source, graphFile, lockFile, ts, python, go, runtimeFiles, agent, cli, mcp, packages, docsGroup, manifests, release, compiled];
   // The release manifest binds exact archive paths. The artifact manifest then binds every generated byte except
   // itself, avoiding a recursive hash. Both read every file before them.
   const releaseManifests = group("release-manifests", () => {
@@ -538,10 +484,6 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   });
   return {
     groups: [...ordered, releaseManifests],
-    notices: () => {
-      if (renderers.mcp === "contract") return rendererOf("mcp").notices?.(surfaceContext()) ?? [];
-      if (!mcpPlan) mcp.files();
-      return mcpPlan!.notices;
-    },
+    notices: () => rendererOf("mcp").notices?.(surfaceContext()) ?? [],
   };
 }

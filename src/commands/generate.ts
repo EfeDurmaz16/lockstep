@@ -5,36 +5,12 @@
  */
 import { gateTargets } from "../emit/gate-flags.js";
 import { startTsChecks } from "../emit/ts-check.js";
-import { parseRendererOverride, type RendererOverrides } from "../surfaces/registry.js";
 import { startTranspileWorkers } from "../ts-transpile.js";
 import { exitAfterOutput } from "./exit.js";
 import type { CommandContext } from "./registry.js";
 import type { PublishConfig } from "../project.js";
 import type { RuntimeContext } from "../runtime/context.js";
 import type { Digest } from "../source/document.js";
-
-/**
- * Hidden and repeatable: `--renderer <surface>=<legacy|contract>` picks the renderer of the CLI, the MCP server or
- * the docs for one run, over the switch files (src/surfaces/<surface>/enabled.ts), so a contract renderer can be
- * measured before its switch flips (scripts/pr7/lockstep-contract.mjs). Removed with the legacy renderers (stage
- * x1-switch-cut). Not in help.
- */
-export const RENDERER_FLAG = "--renderer";
-
-/** The `--renderer` values of an argv, or the first one that is wrong. A surface named twice keeps the last. */
-export function rendererOverrides(argv: readonly string[]): { renderers?: RendererOverrides } | { error: string } {
-  const renderers: RendererOverrides = {};
-  for (let at = 0; at < argv.length; at += 1) {
-    if (argv[at] !== RENDERER_FLAG) continue;
-    const value = argv[at + 1];
-    if (value === undefined || value.startsWith("-")) return { error: `${RENDERER_FLAG} needs <surface>=<legacy|contract>` };
-    const parsed = parseRendererOverride(value);
-    if ("error" in parsed) return parsed;
-    renderers[parsed.surface] = parsed.kind;
-    at += 1;
-  }
-  return Object.keys(renderers).length ? { renderers } : {};
-}
 
 /**
  * Transpile workers generate runs. One: its compiles fit in the time the main thread renders the other groups.
@@ -47,12 +23,6 @@ export async function run(context: CommandContext): Promise<void> {
   const targets = gateTargets(context.argv);
   if ("error" in targets) {
     process.stderr.write(`${targets.error}\n`);
-    return exitAfterOutput(2);
-  }
-  // A wrong --renderer value is a usage error, said before anything starts.
-  const renderers = rendererOverrides(context.argv);
-  if ("error" in renderers) {
-    process.stderr.write(`${renderers.error}\n`);
     return exitAfterOutput(2);
   }
   // The typecheck processes load the compiler and parse the standard library while the kit is generated. The CLI

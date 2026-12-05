@@ -15,13 +15,12 @@ import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isTrustedLockstepActionPin, parseLockstepActionPin } from "../ci-workflow.js";
 import { clientConfigOf, type ClientConfig } from "../client/plan.js";
-import { selectRenderers } from "../surfaces/registry.js";
 import { generatorIdentity, type GeneratorIdentity } from "../generator-identity.js";
 import { openApi } from "../graph/lower.js";
 import type { ApiGraph } from "../graph/types.js";
 import { LOCKFILE_NAME, lockedClientConfig, lockOfText, migrateLockV1, type LockV2 } from "../lock/v2.js";
 import type { LockfileV1 } from "../lock/v1-types.js";
-import type { McpServerConfig } from "../mcp-server.js";
+import type { McpServerConfig } from "../mcp-server-config.js";
 import { projectLoadOptions, resolveProject, type ProjectConfig } from "../project.js";
 
 export { projectLoadOptions };
@@ -36,7 +35,6 @@ import { parseRecordings } from "../examples/recordings.js";
 import type { RecordingFile } from "../examples/types.js";
 import { LAYOUT } from "../surfaces/layout.js";
 import type { ContractEvidenceFile } from "../kit-runtime/core/row.js";
-import type { RendererOverrides } from "../surfaces/registry.js";
 import { isRecord } from "../source/json.js";
 
 export interface Invocation {
@@ -54,11 +52,6 @@ export interface Invocation {
   projectPath?: string;
   /** The spec text when the caller already holds it (a URL the CLI fetched before dispatch). Read from disk when absent. */
   specText?: string;
-  /**
-   * The renderer of a surface for this run, over the switch files (src/surfaces/<surface>/enabled.ts). The hidden
-   * `generate --renderer <surface>=<legacy|contract>` flag; removed with the legacy renderers (stage x1-switch-cut).
-   */
-  renderers?: RendererOverrides;
   /**
    * The project the caller already resolved (the CLI's `--config` rule): used as it is, nothing is looked up.
    * `null`: generate with no project file whatever the working dir holds (the in-memory regenerations of
@@ -96,16 +89,13 @@ export interface GenerationInputs {
     readonly projectFileText?: string;
     /** The project's `naming.errors`: error class renames the SDKs apply. */
     readonly errorNames?: Readonly<Record<string, string>>;
-    /** Per surface, the renderer this run uses in place of the switch file's (src/surfaces/registry.ts). Absent: the switch files. */
-    readonly renderers?: RendererOverrides;
   };
   readonly generator: GeneratorIdentity;
   /** The runtime contract and the three runtime packs (runtime/**), read once here so generateKit stays pure (design-pr6 A5). */
   readonly runtimes: RuntimePacks;
   /**
-   * The kit runtime bundle (src/kit/agent-runtime.ts), asked for only when a CLI or MCP contract renderer runs, so
-   * a generation with the legacy renderers never reads or compiles it. It reads Lockstep's own package files, the
-   * same bytes on every call.
+   * The kit runtime bundle (src/kit/agent-runtime.ts) the CLI and MCP renderers ship. It reads Lockstep's own
+   * package files, the same bytes on every call.
    */
   readonly agentRuntime: () => KitRuntimeBundle;
   /** The kit's examples/recordings.json, when it has one (design-pr7 4.3). */
@@ -297,8 +287,8 @@ export function inputsOf(sources: KitSources, invocation: Invocation): Generatio
     ...(version ? { version } : {}),
   }), found.lock ?? found.v1, () => migrationGraph(sources, spec, project, graphqlName, lockNotes));
   const { lock, notes } = held;
-  // The contract CLI dispatches nested groups with standard verbs (design-pr7 5.5); the legacy CLI only <group> <command>.
-  const client: ClientConfig = selectRenderers(invocation.renderers).cli === "contract" ? { ...held.client, cliTree: "standard" } : held.client;
+  // The CLI dispatches nested groups with standard verbs (design-pr7 5.5).
+  const client: ClientConfig = { ...held.client, cliTree: "standard" };
   lockNotes.push(...notes);
 
   const committedPin = sources.workflow !== undefined ? parseLockstepActionPin(sources.workflow) : undefined;
@@ -326,7 +316,6 @@ export function inputsOf(sources: KitSources, invocation: Invocation): Generatio
       writeProjectFile: sources.projectFile === undefined,
       ...(sources.projectFile !== undefined ? { projectFileText: sources.projectFile } : {}),
       ...(errorNames && Object.keys(errorNames).length ? { errorNames: { ...errorNames } } : {}),
-      ...(invocation.renderers && Object.keys(invocation.renderers).length ? { renderers: { ...invocation.renderers } } : {}),
     },
     generator: generatorIdentity(lockstepAction),
     runtimes: loadRuntimePacks(packageRoot()),

@@ -127,9 +127,7 @@ export function renderMcp(ctx: SurfaceContext): { files: KitFile[]; written: Emi
   });
   const facts = lintFactsOf(ctx);
   const install = facts.install;
-  // The example calls are included only when the docs renderer writes the example programs they come from.
-  const withExamples = ctx.renderers.docs === "contract";
-  const doc = mcpDocText({ table, plan, ...(withExamples ? { examples } : {}), install: installSection(install, facts.clients!) });
+  const doc = mcpDocText({ table, plan, examples, install: installSection(install, facts.clients!) });
   assertFences(new Map([[LAYOUT.mcp.doc, doc]]), facts);
   const vendored = vendoredMcpServer();
   // The MCP registry manifest, only for a kit that may name its registry package (D9, src/surfaces/mcp/install.ts).

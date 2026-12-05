@@ -8,7 +8,6 @@
 // read from a kit's files for an old kit that only has surface-manifest.json v1.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import type { CliModel } from "../cli-kit/model.js";
 import { operationKey } from "../match/key.js";
 import type { ArgSlot, KwField, OpBinding } from "../wirekit/protocol.js";
 import type { LoadSpec, WorkerTarget } from "../wirekit/worker.js";
@@ -177,6 +176,22 @@ function pythonBinding(row: V1PlanRow, op: V1Operation, pager: string | undefine
   };
 }
 
+/**
+ * The command table an old kit's cli.ts carries (const SPEC), as far as the v1 upgrade reads it: the fields of the
+ * removed cli-kit CliModel this file uses. Structural, so the upgrade path keeps no tie to the legacy CLI emitter.
+ */
+interface CliModel {
+  env: { apiKey?: string; baseUrl?: string };
+  commands: Array<{
+    resource: string;
+    name: string;
+    method: string;
+    path: string;
+    options: Array<{ flag: string; wire: string; in: string }>;
+    body?: unknown;
+  }>;
+}
+
 function cliBinding(command: CliModel["commands"][number]): Extract<OpBinding, { kind: "cli" }> {
   const pathOrder = [...command.path.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]!);
   const pathOptions = new Set(command.options.filter((option) => option.in === "path").map((option) => option.wire));
@@ -251,7 +266,7 @@ function pythonModuleOf(files: Record<string, string>): string | undefined {
   return modules[0];
 }
 
-/** The CLI's command table, as cli-kit readCliSpec reads it from the emitted cli.ts. */
+/** The CLI's command table, read from an old kit's emitted cli.ts. */
 function cliModelFromFiles(files: Record<string, string>): CliModel | undefined {
   const match = /\nconst SPEC: CliSpec = (\{[\s\S]*?\n\});\n/.exec(files["cli.ts"] ?? "");
   if (!match?.[1]) return undefined;
