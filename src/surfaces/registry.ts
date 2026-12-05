@@ -31,6 +31,8 @@ export interface SurfaceContext {
   readonly examples: ExampleSet;
   /** The spec's info.description, which the README quotes under Overview. */
   readonly description?: string;
+  /** A MIGRATION.md is written beside the docs (src/kit-changelog.ts, a breaking `--previous`): the README and llms.txt link it. */
+  readonly migration?: boolean;
 }
 export interface SurfaceRenderer {
   files(ctx: SurfaceContext): Iterable<KitFile>;

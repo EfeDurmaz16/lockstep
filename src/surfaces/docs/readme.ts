@@ -17,26 +17,33 @@ function where(placement: CredentialPlacement): string {
   return `as the \`${placement.cookie}\` cookie`;
 }
 
-/** The credential most operations send, and where: the first operation that sends one. */
-function credentialOf(input: DocsInput): { env: string; placement: CredentialPlacement } | undefined {
+/**
+ * The credential the README teaches, and where it is sent: the first one an operation declares, else the fallback
+ * the kit sends only when it is set (decision 3, 2026-11-22), marked undeclared so the README does not present it as
+ * required.
+ */
+function credentialOf(input: DocsInput): { env: string; placement: CredentialPlacement; declared: boolean } | undefined {
+  let fallback: { env: string; placement: CredentialPlacement; declared: boolean } | undefined;
   for (const contract of input.model.operations.values()) {
     const auth: AuthPlan = contract.auth;
     const first = auth.alternatives[0]?.[0];
-    if (first) return { env: first.env, placement: first.placement };
-    if (auth.fallback) return { env: auth.fallback.env, placement: auth.fallback.placement };
+    if (first) return { env: first.env, placement: first.placement, declared: true };
+    if (auth.fallback && !fallback) fallback = { env: auth.fallback.env, placement: auth.fallback.placement, declared: false };
   }
-  return undefined;
+  return fallback;
 }
 
 function install(input: DocsInput): string[] {
   const { identity } = input.model;
   if (input.install.publishable && input.install.packages.length) {
+    // A project that declared its npm name and no PyPI distribution still installs Python from this folder.
+    const pypi = input.install.packages.some((line) => line.startsWith("pip install "));
     return [
       "## Install",
       "",
       staticFence("install", "bash", input.install.packages.join("\n")),
       "",
-      `The Go module is \`${identity.packages.goModule}\`.`,
+      `${pypi ? "" : `Python is not published yet: install this folder with pip (\`pip install .\`); the import is \`${identity.packages.pyImport}\`. `}The Go module is \`${identity.packages.goModule}\`.`,
     ];
   }
   return [
@@ -70,8 +77,18 @@ function quickstart(input: DocsInput, golden: readonly OperationContract[]): str
     "",
     ...fences(input, id, ["ts", "python", "go"]),
     ...(output ? ["It prints:", "", output, ""] : []),
-    `The same call from the command line: \`${identity.bins.cli} ${first.cli.group.join(" ")} ${first.cli.command}\`.`.replace(/\s+`$/, "`"),
+    ...cliLine(input, id, `${identity.bins.cli} ${[...first.cli.group, first.cli.command].join(" ")}`.trim()),
   ];
+}
+
+/**
+ * The quickstart's command line. The CLI section shows the call's tested CLI example first; a bare command name would
+ * leave out the flags the call needs, so it is named alone only when the catalog has no CLI example.
+ */
+function cliLine(input: DocsInput, id: string, command: string): string[] {
+  return input.examples.snippet(id, "cli") !== undefined
+    ? [`The same call from the command line is the first example under [CLI](#cli).`]
+    : [`From the command line the command is \`${command}\`.`];
 }
 
 function authentication(input: DocsInput): string[] {
@@ -81,7 +98,9 @@ function authentication(input: DocsInput): string[] {
   return [
     "## Authentication",
     "",
-    `Every surface of this kit reads one environment name for the key, \`${credential.env}\`, and sends it ${where(credential.placement)}. Keep it in the environment, never in code:`,
+    credential.declared
+      ? `Every surface of this kit reads one environment name for the key, \`${credential.env}\`, and sends it ${where(credential.placement)}. Keep it in the environment, never in code:`
+      : `This API does not declare authentication. Every surface of this kit still reads one environment name, \`${credential.env}\`, and sends it ${where(credential.placement)} only when it is set. Keep it in the environment, never in code:`,
     "",
     staticFence("env", "bash", `export ${credential.env}="your-key"`),
     "",
@@ -157,7 +176,7 @@ export function readmeText(input: DocsInput): string {
   const sections = [
     `# ${identity.product}`,
     "",
-    `Typed TypeScript, Python and Go clients for the ${identity.product} API, a \`${identity.bins.cli}\` command line and a \`${identity.bins.mcp}\` MCP server for agents: ${operations} operation${operations === 1 ? "" : "s"}. Every example below is a tested program in \`examples/\`.`,
+    `Typed TypeScript, Python and Go clients for the ${identity.product} API, the \`${identity.bins.cli}\` command line and the \`${identity.bins.mcp}\` MCP server for agents: ${operations} operation${operations === 1 ? "" : "s"}. Every example below is a tested program in \`examples/\`.`,
     "",
     ...install(input),
     "",
@@ -177,7 +196,7 @@ export function readmeText(input: DocsInput): string {
     "",
     "## Versioning",
     "",
-    `This kit is version ${identity.version}, generated from version ${input.table.identity.apiVersion} of the spec. Releases follow semantic versioning: a breaking change to a call, a command or a tool comes in a new major version. While the version is 0.x, a breaking change raises the minor version instead. [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.`,
+    `This kit is version ${identity.version}, generated from version ${input.table.identity.apiVersion} of the spec. Releases follow semantic versioning: a breaking change to a call, a command or a tool comes in a new major version. While the version is 0.x, a breaking change raises the minor version instead. [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.${input.migration ? " [MIGRATION.md](MIGRATION.md) shows the code to change for the breaking changes in this one." : ""}`,
     "",
     "## Requirements",
     "",
@@ -185,7 +204,8 @@ export function readmeText(input: DocsInput): string {
     "",
     "## Contributing",
     "",
-    "Lockstep generates this folder from the spec and `lockstep.yaml`. Change those and generate again rather than editing a generated file; [MAINTAINING.md](MAINTAINING.md) is for the team that owns it.",
+    // API users read this file: only the spec's own prose names the generator (MAINTAINING.md and AGENTS.md do, for the team).
+    "This folder is generated from the API spec. Change the spec and generate again rather than editing a generated file; [MAINTAINING.md](MAINTAINING.md) is for the team that owns it.",
   ];
   return `${sections.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`;
 }

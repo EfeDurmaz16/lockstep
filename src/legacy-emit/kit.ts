@@ -298,6 +298,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       inputs: build.inputs,
       examples: exampleSet(planned.model, kitTable, catalog, deps, build.inputs.recordings),
       ...(build.graph.api.description !== undefined ? { description: build.graph.api.description } : {}),
+      ...("MIGRATION.md" in releaseNotes() ? { migration: true } : {}),
     });
   };
   // One renderer per surface for the generation; its account of what it wrote joins the collectors for bind, and its
@@ -417,13 +418,21 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     const own = packages.files();
     return Object.fromEntries(Object.entries(startCompile()()).filter(([path]) => !(path in own)));
   });
+  // The release notes keep their writer (design-pr7 stage d1). Rendered once: the docs renderer links MIGRATION.md when it is written.
+  let notes: Record<string, string> | undefined;
+  const releaseNotes = (): Record<string, string> => (notes ??= kitReleaseNoteFiles(sent, {
+    planned,
+    version,
+    release: build.release,
+    ...(build.previous ? { previous: build.previous } : {}),
+    options: hints ? { ...options, exampleHints: hints } : options,
+  }));
   const docsGroup = group("docs", () => {
-    const docOptions = hints ? { ...options, exampleHints: hints } : options;
     const files: Record<string, string> = {
       // What the docs renderer does not replace keeps its writer: the quickstart programs and package tests the
       // release workflow runs, and the release notes (design-pr7 stage d1).
       ...generateQuickstarts(sent, options.publish, planned),
-      ...kitReleaseNoteFiles(sent, { planned, version, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: docOptions }),
+      ...releaseNotes(),
       ...contractGroup("docs")(),
     };
     // api.md: the docs' route tables, then one section per native SDK in the line form the api.md reader parses.

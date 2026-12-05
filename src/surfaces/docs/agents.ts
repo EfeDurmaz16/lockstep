@@ -44,7 +44,7 @@ export function agentsText(input: DocsInput): string {
     "",
     "## The real server",
     "",
-    `Requests go to \`${input.table.identity.baseUrl}\`; \`${identity.baseUrlEnv}\` overrides it. The key is read from \`${identity.credentialEnv}\` and from no other name. Never print it or write it to a file. Money and destructive calls ask for consent: \`--yes\` in the CLI, an approval in the MCP server.`,
+    `Requests go to \`${input.table.identity.baseUrl}\`; \`${identity.baseUrlEnv}\` overrides it. ${[...input.model.operations.values()].some((contract) => contract.auth.alternatives.length > 0) ? "The key is read" : "This API does not declare authentication. A key is sent only when it is set, read"} from \`${identity.credentialEnv}\` and from no other name. Never print it or write it to a file. Money and destructive calls ask for consent: \`--yes\` in the CLI, an approval in the MCP server.`,
     "",
     "## Surface map",
     "",

@@ -120,7 +120,7 @@ export function parseLlmsTxt(text: string): LlmsParse {
  * reference pages, whose fences are the same includes.
  * --------------------------------------------------------------------- */
 
-export function kitLlmsTxt(meta: { product: string; summary: string; pages: ReadonlyArray<{ slug: string; title: string; count: number }> }): string {
+export function kitLlmsTxt(meta: { product: string; summary: string; pages: ReadonlyArray<{ slug: string; title: string; count: number }>; migration?: boolean }): string {
   return renderLlmsTxt({
     title: meta.product,
     summary: meta.summary,
@@ -142,6 +142,8 @@ export function kitLlmsTxt(meta: { product: string; summary: string; pages: Read
         links: [
           // Links point at Markdown or text only (llmstxt.org); the catalog is named in the details line above.
           { title: "Full text", url: "llms-full.txt", notes: "the README and every reference page in one file" },
+          { title: "Changelog", url: "CHANGELOG.md", notes: "what changed in each release" },
+          ...(meta.migration ? [{ title: "Migration guide", url: "MIGRATION.md", notes: "before and after code for the breaking changes" }] : []),
         ],
       },
     ],

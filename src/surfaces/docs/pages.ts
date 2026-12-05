@@ -36,6 +36,8 @@ export interface DocsInput {
   readonly pageOf: ReadonlyMap<string, string>;
   /** The oldest runtime each package supports, as its manifest declares it. */
   readonly requirements: Requirements;
+  /** A MIGRATION.md is written beside the docs. */
+  readonly migration: boolean;
 }
 
 export interface Requirements {
@@ -60,7 +62,7 @@ export function docsPages(model: ClientModel, table: KitTable): DocsPage[] {
   return [...pages.values()];
 }
 
-export function docsInput(model: ClientModel, table: KitTable, examples: ExampleSet, install: InstallPlan, clients: ClientConfigs, description: string | undefined, requirements: Requirements): DocsInput {
+export function docsInput(model: ClientModel, table: KitTable, examples: ExampleSet, install: InstallPlan, clients: ClientConfigs, description: string | undefined, requirements: Requirements, migration = false): DocsInput {
   const pages = docsPages(model, table);
   return {
     model,
@@ -69,6 +71,7 @@ export function docsInput(model: ClientModel, table: KitTable, examples: Example
     install,
     clients,
     requirements,
+    migration,
     pages,
     pageOf: new Map(pages.flatMap((page) => page.operations.map((row) => [row.key, page.slug] as const))),
     ...(description?.trim() ? { description } : {}),

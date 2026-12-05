@@ -35,7 +35,7 @@ function kitFile(path: string, text: string): KitFile {
 export function renderDocs(ctx: SurfaceContext): { files: KitFile[]; written: EmittedSymbol[] } {
   const { model, table, examples } = ctx;
   const facts = lintFactsOf(ctx);
-  const input = docsInput(model, table, examples, facts.install, facts.clients!, ctx.description, { node: NODE_FLOOR, python: ctx.inputs.options.pythonFloor, go: GO_FLOOR });
+  const input = docsInput(model, table, examples, facts.install, facts.clients!, ctx.description, { node: NODE_FLOOR, python: ctx.inputs.options.pythonFloor, go: GO_FLOOR }, ctx.migration === true);
   const docs = new Map<string, string>();
   const written: EmittedSymbol[] = [];
   const readme = readmeText(input);
@@ -53,7 +53,7 @@ export function renderDocs(ctx: SurfaceContext): { files: KitFile[]; written: Em
   docs.set(LAYOUT.docs.api, apiMdText(input));
   for (const skill of skillFiles(input)) docs.set(skill.path, skill.text);
   const summary = readme.split("\n").find((line, index) => index > 0 && line.trim() && !line.startsWith("#")) ?? model.identity.product;
-  docs.set(LAYOUT.docs.llms, kitLlmsTxt({ product: model.identity.product, summary, pages: input.pages.map((page) => ({ slug: page.slug, title: page.title, count: page.operations.length })) }));
+  docs.set(LAYOUT.docs.llms, kitLlmsTxt({ product: model.identity.product, summary, pages: input.pages.map((page) => ({ slug: page.slug, title: page.title, count: page.operations.length })), migration: input.migration }));
   docs.set(LAYOUT.docs.llmsFull, kitLlmsFull([{ path: LAYOUT.docs.readme, text: readme }, ...references]));
 
   assertFences(docs, facts);
