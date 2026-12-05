@@ -136,8 +136,43 @@ function usage(input: DocsInput, golden: readonly OperationContract[]): string[]
     "### Retries",
     "",
     "Reads and other safe calls are retried on 429 and 5xx, honoring `Retry-After`; a write is retried only when it carries an idempotency key.",
+    ...idempotency(input),
   );
   return lines;
+}
+
+const SAFE_METHODS: ReadonlySet<string> = new Set(["get", "head", "options"]);
+
+/**
+ * The keyed writes. The client never makes a key up (IdempotencyPolicy.mint "never", DECISIONS 2026-08-25), so when
+ * the spec requires one the README says how each surface passes it, with every name taken from the field's symbols.
+ * Prose and code spans only: the fence lint admits no untested call.
+ */
+function idempotency(input: DocsInput): string[] {
+  const contracts = [...input.model.operations.values()];
+  const keyOf = (contract: OperationContract) => contract.fields.find((field) => field.role === "idempotency-key");
+  const keyed = contracts.filter((contract) => keyOf(contract)?.required);
+  if (!keyed.length) return [];
+  const writes = contracts.filter((contract) => !SAFE_METHODS.has(contract.route.method));
+  const field = keyOf(keyed[0]!)!;
+  const { symbols } = field;
+  const ways = [
+    symbols.ts ? `\`${JSON.stringify(symbols.ts.name)}\` in TypeScript` : undefined,
+    // A Python method takes the key as its idempotency_key request option (OPTION_KEYS, src/emit/python/resources.ts).
+    `\`${symbols.python?.name ?? "idempotency_key"}=\` in Python`,
+    symbols.go ? `\`${symbols.go.name}\` in Go` : undefined,
+    symbols.cli ? `\`--${symbols.cli.name}\` on the command line` : undefined,
+    symbols.mcp ? `the \`${symbols.mcp.name}\` argument of the MCP tool` : undefined,
+  ].filter((way): way is string => way !== undefined);
+  const list = ways.length > 1 ? `${ways.slice(0, -1).join(", ")} and ${ways.at(-1)}` : ways[0] ?? "";
+  return [
+    "",
+    "### Idempotency",
+    "",
+    "The client sends the key you pass and never makes one up: a key it made up would not survive the crash that makes you retry. With no key, a write goes out once and its failure comes back to you.",
+    "",
+    `\`${field.wire}\` is required on ${keyed.length} of the ${writes.length} write operations. Derive the value from something stable in your own system, such as an order id, and send the same key on every retry of the same request.${list ? ` Pass it as ${list}.` : ""}`,
+  ];
 }
 
 function cli(input: DocsInput, golden: readonly OperationContract[]): string[] {
