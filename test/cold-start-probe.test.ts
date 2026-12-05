@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
@@ -132,6 +132,11 @@ function ownedGeneratorRoot(): string {
     cpSync(realpathSync(resolve("node_modules/.pnpm/node_modules", name)), join(modules, name), { recursive: true });
   }
   cpSync(realpathSync(resolve("node_modules/.pnpm/node_modules/undici-types")), join(modules, "undici-types"), { recursive: true });
+  // @modelcontextprotocol/server is the generator's fourth dependency (campaign 2 PR 7, decision D2): the kit runtime's
+  // MCP server builds against it and generation vendors its import closure, core and zod, into each kit.
+  const mcp = dirname(realpathSync(resolve("node_modules/@modelcontextprotocol/server")));
+  for (const name of ["server", "core"] as const) cpSync(realpathSync(join(mcp, name)), join(modules, "@modelcontextprotocol", name), { recursive: true });
+  cpSync(realpathSync(join(mcp, "..", "zod")), join(modules, "zod"), { recursive: true });
   cpSync(realpathSync(resolve("node_modules/@types/node")), join(modules, "@types/node"), { recursive: true });
   cpSync(resolve("node_modules/.pnpm/lock.yaml"), join(modules, ".pnpm/lock.yaml"));
   sharedOwnedGeneratorRoot = generatorRoot;
