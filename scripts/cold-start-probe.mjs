@@ -51,6 +51,12 @@ const CONSUMER_DEPENDENCY_ROOTS = new Set([".venv", "venv", "node_modules"]);
 // content read from outside a declared root: it is scanned for the configured
 // token and credential patterns, and only its upstream maintainer emails are
 // tolerated.
+// A kit's vendored MCP server package (agent/runtime/node_modules, design-pr7 decision D2) is upstream package
+// files copied byte for byte, whose package.json and license name their maintainers the way any installed
+// node_modules does. Only those emails are tolerated there; the configured token and the credential patterns are
+// never exempt, and every other kit path is scanned in full.
+const KIT_ROOTS = new Set(["kit-a", "kit-b"]);
+const KIT_VENDOR_PATH = /^agent\/runtime\/node_modules\//;
 const VENV_RUNTIME_PATH = /(?:^|\/)(?:\.venv|venv)\/bin\/(?:python(?:\d+(?:\.\d+)?t?)?|\u{1D70B}thon)$/u;
 const VENV_ACTIVATION_PATH = /(?:^|\/)(?:\.venv|venv)\/bin\/(?:activate(?:\.(?:csh|fish))?|Activate\.ps1)$/;
 const SITE_PACKAGES_RECORD_PATH = /(?:^|\/)(?:\.venv|venv)\/(?:lib\/python\d+(?:\.\d+)?|Lib)\/site-packages\/[^/]+\.dist-info\/RECORD$/;
@@ -879,7 +885,7 @@ function scanSecrets(roots, token, values = []) {
       counts.entries += 1;
       if (entry.kind === "symlink") counts.symlinks += 1;
       if (rootName === "consumer" && isDependencyPath(entry.path)) counts.dependency += 1;
-      const emailExempt = emailExemptions.has(entry.path);
+      const emailExempt = emailExemptions.has(entry.path) || (KIT_ROOTS.has(rootName) && KIT_VENDOR_PATH.test(entry.path));
       scanValue(rootName, entry.path, "path", Buffer.from(entry.path), emailExempt);
       if (entry.kind === "file") scanStream(rootName, entry.path, "content", entry, emailExempt);
       if (entry.kind !== "symlink") continue;

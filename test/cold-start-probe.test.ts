@@ -1068,6 +1068,35 @@ describe("cold-start probe black box", () => {
     expect(verified.status, verified.stderr).toBe(0);
   });
 
+  it("exempts upstream emails in a kit's vendored MCP server package, and nothing else in the kit", () => {
+    const vendor = (kit: string) => join(kit, "agent", "runtime", "node_modules", "zod");
+    const vendored = makeFixture();
+    for (const kit of [vendored.kitA, vendored.kitB]) {
+      mkdirSync(vendor(kit), { recursive: true });
+      writeFileSync(join(vendor(kit), "package.json"), '{"name":"zod","author":"Maintainer <maintainer@acme.com>"}\n');
+    }
+    const accepted = prepare(vendored);
+    expect(accepted.status, accepted.stderr).toBe(0);
+
+    const outside = makeFixture();
+    for (const kit of [outside.kitA, outside.kitB]) {
+      mkdirSync(join(kit, "agent", "table"), { recursive: true });
+      writeFileSync(join(kit, "agent", "table", "index.json"), '{"contact":"maintainer@acme.com"}\n');
+    }
+    const refused = prepare(outside);
+    expect(refused.status).not.toBe(0);
+    expect(refused.stderr).toContain("prepared trees contain the configured token or a credential pattern");
+
+    const leaked = makeFixture();
+    for (const kit of [leaked.kitA, leaked.kitB]) {
+      mkdirSync(vendor(kit), { recursive: true });
+      writeFileSync(join(vendor(kit), "index.js"), 'const t = "ghp_0123456789abcdefghijklmnop";\n');
+    }
+    const keyRefused = prepare(leaked);
+    expect(keyRefused.status).not.toBe(0);
+    expect(keyRefused.stderr).toContain("prepared trees contain the configured token or a credential pattern");
+  });
+
   it("still fails on key patterns inside node_modules source files", () => {
     const fixture = makeFixture();
     expect(prepare(fixture).status).toBe(0);
