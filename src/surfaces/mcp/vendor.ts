@@ -118,13 +118,19 @@ function exported(info: PackageInfo, subpath: string, conditions: readonly strin
   return undefined;
 }
 
+/** `export * as ns from`, which preProcessFile does not read. Matched on the raw text, so a comment that holds it costs a parse. */
+const EXPORT_STAR_AS = /export\s*\*\s*as\b/;
+
 /**
- * Every module a file imports, read from TypeScript's syntax tree: import and export declarations (`export * as ns
- * from` included, which preProcessFile misses), literal dynamic imports, and import types in declarations. Comments
- * and strings are not imports.
+ * Every module a file imports: import and export declarations, literal dynamic imports, and import types in
+ * declarations. Comments and strings are not imports. preProcessFile, the scanner-only reading TypeScript's
+ * language service runs on every open file, reads all of them but `export * as ns from`; a file whose text could
+ * hold that form is read from its syntax tree instead. Every generation pays this for the whole closure, and the
+ * full parse was most of it.
  */
 function importsOf(text: string, fileName: string): string[] {
   const ts = typescript();
+  if (!EXPORT_STAR_AS.test(text)) return ts.preProcessFile(text, true, false).importedFiles.map((ref) => ref.fileName);
   const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, false);
   const found: string[] = [];
   const visit = (node: TypeScript.Node): void => {
