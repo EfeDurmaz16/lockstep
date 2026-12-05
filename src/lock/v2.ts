@@ -49,6 +49,12 @@ export interface LockUnitV2 {
   /** One pinned spelling per target. All six for an operation that every target emits. */
   symbols: Partial<Record<TargetId, { name: string; path: string[] }>>;
   pager?: Partial<Record<TargetId, string>>;
+  /**
+   * Other spellings a target keeps answering to, each a symbol path like `symbols[target].path`: the name a
+   * published SDK used before the kit adopted it (design-pr8 2.11, the migration report's alias patch).
+   * Read and written here; nothing plans them yet.
+   */
+  aliases?: Partial<Record<TargetId, string[][]>>;
   /** Operation units: where it was when it was pinned, so a path rename with the same operationId is recognized. */
   route?: OperationKey;
   docs?: LockDocs;
@@ -143,6 +149,16 @@ function readUnitV2(key: string, raw: unknown): LockUnitV2 {
       if (typeof value !== "string" || !value) throw new Error(`${at} must be a name`);
       return value;
     });
+  const aliases = raw.aliases === undefined
+    ? undefined
+    : perTarget(raw.aliases, `${where}.aliases`, (value, at) => {
+      if (!Array.isArray(value)) throw new Error(`${at} must be a list of symbol paths`);
+      return value.map((path, position) => {
+        const read = stringsAt(path, `${at}[${position}]`);
+        if (!read.length || read.some((part) => !part)) throw new Error(`${at}[${position}] must be a non-empty path of names`);
+        return read;
+      });
+    });
   const docs = parseLockDocs(raw.docs);
   return {
     kind: raw.kind as LockUnitV2["kind"],
@@ -151,6 +167,7 @@ function readUnitV2(key: string, raw: unknown): LockUnitV2 {
     ...(canonical ? { canonical } : {}),
     symbols,
     ...(pager ? { pager } : {}),
+    ...(aliases ? { aliases } : {}),
     ...(typeof raw.route === "string" ? { route: raw.route as OperationKey } : {}),
     ...(docs ? { docs } : {}),
     ...polishFieldsOf(raw, where),
@@ -197,6 +214,7 @@ function unitInOrder(unit: LockUnitV2): LockUnitV2 {
     ...(unit.canonical ? { canonical: { resourcePath: [...unit.canonical.resourcePath], verb: [...unit.canonical.verb] } } : {}),
     symbols: inTargetOrder(unit.symbols, (symbol) => ({ name: symbol.name, path: [...symbol.path] })),
     ...(Object.keys(pager).length ? { pager } : {}),
+    ...(unit.aliases !== undefined ? { aliases: inTargetOrder(unit.aliases, (paths) => paths.map((path) => [...path])) } : {}),
     ...(unit.route !== undefined ? { route: unit.route } : {}),
     ...(unit.docs !== undefined ? { docs: docsInOrder(unit.docs) } : {}),
     polishVersion: unit.polishVersion,

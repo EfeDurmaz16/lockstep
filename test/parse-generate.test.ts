@@ -1,11 +1,15 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { strictTypeErrors } from "../src/typecheck.js";
+import { writeGenerated } from "../src/write.js";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { listen, runPythonProbe, sendJson, writeNativeKit } from "./helpers/native-kit.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { validateValue } from "../src/legacy-emit/shared.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
+import { formatInspect } from "../src/adapter.js";
 import { contractTypeNames, manifestOperations, pyProbe, recordingServer, tsProbe, tsRun, writeKit } from "./helpers/kit-probe.js";
 
 const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
@@ -835,5 +839,73 @@ describe("AGENTS.md surface map fidelity", () => {
     });
     const req = generateSurfaces(parseOpenApi("r", required), { sanitizeIds: true }).files["AGENTS.md"] ?? "";
     expect(req).toMatch(/paginate\w*\(query, opts\?\) \[async iterator\]/);
+  });
+});
+
+// Ported from the deleted test/impact.test.ts and test/regen.test.ts: generator facts those diffs relied on.
+describe("generated Harbor and deep response surfaces", () => {
+  const harbor = () => parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+
+  it("types Harbor list query params instead of a bag of strings, with the pagers on the resource", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-harbor-params-"));
+    writeGenerated(dir, generateSurfaces(harbor()).files);
+    // A caller's file, compiled strictly against the kit: the list params are typed, the pager yields Orders.
+    writeFileSync(join(dir, "caller.ts"), [
+      'import { HarborClient, type Order } from "./sdk/index.ts";',
+      'const client = new HarborClient({ baseUrl: "http://127.0.0.1:9", apiKey: "k" });',
+      "export async function walk(): Promise<Order[]> {",
+      "  const rows: Order[] = [];",
+      '  for await (const row of client.orders.paginate({ cursor: "c1", limit: 2 })) rows.push(row);',
+      "  return rows;",
+      "}",
+      "// @ts-expect-error limit is a number, not a string",
+      'export const wrongLimit = client.orders.list({ limit: "2" });',
+      "// @ts-expect-error no such query parameter",
+      'export const unknownParam = client.orders.list({ colour: "red" });',
+      "",
+    ].join("\n"));
+    expect(strictTypeErrors(dir, ["caller.ts"])).toEqual([]);
+  });
+
+  it("does not call health a list", () => {
+    const health = harbor().resources.find((resource) => resource.name === "health")?.operations[0];
+    expect(health?.kind).toBe("action");
+    expect(formatInspect(harbor())).toContain("| health | getHealth | action |");
+  });
+
+  it("changes generated TypeScript when a deep response field is renamed", () => {
+    const fields = Array.from({ length: 20 }, (_, i) => `                          f${i}: { type: string }`).join("\n");
+    const deep = (field: string) => parseOpenApi(`deep-${field}`, `openapi: 3.0.3
+info: { title: Deep, version: "1" }
+paths:
+  /chain/{id}:
+    get:
+      operationId: getChain
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  chain:
+                    type: object
+                    properties:
+                      details:
+                        type: object
+                        properties:
+                          ${field}: { type: integer }
+${fields}
+`);
+    // sdk.ts re-exports the module tree; the models module is what changes.
+    const models = (ir: ReturnType<typeof deep>): string => Object.entries(generateSurfaces(ir).files).filter(([path]) => path.startsWith("sdk/models/")).map(([, text]) => text).join("\n");
+    const before = models(deep("region_id"));
+    const after = models(deep("region"));
+    expect(before).toContain("region_id");
+    expect(after).toMatch(/\bregion\b/);
+    expect(after).not.toContain("region_id");
   });
 });

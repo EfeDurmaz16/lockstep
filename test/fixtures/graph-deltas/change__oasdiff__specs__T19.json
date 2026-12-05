@@ -1,0 +1,16 @@
+{
+  "spec": "test/fixtures/change/oasdiff/specs/T19.yaml",
+  "counts": {
+    "diagnostic-now-carried": 3
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 11,
+    "graph": 11
+  }
+}

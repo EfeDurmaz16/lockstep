@@ -1,3 +1,6 @@
+import { lockstepVersion } from "./generator-identity.js";
+import { userAgent } from "./product.js";
+
 export interface PackageVersion {
   ecosystem: "npm" | "pypi";
   name: string;
@@ -6,7 +9,7 @@ export interface PackageVersion {
   error?: string;
 }
 
-const UA = "lockstep-audit/0.1 (+https://github.com/EfeDurmaz16)";
+const UA = userAgent(lockstepVersion());
 
 export async function lookupNpm(name: string): Promise<PackageVersion> {
   try {

@@ -11,8 +11,6 @@ import {
 } from "../src/example-synth.js";
 import { viewExampleHints } from "../src/graph/legacy.js";
 import { parseLlmsTxt, validateSkill } from "../src/llms-txt.js";
-import { mergeChangelog, nextVersion, semverBump } from "../src/kit-changelog.js";
-import { diffIr } from "../src/impact.js";
 import { shellWords } from "../src/subjects/docs.js";
 import { tsDocExamples } from "./helpers/ts-doc-examples.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
@@ -203,49 +201,11 @@ describe("generated docs examples", () => {
 
 });
 
-describe("release notes from the spec diff", () => {
-  const v2Text = readFileSync(resolve("examples/harbor/openapi-v2.yaml"), "utf8");
-  const v2 = parseOpenApi("harbor-v2", v2Text);
-  const files = generateSurfaces(v2, { previous: { api: harbor, specText: harborText, version: "1.4.0" }, changelogHistory: "# Changelog\n\n## [1.4.0]\n\nOlder entry.\n" }).files;
-
-  it("groups the changelog entry and names each change in SDK terms", () => {
-    const changelog = files["CHANGELOG.md"] ?? "";
-    // The kit is still 0.1.0, behind the 2.0.0 these changes call for, so the entry is Unreleased.
-    expect(changelog.indexOf("## [Unreleased]")).toBeLessThan(changelog.indexOf("## [1.4.0]"));
-    expect(changelog).not.toContain("## [0.1.0]");
-    expect(changelog).toContain("Older entry.");
-    expect(changelog).toContain("### Breaking changes");
-    expect(changelog).toContain("- `NewShipment.country` (used by `shipments.create`) is now required.");
-    expect(changelog).toContain("- `Order.status` (used by `orders.create`) no longer allows `\"cancelled\"`.");
-    expect(changelog).toContain("### Added");
-    expect(changelog).toContain("- New `shipments.list` (`GET /v1/shipments`).");
-    expect(changelog).toContain("these changes call for a major release, at least 2.0.0");
-  });
-
-  it("writes a migration guide with before and after code for a newly required field", () => {
-    const migration = files["MIGRATION.md"] ?? "";
-    expect(migration).toContain("# Migrating from 1.4.0 to the next release");
-    expect(migration).toContain('await client.shipments.create({ order_id: "order_1", carrier: "UPS" });');
-    expect(migration).toContain('await client.shipments.create({ order_id: "order_1", carrier: "UPS", country: "US" });');
-    expect(migration).toContain('client.shipments.create(order_id="order_1", carrier="UPS", country="US")');
-    expect(files["README.md"]).toContain("[`MIGRATION.md`](MIGRATION.md)");
-    expect(parseLlmsTxt(files["llms.txt"] ?? "").doc?.sections.at(-1)?.links.map((link) => link.url)).toContain("MIGRATION.md");
-  });
-
-  it("maps change classes to the semver bump", () => {
-    expect(semverBump(diffIr(harbor, v2))).toBe("major");
-    expect(semverBump(diffIr(harbor, harbor))).toBe("patch");
-    expect(nextVersion("1.4.0", "major")).toBe("2.0.0");
-    expect(nextVersion("0.3.1", "major")).toBe("0.4.0");
-    expect(nextVersion("1.4.0", "minor")).toBe("1.5.0");
-  });
-
-  it("keeps the history and replaces an entry for the same version", () => {
-    const merged = mergeChangelog("## [2.0.0]\n\nNew.\n", "# Changelog\n\n## [2.0.0]\n\nStale.\n\n## [1.0.0]\n\nOld.\n");
-    expect(merged).toBe("# Changelog\n\n## [2.0.0]\n\nNew.\n\n## [1.0.0]\n\nOld.\n");
-  });
-
-  it("keeps an existing changelog untouched when no previous spec is named", () => {
+describe("release notes", () => {
+  // The --previous changelog and migration writer (src/kit-changelog.ts) is retired (design-pr8 4.3). Release
+  // entries come from `lockstep bump --write` (test/change-render.test.ts renderNotes, test/kit-release-write.test.ts)
+  // and CHANGELOG.md and MIGRATION.md render from them (test/kit-release.test.ts).
+  it("keeps an existing changelog untouched", () => {
     const history = "# Changelog\n\n## [0.1.0]\n\nHand-written notes.\n";
     expect(generateSurfaces(harbor, { changelogHistory: history }).files["CHANGELOG.md"]).toBe(history);
   });

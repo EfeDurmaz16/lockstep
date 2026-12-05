@@ -1,0 +1,300 @@
+openapi: 3.0.3
+info:
+  title: Acme
+  version: 1.0.0
+  description: Synthetic ground-truth pair for change-impact scoring. v1.
+servers:
+  - url: https://api.acme.test
+security:
+  - bearer: []
+paths:
+  /v1/widgets:
+    get:
+      operationId: listWidgets
+      tags: [widgets]
+      summary: List widgets
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+        - name: status
+          in: query
+          schema: { type: string, enum: [active, archived] }
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: offset
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: ok
+          headers:
+            X-RateLimit-Remaining:
+              schema: { type: integer }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WidgetPage" }
+        "401": { description: unauthorized }
+    post:
+      operationId: createWidget
+      tags: [widgets]
+      summary: Create a widget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewWidget" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Widget" }
+        "422": { description: invalid }
+  /v1/widgets/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getWidget
+      tags: [widgets]
+      summary: Get a widget
+      parameters:
+        - name: X-Request-Id
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Widget" }
+        "404": { description: not found }
+    patch:
+      operationId: updateWidget
+      tags: [widgets]
+      summary: Update a widget
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WidgetUpdate" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Widget" }
+    delete:
+      operationId: deleteWidget
+      tags: [widgets]
+      summary: Delete a widget
+      responses:
+        "204": { description: deleted }
+  /v1/widgets/{id}/events:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: listEventsForWidget
+      tags: [widgets]
+      summary: List widget events
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Event" }
+  /v1/payments:
+    post:
+      operationId: createPayment
+      tags: [payments]
+      summary: Create a payment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewPayment" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+  /v1/users/{user_id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get a user
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+  /v1/reports:
+    get:
+      operationId: getReport
+      tags: [reports]
+      summary: Get the report
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+  /v1/notes:
+    post:
+      operationId: createNote
+      tags: [notes]
+      summary: Create a note
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewNote" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+  /v1/legacy/export:
+    post:
+      operationId: exportLegacy
+      tags: [legacy]
+      summary: Export legacy data
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+  schemas:
+    WidgetPage:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Widget" }
+        next_cursor: { type: string }
+    Widget:
+      type: object
+      required: [id, name, created_at, state]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        price: { type: integer }
+        color: { type: string }
+        state: { type: string, enum: [live, draft, deleted] }
+        legacy_code: { type: string }
+        created_at: { type: string, format: date-time }
+    NewWidget:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        color: { type: string, enum: [red, blue, green] }
+        size: { type: integer }
+        description: { type: string, maxLength: 500 }
+        tags:
+          type: array
+          items: { type: string }
+    WidgetUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string }
+    Event:
+      oneOf:
+        - $ref: "#/components/schemas/CreatedEvent"
+        - $ref: "#/components/schemas/DeletedEvent"
+      discriminator:
+        propertyName: type
+    CreatedEvent:
+      type: object
+      required: [type, at]
+      properties:
+        type: { type: string, enum: [created] }
+        at: { type: string, format: date-time }
+    DeletedEvent:
+      type: object
+      required: [type, at]
+      properties:
+        type: { type: string, enum: [deleted] }
+        at: { type: string, format: date-time }
+    NewPayment:
+      type: object
+      required: [amount, currency, method]
+      properties:
+        amount: { type: integer, format: int32, maximum: 1000000 }
+        currency: { type: string }
+        method:
+          oneOf:
+            - $ref: "#/components/schemas/Card"
+            - $ref: "#/components/schemas/Bank"
+    Card:
+      type: object
+      required: [card_number]
+      properties:
+        card_number: { type: string }
+    Bank:
+      type: object
+      required: [iban]
+      properties:
+        iban: { type: string }
+    Payment:
+      type: object
+      required: [id, amount]
+      properties:
+        id: { type: string }
+        amount: { type: integer, format: int32 }
+    User:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        legacy_code: { type: string }
+    NewNote:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string }
+    Note:
+      type: object
+      required: [id, text]
+      properties:
+        id: { type: string }
+        text: { type: string }
+    Report:
+      type: object
+      properties:
+        rows: { type: integer }

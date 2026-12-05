@@ -1,0 +1,12 @@
+[
+ {
+  "id": "response-optional-property-removed",
+  "text": "removed the optional property `legacy_code` from the response with the `200` status",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "getUser",
+  "path": "/v1/users/{user_id}",
+  "section": "paths",
+  "fingerprint": "04992c1ec559"
+ }
+]

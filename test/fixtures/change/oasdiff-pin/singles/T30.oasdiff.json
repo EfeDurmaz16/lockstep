@@ -1,0 +1,19 @@
+[
+ {
+  "id": "response-non-success-status-removed",
+  "text": "removed the non-success response with the status `404`",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 79,
+   "column": 9,
+   "endLine": 79,
+   "endColumn": 42
+  },
+  "fingerprint": "4d0e5515d832"
+ }
+]

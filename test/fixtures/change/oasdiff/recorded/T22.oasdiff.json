@@ -1,0 +1,11 @@
+[
+  {
+    "id": "request-property-one-of-removed",
+    "text": "removed `#/components/schemas/Bank` from the `method` request property `oneOf` list",
+    "level": 3,
+    "operation": "POST",
+    "operationId": "createPayment",
+    "path": "/v1/payments",
+    "section": "paths"
+  }
+]

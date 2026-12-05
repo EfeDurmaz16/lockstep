@@ -142,3 +142,9 @@ describe("judgeCheckScope", () => {
     expect(judgeCheckScope({ name: "O", resources: [], omitted: [{}] })).toBeUndefined();
   });
 });
+
+describe("reduced coverage", () => {
+  it("adds exit 3 for reduced coverage beside 0, 1 and 2", () => {
+    expect(EXIT).toEqual({ ok: 0, finding: 1, cannotJudge: 2, reducedCoverage: 3 });
+  });
+});

@@ -1,0 +1,11 @@
+[
+  {
+    "id": "request-property-max-length-decreased",
+    "text": "the `description` request property's maxLength was decreased to `100`",
+    "level": 3,
+    "operation": "POST",
+    "operationId": "createWidget",
+    "path": "/v1/widgets",
+    "section": "paths"
+  }
+]

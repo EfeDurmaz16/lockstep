@@ -1,0 +1,16 @@
+{
+  "mode": "predicted",
+  "breaking": 0,
+  "warning": 1,
+  "safe": 0,
+  "changes": [
+    {
+      "id": "C01",
+      "kind": "warning",
+      "category": "error-status-removed",
+      "operationId": "getWidget",
+      "path": "getWidget",
+      "before": 404
+    }
+  ]
+}

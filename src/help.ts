@@ -21,7 +21,7 @@ Provider loop
   replay <caseId> [--subject id] [--run dir] one case again: expected request, observed request, findings
   propose [spec] [--out scenarios.yaml]     high-signal scenarios
   serve [spec] [--port N]                   reference server from the model
-  diff [old] [new] [--observe] [--base-url url] [--scenarios file]
+  diff [old] [new] [--observe] [--base-url url] [--files]
   regenerate [old] [new]                    which generated files change
   pr-check [spec] --base <ref> [--write]    spec pull request: impact comment and check
   bump [spec] --base <ref> [--write]        semver bump and changelog from the diff
@@ -46,6 +46,7 @@ Integrator
 Also
   analyze [spec] [--out graph.ndjson]
   init [--out lockstep.yaml] [--force]
+  doctor [--online] [--json]                is this machine ready: tools, versions, the kit's generator
   demo-harbor
   demo-evolve
 
@@ -134,7 +135,7 @@ pointer into the spec. The full list is in the IR (lockstep analyze --out).
 --fetch-refs reads remote $ref URLs first (https, or http on loopback; every redirect hop is checked and private addresses are refused).
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  generate: `lockstep generate [spec] [--out dir] [--previous old-spec] [--mcp code|classic] [--strict] [--python-lie] [--no-sanitize] [--gate=fast|full] [--skip-gates[=ts,python,go]]
+  generate: `lockstep generate [spec] [--out dir] [--previous old-spec] [--mcp code|classic] [--strict] [--dry-run] [--pristine] [--python-lie] [--no-sanitize] [--gate=fast|full] [--skip-gates[=ts,python,go]]
 
 Write the kit folder: TypeScript, Python, Go, CLI, an mcp.ts dispatch module,
 docs, skills, ci/lockstep.yml, package.json, dist/, src/<import>/py.typed, and, when the spec
@@ -172,25 +173,47 @@ exits 1 and writes nothing.
 --previous old-spec diffs the old spec against this one: CHANGELOG.md gets a
 grouped entry on top of the existing history, and MIGRATION.md shows before
 and after code for each breaking change.
+Hand edits survive: generate merges a changed generated file with your edit
+and records the edit in .lockstep/custom.json, keeps a file you deleted
+deleted, and never touches custom/**, src/lib/** (or ownership.user in
+lockstep.yaml) or what .lockstepignore names. It prints "kept N custom
+edits" and one line per conflict, and exits 1 when a conflict is left.
+--dry-run lists what would be written and removed and writes nothing.
+--pristine drops every custom edit and writes what the generator writes.
+See docs/custom-code.md.
 `,
-  verify: `lockstep verify [spec] [--out dir] [--config file] [--json] [--report dir]
+  verify: `lockstep verify [spec] [--out dir] [--kit dir] [--config file] [--strict] [--json] [--report dir] [--published npm|pypi [--registry url]]
 
-The drift gate. Regenerate the kit in memory from the spec, lockstep.yaml,
-and the committed lockstep.lock, then compare every file byte for byte with
-the kit under generate.out. Nothing is written to the kit.
+The drift gate. Nothing is written to the kit. Two checks:
+  record       every file against artifact-manifest.json, the record of
+               what generation wrote and which Lockstep build wrote it
+  fixed point  regenerate in memory from the spec, lockstep.yaml and
+               lockstep.lock, and compare byte for byte (when the running
+               Lockstep writes the same output as the recorded one)
 
-Each drifted file gets a state and a cause:
-  stale     generation would write different bytes; the cause names the
-            input that moved: the spec, lockstep.yaml, lockstep.lock, or,
-            when none moved, the Lockstep version (generator)
-  edited    the bytes differ from artifact-manifest.json, the record of what
-            generation wrote, so someone edited the file by hand
-  missing   generation writes it and it is not committed
-  orphaned  an earlier generation wrote it and generation no longer does
+Each file that is not clean gets a state:
+  stale        generation would write different bytes
+  edited       the bytes differ from the record: someone edited it by hand
+  missing      the record lists it and it is not on disk
+  orphaned     an earlier generation wrote it and generation no longer does
+  untracked    a file in a generated directory that no generation wrote
+  conflict     an unresolved merge of a hand edit (markers, or a
+               <file>.lockstep-new beside it)
+  unreadable   the file cannot be read
+A hand edit or delete that generate recorded in .lockstep/custom.json is
+custom (or custom-deleted), and so is a file .lockstepignore or
+ownership.user claims: that is not drift. The kit is then custom.
 
-Exits 1 on any drift, an unreadable or missing lockstep.lock, or a kit with
-no artifact-manifest.json, and prints the command that fixes it.
+The kit is clean, custom, drift, or generator-upgrade (another Lockstep
+build wrote the record; both builds are named).
+
+Exits 0 when the kit is clean, custom, or a generator upgrade; 1 on drift,
+or on a generator upgrade with --strict; 2 when there is no usable
+artifact-manifest.json. Prints the lockstep commands that fix it.
+--kit dir is the kit directory (the same as --out).
 --report dir writes verify.json and verify.md (a job summary table).
+--published npm|pypi compares the package on the registry (--registry url,
+default the public one) with the kit, file by file: exit 1 when they differ.
 --json prints the report. Paths in the report are relative.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
@@ -356,44 +379,75 @@ Host a reference API from the model. The banner prints the token and how
 to send it (header, query, or cookie, per the spec's auth).
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  diff: `lockstep diff [old-openapi] [new-openapi] [--scenarios file] [--observe] [--base-url url] [--header k:v] [--token-env NAME|--token-stdin] [--json] [--fail-on-predicted]
+  diff: `lockstep diff [old-openapi] [new-openapi] [--engine auto|oasdiff|native] [--offline] [--targets ts,python,go,cli,mcp] [--files] [--observe] [--base-url url] [--token-env NAME|--token-stdin] [--fetch-refs] [--json] [--fail-on-predicted]
 
-Predicted impact by default. Exit 0 unless --fail-on-predicted.
---observe probes the after-spec reference server. Exit 1 if a probe fails.
---observe --base-url GETs live hosts. It does not POST.
-Live observe exits 1 only when a predicted removal is gone on the wire.
-Spec-ahead (still present) is not a live break.
-It does not send LOCKSTEP_TOKEN unless --token-env or --token-stdin names a token.
-Uses evolve.before / evolve.after / evolve.scenarios from lockstep.yaml when omitted.
+The change between two specs, as one ChangeSet: the wire changes (grouped into
+causes), the CLI and MCP surface changes they make, the version each package
+needs, and the verdict. --json prints the ChangeSet.
+The wire engine is the pinned oasdiff 1.38.0. In auto mode Lockstep uses
+LOCKSTEP_OASDIFF, else its cached copy, else downloads it from GitHub and
+checks its sha256. When none of that works it runs its native differ and the
+first line says REDUCED WIRE COVERAGE. --offline never downloads.
+--engine native chooses the native differ and drops that warning.
+--files lists the generated files that change, per package.
+--observe probes the after-spec reference server. --observe --base-url GETs
+live hosts. It does not POST. It does not send LOCKSTEP_TOKEN unless
+--token-env or --token-stdin names a token. Path ids come from the spec's own
+list reads. --base-url without --observe, and a token without --observe
+--base-url, exit 2: nothing would be sent.
+--fetch-refs reads remote $ref URLs first; without it a remote $ref is not
+followed.
+Refused with exit 2 and the reason: --header (observe sends only the bearer
+token), --scenarios (no scenario flow is named), --allow-private-spec-url.
+Exits 0 (1 with --fail-on-predicted and a breaking change, or when a probe
+fails); 2 when the engine is refused or fails, or on a usage error; 3 on the
+reduced native fallback.
+Uses evolve.before and evolve.after from lockstep.yaml when omitted.
 `,
   regenerate: `lockstep regenerate [old-openapi] [new-openapi]
 
-Show which generated files and symbols change.
+Show which generated files change in each package (the same as diff --files).
 Uses evolve.before and evolve.after from lockstep.yaml when omitted.
 `,
-  "pr-check": `lockstep pr-check [spec] --base <git-ref> | --base-spec <file> [--observe] [--scenarios file] [--docs dir] [--fleet file] [--fail-on breaking|observed|never] [--allow-breaking] [--repo owner/name] [--pr N] [--out dir] [--sarif file] [--json] [--write] [--verbose]
+  "pr-check": `lockstep pr-check [spec] --base <git-ref> | --base-spec <file> [--engine auto|oasdiff|native] [--offline] [--observe] [--fail-on breaking|observed|never] [--allow-breaking] [--approve fingerprint --reason text [--expires YYYY-MM-DD] [--ticket id]] [--repo owner/name] [--pr N] [--out dir] [--sarif file] [--fetch-refs] [--json] [--write] [--verbose]
 
-For a pull request that edits the spec. Compares the spec to its base and reports:
-breaking changes with the spec line, which SDK methods and files change in each
-language, the version bump each SDK needs, and which docs examples call a changed
-operation. Prints the pull request comment. Exit 1 when the verdict is failing.
+For a pull request that edits the spec. Builds the same ChangeSet as diff and
+reports each breaking change on its spec line, the version each package needs,
+and whether the kit's release.json already proposes it. Prints the pull request
+comment. Exit 1 when the verdict is failing, 3 when it would pass on the reduced
+native fallback, 2 when it cannot judge.
 --base reads the spec at the merge base with that ref. In a pull_request workflow
 it defaults to the event's base commit.
---fail-on breaking (default) fails on any breaking change unless the pull request
-has the label lockstep:breaking-ok or --allow-breaking is passed.
+--fail-on breaking (default) fails on any breaking change that is not approved.
+The label lockstep:breaking-ok (read from GitHub when a token is set) and
+--allow-breaking approve this run only. --approve <fingerprint> --reason <text>
+writes a lasting approval to lockstep-baseline.json.
 --observe probes a reference server built from the new spec, as diff --observe does.
 --write posts the comment (one per spec file, edited in place) and a check run.
 Without it nothing is sent to GitHub. Token: LOCKSTEP_GITHUB_TOKEN, else GITHUB_TOKEN.
 In GitHub Actions it also writes annotations and the job summary.
+--sarif and --out write SARIF on every run, an empty run when there is no base.
+Refused with exit 2 and what to use instead: --docs (lockstep docs-check),
+--fleet (lockstep sync --fleet), --scenarios, --allow-private-spec-url,
+--token-env and --token-stdin, and --reason, --ticket or --expires without --approve.
 `,
-  bump: `lockstep bump [spec] --base <git-ref> | --base-spec <file> [--kit dir] [--json] [--write]
+  bump: `lockstep bump [spec] --base <git-ref> | --base-spec <file> [--kit dir] [--engine auto|oasdiff|native] [--offline] [--fetch-refs] [--json] [--write]
 
-Semver bump per SDK and a changelog entry, from the spec diff.
-Breaking is major, additive is minor, anything else that changes code is patch.
-Below 1.0.0: breaking is minor, everything else is patch.
-The current version is read from release-manifest.json in the kit, else publish.version.
---write sets publish.version in lockstep.yaml and updates CHANGELOG.md in the kit.
-Run lockstep generate after it; generate keeps the changelog.
+The version each package and the kit need, from the same ChangeSet as diff.
+A change that breaks a caller is major, an addition is minor, anything else that
+changes code is patch. Below 1.0.0: major becomes minor, everything else patch.
+--write records the release in .lockstep/release.json in the kit, with its
+changelog entry. A second run on the same spec pair writes nothing.
+Run lockstep generate after it; generate writes CHANGELOG.md from the record.
+Refused with exit 2: --scenarios, --verbose (bump sends no GitHub request),
+--allow-private-spec-url, --token-env and --token-stdin.
+`,
+  doctor: `lockstep doctor [--online] [--json]
+
+Not built yet: exits 2. It will check that this machine can generate, verify and
+publish a kit: the Node, Python and Go toolchains, the pinned differ, and whether
+the kit's recorded generator matches the one running. --online also checks that
+the registries and GitHub answer.
 `,
   sync: `lockstep sync [spec] [--fleet file] [--base <git-ref> | --base-spec <file>] [--only id[,id]] [--out dir] [--spec-url url] [--force-branch] [--json] [--write] [--verbose]
 
@@ -578,13 +632,17 @@ Print operation, resource, schema, and auth counts.
 gets the older ir.json shape instead, with a notice.
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  init: `lockstep init [--out lockstep.yaml] [--force]
+  init: `lockstep init [--out lockstep.yaml] [--force] [--ci]
 
 Find the spec (OpenAPI, Swagger, or GraphQL SDL) in this folder, its
 spec/, specs/, api/, openapi/, docs/ ... folders, and its parents up to the
-git root. Take name and api.baseUrl from it. Write lockstep.yaml, adapters,
-and a scenario file. When no spec is found, say so, write a placeholder
-openapi.yaml, and set api.stub: true; check, audit, and trust refuse it.
+git root. Take name and api.baseUrl from it, and publish.repository from the
+git remote origin. Write lockstep.yaml. Beside a real spec it writes no
+placeholder scenarios or adapters: run lockstep propose and lockstep adapt.
+When no spec is found, say so, write a placeholder openapi.yaml, adapters and
+a scenario file, and set api.stub: true; check, audit, and trust refuse it.
+--ci also writes .github/workflows/lockstep.yml at the git root (kept unless
+--force).
 Refuses to overwrite an existing yaml unless --force is set.
 Does not overwrite an existing openapi.yaml.
 `,

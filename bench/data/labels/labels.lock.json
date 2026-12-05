@@ -1,12 +1,14 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "ff87413aa03c5d3932bcdfb2d0a1c6493060ef7c78c072ed6a115feaf0e6e6d6",
+  "corpusHash": "c50fd160290d7d697d986aacb45afd973773b9a8a22c4f417e37f93f5079bfc5",
   "files": {
     "surface/change-impact/callers/compile.sh": "b343968d4e4c6ee4716ddafae09460c573602ce197f0a1201005b04b0e7c4899",
     "surface/change-impact/callers/go/main.go": "d517a13959d8a96852ae54f30f522189457d96925f79ab04907221ff07249b11",
     "surface/change-impact/callers/py/caller.py": "5d6c39c6cde37d47abf977bc0f328b1bca628e6bfc884c2ec4b3f1fc4075534e",
     "surface/change-impact/callers/ts/caller.ts": "67c14fe7f7b31cf3e09e5f7e1a9cca88adbe4e127a43aa063a5ec4901959f5dd",
+    "surface/change-impact/cli-flags.json": "652a09da9efe82500b8f4ee51c263a1b128b9dd35c098a7831c7736ea6390b49",
     "surface/change-impact/compile-breaks.json": "2273e29a9654efb420dfb73dd383fc216920c17696495138a3c572181312b551",
+    "surface/custom-code/plan.json": "c7569aaab9c2a4b595e71c0bb288d346938510939f43ddc8d9011696e21401e6",
     "wire/blame/cases.json": "a2dade1403436777a99b8f5a741b03eff5d5e6e026a3cbfe9e790dd154c73904",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
     "wire/change-impact/real-pairs.json": "f66bf0378e1b96ab6b9aa6d5a710230cc23e4bb01c87b887c4c0b7c73105927e",
@@ -282,6 +284,7 @@
     "wire/reader/missing.json": "580f9efd0f0d8aeca956dc1af76add0c02f2dc6a2e039c1f8d58831e0892ac28",
     "wire/reader/phantoms.json": "57235bca8742f1708541af0f3c443e04c394dc8e1b4236577baf297f8f2ab321",
     "wire/surface/hosted.json": "e20a7f6935eb12b58fa663ad407b83207b4b2e1fc1dac3fb5cf6d56673b17d69",
-    "wire/surface/known.json": "53e3e92f97c81eeff7bb0d3eadb159e6cfc0cc37111d4b5f15276238a6ed401b"
+    "wire/surface/known.json": "53e3e92f97c81eeff7bb0d3eadb159e6cfc0cc37111d4b5f15276238a6ed401b",
+    "wire/train/fleets.json": "445c219e17e103e930af8b0d97c41203b907b21e1e3dbbca8a1a14a44ce0b3db"
   }
 }

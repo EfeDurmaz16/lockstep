@@ -8,6 +8,6 @@ export async function run({ argv }: CommandContext): Promise<void> {
   const cwd = process.cwd();
   const invoked = invocationCwd();
   const destRoot = isCompilerTree(cwd) && resolve(invoked) !== resolve(cwd) ? invoked : cwd;
-  const result = initProject(resolve(destRoot, arg("--out", argv) ?? "lockstep.yaml"), { force: argv.includes("--force") });
+  const result = initProject(resolve(destRoot, arg("--out", argv) ?? "lockstep.yaml"), { force: argv.includes("--force"), ci: argv.includes("--ci") });
   process.stdout.write(formatInit(result));
 }

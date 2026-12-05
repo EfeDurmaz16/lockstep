@@ -1,7 +1,10 @@
 import { redactString } from "../redact.js";
+import type { FetchResult, PolicyFetch } from "../runtime/net.js";
 
 /**
- * A small GitHub REST client over plain fetch.
+ * A small GitHub REST client. New callers send through the runtime's policy fetch (runtime.http), with a
+ * credential name from the runtime's store and a timeout on every request; `fetch` stays for the callers
+ * that have not moved yet (sync, until stage T1).
  *
  * Three rules hold everywhere in src/github:
  *
@@ -30,8 +33,22 @@ export interface PlannedWrite {
   body?: unknown;
 }
 
+/** Default per request: a GitHub API that accepts the connection and never answers ends the run, not the job. */
+export const GITHUB_TIMEOUT_MS = 20_000;
+
 export interface GitHubClientOptions {
   token?: string;
+  /**
+   * The runtime's policy fetch. When set, every request goes through it: `credential` names the token in the
+   * runtime's credential store (the value never passes through this class), writes are allowed to the API host
+   * only, and each request ends after `timeoutMs`.
+   */
+  http?: PolicyFetch;
+  credential?: string;
+  /** Per request, redirects included. Default GITHUB_TIMEOUT_MS. */
+  timeoutMs?: number;
+  /** Extra redaction for messages, such as the credential store's (runtime.creds.redact). */
+  redact?: (text: string) => string;
   apiUrl?: string;
   apiVersion?: string;
   /** False is dry run: no write request is sent. */
@@ -103,6 +120,10 @@ export class GitHubClient {
   /** Count of requests that reached the network, by method. */
   readonly sent: Record<string, number> = {};
   private readonly token?: string;
+  private readonly http?: PolicyFetch;
+  private readonly credential?: string;
+  private readonly timeoutMs: number;
+  private readonly redact?: (text: string) => string;
   private readonly apiUrl: string;
   private readonly apiVersion: string;
   private readonly fetchImpl: typeof fetch;
@@ -113,6 +134,10 @@ export class GitHubClient {
   constructor(options: GitHubClientOptions) {
     this.write = options.write;
     this.token = options.token?.trim() || undefined;
+    if (options.http) this.http = options.http;
+    if (options.credential) this.credential = options.credential;
+    this.timeoutMs = options.timeoutMs ?? GITHUB_TIMEOUT_MS;
+    if (options.redact) this.redact = options.redact;
     this.apiUrl = (options.apiUrl ?? DEFAULT_API_URL).replace(/\/+$/, "");
     this.apiVersion = options.apiVersion ?? DEFAULT_API_VERSION;
     this.fetchImpl = options.fetch ?? fetch;
@@ -122,7 +147,7 @@ export class GitHubClient {
 
   /** Reads need a token: without one the plan is built offline and says so. */
   get canRead(): boolean {
-    return this.token !== undefined;
+    return this.token !== undefined || (this.http !== undefined && this.credential !== undefined);
   }
 
   /** Who this token writes as. Read once per client. */
@@ -143,7 +168,8 @@ export class GitHubClient {
 
   /** Remove the token from any text before it leaves this class. */
   scrub(text: string): string {
-    return redactString(text, this.token ? [this.token] : []);
+    const own = redactString(text, this.token ? [this.token] : []);
+    return this.redact ? this.redact(own) : own;
   }
 
   private headers(hasBody: boolean): Record<string, string> {
@@ -152,9 +178,24 @@ export class GitHubClient {
       "x-github-api-version": this.apiVersion,
       "user-agent": "lockstep-github",
     };
-    if (this.token) headers.authorization = `Bearer ${this.token}`;
+    // Through the policy fetch the token is the store's credential, added by the fetch for the API origin only.
+    if (this.token && !this.http) headers.authorization = `Bearer ${this.token}`;
     if (hasBody) headers["content-type"] = "application/json";
     return headers;
+  }
+
+  /** One request through the runtime's policy fetch, answered as a Response so the rest of the class reads one shape. */
+  private async viaPolicy(http: PolicyFetch, method: string, url: string, body: unknown): Promise<Response> {
+    const host = new URL(this.apiUrl).hostname;
+    const result: FetchResult = await http(url, {
+      method,
+      headers: this.headers(body !== undefined),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(this.credential && this.canRead ? { credential: this.credential } : {}),
+      policy: { mode: "read-write", writeHosts: [host], allowHosts: [host], redirects: "same-origin", timeoutMs: this.timeoutMs, maxBodyBytes: 32 * 1024 * 1024 },
+    });
+    const empty = result.status === 204 || result.status === 205 || result.status === 304;
+    return new Response(empty ? null : Buffer.from(result.body), { status: result.status, headers: result.headers });
   }
 
   private async send(method: string, path: string, body?: unknown): Promise<Response> {
@@ -162,11 +203,14 @@ export class GitHubClient {
     this.sent[method] = (this.sent[method] ?? 0) + 1;
     let response: Response;
     try {
-      response = await this.fetchImpl(url, {
-        method,
-        headers: this.headers(body !== undefined),
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
+      response = this.http
+        ? await this.viaPolicy(this.http, method, url, body)
+        : await this.fetchImpl(url, {
+          method,
+          headers: this.headers(body !== undefined),
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: AbortSignal.timeout(this.timeoutMs),
+        });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       this.log?.(this.scrub(`${method} ${path} -> network error`));
@@ -269,7 +313,7 @@ export class GitHubClient {
     const planned: PlannedWrite = { method, path, summary, ...(body === undefined ? {} : { body }) };
     this.planned.push(planned);
     if (!this.write) return undefined;
-    if (!this.token) {
+    if (!this.canRead) {
       throw new GitHubApiError(0, method, path, `${summary} needs a token. Set GITHUB_TOKEN or LOCKSTEP_GITHUB_TOKEN.`);
     }
     const response = await this.send(method, path, body);

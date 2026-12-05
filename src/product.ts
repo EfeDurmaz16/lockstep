@@ -7,6 +7,11 @@
 export const PACKAGE_NAME = "lockstep";
 export const BIN_NAME = "lockstep";
 
+/** The User-Agent product token Lockstep sends to registries: the product, never a person's handle or URL. */
+export function userAgent(version: string, packageName: string = PACKAGE_NAME): string {
+  return `${packageName}/${version}`;
+}
+
 /** The file the bin entry points at. Kept stable across a rename. */
 export const BIN_PATH = "./bin/lockstep.mjs";
 

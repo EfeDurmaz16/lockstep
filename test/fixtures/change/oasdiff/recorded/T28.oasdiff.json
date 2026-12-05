@@ -1,0 +1,11 @@
+[
+  {
+    "id": "endpoint-deprecated",
+    "text": "endpoint deprecated",
+    "level": 1,
+    "operation": "DELETE",
+    "operationId": "deleteWidget",
+    "path": "/v1/widgets/{id}",
+    "section": "paths"
+  }
+]

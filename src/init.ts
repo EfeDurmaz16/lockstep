@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { renderRepositoryWorkflowExample } from "./ci-workflow.js";
 import { parseSpecText } from "./source/document.js";
 import { customerTemplateDir } from "./project.js";
 import { discoverSpec, isEmptySpec, relativeSpecPath, SPEC_DIRS, type SpecCandidate, type SpecDiscovery } from "./spec-discovery.js";
@@ -22,6 +23,16 @@ export interface InitResult {
   specRel: string;
   name: string;
   baseUrl?: string;
+  /** publish.repository, read from the git remote "origin" (it sets the Go module path). */
+  repository?: string;
+  /** .github/workflows/lockstep.yml, when --ci wrote it. */
+  workflow?: string;
+}
+
+export interface InitOptions {
+  force?: boolean;
+  /** Also write .github/workflows/lockstep.yml at the repository root. */
+  ci?: boolean;
 }
 
 const IF_MISSING = ["openapi.yaml", "scenarios/proposed.yaml"] as const;
@@ -61,7 +72,7 @@ function specHints(specPath: string): { title?: string; server?: string; authReq
   }
 }
 
-function kitYaml(specRel: string, hints: { title?: string; server?: string; serverNote?: string; authRequired: boolean; stub: boolean }): string {
+function kitYaml(specRel: string, hints: { title?: string; server?: string; serverNote?: string; authRequired: boolean; stub: boolean; repository?: string }): string {
   const name = hints.title ?? "API";
   const base = hints.server
     ? `  baseUrl: ${JSON.stringify(hints.server)}\n`
@@ -83,17 +94,71 @@ ${base}${auth}${stub}
 
 generate:
   out: ./generated
-
+${hints.repository ? `\n# From the git remote. It names the Go module (github.com/<owner>/<repo>/go) and the package metadata.\npublish:\n  repository: ${JSON.stringify(hints.repository)}\n` : ""}
 python:
   floor: "3.9"
 
 evolve:
   before: ${specRel}
   after: ./openapi-next.yaml
-  scenarios: ./scenarios/proposed.yaml
+${hints.stub ? "  scenarios: ./scenarios/proposed.yaml\n\nscenarios: ./scenarios/proposed.yaml\n" : ""}`;
+}
 
-scenarios: ./scenarios/proposed.yaml
-`;
+/** The git directory that holds `dir`, walking up; undefined outside a checkout. A worktree's ".git" file is followed. */
+function gitDirOf(dir: string): { gitDir: string; root: string } | undefined {
+  let current = resolve(dir);
+  for (;;) {
+    const dotGit = join(current, ".git");
+    if (existsSync(dotGit)) {
+      try {
+        if (lstatSync(dotGit).isDirectory()) return { gitDir: dotGit, root: current };
+        const named = /^gitdir:\s*(.+)$/m.exec(readFileSync(dotGit, "utf8"))?.[1]?.trim();
+        if (!named) return undefined;
+        const gitDir = resolve(current, named);
+        const common = existsSync(join(gitDir, "commondir")) ? resolve(gitDir, readFileSync(join(gitDir, "commondir"), "utf8").trim()) : gitDir;
+        return { gitDir: common, root: current };
+      } catch {
+        return undefined;
+      }
+    }
+    const parent = dirname(current);
+    if (parent === current) return undefined;
+    current = parent;
+  }
+}
+
+/**
+ * The https URL of remote "origin", read from the git config file (no git process): git@github.com:acme/api.git and
+ * https://github.com/acme/api.git both give https://github.com/acme/api. Undefined when there is no such remote, or
+ * when the URL is not a host/owner/repo address (a local path, a URL with credentials).
+ */
+export function originRepository(dir: string): string | undefined {
+  const git = gitDirOf(dir);
+  if (!git) return undefined;
+  let config: string;
+  try {
+    config = readFileSync(join(git.gitDir, "config"), "utf8");
+  } catch {
+    return undefined;
+  }
+  let inOrigin = false;
+  let url: string | undefined;
+  for (const line of config.split("\n")) {
+    const section = /^\s*\[\s*remote\s+"([^"]*)"\s*\]/.exec(line);
+    if (section) {
+      inOrigin = section[1] === "origin";
+      continue;
+    }
+    if (/^\s*\[/.test(line)) inOrigin = false;
+    const value = inOrigin ? /^\s*url\s*=\s*(\S+)\s*$/.exec(line)?.[1] : undefined;
+    if (value) url = value;
+  }
+  if (!url) return undefined;
+  const scp = /^[A-Za-z0-9._-]+@([A-Za-z0-9.-]+):(.+)$/.exec(url);
+  const cleaned = scp ? `${scp[1]}/${scp[2]}` : /^(?:https?|ssh|git):\/\/(?:[^@/]+@)?(.+)$/.exec(url)?.[1];
+  if (!cleaned) return undefined;
+  const address = cleaned.replace(/\.git$/, "").replace(/\/+$/, "").replace(/^([^/:]+):\d+\//, "$1/");
+  return /^[a-z0-9.-]+\.[a-z]{2,}\/[A-Za-z0-9._~-]+\/[A-Za-z0-9._~-]+$/i.test(address) ? `https://${address}` : undefined;
 }
 
 function graphqlName(path: string): string {
@@ -113,7 +178,7 @@ function hintsFrom(candidate: SpecCandidate): { title?: string; server?: string;
   };
 }
 
-export function initProject(outYaml: string, options?: { force?: boolean }): InitResult {
+export function initProject(outYaml: string, options?: InitOptions): InitResult {
   const destYaml = resolve(outYaml);
   const root = dirname(destYaml);
   if (existsSync(destYaml) && !options?.force) {
@@ -122,22 +187,28 @@ export function initProject(outYaml: string, options?: { force?: boolean }): Ini
   const template = customerTemplateDir();
   const written: string[] = [];
   const skipped: string[] = [];
-  mkdirSync(join(root, "adapters"), { recursive: true });
-  mkdirSync(join(root, "scenarios"), { recursive: true });
+  mkdirSync(root, { recursive: true });
   const discovery = discoverSpec(root);
   const broken = discovery.chosen ? undefined : discovery.broken[0];
   const found = discovery.chosen ?? broken;
 
-  for (const [rel, body] of [
-    ["adapters/typescript.ts", ADAPTER_TS],
-    ["adapters/python.py", ADAPTER_PY],
-  ] as const) {
-    const dest = join(root, rel);
-    writeFileSync(dest, body);
-    written.push(dest);
+  // Beside a real spec, init writes no placeholder: the Customer scenarios and empty adapters name operations the
+  // spec does not have (`lockstep propose` writes scenarios for the real spec, `lockstep adapt` writes adapters).
+  if (!found) {
+    mkdirSync(join(root, "adapters"), { recursive: true });
+    mkdirSync(join(root, "scenarios"), { recursive: true });
+    for (const [rel, body] of [
+      ["adapters/typescript.ts", ADAPTER_TS],
+      ["adapters/python.py", ADAPTER_PY],
+    ] as const) {
+      const dest = join(root, rel);
+      writeFileSync(dest, body);
+      written.push(dest);
+    }
   }
 
   for (const rel of IF_MISSING) {
+    if (rel === "scenarios/proposed.yaml" && found) continue;
     const dest = join(root, rel);
     if (rel === "openapi.yaml" && found && !existsSync(dest)) {
       skipped.push(dest);
@@ -158,8 +229,23 @@ export function initProject(outYaml: string, options?: { force?: boolean }): Ini
   const specRel = found ? relativeSpecPath(root, found.path) : "./openapi.yaml";
   const hints = found ? hintsFrom(found) : specHints(resolve(root, specRel));
   const stub = !found;
-  writeFileSync(destYaml, kitYaml(specRel, { ...hints, stub }));
+  const repository = originRepository(root);
+  writeFileSync(destYaml, kitYaml(specRel, { ...hints, stub, ...(repository ? { repository } : {}) }));
   written.push(destYaml);
+
+  let workflow: string | undefined;
+  if (options?.ci) {
+    // The API-repository workflow: lockstep.yaml at the root, the kit under generate.out. It lives at the git root.
+    const repoRoot = gitDirOf(root)?.root ?? root;
+    const dest = join(repoRoot, ".github", "workflows", "lockstep.yml");
+    if (existsSync(dest) && !options.force) skipped.push(dest);
+    else {
+      mkdirSync(dirname(dest), { recursive: true });
+      writeFileSync(dest, renderRepositoryWorkflowExample());
+      written.push(dest);
+      workflow = dest;
+    }
+  }
 
   return {
     yaml: destYaml,
@@ -172,6 +258,8 @@ export function initProject(outYaml: string, options?: { force?: boolean }): Ini
     specRel,
     name: hints.title ?? "API",
     ...(hints.server ? { baseUrl: hints.server } : {}),
+    ...(repository ? { repository } : {}),
+    ...(workflow ? { workflow } : {}),
   };
 }
 
@@ -245,7 +333,11 @@ export function formatInit(result: InitResult, cwd = process.cwd()): string {
   lines.push("  lockstep inspect");
   lines.push("  lockstep generate");
   lines.push(result.stub ? "  lockstep check --allow-stub" : "  lockstep check");
-  lines.push("Wire adapters/ to your published SDKs, then lockstep audit.");
+  if (result.repository) lines.push(`publish.repository is ${result.repository} (from git remote origin); the Go module is its /go path.`);
+  if (result.workflow) lines.push(`CI: commit ${rel(result.workflow)}; it runs lockstep verify on pull requests.`);
+  lines.push(result.stub
+    ? "Wire adapters/ to your published SDKs, then lockstep audit."
+    : "For a live audit: lockstep propose writes scenarios for this spec, lockstep adapt wires your published SDKs.");
   if (result.stub) lines.push(...NO_SPEC_NEXT);
   return `${lines.join("\n")}\n`;
 }

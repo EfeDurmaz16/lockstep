@@ -9,6 +9,7 @@ import { graphOfView, legacyApi, type LegacyMode } from "../graph/legacy.js";
 import { writeGraph } from "../graph/serialize.js";
 import type { ApiGraph } from "../graph/types.js";
 import type { Digest } from "../source/document.js";
+import type { RuntimeContext } from "../runtime/context.js";
 import type { ApiIR } from "../ir.js";
 import type { McpServerConfig } from "../mcp-server.js";
 import type { SpecOverlay } from "../overlay.js";
@@ -117,7 +118,7 @@ export function printProjectHint(project?: ProjectConfig): void {
 }
 
 /** `lockstep <spec>` and `lockstep run <spec>`: generate a kit into lockstep-out. */
-export async function runSpec(target: string): Promise<void> {
+export async function runSpec(target: string, runtime: RuntimeContext): Promise<number | void> {
   if (target.startsWith("file:")) throw new Error("refusing file URLs");
   const source = isSpecUrl(target) ? target : resolve(target);
   if (isSpecUrl(target)) await sources.prefetch([target]);
@@ -127,10 +128,11 @@ export async function runSpec(target: string): Promise<void> {
   // No project file is read: `lockstep <spec>` names everything it generates from.
   const inputs = resolveInputs(out, { cwd: process.cwd(), invoked: invocationCwd(), project: null, specOverride: source, specText: text });
   // Loaded here, not at the top: every command imports this file, and only generation needs the emitters.
-  const { generateKit, kitFiles, writeKit } = await import("../kit/generate.js");
+  const { generateKit } = await import("../kit/generate.js");
+  const { applyKit, applyLines } = await import("../kit/apply.js");
   const kit = generateKit(graphOfView(ir), inputs, { view: ir });
-  const files = kitFiles(kit);
-  writeKit(kit, out);
+  // applyKit, not a plain write: a sealed hand edit in lockstep-out is kept (or merged) as generate keeps it.
+  const applied = await applyKit(kit, out, runtime);
   process.stdout.write(`Lockstep\n`);
   process.stdout.write(`API analyzed\n`);
   process.stdout.write(`${ir.source.operationCount} operations\n`);
@@ -144,7 +146,9 @@ export async function runSpec(target: string): Promise<void> {
   process.stdout.write(`  MCP\n`);
   process.stdout.write(`  docs\n`);
   process.stdout.write(`  skills\n`);
-  process.stdout.write(`\nwrote ${Object.keys(files).length} files to ${out}\n`);
+  process.stdout.write("\n");
+  for (const line of applyLines(applied, out)) process.stdout.write(`${line}\n`);
+  return applied.conflicts.length ? 1 : undefined;
 }
 
 /** A command's generation: the inputs resolveInputs builds for the kit at `out`, and the views of the spec and of `--previous`. */

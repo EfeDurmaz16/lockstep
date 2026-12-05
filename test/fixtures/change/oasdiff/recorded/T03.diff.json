@@ -1,0 +1,17 @@
+{
+  "mode": "predicted",
+  "breaking": 1,
+  "warning": 0,
+  "safe": 0,
+  "changes": [
+    {
+      "id": "C01",
+      "kind": "breaking",
+      "category": "path-change",
+      "operationId": "getUser",
+      "path": "getUser",
+      "before": "/v1/users/{user_id}",
+      "after": "/v1/users/{id}"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import { DEFAULT_API_URL, parseRepo, type RepoRef } from "./client.js";
+import type { EnvView } from "../runtime/env.js";
+import { DEFAULT_API_URL, GitHubApiError, parseRepo, repoPath, type GitHubClient, type RepoRef } from "./client.js";
 
 /**
  * What a GitHub Actions run tells us about itself. Every field is optional:
@@ -66,7 +67,7 @@ function readEvent(path?: string): PullRequestEvent | undefined {
  * token that can write to other repositories and that triggers workflows,
  * which the default GITHUB_TOKEN cannot do, so the two are kept apart.
  */
-export function tokenFrom(env: NodeJS.ProcessEnv): string | undefined {
+export function tokenFrom(env: NodeJS.ProcessEnv | Readonly<Record<string, string | undefined>>): string | undefined {
   return text(env.LOCKSTEP_GITHUB_TOKEN?.trim()) ?? text(env.GITHUB_TOKEN?.trim());
 }
 
@@ -76,7 +77,23 @@ function pushedFrom(value: unknown): string | undefined {
   return sha && /^[0-9a-f]{7,64}$/i.test(sha) && !/^0+$/.test(sha) ? sha : undefined;
 }
 
-export function readActionsContext(env: NodeJS.ProcessEnv = process.env): ActionsContext {
+/** The names readActionsContext reads, taken from the runtime's environment view, never the process's own. */
+export const ACTIONS_ENV_NAMES: readonly string[] = [
+  "GITHUB_ACTIONS", "GITHUB_REPOSITORY", "GITHUB_EVENT_PATH", "GITHUB_EVENT_NAME", "GITHUB_SHA", "GITHUB_BASE_REF",
+  "GITHUB_SERVER_URL", "GITHUB_API_URL", "GITHUB_STEP_SUMMARY", "GITHUB_RUN_ID", "LOCKSTEP_GITHUB_TOKEN", "GITHUB_TOKEN",
+];
+
+/** The Actions variables of an environment view, as the plain record readActionsContext takes. */
+export function actionsEnvOf(view: EnvView): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of ACTIONS_ENV_NAMES) {
+    const value = view.get(name);
+    if (value !== undefined) out[name] = value;
+  }
+  return out;
+}
+
+export function readActionsContext(env: NodeJS.ProcessEnv | Readonly<Record<string, string | undefined>>): ActionsContext {
   const event = readEvent(env.GITHUB_EVENT_PATH);
   const pull = event?.pull_request;
   let repo: RepoRef | undefined;
@@ -112,4 +129,21 @@ export function readActionsContext(env: NodeJS.ProcessEnv = process.env): Action
     summaryPath: text(env.GITHUB_STEP_SUMMARY),
     runUrl,
   };
+}
+
+/**
+ * The labels on the pull request now, read from the API (GET /repos/{repo}/issues/{n}/labels). The event
+ * payload holds the labels at event time, so a label added after the pull request opened is seen only here.
+ * Undefined when there is no token to read with; a failed read throws (the caller decides).
+ */
+export async function pullLabels(client: GitHubClient, repo: RepoRef, pullNumber: number): Promise<string[] | undefined> {
+  if (!client.canRead) return undefined;
+  try {
+    const page = await client.list<{ name?: unknown }>(`${repoPath(repo)}/issues/${pullNumber}/labels`, {}, 3);
+    return page.items.map((label) => text(label?.name)).filter((name): name is string => !!name);
+  } catch (error) {
+    // The token cannot see the pull request's labels: the event's labels stand. No answer at all is the caller's to report.
+    if (error instanceof GitHubApiError && (error.status === 403 || error.status === 404)) return undefined;
+    throw error;
+  }
 }

@@ -94,9 +94,31 @@ Generated kit Python targets `python.floor` (default `3.9`). Sync is the default
 
 `lockstep read <path|npm:pkg|pypi:pkg|github:org/repo>` reads an SDK, CLI or MCP server a company already ships, without running it: every request it sends, how each verb and path was read, and whether the source is judged. A source the reader cannot judge says why and exits 2; it is never a pass. `--claims --spec openapi.yaml` names what the source sends differently, and calls an operation absent only with a proof. `lockstep routes` and `lockstep fleet` compare several SDKs and the docs with the same reader. See `docs/cli.md` and `docs/fleet.md`.
 
-`lockstep diff` is predicted. It exits 0. `lockstep diff --observe` is executed. Live `--base-url` exits 1 only when a predicted removal is gone on the wire.
+## Change and release
 
-See `docs/getting-started.md`, `docs/config.md`, `docs/generate.md`, `docs/verification.md`, `docs/ci.md`, `docs/security.md`, and `docs/limitations.md`. `docs/corpus.md` explains the nightly acceptance gate over 100 public specs and where its dated tables live.
+```bash
+pnpm lockstep diff old.yaml new.yaml          # the ChangeSet: causes, surface changes, versions, verdict
+pnpm lockstep pr-check openapi.yaml --base main
+pnpm lockstep bump --base main --write        # then: pnpm lockstep generate
+pnpm lockstep verify
+pnpm lockstep sync --write                    # one rolling pull request per SDK repository
+pnpm lockstep doctor
+```
+
+One ChangeSet drives `diff`, `pr-check`, `bump` and `sync`. Wire changes come from oasdiff 1.38.0, pinned by sha256: Lockstep uses `LOCKSTEP_OASDIFF`, else its cached copy, else downloads the release from GitHub and checks it. When none of that works it runs its own graph differ, and the first line says `REDUCED WIRE COVERAGE`; a run that would pass on that fallback exits 3 and its check is neutral. `--engine native` chooses the native differ on purpose and drops the warning. Wire rows are grouped into causes with stable fingerprints, and each cause is joined to the CLI and MCP symbols it changes. Swagger 2.0 and GraphQL always use the native differ, which is reduced coverage too. oasdiff never reads a `$ref` that leaves the document.
+
+- `lockstep diff` prints the ChangeSet (`--json` for the document, `--files` for the generated files that change per package). It exits 0 on a predicted break, 1 only with `--fail-on-predicted` or a failed `--observe` probe, 2 when the engine is refused or fails, 3 on the reduced fallback. `--observe` probes the stand-in of the new spec; results against the stand-in are labeled stand-in, never observed.
+- `lockstep pr-check` reports each breaking change on its spec line, the version each package needs, and whether the kit's `.lockstep/release.json` already proposes it. With `--write` it keeps one comment per spec file, edited in place, and a check run. The `lockstep:breaking-ok` label (read from GitHub, so a label added after the event counts) and `--allow-breaking` approve one run; `--approve <fingerprint> --reason <text>` writes a lasting approval to `lockstep-baseline.json`.
+- `lockstep bump --write` records the release in the kit's `.lockstep/release.json`. A second run on the same spec pair writes nothing. `lockstep generate` then renders `CHANGELOG.md` and `MIGRATION.md` from that record. `generate --previous` is retired.
+- `lockstep verify` checks every kit file against `artifact-manifest.json` (format 2: each file's hash and the Lockstep build that wrote it) and against a fresh generation in memory. A file is stale, edited, missing, orphaned, untracked, conflict or unreadable; a hand edit `generate` sealed is custom, not drift. Exit 0 for clean, custom or a generator upgrade (1 with `--strict`), 1 for drift, 2 without a usable record. `--published npm|pypi` compares the package on the registry with the kit file by file.
+- `lockstep generate` keeps hand edits: it merges a changed generated file with your edit and seals it in `.lockstep/custom.json`, keeps a file you deleted deleted, and leaves a real overlap as a conflict (exit 1). `--dry-run` lists what it would write. `--pristine` drops every sealed edit and writes the kit as generated. See `docs/custom-code.md`.
+- `lockstep sync` is the release train (`.lockstep/train.yml`, see `docs/train.md`). A generated target gets one rolling pull request on `lockstep/<id>`, regenerated at its next version with sealed edits kept; a hand-written target gets one issue with the file and line of each affected call. A rerun with no new change sends no write. It never writes under `.github/workflows`.
+- `lockstep doctor` says whether this machine can generate, verify and publish: Node, npm, git, Python, uv, Go, the Python build module, the cached differ, and whether a kit's recorded generator matches the running one. `--online` adds read-only checks that the registries and GitHub answer. Exit 1 when a required tool is missing.
+
+The GitHub Action installs the exact Lockstep build a kit's record names and refuses a package whose tree digest differs (`docs/ci.md`). Releases ship a tree digest, `SHA256SUMS` and an SBOM (`docs/release.md`). `canary/` runs the whole loop against a GitHub fake (`canary/README.md`).
+
+
+See `docs/getting-started.md`, `docs/config.md`, `docs/generate.md`, `docs/verification.md`, `docs/ci.md`, `docs/release.md`, `docs/custom-code.md`, `docs/train.md`, `docs/security.md`, and `docs/limitations.md`. `docs/corpus.md` explains the nightly acceptance gate over 100 public specs and where its dated tables live.
 
 Measured evidence lives in `experiments/`. Compile success is not API compatibility.
 

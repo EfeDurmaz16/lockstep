@@ -1,0 +1,9 @@
+schema: lockstep.train/v1
+targets:
+  - id: kit
+    kind: sdk
+    language: ts
+    repo: acme/harbor-sdk
+    path: .
+    ownership: generated-with-custom
+    versionPolicy: kit

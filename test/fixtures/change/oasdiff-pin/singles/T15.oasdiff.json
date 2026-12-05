@@ -1,0 +1,98 @@
+[
+ {
+  "id": "response-property-type-changed",
+  "text": "the `data/items/price` response's property `type` changed from `integer` to `string` for status `200`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 12,
+   "column": 5,
+   "endLine": 41,
+   "endColumn": 45
+  },
+  "revisionSource": {
+   "file": "T15.yaml",
+   "line": 12,
+   "column": 5,
+   "endLine": 41,
+   "endColumn": 45
+  },
+  "fingerprint": "e04bee21efca"
+ },
+ {
+  "id": "response-property-type-changed",
+  "text": "the `price` response's property `type` changed from `integer` to `string` for status `201`",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 42,
+   "column": 5,
+   "endLine": 57,
+   "endColumn": 40
+  },
+  "revisionSource": {
+   "file": "T15.yaml",
+   "line": 42,
+   "column": 5,
+   "endLine": 57,
+   "endColumn": 40
+  },
+  "fingerprint": "6d07af4e6cf4"
+ },
+ {
+  "id": "response-property-type-changed",
+  "text": "the `price` response's property `type` changed from `integer` to `string` for status `200`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 64,
+   "column": 5,
+   "endLine": 79,
+   "endColumn": 42
+  },
+  "revisionSource": {
+   "file": "T15.yaml",
+   "line": 64,
+   "column": 5,
+   "endLine": 79,
+   "endColumn": 42
+  },
+  "fingerprint": "26ceee121f9c"
+ },
+ {
+  "id": "response-property-type-changed",
+  "text": "the `price` response's property `type` changed from `integer` to `string` for status `200`",
+  "level": 3,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 80,
+   "column": 5,
+   "endLine": 94,
+   "endColumn": 62
+  },
+  "revisionSource": {
+   "file": "T15.yaml",
+   "line": 80,
+   "column": 5,
+   "endLine": 94,
+   "endColumn": 62
+  },
+  "fingerprint": "176acda02cbe"
+ }
+]
