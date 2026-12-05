@@ -259,10 +259,14 @@ describe("kitSubjects when a subject cannot start", () => {
       expect(ts.bound().size).toBe(0);
       expect([...new Set([...ts.unbound().values()].map((row) => row.reason))]).toEqual(["load-failed"]);
       expect(await ts.invoke({ callId: "b-1", operationKey: GET_CUSTOMER, input: { path: { id: "cus_1" }, query: {}, headers: {}, cookies: {} }, mode: "call", script: getCustomer })).toMatchObject({ kind: "not-provable", reason: "load-failed" });
-      // The native CLI calls the kit's TypeScript SDK (dist/cli.mjs imports dist/sdk.mjs), so it fails with it, as
-      // its own load failure and not a crash.
-      expect(cli.loadFailure()).toMatchObject({ subject: "cli", reason: "load-failed" });
-      expect((await cli.invoke({ callId: "b-2", operationKey: GET_CUSTOMER, input: { path: { id: "cus_1" }, query: {}, headers: {}, cookies: {} }, mode: "call", script: getCustomer })).kind).toBe("not-provable");
+      // The contract CLI (campaign 2 PR 7) is the kit runtime over the kit table with a bridge on the kit's own TS
+      // client, which loads on the first call (help and completion never read it). So the subject starts, and a call
+      // fails with the client's load error as its outcome, sends nothing, and does not crash.
+      expect(cli.loadFailure()).toBeUndefined();
+      const viaCli = await cli.invoke({ callId: "b-2", operationKey: GET_CUSTOMER, input: { path: { id: "cus_1" }, query: {}, headers: {}, cookies: {} }, mode: "call", script: getCustomer });
+      expect(viaCli).toMatchObject({ kind: "ran", outcome: { kind: "error" }, records: [] });
+      if (viaCli.kind === "ran" && viaCli.outcome.kind === "error") expect(viaCli.outcome.error.message).toContain("Unexpected token");
+      expect((deps("cli").session as SessionDouble).records()).toEqual([]);
     } finally {
       for (const subject of subjects) await subject.close();
     }
