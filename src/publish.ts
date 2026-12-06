@@ -10,6 +10,7 @@ import { probePublishPrerequisites, toolchainMode, type ToolchainMode, type Tool
 import { declaredPythonPackages } from "./package-artifacts.js";
 import { requireLivePublishIdentity, type PublishConfig } from "./project.js";
 import { parseArtifactManifest } from "./release-artifacts.js";
+import { LAYOUT } from "./surfaces/layout.js";
 import { strictTypeErrors } from "./typecheck.js";
 
 export interface PublishOptions {
@@ -86,12 +87,16 @@ function declaredPackageRoot(pyproject: string): string | undefined {
   return declaredPythonPackages(pyproject).packages[0];
 }
 
+/** The kit's TypeScript entries the gate requires and strict-compiles: the SDK, the CLI and the MCP server, at the
+ *  paths src/surfaces/layout.ts gives them. */
+const KIT_TS_ENTRIES = ["sdk.ts", LAYOUT.cli.entry, LAYOUT.mcp.entry] as const;
+
 /** Publishing is irreversible, so the gate fails closed: a kit that does not
  *  strict-compile, carries a stale failure report, or still wears the
  *  placeholder version never reaches a registry. */
 export function publishGate(dir: string, identity?: PublishConfig): string[] {
   const problems: string[] = [];
-  for (const file of ["package.json", "sdk.ts", "cli.ts", "mcp.ts", "sdk.py", "pyproject.toml"]) {
+  for (const file of ["package.json", "sdk.ts", ...KIT_TS_ENTRIES.slice(1), "sdk.py", "pyproject.toml"]) {
     if (!existsSync(join(dir, file))) problems.push(`${file} is missing; run lockstep generate first`);
   }
   if (problems.length) return problems;
@@ -109,11 +114,11 @@ export function publishGate(dir: string, identity?: PublishConfig): string[] {
   if (existsSync(join(dir, "COMPILE.md"))) {
     problems.push("COMPILE.md is present: the last generate did not strict-compile");
   }
-  const errors = strictTypeErrors(dir, ["sdk.ts", "cli.ts", "mcp.ts"].filter((name) => existsSync(join(dir, name))));
+  const errors = strictTypeErrors(dir, [...KIT_TS_ENTRIES]);
   if (errors === undefined) {
     problems.push("node ambient types did not resolve, so the kit could not be typechecked");
   } else if (errors.length) {
-    problems.push(`the kit does not strict-compile: ${errors.length} errors (first: ${errors[0]?.message})`);
+    problems.push(`the kit does not strict-compile: ${errors.length} errors (first: ${errors[0]?.file}:${errors[0]?.line} ${errors[0]?.message})`);
   }
   const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string; version?: string; repository?: unknown };
   if (!pkg.name) problems.push("package.json has no name");

@@ -118,6 +118,14 @@ describe("publish fails closed", () => {
     writeGenerated(dir, files);
     const problems = publishGate(dir);
     expect(problems.some((line) => line.includes("does not strict-compile"))).toBe(true);
+    // The CLI and the MCP server are compiled too, at their PR 7 paths under agent/.
+    const clean = viewKit(specView("e", SPEC("1.0.0")), { sanitizeIds: true }).files;
+    for (const entry of ["agent/cli.ts", "agent/mcp-server.ts"]) {
+      const poisoned = { ...clean, [entry]: `${clean[entry]}\nconst _poison: number = "no";\n` };
+      const other = mkdtempSync(join(tmpdir(), "pub-"));
+      writeGenerated(other, poisoned);
+      expect(publishGate(other).find((line) => line.includes("does not strict-compile")), entry).toContain(entry);
+    }
   });
 
   it("refuses the 0.0.0 placeholder and a missing kit", () => {
