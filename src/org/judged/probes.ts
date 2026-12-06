@@ -20,8 +20,10 @@ export interface ProbeDef {
   /** One sentence: what the owner does when the answer is no. */
   remediation: string;
   /** Why the probe cannot run on this context beyond its `needs` (live-deprecation without --probe), or undefined. */
-  ready?(ctx: ProbeContext): string | undefined;
+  ready?(ctx: Pick<ProbeContext, "options">): string | undefined;
   run(ctx: ProbeContext): Promise<ProbeOutput>;
+  /** Starts loading the adapter, so a caller can overlap that load with the reads; run loads it anyway. */
+  warm?(): void;
 }
 
 export interface ProbeContext {
@@ -69,6 +71,9 @@ function probeRow(row: Omit<ProbeDef, "run">, load: () => Promise<{ adapter: Sou
       const { adapter } = await load();
       const output = await adapter(ctx, def);
       return { ...output, ms: Math.round(performance.now() - started) };
+    },
+    warm(): void {
+      load().catch(() => undefined);
     },
   };
   return Object.freeze(def);
@@ -171,6 +176,15 @@ export const PROBES: readonly ProbeDef[] = Object.freeze([
     () => import("./sources/evidence.js"),
   ),
 ]);
+
+/** Starts loading the adapters of the probes these options let run (whether a repo probe has reads is not known yet). */
+export function warmProbes(probes: readonly ProbeDef[], options: JudgedOptions): void {
+  for (const probe of probes) {
+    if (probe.needs === "sandbox" && !options.sandbox) continue;
+    if (probe.ready?.({ options }) !== undefined) continue;
+    probe.warm?.();
+  }
+}
 
 /** Why a probe cannot run on this context, or undefined when it can. */
 function notReady(probe: ProbeDef, ctx: ProbeContext): string | undefined {

@@ -31,7 +31,7 @@ import { openLedger, type Ledger } from "./ledger.js";
 import { omissionRulingFor } from "./omission.js";
 import { byText, compareJudged, compareNotJudged, severityRank, undecided } from "./order.js";
 import { score, SCORE_ALGORITHM } from "./score.js";
-import { PROBES, runProbes, type ProbeDef } from "./probes.js";
+import { PROBES, runProbes, warmProbes, type ProbeDef } from "./probes.js";
 import { chooseReference, loadUserSpec, preloadEmbeddedSpecs, referenceKeyOf, type FamilyReference, type SpecLoads } from "./reference.js";
 import { loadDocsReference, type DocsReference } from "./sources/docs.js";
 import { staleArtifactOfFact } from "./sources/facts.js";
@@ -379,6 +379,7 @@ export async function judgeInventory(inputs: JudgedInputs, runtime: RuntimeConte
   const scoped = new Map<string, string>();
   for (const annotation of active?.annotations ?? []) if (SCOPE_REASONS.has(annotation.reason) && annotation.surface !== undefined && !scoped.has(annotation.surface)) scoped.set(annotation.surface, annotation.reason);
 
+  let probesWarmed = false;
   for (const family of inventory.apis) {
     const labels = labelsOf(family, inputs.sources);
     const reads = new Map<string, SurfaceRead>();
@@ -423,6 +424,11 @@ export async function judgeInventory(inputs: JudgedInputs, runtime: RuntimeConte
     // The user's spec opens on this thread while the workers read; chooseReference awaits it (and reports its error).
     const userSpec = judged.spec?.length ? new Promise<void>((resolveTurn) => setImmediate(resolveTurn)).then(() => loadUserSpec(judged, runtime)) : undefined;
     userSpec?.catch(() => undefined);
+    // The probe adapters load on this thread while the workers read, once per run.
+    if (!probesWarmed) {
+      probesWarmed = true;
+      setImmediate(() => warmProbes(probes, judged));
+    }
     const sdkReads = await sdkReading;
     const sdkDone = sdkReads.filter((read): read is SurfaceRead => read !== undefined);
     const otherReads = await pool(
