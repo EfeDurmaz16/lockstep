@@ -7,7 +7,7 @@
 // judged kind is read from each report row, and the table below only names the kind of a producer kind a
 // fleet-era label carries.
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join, sep } from "node:path";
 import type { Finding, Severity } from "../../../src/findings/index.js";
 import { matches } from "../match.js";
 import type { JudgedFinding as LabelRow, LabelCase, LabelClass, ScoredFinding } from "../types.js";
@@ -425,7 +425,11 @@ export interface EvidenceGap {
   why: string;
 }
 
-/** FR-10's per-row check. `rootOf` gives a side's local tree (undefined when the side was not read from disk). */
+/**
+ * FR-10's per-row check. `rootOf` gives a side's local tree (undefined when the side was not read from disk): a
+ * folder for an SDK or the docs, the file itself for the spec. An evidence file is relative to that root, or an
+ * absolute path inside it (the view gives the spec side as the spec file's own path, as FR-10 reads it).
+ */
 export function evidenceGaps(view: FleetView, rootOf: (side: string) => string | undefined): { shown: number; gaps: EvidenceGap[] } {
   const gaps: EvidenceGap[] = [];
   const shown = (view.findings ?? []).filter(isShownViewRow);
@@ -455,7 +459,9 @@ export function evidenceGaps(view: FleetView, rootOf: (side: string) => string |
       }
       const ok = items.some((item) => {
         if (!item.file || !item.line) return false;
-        const text = fileLines(join(root, item.file))?.[item.line - 1];
+        const path = isAbsolute(item.file) ? item.file : join(root, item.file);
+        if (path !== root && !path.startsWith(`${root}${sep}`)) return false;
+        const text = fileLines(path)?.[item.line - 1];
         return text !== undefined && segments.some((segment) => text.includes(segment));
       });
       if (!ok) gaps.push({ row: id, why: `${side}: no evidence whose file and line carry the route` });
