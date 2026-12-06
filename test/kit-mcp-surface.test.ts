@@ -157,7 +157,7 @@ paths:
     const bin = join(dir, "bin", readdirSync(join(dir, "bin")).find((name) => name.endsWith("-mcp.mjs"))!);
     const client = await startKit(bin, { version: MODERN, env: { IMPORTS_BASE_URL: server.url, HOME: join(scratch, "home") } });
     open.push(client);
-    const tool = (await listAll(client)).find((entry) => entry.name.includes("create"))!.name;
+    const tool = String((await listAll(client)).find((entry) => String(entry.name).includes("create"))!.name);
     server.load({ steps: [{ match: { method: "POST", path: "/imports" }, respond: [{ status: 201, body: { json: { id: "imp_1" } } }] }] });
     try {
       const { reply, sent } = await wire("imports", () => call(client, tool, { body: { file: "email\nada@example.com", note: "first" } }));
