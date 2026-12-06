@@ -8,7 +8,7 @@ import { CannotScore } from "../../truth/tools/org.js";
 import { judge, readGateFile, type GateResult } from "../check.js";
 import { install, toolDescriptions, toolHints } from "./agent.js";
 import { aliases, injection, pagedLists } from "./cli-behavior.js";
-import { moneyUnapproved, safetySplit } from "./consent.js";
+import { labeledUnconsented, moneyUnapproved, safetySplit } from "./consent.js";
 import { Pr7Context, type Pr7GateFile, type Pr7Inputs, type Pr7Scorer } from "./context.js";
 import { fences, pagerClaims } from "./docs.js";
 import { exampleValues } from "./examples.js";
@@ -23,6 +23,7 @@ export const PR7_SCORERS: Readonly<Record<string, Pr7Scorer>> = {
   conformance,
   "safety-split": safetySplit,
   "money-unapproved": moneyUnapproved,
+  "labeled-unconsented": labeledUnconsented,
   "example-values": exampleValues,
   fences,
   "parity-cells": parityCells,

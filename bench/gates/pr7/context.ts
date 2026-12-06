@@ -33,7 +33,7 @@ export interface Pr7GateFile extends GateFile {
   kits: string[];
   installKits: string[];
   conformance: { repo: string; commit: string; version: string; requirements: string[] };
-  labels: { safety: string; injection: string; toolText: string; aliases: string };
+  labels: { safety: string; injection: string; toolText: string; aliases: string; safetySets?: string[] };
 }
 
 export type Pr7Scorer = (ctx: Pr7Context) => Promise<OrgMeasure>;

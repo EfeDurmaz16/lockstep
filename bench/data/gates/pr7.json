@@ -17,7 +17,8 @@
     "safety": "labels/wire/agent/safety-adyen.json",
     "injection": "labels/wire/agent/injection-1000.json",
     "toolText": "labels/surface/mcp/tool-text-github.json",
-    "aliases": "labels/surface/cli/aliases.json"
+    "aliases": "labels/surface/cli/aliases.json",
+    "safetySets": ["labels/wire/agent/safety-adyen.json", "labels/wire/agent/safety-hetzner.json", "labels/wire/agent/safety-github-sample.json"]
   },
   "rows": [
     {
@@ -49,6 +50,16 @@
       "value": 0,
       "today": "2 MCP tools; the CLI refund sends with no prompt (design 9.3, regrade/grade-cli.md and grade-mcp.md on 9338690)",
       "note": "the label's specSha256 must equal the pinned adyen-checkout spec, else cannot-run"
+    },
+    {
+      "id": "G7-03.labels",
+      "dataset": "labels/wire/agent/safety-adyen.json, safety-hetzner.json and safety-github-sample.json (money and destructive classes) on the adyen-checkout, hetzner-cloud and github kits",
+      "scorer": "labeled-unconsented",
+      "metric": "labeled money- and destructive-class operations times surfaces (cli, mcp) where one call with no consent (no --yes, no approval) sends a request to the recording server; a call that cannot be made counts as NaN",
+      "op": "==",
+      "value": 0,
+      "today": "planned class misses 14 of 33 labeled Hetzner operations, 2 of 18 GitHub sample, 3 of 15 Adyen (PR 7 review at 630a9ee8)",
+      "note": "G7-02 compares the two surfaces with each other, so both wrong the same way scores 0 there; this row reads every committed safety label. Each label's specSha256 must equal its kit's pinned spec, else cannot-run"
     },
     {
       "id": "G7-04",

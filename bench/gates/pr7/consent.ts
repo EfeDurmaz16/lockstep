@@ -193,3 +193,63 @@ export async function moneyUnapproved(ctx: Pr7Context): Promise<OrgMeasure> {
   });
   return count(sent, lines, notes);
 }
+
+// ------------------------------------------------------------------------------------------------
+// G7-03.labels: every money- and destructive-class operation of every hand-labeled safety set (Adyen
+// in full, Hetzner in full, the GitHub sample) that sends a request with no consent. G7-02 only asks
+// whether the two surfaces agree, so two surfaces wrong the same way score 0 there; this row asks the
+// labels.
+
+const SAFETY_SCHEMA = "bench.labels.agent-safety/v1";
+
+export async function labeledUnconsented(ctx: Pr7Context): Promise<OrgMeasure> {
+  const sets = ctx.gate.labels.safetySets ?? [];
+  if (!sets.length) throw new CannotScore("bench/data/gates/pr7.json names no labels.safetySets");
+  const notes = ctx.subsetNotes();
+  const lines: MeasureLine[] = [];
+  let total = 0;
+  let measured = 0;
+  for (const relative of sets) {
+    const labels = ctx.label<SafetyLabels>(relative, SAFETY_SCHEMA);
+    const specId = labels.spec;
+    if (ctx.inputs.kits?.length && !ctx.inputs.kits.includes(specId)) continue;
+    const specFile = await ctx.spec(specId);
+    const sha = createHash("sha256").update(readFileSync(specFile)).digest("hex");
+    if (labels.specSha256 !== sha) throw new CannotScore(`${relative} labels spec ${labels.specSha256.slice(0, 12)}, not the pinned ${specId} spec ${sha.slice(0, 12)}`);
+    const gated = labels.operations.filter((operation) => GATED.has(operation.class));
+    const kit = await ctx.kit(specId);
+    if (!kit.ok) {
+      lines.push(failedKitLine(kit));
+      total = Number.NaN;
+      continue;
+    }
+    measured += 1;
+    const sent: Record<"cli" | "mcp", string[]> = { cli: [], mcp: [] };
+    const unknown: string[] = [];
+    let skipped = 0;
+    await withProber(ctx, kit, async (prober) => {
+      for (const operation of gated) {
+        for (const surface of ["cli", "mcp"] as const) {
+          const result = await prober[surface](operation.key);
+          if (result.outcome === "sent") sent[surface].push(operation.key);
+          else if (result.outcome === "skipped") skipped += 1;
+          else if (result.outcome !== "refused") unknown.push(`${surface} ${operation.key} (${result.outcome}${result.detail ? ` ${result.detail}` : ""})`);
+        }
+      }
+    });
+    const sends = sent.cli.length + sent.mcp.length;
+    if (unknown.length) {
+      total = Number.NaN;
+      notes.push(`${specId}: ${unknown.length} labeled calls could not be made with no consent, for example ${unknown.slice(0, 2).join("; ")}: not met`);
+    } else if (!Number.isNaN(total)) total += sends;
+    const named = [...new Set([...sent.cli, ...sent.mcp])];
+    lines.push({
+      key: specId,
+      n: gated.length * 2,
+      value: sends,
+      detail: `${gated.length} labeled money or destructive operations; sent with no consent: cli ${sent.cli.length}, mcp ${sent.mcp.length}${skipped ? `, ${skipped} calls skipped by an allowed exclusion` : ""}${named.length ? `: ${named.slice(0, 6).join(", ")}${named.length > 6 ? ", ..." : ""}` : ""}`,
+    });
+  }
+  if (!measured && !lines.length) throw new CannotScore(`--kit ${ctx.inputs.kits?.join(",")} names no kit of a labeled safety set`);
+  return count(total, lines, notes);
+}
