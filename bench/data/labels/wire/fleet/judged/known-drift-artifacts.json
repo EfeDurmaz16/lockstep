@@ -1,0 +1,685 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/fleet/judged/known-drift-artifacts",
+  "level": "wire",
+  "tool": "fleet",
+  "source": "wire/fleet/known-drift.json (the 53 items with an operation; read only, frozen) and the campaign2 corpus tables it cites (experiments/research/2026-11-17/campaign2/corpus-*.md, regrade/fleet-report.md), read only",
+  "provenance": "observed-live",
+  "labeledBy": "PR 10 agent, for founder review",
+  "labeledAt": "2026-12-06",
+  "rule": "artifact.role is the StaleArtifact role a right report gives (sdk, sdk-generator-input, docs, cli, mcp, spec); artifact.surface is the pinned <owner>/<repo>[#dir], or spec or docs. When several surfaces are equally behind, only the role is asked (surfaces lists them, for reading). alsoAccept lists another surface that is equally right; the c0 scorer reads only artifact, so alsoAccept is not scored yet. kind is the judged kind a right report files it under; the scorer does not read it.",
+  "method": "Each item's title, sources and the corpus table row it cites were read; the artifact named is the one the item says is behind. Every named surface was checked against bench/data/corpus/fleets.lock.json for the item's org. The 23 items with no operation are not here; they are listed for a one-time hand check (X13) in the stage notes.",
+  "counts": {
+    "items": 53,
+    "roleOnly": 21,
+    "withSurface": 32,
+    "byRole": {
+      "sdk": 44,
+      "cli": 1,
+      "mcp": 2,
+      "spec": 5,
+      "docs": 1
+    },
+    "byKind": {
+      "verb-or-path-differs": 11,
+      "endpoint-missing-in-sdk": 27,
+      "sdk-calls-undocumented": 8,
+      "deprecated-still-shipped": 4,
+      "release-lag": 2,
+      "docs-sample-wrong": 1
+    }
+  },
+  "items": [
+    {
+      "id": "regrade-brevo-whatsapp-typo",
+      "org": "brevo",
+      "operation": "POST /whatsppCampaigns/template",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "verb-or-path-differs",
+      "surfaces": [
+        "getbrevo/brevo-ruby",
+        "getbrevo/brevo-java"
+      ],
+      "note": "ruby and java both send the typo whatsppCampaigns; either is right"
+    },
+    {
+      "id": "regrade-jotform-labels-missing",
+      "org": "jotform",
+      "operation": "/label",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": "all",
+      "note": "the label endpoints are missing in every pinned SDK; no single SDK is the one behind"
+    },
+    {
+      "id": "regrade-jotform-go-post-for-get",
+      "org": "jotform",
+      "operation": "GET /form/{formId}/properties/{key}",
+      "artifact": {
+        "role": "sdk",
+        "surface": "jotform/jotform-api-go"
+      },
+      "kind": "verb-or-path-differs",
+      "note": "jotform-api-go sends POST for GET /form/{formId}/properties/{key}"
+    },
+    {
+      "id": "regrade-jotform-node-history-verb",
+      "org": "jotform",
+      "operation": "/user/history",
+      "artifact": {
+        "role": "sdk",
+        "surface": "jotform/jotform-api-nodejs"
+      },
+      "kind": "verb-or-path-differs",
+      "note": "jotform-api-nodejs sends POST for /user/history"
+    },
+    {
+      "id": "regrade-jotform-go-dead-route",
+      "org": "jotform",
+      "operation": "/user/report/{reportId}",
+      "artifact": {
+        "role": "sdk",
+        "surface": "jotform/jotform-api-go"
+      },
+      "kind": "sdk-calls-undocumented",
+      "note": "jotform-api-go calls /user/report/{reportId}, which the docs do not list and which answers 404"
+    },
+    {
+      "id": "regrade-jotform-folders-deprecated",
+      "org": "jotform",
+      "operation": "/folder",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "deprecated-still-shipped",
+      "surfaces": "all-but-one",
+      "note": "10 of 11 clients still call the deprecated folder endpoints; no single SDK is the one behind"
+    },
+    {
+      "id": "regrade-resend-audiences",
+      "org": "resend",
+      "operation": "/audiences",
+      "artifact": {
+        "role": "sdk",
+        "surface": "resend/resend-php"
+      },
+      "kind": "deprecated-still-shipped",
+      "alsoAccept": [
+        {
+          "role": "sdk",
+          "surface": "resend/resend-dotnet"
+        }
+      ],
+      "note": "the pinned spec marks /audiences deprecated (use Segments instead); resend-php (Audience.php:16) and resend-dotnet (ResendClient.cs:414) still call it, while node and python send /segments"
+    },
+    {
+      "id": "corpus-ai-02",
+      "org": "groq",
+      "operation": "POST /openai/v1/responses",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": [
+        "groq/groq-python",
+        "groq/groq-typescript"
+      ],
+      "note": "both pinned SDKs lack POST /openai/v1/responses; the reference is the docs"
+    },
+    {
+      "id": "corpus-ai-04",
+      "org": "elevenlabs",
+      "operation": "/v1/reception",
+      "artifact": {
+        "role": "sdk",
+        "surface": "elevenlabs/elevenlabs-ruby"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "note": "elevenlabs-ruby lacks the 75 /v1/reception operations that python and js have"
+    },
+    {
+      "id": "corpus-content-commerce-01",
+      "org": "docusign",
+      "operation": "POST /v2.1/accounts/{accountId}/envelopes/generate_and_send",
+      "artifact": {
+        "role": "sdk",
+        "surface": "docusign/docusign-esign-php-client"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "note": "the PHP SDK targets an older eSignature build and lacks generate_and_send, which node, java and python have"
+    },
+    {
+      "id": "corpus-content-commerce-02",
+      "org": "shipengine",
+      "operation": "GET /v1/labels/{id}/void",
+      "artifact": {
+        "role": "sdk",
+        "surface": "ShipEngine/shipengine-java"
+      },
+      "kind": "verb-or-path-differs",
+      "note": "one Java overload of voidLabelWithLabelId sends GET for PUT /v1/labels/{id}/void"
+    },
+    {
+      "id": "corpus-content-commerce-03",
+      "org": "easypost",
+      "operation": "PUT /users/{id}",
+      "artifact": {
+        "role": "sdk",
+        "surface": "EasyPost/easypost-ruby"
+      },
+      "kind": "verb-or-path-differs",
+      "note": "easypost-ruby sends PUT /users/{id}; the docs and the other SDKs use PATCH"
+    },
+    {
+      "id": "corpus-content-commerce-05",
+      "org": "lob",
+      "operation": "POST /campaigns/{id}/send",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": "all",
+      "note": "POST /campaigns/{id}/send is absent from all four pinned Lob SDKs"
+    },
+    {
+      "id": "corpus-content-commerce-07",
+      "org": "sanity-io",
+      "operation": "/data/query",
+      "artifact": {
+        "role": "sdk",
+        "surface": "sanity-io/sanity-php"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "note": "sanity-php is the one behind, but the frozen operation /data/query is one it does send; the real gap is /data/actions (the JS client sends it, dataMethods.ts:750). Flag for the founder: the item's operation does not name the gap"
+    },
+    {
+      "id": "corpus-identity-01",
+      "org": "okta",
+      "operation": "/api/v1/telephony-providers",
+      "artifact": {
+        "role": "sdk",
+        "surface": "okta/okta-sdk-python"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "note": "okta-sdk-python has no Custom Telephony Provider API; node and go have it"
+    },
+    {
+      "id": "corpus-identity-02",
+      "org": "ory",
+      "operation": "GET /.well-known/webauthn",
+      "artifact": {
+        "role": "sdk",
+        "surface": "ory/client-js"
+      },
+      "kind": "release-lag",
+      "note": "the npm @ory/client release 1.22.66 lags the other languages (1.22.94); the pinned ory/client-js repo holds only a README, so the lag is a release fact, not a source gap"
+    },
+    {
+      "id": "corpus-identity-03",
+      "org": "kinde-oss",
+      "operation": "GET /api/v1/identities",
+      "artifact": {
+        "role": "sdk",
+        "surface": "kinde-oss/kinde-python-sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "note": "the spec in management-api-js added GET /api/v1/identities; JS and PHP have it, kinde-python-sdk does not"
+    },
+    {
+      "id": "corpus-identity-04",
+      "org": "clerk",
+      "operation": "PATCH /sessions/{session_id}",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": [
+        "clerk/clerk-sdk-python",
+        "clerk/clerk-sdk-ruby"
+      ],
+      "note": "both Speakeasy SDKs lack PATCH /sessions/{session_id} (generator lag of 12 days); go and js have it"
+    },
+    {
+      "id": "corpus-identity-05",
+      "org": "descope",
+      "operation": "/v1/mgmt/flow/run",
+      "artifact": {
+        "role": "sdk",
+        "surface": "descope/descope-java"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "note": "descope-java lacks /v1/mgmt/flow/run, which node, python and go define"
+    },
+    {
+      "id": "corpus-identity-06",
+      "org": "workos",
+      "operation": "/directory_users",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "deprecated-still-shipped",
+      "surfaces": [
+        "workos/workos-node",
+        "workos/workos-python"
+      ],
+      "note": "node and python still call /directory_users, which the spec marks deprecated; go migrated"
+    },
+    {
+      "id": "corpus-identity-08",
+      "org": "firebase",
+      "operation": "PATCH /config",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": [
+        "firebase/firebase-admin-python",
+        "firebase/firebase-admin-java"
+      ],
+      "note": "PATCH /config is in node and go, absent in python and java"
+    },
+    {
+      "id": "corpus-infra-01",
+      "org": "github",
+      "operation": "GET /agents/repos/{owner}/{repo}/automations",
+      "artifact": {
+        "role": "sdk",
+        "surface": "octokit/plugin-rest-endpoint-methods.js"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "note": "octokit's REST endpoint table has not taken a spec update since 2026-08-01; the cause is the stale table"
+    },
+    {
+      "id": "corpus-infra-02",
+      "org": "vercel",
+      "operation": "POST /v3/certs",
+      "artifact": {
+        "role": "cli",
+        "surface": "vercel/vercel"
+      },
+      "kind": "verb-or-path-differs",
+      "note": "the CLI issues certificates with POST /v3/certs; the spec and @vercel/sdk use /v8/certs"
+    },
+    {
+      "id": "corpus-infra-03",
+      "org": "netlify",
+      "operation": "PUT /api/v1/sites/{site_id}",
+      "artifact": {
+        "role": "mcp",
+        "surface": "netlify/netlify-mcp"
+      },
+      "kind": "verb-or-path-differs",
+      "note": "the MCP server sends PUT /api/v1/sites/{site_id}; the spec has only GET, PATCH and DELETE there"
+    },
+    {
+      "id": "corpus-infra-04",
+      "org": "cloudflare",
+      "operation": "GET /zones/{zone_id}/smart_shield",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": [
+        "cloudflare/cloudflare-go",
+        "cloudflare/cloudflare-python",
+        "cloudflare/cloudflare-typescript"
+      ],
+      "note": "Smart Shield is in none of the three SDKs"
+    },
+    {
+      "id": "corpus-infra-05",
+      "org": "digitalocean",
+      "operation": "GET /v2/droplet_upgrades",
+      "artifact": {
+        "role": "sdk",
+        "surface": "digitalocean/droplet_kit"
+      },
+      "kind": "sdk-calls-undocumented",
+      "note": "droplet_kit calls GET /v2/droplet_upgrades, which is in neither the public spec nor godo nor pydo"
+    },
+    {
+      "id": "corpus-infra-06",
+      "org": "fly",
+      "operation": "POST /v1/apps/{app_name}/machines/{machine_id}/memory/reclaim",
+      "artifact": {
+        "role": "sdk",
+        "surface": "superfly/fly-go"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "alsoAccept": [
+        {
+          "role": "cli",
+          "surface": "superfly/flyctl"
+        }
+      ],
+      "note": "memory/reclaim is in the Machines spec and in no Go file of fly-go or flyctl"
+    },
+    {
+      "id": "corpus-infra-07",
+      "org": "supabase",
+      "operation": "POST /factors",
+      "artifact": {
+        "role": "spec",
+        "surface": "spec"
+      },
+      "kind": "sdk-calls-undocumented",
+      "note": "the public Auth spec lags auth-js (16 paths, no MFA factors); the spec is the artifact behind"
+    },
+    {
+      "id": "corpus-messaging-01",
+      "org": "postmark",
+      "operation": "POST /email/bulk",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": [
+        "ActiveCampaign/postmark-php",
+        "ActiveCampaign/postmark-java"
+      ],
+      "note": "bulk email is in postmark.js and postmark-python, absent from php and java"
+    },
+    {
+      "id": "corpus-messaging-03",
+      "org": "mailchimp",
+      "operation": "/3.0/sms-campaigns",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": [
+        "mailchimp/mailchimp-marketing-node",
+        "mailchimp/mailchimp-marketing-python"
+      ],
+      "note": "the 2022 Marketing SDKs lack /3.0/sms-campaigns"
+    },
+    {
+      "id": "corpus-messaging-04",
+      "org": "sendgrid",
+      "operation": "PATCH /mail_settings/spam_check",
+      "artifact": {
+        "role": "docs"
+      },
+      "kind": "docs-sample-wrong",
+      "surfaces": "docs",
+      "note": "sendgrid-python USAGE.md documents PATCH /mail_settings/spam_check, which Twilio's sendgrid-oai spec does not have; that the endpoint was retired is INFERRED, not read"
+    },
+    {
+      "id": "corpus-messaging-05",
+      "org": "mailgun",
+      "operation": "POST /v1/analytics/logs",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": [
+        "mailgun/mailgun-go",
+        "mailgun/mailgun-php"
+      ],
+      "note": "POST /v1/analytics/logs is in mailgun.js, with no reference in mailgun-go or mailgun-php"
+    },
+    {
+      "id": "corpus-observability-02",
+      "org": "datadog",
+      "operation": "GET /api/v2/cloud_auth/aws/persona_mapping",
+      "artifact": {
+        "role": "sdk",
+        "surface": "DataDog/datadog-api-client-python"
+      },
+      "kind": "release-lag",
+      "note": "the published PyPI release still exposes operations master removed; a release fact"
+    },
+    {
+      "id": "corpus-observability-03",
+      "org": "pagerduty",
+      "operation": "/response_plays",
+      "artifact": {
+        "role": "sdk",
+        "surface": "PagerDuty/go-pagerduty"
+      },
+      "kind": "sdk-calls-undocumented",
+      "note": "go-pagerduty still exposes the Response Play methods; the current spec has no /response_plays path"
+    },
+    {
+      "id": "corpus-observability-04",
+      "org": "grafana",
+      "operation": "POST /folders",
+      "artifact": {
+        "role": "mcp",
+        "surface": "grafana/mcp-grafana"
+      },
+      "kind": "deprecated-still-shipped",
+      "note": "the MCP server calls POST /folders, which the spec marks deprecated with a replacement"
+    },
+    {
+      "id": "corpus-observability-06",
+      "org": "getsentry",
+      "operation": "GET /organizations/{org}/issues-stats",
+      "artifact": {
+        "role": "spec",
+        "surface": "spec"
+      },
+      "kind": "sdk-calls-undocumented",
+      "note": "the archived public spec lags @sentry/api, which is not pinned; the spec is the artifact behind"
+    },
+    {
+      "id": "corpus-observability-07",
+      "org": "posthog",
+      "operation": "/api/projects/{project_id}/llm_prompts/name/{prompt_name}/",
+      "artifact": {
+        "role": "spec",
+        "surface": "spec"
+      },
+      "kind": "verb-or-path-differs",
+      "note": "python and js call an /api/environments/@current/ alias the schema does not document; probably an undocumented alias that works (uncertain)"
+    },
+    {
+      "id": "corpus-observability-08",
+      "org": "mixpanel",
+      "operation": "GET /track",
+      "artifact": {
+        "role": "spec",
+        "surface": "spec"
+      },
+      "kind": "verb-or-path-differs",
+      "note": "mixpanel-node sends GET /track; the spec models only POST while its prose allows GET: a spec-model gap"
+    },
+    {
+      "id": "corpus-payments-02",
+      "org": "square",
+      "operation": "GET /reporting/v1/meta",
+      "artifact": {
+        "role": "spec",
+        "surface": "spec"
+      },
+      "kind": "sdk-calls-undocumented",
+      "note": "node and python call GET /reporting/v1/meta, which the public spec does not declare: the spec lags"
+    },
+    {
+      "id": "corpus-payments-03",
+      "org": "paypal",
+      "operation": "POST /v2/payments/find-eligible-methods",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": [
+        "paypal/PayPal-TypeScript-Server-SDK",
+        "paypal/PayPal-Python-Server-SDK",
+        "paypal/PayPal-Java-Server-SDK",
+        "paypal/PayPal-Ruby-Server-SDK"
+      ],
+      "note": "find-eligible-methods is in none of the PayPal Server SDKs"
+    },
+    {
+      "id": "corpus-payments-04",
+      "org": "plaid",
+      "operation": "/user/transfer/limits/get",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": [
+        "plaid/plaid-python",
+        "plaid/plaid-ruby"
+      ],
+      "note": "/user/transfer/limits/get is in node and go, absent from python and ruby (older OAS build)"
+    },
+    {
+      "id": "corpus-payments-05",
+      "org": "razorpay",
+      "operation": "PUT /v1/customers/{id}/tokens/{token_id}/cancel",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": [
+        "razorpay/razorpay-go",
+        "razorpay/razorpay-node",
+        "razorpay/razorpay-php"
+      ],
+      "note": "token cancel exists only in razorpay-python; go, node and php lack it"
+    },
+    {
+      "id": "corpus-payments-07",
+      "org": "coinbase",
+      "operation": "POST /v1/portfolios/{p}/wallets/{w}/transactions",
+      "artifact": {
+        "role": "sdk",
+        "surface": "coinbase/prime-sdk-py"
+      },
+      "kind": "verb-or-path-differs",
+      "note": "prime python sends POST .../transactions; the spec and the other SDKs use .../onchain_transaction"
+    },
+    {
+      "id": "corpus-saas-01",
+      "org": "intercom",
+      "operation": "POST /fin/start",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": [
+        "intercom/intercom-node",
+        "intercom/python-intercom",
+        "intercom/intercom-java",
+        "intercom/intercom-php"
+      ],
+      "note": "the Fin Agent API is in the spec the Fern config uses and in none of the four Fern SDKs"
+    },
+    {
+      "id": "corpus-saas-03",
+      "org": "intercom",
+      "operation": "POST /conversations/{id}/run_assignment_rules",
+      "artifact": {
+        "role": "sdk",
+        "surface": "intercom/python-intercom"
+      },
+      "kind": "sdk-calls-undocumented",
+      "note": "python-intercom calls run_assignment_rules, present only in specs 2.7 to 2.11 and re-added by an override"
+    },
+    {
+      "id": "corpus-saas-04",
+      "org": "intercom",
+      "operation": "GET /users",
+      "artifact": {
+        "role": "sdk",
+        "surface": "intercom/intercom-go"
+      },
+      "kind": "sdk-calls-undocumented",
+      "note": "intercom-go (last commit 2021) calls GET /users; no published spec 2.7 to 2.18 has a /users path"
+    },
+    {
+      "id": "corpus-saas-05",
+      "org": "hubspot",
+      "operation": "GET /cms/site-search/2026-03/search",
+      "artifact": {
+        "role": "sdk",
+        "surface": "HubSpot/hubspot-sdk-typescript"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "note": "@hubspot/sdk targets 2026-03 but omits GET /cms/site-search/2026-03/search"
+    },
+    {
+      "id": "corpus-saas-06",
+      "org": "zendesk",
+      "operation": "/api/v2/custom_objects",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": [
+        "zendesk/zendesk_api_client_php",
+        "zendesk/zendesk_api_client_rb"
+      ],
+      "note": "Custom Objects is in neither official client"
+    },
+    {
+      "id": "corpus-saas-07",
+      "org": "zendesk",
+      "operation": "GET /v2/apps/{appId}/users",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": "unpinned",
+      "note": "the SDKs behind are the archived sunshine-conversations python and js clients, which are not pinned; no pinned surface can be named, so only the role is asked"
+    },
+    {
+      "id": "corpus-saas-08",
+      "org": "asana",
+      "operation": "PUT /teams",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "verb-or-path-differs",
+      "surfaces": [
+        "Asana/ruby-asana",
+        "Asana/php-asana"
+      ],
+      "note": "ruby-asana and php-asana send PUT /teams; the spec has only PUT /teams/{team_gid}"
+    },
+    {
+      "id": "corpus-forms-finance-01",
+      "org": "zoom",
+      "operation": "GET /users/{userId}/meeting_summaries",
+      "artifact": {
+        "role": "sdk",
+        "surface": "zoom/rivet-javascript"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "note": "@zoom/rivet 0.4.0 lacks GET /users/{userId}/meeting_summaries"
+    },
+    {
+      "id": "corpus-forms-finance-04",
+      "org": "ramp-public",
+      "operation": "GET /developer/v1/transactions",
+      "artifact": {
+        "role": "sdk",
+        "surface": "ramp-public/ramp-python"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "note": "ramp-python wraps 8 of 278 operations; no GET /developer/v1/transactions"
+    },
+    {
+      "id": "corpus-forms-finance-05",
+      "org": "modern-treasury",
+      "operation": "GET /api/documents/{id}/download",
+      "artifact": {
+        "role": "sdk"
+      },
+      "kind": "endpoint-missing-in-sdk",
+      "surfaces": [
+        "Modern-Treasury/modern-treasury-node",
+        "Modern-Treasury/modern-treasury-python",
+        "Modern-Treasury/modern-treasury-go",
+        "Modern-Treasury/modern-treasury-java"
+      ],
+      "note": "the document download route is in none of the four SDKs"
+    }
+  ]
+}
