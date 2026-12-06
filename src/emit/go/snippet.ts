@@ -54,8 +54,9 @@ function region(ctx: EmitContext, entry: ExampleEntry, client: string): Region {
   } else {
     body = goPack.example(ctx, entry.operation).split("\n");
   }
-  // A raw bytes body and a multipart file are read from a string.
+  // A raw bytes body and a multipart file are read from a string; a member a struct does not declare is its JSON.
   if (body.some((line) => line.includes("strings.NewReader("))) imports.push("strings");
+  if (body.some((line) => line.includes("json.RawMessage("))) imports.push("encoding/json");
   const name = pager ? undefined : declared(method);
   return {
     imports,

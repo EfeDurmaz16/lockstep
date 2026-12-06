@@ -175,6 +175,32 @@ describe("the native Python kit layout", () => {
   });
 });
 
+describe("the Python example call", () => {
+  // GitHub's codespace publish: an example member the body schema does not declare, which the call did not send.
+  test("sends body members no keyword names in extra_body", () => {
+    const spec = join(scratch, "open-bodies.yaml");
+    writeFileSync(spec, OPEN_BODIES);
+    const ctx = contextOf(spec);
+    expect(pythonPack.example(ctx, "POST /publish" as never)).toMatch(/\(private=False, extra_body=\{"repository": "mona-hello"\}\)$/);
+  });
+});
+
+const OPEN_BODIES = `openapi: 3.0.3
+info: { title: Open, version: "1" }
+servers: [{ url: "https://api.open.test" }]
+paths:
+  /publish:
+    post:
+      operationId: publishCodespace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { name: { type: string }, private: { type: boolean } } }
+            example: { repository: mona-hello, private: false }
+      responses: { "201": { description: ok } }
+`;
+
 describe("Python emitter helpers", () => {
   test.skipIf(!HAS_UV)("a credential keyword is spelled by the runtime's own rule (_auth.option_name)", async () => {
     const ids = ["headerKey", "bearerAuth", "X-API-Key", "api_key", "oauth2", "HTTPBearer", "petstore_auth", "v2Token", "__odd__id__"];

@@ -73,6 +73,14 @@ function givenByExample(ctx: EmitContext, method: MethodPlan, field: WireField):
   return value !== undefined && (value !== null || nullBodyMember(ctx, field));
 }
 
+/** The members of the example's JSON body that no field of the method names, in the example's order. */
+function undeclaredBodyMembers(method: MethodPlan): Array<[string, JsonValue]> {
+  const body = method.contract.examples.body;
+  if (method.valueBody || method.contract.body?.encoding !== "json" || body === null || typeof body !== "object" || Array.isArray(body)) return [];
+  const named = new Set(method.paramFields.filter((field) => field.in === "body").map((field) => field.wire));
+  return Object.entries(body).filter(([key, item]) => !named.has(key) && item !== undefined);
+}
+
 /**
  * `client.a.b(path..., { params })` with the required fields only, or with every field. `fromExample` adds the
  * optional fields the example values give, so the example call sends what the other surfaces' examples send.
@@ -87,6 +95,14 @@ export function invocation(ctx: EmitContext, method: MethodPlan, all: boolean, c
       const value = fieldValue(ctx, method, field);
       entries.push(code`${propertyKey(fieldName(field))}: ${value.code}`);
       sent.push({ field, value });
+    }
+    // The example's body members no field names (an open body schema): the runtime sends a params key no field
+    // names in the JSON body, and a spread member is not an excess property. With nothing beside them the spread is
+    // an `object`: a params type whose members are all optional refuses a literal that shares none of them.
+    const extra = fromExample ? undeclaredBodyMembers(method) : [];
+    if (extra.length) {
+      const written = join(extra.map(([key, item]) => code`${propertyKey(key)}: ${TS_KIT_WRITER.literal(item)}`), ", ");
+      entries.push(entries.length ? code`...{ ${written} }` : code`...({ ${written} } as object)`);
     }
     if (entries.length || method.params.required) args.push(code`{ ${join(entries, ", ")} }`);
   }

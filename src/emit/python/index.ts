@@ -144,6 +144,10 @@ function exampleOf(ctx: EmitContext, key: Parameters<LanguagePack["example"]>[1]
           : literal(value);
         args.push(`${name}=${text}`);
       }
+      // The members no field names (an open body schema) go in extra_body, which the runtime merges into the JSON body.
+      const named = new Set(contract.fields.filter((field) => field.in === "body").map((field) => field.wire));
+      const extra = Object.entries(body).filter(([key, item]) => !named.has(key) && item !== undefined);
+      if (contract.body.encoding === "json" && extra.length) args.push(`extra_body=${literal(Object.fromEntries(extra))}`);
     }
   }
   return `client.${python.path.join(".")}(${args.join(", ")})`;

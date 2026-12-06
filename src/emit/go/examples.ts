@@ -33,11 +33,17 @@ function qualified(type: GoType, pkg: string): string {
   }
 }
 
+/** A JSON text as a Go string literal: raw (backquoted) when it can be, so the JSON reads as itself. */
+function rawJson(value: JsonValue): string {
+  const text = JSON.stringify(value);
+  return text.includes("`") ? goString(text) : `\`${text}\``;
+}
+
 /** The variants of each declared union by its Go name (GoModels.unionVariants). */
 export type GoUnions = ReadonlyMap<string, readonly GoUnionVariant[]>;
 
 /** Names a prelude variable may not take: the example function's own names and Go's keywords. */
-const TAKEN = new Set(["ctx", "client", "err", "result", "stream", "body", "item", "any", "nil", "true", "false", "break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough", "for", "func", "go", "goto", "if", "import", "interface", "map", "package", "range", "return", "select", "struct", "switch", "type", "var"]);
+const TAKEN = new Set(["ctx", "client", "err", "result", "stream", "body", "item", "json", "strings", "any", "nil", "true", "false", "break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough", "for", "func", "go", "goto", "if", "import", "interface", "map", "package", "range", "return", "select", "struct", "switch", "type", "var"]);
 
 /**
  * What one example call needs beside the call: a union value has no literal (its JSON is kept behind a constructor
@@ -104,10 +110,11 @@ function fit(type: GoType, value: JsonValue): number {
     case "struct": {
       if (!isRecord(value) || !type.struct) return -1;
       const members = new Map(type.struct.members.map((member) => [member.wire, member] as const));
+      // A member the struct does not declare rides in its ExtraFields: it fits, and does not count as shared.
       let shared = 0;
       for (const [key, item] of Object.entries(value)) {
         const member = members.get(key);
-        if (!member) return -1;
+        if (!member) continue;
         if (member.type.kind === "enum" && member.type.values?.length && (typeof item === "string" || typeof item === "number") && !member.type.values.includes(item)) return -1;
         shared += 1;
       }
@@ -153,6 +160,9 @@ export function goValue(type: GoType, value: JsonValue, spelling: GoSpelling): s
         if (spelled !== undefined) fields.push(`${member.name}: ${spelled}`);
         else if (spelling.strict) return undefined;
       }
+      // The members the struct does not declare ride in ExtraFields, as their JSON: the struct's MarshalJSON writes them.
+      const extra = Object.entries(value).filter(([key, item]) => !members.has(key) && item !== undefined);
+      if (extra.length) fields.push(`ExtraFields: map[string]json.RawMessage{${extra.map(([key, item]) => `${goString(key)}: json.RawMessage(${rawJson(item)})`).join(", ")}}`);
       return `${pkg}.${type.struct.name}{${fields.join(", ")}}`;
     }
     case "any":

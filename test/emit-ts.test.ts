@@ -243,7 +243,7 @@ describe("the TypeScript kit layout and surface", () => {
     expect(tsPack.example(ctx, "POST /volumes")).toBe('const result = await client.volumes.create({ name: "db", size: 42, labels: { team: "core" }, tags: ["a", "b"], target: { kind: "server", server: 7 } });');
   });
 
-  test("the example call follows a deep example, an open object's own members, an empty list, an enum variant and a null", () => {
+  test("the example call follows a deep example, an open object's own members, an empty list, an enum variant, a null and members no field names", () => {
     const spec = join(scratch, "example-shapes.yaml");
     writeFileSync(spec, EXAMPLE_SHAPES);
     const { ctx, dir } = build("example-shapes", spec);
@@ -256,6 +256,8 @@ describe("the TypeScript kit layout and surface", () => {
     expect(example).toContain("recipients: []");
     expect(example).toContain('pricing: "ProductPricing"');
     expect(example).toContain("cve_id: null");
+    // Body members no field names are spread into the params, which the runtime sends in the JSON body.
+    expect(tsPack.example(ctx, "POST /publish")).toContain('{ private: false, ...{ repository: "mona-hello" } }');
     // The values type-check in the kit's own tests, which send them, and those tests pass.
     const checked = run(process.execPath, [TSC, "-p", "tsconfig.sdk.json"], dir);
     expect(checked.output).toBe("");
@@ -361,5 +363,15 @@ paths:
               recipients: []
               pricing: ProductPricing
               cve_id: null
+      responses: { "201": { description: ok } }
+  /publish:
+    post:
+      operationId: publishCodespace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { name: { type: string }, private: { type: boolean } } }
+            example: { repository: mona-hello, private: false }
       responses: { "201": { description: ok } }
 `;
