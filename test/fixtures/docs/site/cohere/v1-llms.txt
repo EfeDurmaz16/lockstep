@@ -1,0 +1,64 @@
+%% site: cohere
+%% url: https://docs.cohere.com/v1/llms.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+> For clean Markdown of any page, append .md to the page URL.
+> For a complete documentation index, see https://docs.cohere.com/v1/llms.txt.
+> For AI client integration (Claude Code, Cursor, etc.), connect to the MCP server at https://docs.cohere.com/_mcp/server.
+
+# v1 API
+
+> Cohere's API documentation helps developers easily integrate natural language processing and generation into their products.
+
+## Docs
+
+- [Welcome to Cohere](https://docs.cohere.com/v1/docs/welcome.md): Find the right Cohere product: the Platform for direct API access, Model Vault for dedicated deployments, or North for a ready-made agentic AI solution.
+- [An Overview of The Cohere Platform](https://docs.cohere.com/v1/docs/the-cohere-platform.md): Cohere offers world-class Large Language Models (LLMs) like Command, Rerank, and Embed. These help developers and enterprises build LLM-powered applications.
+- [Installation](https://docs.cohere.com/v1/docs/get-started-installation.md): A guide for installing the Cohere SDK, supported in 4 different languages - Python, TypeScript, Java, and Go.
+- [Creating a client](https://docs.cohere.com/v1/docs/create-client.md): A guide for creating Cohere API client using Cohere SDK, supported in 4 different languages - Python, TypeScript, Java, and Go.
+- [Text Generation](https://docs.cohere.com/v1/docs/text-gen-quickstart.md): A quickstart guide for performing text generation with Cohere's Command models (v1 API).
+- [Retrieval Augmented Generation (RAG)](https://docs.cohere.com/v1/docs/rag-quickstart.md): A quickstart guide for performing retrieval augmented generation (RAG) with Cohere's Command models (v1 API).
+- [Tool Use & Agents](https://docs.cohere.com/v1/docs/tool-use-quickstart.md): A quickstart guide for using tool use and building agents with Cohere's Command models (v1 API).
+- [Semantic Search](https://docs.cohere.com/v1/docs/sem-search-quickstart.md): A quickstart guide for performing text semantic search with Cohere's Embed models (v1 API).
+- [Reranking](https://docs.cohere.com/v1/docs/reranking-quickstart.md): A quickstart guide for performing reranking with Cohere's Reranking models (v1 API).
+- [Document Parsing](https://docs.cohere.com/v1/docs/parse-quickstart.md): A quickstart guide for parsing documents with Cohere's Parse model.
+- [Document Parsing - best practices](https://docs.cohere.com/v1/docs/parse-best-practices.md): Best practices for image format, resolution, and throughput when using the Cohere Parse API.
+- [An Overview of the Developer Playground](https://docs.cohere.com/v1/docs/playground-overview.md): The Cohere Playground is a powerful visual interface for testing Cohere's generation and embedding language models without coding.
+- [Frequently Asked Questions About Cohere](https://docs.cohere.com/v1/docs/cohere-faqs.md): Cohere is a powerful platform for using Large Language Models (LLMs). This page covers FAQs related to functionality, pricing, troubleshooting, and more.
+- [Model Vault Overview](https://docs.cohere.com/v1/docs/model-vault.md): Model Vault is a Cohere-managed platform on dedicated infrastructure for serving Cohere models and leading open models, in Standard or Encrypted vaults.
+- [Quickstart](https://docs.cohere.com/v1/docs/model-vault/quickstart.md): Create your first vault from the Model Vault app and make an inference request in a few minutes.
+- [Model Vault Home Page](https://docs.cohere.com/v1/docs/model-vault/vault-home.md): Find and manage all of your vaults (Standard and Encrypted) from one place on the Model Vault home page.
+- [Creating a Vault](https://docs.cohere.com/v1/docs/model-vault/creating-a-vault.md): Create a new vault, choose Standard or Encrypted, and select a region, models, GPUs, and replicas.
+- [Regions](https://docs.cohere.com/v1/docs/model-vault/regions.md): Where Model Vault and Model Vault Encrypted run, and which models and GPUs each region supports.
+- [Managing Vaults](https://docs.cohere.com/v1/docs/model-vault/managing-vaults.md): View vault details and edit, pause, resume, or delete models from the Model Vault app.
+- [Monitoring](https://docs.cohere.com/v1/docs/model-vault/monitoring.md): Monitor latency, queuing, and GPU utilization for any vault with the Grafana dashboard.
+- [Standard Vault Overview](https://docs.cohere.com/v1/docs/model-vault/standard.md): Standard Vault is Cohere's managed inference environment on dedicated infrastructure, with no confidential-computing layer.
+- [Supported Models](https://docs.cohere.com/v1/docs/model-vault/standard/supported-models.md): Cohere models and third-party open models available in a Standard Vault.
+- [Calling a Standard Vault over the API](https://docs.cohere.com/v1/docs/model-vault/standard/api-access.md): Call a Standard Vault with the Cohere SDK, raw HTTP, or an OpenAI-compatible client at your vault endpoint URL. Open models use the OpenAI-compatible API.
+- [Encrypted Vault Overview](https://docs.cohere.com/v1/docs/model-vault/encrypted.md): Encrypted Vaults add confidential computing to Model Vault, so prompts and responses stay protected end to end with verifiable attestation.
+- [Supported Models](https://docs.cohere.com/v1/docs/model-vault/encrypted/supported-models.md): Which Cohere models and open models are available in Model Vault Encrypted, the supported confidential-computing GPUs, and the isolating architecture.
+- [Calling an Encrypted Vault over the API](https://docs.cohere.com/v1/docs/model-vault/encrypted/api-usage.md): Call an Encrypted Vault through the Cohere OHTTP proxy that verifies the TEE and encrypts end to end before any data is sent.
+- [Confidential Computing Primer](https://docs.cohere.com/v1/docs/model-vault/encrypted/confidential-computing.md): A primer on the trusted execution environments and GPU confidential computing that power Model Vault Encrypted.
+- [Security Model](https://docs.cohere.com/v1/docs/model-vault/encrypted/security-model.md): The trust boundary and threat model for Model Vault Encrypted: who can and cannot access your data.
+- [Remote Attestation](https://docs.cohere.com/v1/docs/model-vault/encrypted/attestation.md): How remote attestation proves which code runs inside a encrypted vault deployment, on AMD SEV-SNP or on Intel TDX with Intel Trust Authority.
+- [Verifying Your Deployment](https://docs.cohere.com/v1/docs/model-vault/encrypted/verifying-deployment.md): How to verify a Model Vault Encrypted deployment: automatic client-side checks and the attestation details you can inspect in the Model Vault app.
+- [Encryption & Key Management](https://docs.cohere.com/v1/docs/model-vault/encrypted/encryption-key-management.md): How Model Vault Encrypted protects data in transit, at rest, and in use, and how encryption keys and Zero Data Retention are handled.
+- [Compliance](https://docs.cohere.com/v1/docs/model-vault/encrypted/compliance.md): How Model Vault Encrypted supports compliance requirements such as GDPR and SOC 2 through hardware-enforced confidentiality and verifiable attestation.
+- [Frequently Asked Questions About Model Vault Encrypted](https://docs.cohere.com/v1/docs/model-vault/encrypted/faq.md): Answers to common questions about Model Vault Encrypted: data privacy, attestation and verification, the trust boundary, keys, compliance, and performance.
+- [Text Watermarking](https://docs.cohere.com/v1/docs/model-vault/text-watermarking.md): Vaults hosted in the EU serve watermarked versions of in-scope Cohere models, to support marking of AI-generated text under Article 50(2) of the EU AI Act.
+- [Model Vault with North](https://docs.cohere.com/v1/docs/model-vault/model-vault-with-north.md): Run the North application in your environment and route model inference to your vault endpoints.
+- [An Overview of Cohere's Models](https://docs.cohere.com/v1/docs/models.md): Cohere has a variety of models that cover many different use cases. If you need more customization, you can train a model to tune it to your specific use case.
+- [Cohere's Command A+ Model](https://docs.cohere.com/v1/docs/command-a-plus.md): Command A+ is a Mixture of Experts (MoE) model with 25B active and 218B total parameters, excelling in agentic, reasoning, vision, and multilingual tasks.
+- [Command A](https://docs.cohere.com/v1/docs/command-a.md): Command A is a performant mode good at tool use, RAG, agents, and multilingual use cases. It has 111 billion parameters and a 256k context length.
+- [Cohere's Command A Reasoning Model](https://docs.cohere.com/v1/docs/command-a-reasoning.md): Command A Reasoning excels in tool use, agentic workflows, and complex problem-solving. It has 111 billion parameters and a 256k context length.
+- [Cohere's Command A Translate Model](https://docs.cohere.com/v1/docs/command-a-translate.md): Command A Translate is a state of the art model performant in 23 languages. It has a context length of 16K tokens and 111B parameters.
+- [Cohere's Command A Vision Model](https://docs.cohere.com/v1/docs/command-a-vision.md): Command A Vision is a powerful visual language model capable of interacting with image inputs. This document contains information about its capabilities.
+- [Cohere's Command R7B Model](https://docs.cohere.com/v1/docs/command-r7b.md): Command R7B is the smallest, fastest, and final model in our R family of enterprise-focused large language models. It excels at RAG, tool use, and agents.
+- [Cohere's Command R+ Model](https://docs.cohere.com/v1/docs/command-r-plus.md): Command R+ is Cohere's optimized for conversational interaction and long-context tasks, best suited for complex RAG workflows and multi-step tool use.
+- [Cohere's Command R Model](https://docs.cohere.com/v1/docs/command-r.md): Command R is a conversational model that excels in language tasks and supports multiple languages, making it ideal for coding use cases.
+- [Cohere's Embed Models (Details and Application)](https://docs.cohere.com/v1/docs/cohere-embed.md): Explore Embed models for text classification and embedding generation in English and multiple languages, with details on dimensions and endpoints.
+- [North Small Translate](https://docs.cohere.com/v1/docs/north-small-translate-1.0.md): North Small Translate is a 218B total / 25B active parameter MoE model purpose-built for machine translation across more than 50 languages.
+- [North Mini Code](https://docs.cohere.com/v1/docs/north-mini-code-1.0.md): North Mini Code is a 30B total / 3B active parameter MoE model trained for agentic coding, released under Apache 2.0 and suitable for local deployment.
+- [Cohere Rerank](https://docs.cohere.com/v1/docs/rerank.md): This page describes how Cohere's Rerank models work and how to use them.
+- [Aya Family of Models](https://docs.cohere.com/v1/docs/aya.md): Understand Cohere Labs groundbreaking multilingual Aya models, which aim to bring many more languages into generative AI.
+- [Aya Vision](https://docs.cohere.com/v1/docs/aya-vision.md): Understand Cohere Labs groundbreaking multilingual model Aya Vision, a state-of-the-art multimodal language model excelling at multiple tasks.

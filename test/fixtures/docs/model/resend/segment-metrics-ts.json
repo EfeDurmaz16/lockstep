@@ -1,0 +1,64 @@
+{
+  "header": {
+    "source": "https://resend.com/docs/api-reference/segments/get-segment-metrics",
+    "excerpt": "https://resend.com/docs/llms-full.txt lines 22402-22433, read 2026-12-01; trimmed to the blocks below",
+    "finding": "segments/get-segment-metrics.md:77 Property metrics does not exist on type Segments",
+    "verdict": "True: no metrics in resend-node src/segments at ebbf51a"
+  },
+  "page": {
+    "url": "https://resend.com/docs/api-reference/segments/get-segment-metrics",
+    "kind": "reference-hand",
+    "foundBy": [
+      "llms-full"
+    ]
+  },
+  "extraction": {
+    "groups": [
+      {
+        "source": "adjacent-fences",
+        "blocks": [
+          {
+            "lang": "ts",
+            "code": "import { Resend } from 'resend';\n\nconst resend = new Resend('re_xxxxxxxxx');\n\nconst { data, error } = await resend.segments.metrics({\n  dimensions: ['segment'],\n  metrics: ['all_contacts'],\n});",
+            "line": 73,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Metrics"
+            ],
+            "info": "ts Node.js theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "Node.js",
+            "proseBefore": "> belongs to."
+          },
+          {
+            "lang": "bash",
+            "code": "curl -X GET 'https://api.resend.com/segments/metrics?dimensions=segment&metrics=all_contacts' \\\n     -H 'Authorization: Bearer re_xxxxxxxxx'",
+            "line": 84,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Metrics"
+            ],
+            "info": "bash cURL theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "cURL"
+          },
+          {
+            "lang": "json",
+            "code": "{\n  \"object\": \"metrics\",\n  \"metrics\": [\"all_contacts\"],\n  \"dimensions\": [\"segment\"],\n  \"totals\": {\n    \"all_contacts\": 12450\n  },\n  \"data\": [\n    {\n      \"id\": \"78261eea-8f8b-4381-83c6-79fa7120f1cf\",\n      \"name\": \"Registered Users\",\n      \"all_contacts\": 4300\n    }\n  ]\n}",
+            "line": 89,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Metrics"
+            ],
+            "info": "json Response theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "Response"
+          }
+        ]
+      }
+    ],
+    "params": [],
+    "endpoints": [],
+    "generatedFromSpec": false,
+    "notes": [],
+    "adapter": "mintlify",
+    "ok": true
+  }
+}

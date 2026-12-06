@@ -1,0 +1,64 @@
+%% site: dwolla
+%% url: https://developers.dwolla.com/sitemap.xml
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+    
+  <url>
+    <loc>https://developers.dwolla.com/docs</loc>
+    <lastmod>2026-11-10T14:28:31.994Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://developers.dwolla.com/docs/adding-a-debit-card</loc>
+    <lastmod>2026-09-09T16:58:26.202Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://developers.dwolla.com/docs/api-reference</loc>
+    <lastmod>2026-01-22T15:42:30.081Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://developers.dwolla.com/docs/api-reference/accounts</loc>
+    <lastmod>2026-01-22T15:42:30.090Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://developers.dwolla.com/docs/api-reference/accounts/create-a-funding-source-for-an-account</loc>
+    <lastmod>2026-01-22T15:42:30.091Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://developers.dwolla.com/docs/api-reference/accounts/list-and-search-transfers-for-an-account</loc>
+    <lastmod>2026-01-22T15:42:30.086Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://developers.dwolla.com/docs/api-reference/accounts/list-funding-sources-for-an-account</loc>
+    <lastmod>2026-01-22T15:42:30.089Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://developers.dwolla.com/docs/api-reference/accounts/list-mass-payments-for-an-account</loc>
+    <lastmod>2026-01-22T15:42:30.088Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://developers.dwolla.com/docs/api-reference/accounts/retrieve-account-details</loc>
+    <lastmod>2026-01-22T15:42:30.105Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://developers.dwolla.com/docs/api-reference/alerts</loc>
+    <lastmod>2026-11-20T15:35:17.099Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://developers.dwolla.com/docs/api-reference/alerts/list-alerts</loc>
+    <lastmod>2026-11-06T18:29:28.799Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://developers.dwolla.com/docs/api-reference/alerts/resolve-alert</loc>

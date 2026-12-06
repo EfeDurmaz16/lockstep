@@ -1,0 +1,64 @@
+%% site: sentry
+%% url: https://docs.sentry.io/sitemap.xml
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url>
+<loc>https://docs.sentry.io/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/ai/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/ai/agent-plugin/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/ai/dotagents/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/ai/agent-setup/instrument/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/ai/agent-setup/get-started/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/platforms/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/platforms/dotnet/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/platforms/dotnet/usage/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/platforms/dotnet/usage/set-level/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/platforms/dotnet/usage/sdk-fingerprinting/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/platforms/dotnet/enriching-events/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/platforms/dotnet/enriching-events/attachments/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/platforms/dotnet/enriching-events/breadcrumbs/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/platforms/dotnet/enriching-events/context/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/platforms/dotnet/enriching-events/event-processors/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/platforms/dotnet/enriching-events/scopes/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/platforms/dotnet/enriching-events/tags/</loc>
+</url>
+<url>
+<loc>https://docs.sentry.io/platforms/dotnet/enriching-events/transaction-name/</loc>
+</url>
+<url>

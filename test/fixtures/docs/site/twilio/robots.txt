@@ -1,0 +1,34 @@
+%% site: twilio
+%% url: https://www.twilio.com/robots.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+User-agent: *
+
+#Twilio AI Agent Permissions
+Content-Signal: ai-train=no, search=yes, ai-input=yes
+
+Disallow: /resources/
+Disallow: /azure
+Disallow: /search
+Disallow: /help/search
+
+# 'Allow' - nonstandard REP Directive
+Allow: /docs/libraries/reference/twilio-php/index.html
+Allow: /docs/libraries/reference/twilio-node/index.html
+Allow: /docs/libraries/reference/twilio-java/index.html
+Allow: /docs/libraries/reference/twilio-ruby/index.html
+Allow: /docs/libraries/reference/twilio-python/index.html
+Allow: /docs/libraries/reference/twilio-csharp/index.html
+
+Disallow: /docs/libraries/reference/twilio-php/
+Disallow: /docs/libraries/reference/twilio-node/
+Disallow: /docs/libraries/reference/twilio-java/
+Disallow: /docs/libraries/reference/twilio-ruby/
+Disallow: /docs/libraries/reference/twilio-python/
+Disallow: /docs/libraries/reference/twilio-csharp/
+Disallow: /docs/admin/
+Disallow: /en-us/test
+Disallow: /en-us/personalized-solutions
+
+User-agent: Swiftbot
+Crawl-delay: 1

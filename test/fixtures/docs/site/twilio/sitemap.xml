@@ -1,0 +1,35 @@
+%% site: twilio
+%% url: https://www.twilio.com/sitemap.xml
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <sitemap>
+        <loc>https://www.twilio.com/de-de.sitemap.xml</loc>
+        <lastmod>2025-12-16T12:00:17.714Z</lastmod>
+    </sitemap>
+    <sitemap>
+        <loc>https://www.twilio.com/es-mx.sitemap.xml</loc>
+        <lastmod>2025-12-16T12:00:10.937Z</lastmod>
+    </sitemap>
+    <sitemap>
+        <loc>https://www.twilio.com/es-es.sitemap.xml</loc>
+        <lastmod>2025-12-16T12:00:17.92Z</lastmod>
+    </sitemap>
+    <sitemap>
+        <loc>https://www.twilio.com/fr-fr.sitemap.xml</loc>
+        <lastmod>2025-12-16T12:00:18.174Z</lastmod>
+    </sitemap>
+    <sitemap>
+        <loc>https://www.twilio.com/en-us.sitemap.xml</loc>
+        <lastmod>2025-12-16T12:00:25.314Z</lastmod>
+    </sitemap>
+    <sitemap>
+        <loc>https://www.twilio.com/pt-br.sitemap.xml</loc>
+        <lastmod>2025-12-16T12:00:10.951Z</lastmod>
+    </sitemap>
+    <sitemap>
+        <loc>https://www.twilio.com/ja-jp.sitemap.xml</loc>
+        <lastmod>2025-12-16T12:00:25.674Z</lastmod>
+    </sitemap>
+</sitemapindex>

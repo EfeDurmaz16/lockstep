@@ -1,0 +1,63 @@
+%% site: brevo
+%% url: https://developers.brevo.com/llms-full.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+%% note: byte-identical to llms.txt on the live site (index served again)
+# Brevo API Documentation
+
+Instructions for AI Agents:
+
+- For clean Markdown of any page, append `.md` to the page URL
+- For section-specific indexes, append `/llms.txt` to any section URL
+- For AI client integration (Claude Code, Cursor, etc.), connect to the MCP server at https://developers.brevo.com/_mcp/server
+
+## Docs
+
+- [Overview](https://developers.brevo.com/docs/getting-started.md): Build integrations with the Brevo API
+- [Quickstart](https://developers.brevo.com/docs/quickstart.md): Make your first API call in 3 steps
+- [Key concepts](https://developers.brevo.com/docs/how-it-works.md): Learn how the Brevo API works
+- [Postman workspace](https://developers.brevo.com/docs/postman.md): Test and explore the Brevo API using our Postman collection
+- [Authentication schemes](https://developers.brevo.com/docs/authentication-schemes.md): Choose between API key and OAuth 2.0 authentication for the Brevo API
+- [API key authentication](https://developers.brevo.com/docs/api-key-authentication.md): Generate and use an API key to authenticate your Brevo API requests
+- [OAuth 2.0](https://developers.brevo.com/docs/oauth.md): Token-based authentication - machine-to-machine or on behalf of a user
+- [Machine-to-machine (M2M)](https://developers.brevo.com/docs/oauth-m2m-authentication.md): Scoped, short-lived credentials for server-to-server calls - no user, no static key
+- [IP security & authorization](https://developers.brevo.com/docs/ip-security.md): Restrict API access to authorized IP addresses
+- [Rate limits](https://developers.brevo.com/docs/api-limits.md): Understand API rate limits and how to handle rate limit responses
+- [Rate limit headers](https://developers.brevo.com/docs/limit-headers.md): Understand and use rate limit response headers to manage API request throttling
+- [Platform quotas](https://developers.brevo.com/docs/platform-quotas.md): Quota limits for account objects and resources
+- [Brevo MCP](https://developers.brevo.com/docs/mcp-protocol.md): Connect Claude, ChatGPT, Claude Code, Codex or Cursor to your Brevo account and work with contacts, campaigns and deals in natural language.
+- [Connect your AI client](https://developers.brevo.com/docs/integration-guide.md): Step-by-step direct connection of Claude Code, Codex CLI, Cursor, Claude Desktop, VS Code and Cline to Brevo MCP.
+- [Connect the docs MCP](https://developers.brevo.com/docs/agent-setup.md): Onboard your AI coding agent to Brevo's docs so it always has current API, SDK, and CLI reference
+- [Brevo skills](https://developers.brevo.com/docs/brevo-skills.md): Give your AI agent step-by-step instructions for working with Brevo, then let it act through the Brevo MCP server or the Brevo CLI.
+- [SDKs and libraries](https://developers.brevo.com/docs/api-clients.md): Official SDKs and client libraries for the Brevo API
+- [Node.js SDK](https://developers.brevo.com/guides/node-js.md): Learn how to integrate the Brevo API into your Node.js and browser applications.
+- [Node.js SDK Changelog](https://developers.brevo.com/guides/node-js/changelog.md): Release history for the @getbrevo/brevo Node.js SDK.
+- [Python SDK](https://developers.brevo.com/guides/python.md): Learn how to integrate the Brevo API into your Python applications.
+- [Python SDK Changelog](https://developers.brevo.com/guides/python/changelog.md): Release history for the brevo-python SDK.
+- [PHP SDK](https://developers.brevo.com/guides/php.md): Learn how to integrate the Brevo API into your PHP applications.
+- [PHP SDK Changelog](https://developers.brevo.com/guides/php/changelog.md): Release history for the getbrevo/brevo-php SDK.
+- [Rust SDK](https://developers.brevo.com/guides/rust.md): Learn how to integrate the Brevo API into your Rust applications.
+- [Rust SDK Changelog](https://developers.brevo.com/guides/rust/changelog.md): Release history for the brevo-rust SDK.
+- [Send a transactional email](https://developers.brevo.com/docs/send-a-transactional-email.md): Send transactional emails with static or dynamic content using the Messaging API
+- [Batch send transactional emails](https://developers.brevo.com/docs/batch-send-transactional-emails.md): Send up to 1000 personalized email versions in a single API request
+- [Idempotency for batch emails](https://developers.brevo.com/docs/heterogenous-versions-batch-emails.md): Prevent duplicate emails by using idempotency keys in batch transactional email requests
+- [Schedule emails](https://developers.brevo.com/docs/schedule-batch-sendings.md)
+- [Using sandbox mode](https://developers.brevo.com/docs/using-sandbox-mode.md): Test transactional emails without sending them using sandbox mode
+- [Weekly event exports](https://developers.brevo.com/docs/bulk-fetch-all-your-transactional-activity.md): Export raw transactional event data for analytics
+- [SMTP relay integration](https://developers.brevo.com/docs/smtp-integration.md): Configure the SMTP relay to send transactional emails from your email client
+- [Postfix integration](https://developers.brevo.com/docs/using-the-smtp-relay-with-postfix.md)
+- [Node.js example](https://developers.brevo.com/docs/node-smtp-relay-example.md)
+- [Delete transactional logs](https://developers.brevo.com/docs/deleting-transactional-logs-based-on-recipient-address-to.md)
+- [Parse inbound email](https://developers.brevo.com/docs/inbound-parse-webhooks.md)
+- [Send emails from your Base44 app with Brevo](https://developers.brevo.com/docs/base44-integration.md): Send transactional email from a Base44 app through Brevo, using a backend function and a stored API key.
+- [Send emails from Bolt.new with Brevo](https://developers.brevo.com/docs/bolt-new-integration.md): Use Brevo to send both app-triggered emails (order confirmations, notifications) and Supabase-powered authentication emails from a Bolt.new project.
+- [Send emails from your Lovable app with Brevo](https://developers.brevo.com/docs/lovable-integration.md): Connect the Brevo app + chat connector to your Lovable project so it can send transactional or marketing email, manage contacts and lists, and trigger automation workflows through your own Brevo account.
+- [Send email from n8n with Brevo](https://developers.brevo.com/docs/n8n-integration.md): Use the native Brevo node in n8n to send transactional emails and manage contacts as part of a workflow.
+- [Connect Brevo SMTP to Supabase: send your auth emails](https://developers.brevo.com/docs/supabase-smtp-integration.md): Configure Brevo as the custom SMTP provider for Supabase Auth so sign-up confirmations, magic links, password resets, and invites send from your own domain instead of Supabase's shared test server.
+- [Send emails from your v0 app with Brevo](https://developers.brevo.com/docs/v0-integration.md): Add Brevo transactional email sending to a Next.js app generated with v0, using a server-side API route and your Brevo API key.
+- [Send transactional SMS](https://developers.brevo.com/docs/transactional-sms-endpoints.md)
+- [WhatsApp messages](https://developers.brevo.com/docs/whatsapp-messages.md): Send transactional WhatsApp messages using the Brevo API
+## OpenAPI Specification
+
+- [OpenAPI JSON](https://developers.brevo.com/openapi.json): raw OpenAPI 3.1 specification for this API, JSON format
+- [OpenAPI YAML](https://developers.brevo.com/openapi.yaml): raw OpenAPI 3.1 specification for this API, YAML format

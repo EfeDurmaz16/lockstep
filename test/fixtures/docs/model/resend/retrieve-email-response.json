@@ -1,0 +1,86 @@
+{
+  "header": {
+    "source": "https://resend.com/docs/api-reference/emails/retrieve-email",
+    "excerpt": "https://resend.com/docs/llms-full.txt lines 10874-10988, read 2026-12-01; trimmed to the blocks below",
+    "finding": "emails/retrieve-email.md:124 scheduled_at is not in the GET /emails/{email_id} response schema",
+    "verdict": "True disagreement, wrong blame: the spec is stale, the Node SDK has scheduled_at and tags"
+  },
+  "page": {
+    "url": "https://resend.com/docs/api-reference/emails/retrieve-email",
+    "kind": "reference-hand",
+    "foundBy": [
+      "llms-full"
+    ]
+  },
+  "extraction": {
+    "groups": [
+      {
+        "source": "adjacent-fences",
+        "blocks": [
+          {
+            "lang": "js",
+            "code": "import { Resend } from 'resend';\n\nconst resend = new Resend('re_xxxxxxxxx');\n\nconst { data, error } = await resend.emails.get(\n  '37e4414c-5e25-4dbc-a071-43552a4bd53b',\n);",
+            "line": 18,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Path Parameters"
+            ],
+            "info": "js Node.js theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "Node.js",
+            "proseBefore": "> overview](/docs/dashboard/emails/manage-emails#understand-email-events)."
+          },
+          {
+            "lang": "python",
+            "code": "import resend\n\nresend.api_key = \"re_xxxxxxxxx\"\nresend.Emails.get(email_id=\"4ef9a417-02e9-4d39-ad75-9611e0fcc33c\")",
+            "line": 34,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Path Parameters"
+            ],
+            "info": "python Python theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "Python"
+          },
+          {
+            "lang": "bash",
+            "code": "curl -X GET 'https://api.resend.com/emails/4ef9a417-02e9-4d39-ad75-9611e0fcc33c' \\\n     -H 'Authorization: Bearer re_xxxxxxxxx'",
+            "line": 101,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Path Parameters"
+            ],
+            "info": "bash cURL theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "cURL"
+          },
+          {
+            "lang": "bash",
+            "code": "resend emails get 4ef9a417-02e9-4d39-ad75-9611e0fcc33c",
+            "line": 106,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Path Parameters"
+            ],
+            "info": "bash CLI theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "CLI"
+          },
+          {
+            "lang": "json",
+            "code": "{\n  \"object\": \"email\",\n  \"id\": \"4ef9a417-02e9-4d39-ad75-9611e0fcc33c\",\n  \"message_id\": \"<111-222-333@email.example.com>\",\n  \"to\": [\"delivered@resend.dev\"],\n  \"from\": \"Acme <onboarding@resend.dev>\",\n  \"created_at\": \"2026-04-03 22:13:42.674981+00\",\n  \"subject\": \"Hello World\",\n  \"html\": \"Congrats on sending your <strong>first email</strong>!\",\n  \"text\": null,\n  \"bcc\": [],\n  \"cc\": [],\n  \"reply_to\": [],\n  \"last_event\": \"delivered\",\n  \"scheduled_at\": null,\n  \"tags\": [\n    {\n      \"name\": \"category\",\n      \"value\": \"confirm_email\"\n    }\n  ]\n}",
+            "line": 110,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Path Parameters"
+            ],
+            "info": "json Response theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "Response"
+          }
+        ]
+      }
+    ],
+    "params": [],
+    "endpoints": [],
+    "generatedFromSpec": false,
+    "notes": [],
+    "adapter": "mintlify",
+    "ok": true
+  }
+}

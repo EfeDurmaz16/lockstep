@@ -1,0 +1,61 @@
+# Trimmed for the docs model tests (stage D1). Source: the operations of Resend's public OpenAPI file
+# (https://github.com/resend/resend-openapi, resend.yaml) that the eight hand-checked findings of
+# exemplar-docs-gold.md 4.1 touch, paths and methods only. Like that spec it has no OAuth paths and no
+# /segments/metrics. Bodies and responses are left out: D1 binds, it does not judge.
+openapi: 3.0.3
+info:
+  title: Resend
+  version: 1.0.0
+servers:
+  - url: https://api.resend.com
+paths:
+  /emails:
+    post:
+      operationId: sendEmail
+      responses: { "200": { description: ok } }
+  /emails/{email_id}:
+    parameters:
+      - { name: email_id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getEmail
+      responses: { "200": { description: ok } }
+  /contacts:
+    get:
+      operationId: listContacts
+      responses: { "200": { description: ok } }
+  /segments:
+    get:
+      operationId: listSegments
+      responses: { "200": { description: ok } }
+  /segments/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getSegment
+      responses: { "200": { description: ok } }
+  /automations:
+    get:
+      operationId: listAutomations
+      responses: { "200": { description: ok } }
+    post:
+      operationId: createAutomation
+      responses: { "200": { description: ok } }
+  /automations/{automation_id}:
+    parameters:
+      - { name: automation_id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getAutomation
+      responses: { "200": { description: ok } }
+  /domains:
+    post:
+      operationId: createDomain
+      responses: { "200": { description: ok } }
+  /domains/{domain_id}:
+    parameters:
+      - { name: domain_id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getDomain
+      responses: { "200": { description: ok } }
+    patch:
+      operationId: updateDomain
+      responses: { "200": { description: ok } }

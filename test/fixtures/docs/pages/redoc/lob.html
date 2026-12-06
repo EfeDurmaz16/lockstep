@@ -1,0 +1,13 @@
+<!-- lockstep fixture
+site: docs.lob.com (Redoc, redoc-cli bundle)
+url: https://docs.lob.com/
+recorded: 2026-12-01
+license: excerpt of Lob's public documentation, copyright Lob. Trimmed to at most 60 lines of vendor text for Lockstep's adapter tests; not for redistribution.
+trim: one-page reference; the rendered markup dropped, the __redoc_state script kept with its spec cut to the first 2 of 103 operations that carry x-codeSamples (11 samples), each sample cut to its first line, other operation fields dropped
+-->
+<!doctype html><html><body>
+<div class="redoc-wrap"><h1>Lob (1.22.0)</h1></div>
+<script>
+      const __redoc_state = {"menu":{"activeItemIdx":-1},"spec":{"data":{"openapi":"3.0.3","info":{"title":"Lob","version":"1.22.0"},"servers":[{"url":"https://api.lob.com/v1","description":"production"}],"paths":{"/accounts":{"get":{"operationId":"get_lob_credits_balance","summary":"Get Lob Credits Balance","tags":["Accounts","Lob Credits"],"x-codeSamples":[{"lang":"Shell","label":"CURL","source":"curl https://api.lob.com/v1/accounts/credits_balance \\"}],"responses":{"200":{"description":"OK"}}}},"/addresses":{"get":{"operationId":"addresses_list","summary":"List","tags":["Addresses"],"x-codeSamples":[{"lang":"Shell","label":"CURL","source":"curl -X GET \"https://api.lob.com/v1/addresses?limit=2\" \\"},{"lang":"Typescript","label":"TYPESCRIPT","source":"try {"},{"lang":"Javascript","label":"NODE","source":"Lob.addresses.list({limit: 2}, function (err, res) {"},{"lang":"Ruby","label":"RUBY","source":"addressesApi = AddressesApi.new(config)"},{"lang":"Python","label":"PYTHON","source":"with ApiClient(configuration) as api_client:"},{"lang":"PHP","source":"$apiInstance = new OpenAPI\\Client\\Api\\AddressesApi($config, new GuzzleHttp\\Client());"},{"lang":"Java","label":"JAVA","source":"AddressesApi apiInstance = new AddressesApi(config);"},{"lang":"Elixir","label":"ELIXIR","source":"Lob.Address.list(%{limit: 2})"},{"lang":"CSharp","label":"CSHARP","source":"AddressesApi api = new AddressesApi(config);"},{"lang":"Go","label":"GO","source":"var context = context.Background()"}],"responses":{"200":{"description":"OK"}},"parameters":[]}}}}}};
+</script>
+</body></html>

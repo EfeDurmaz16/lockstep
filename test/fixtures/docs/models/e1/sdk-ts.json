@@ -1,0 +1,16 @@
+{
+  "blocks": [
+    { "id": "send-ok", "lang": "ts", "language": "ts", "syntax": "code", "code": "await mail.emails.send({ from: 'a', to: 'b', subject: 'c', scheduledAt: 'tomorrow' })", "lowered": [
+      { "kind": "sdk", "language": "ts", "package": "mail-node", "chain": ["emails", "send"], "args": [{ "t": "obj", "fields": [["from", { "t": "lit", "v": "a" }], ["to", { "t": "lit", "v": "b" }], ["subject", { "t": "lit", "v": "c" }], ["scheduledAt", { "t": "lit", "v": "tomorrow" }]] }], "named": { "from": { "t": "lit", "v": "a" }, "to": { "t": "lit", "v": "b" }, "subject": { "t": "lit", "v": "c" }, "scheduledAt": { "t": "lit", "v": "tomorrow" } }, "span": { "start": 0, "end": 80 } }
+    ] },
+    { "id": "send-typo", "lang": "ts", "language": "ts", "syntax": "code", "code": "await mail.emails.send({ from: 'a', to: 'b', subjct: 'c' })", "lowered": [
+      { "kind": "sdk", "language": "ts", "package": "mail-node", "chain": ["emails", "send"], "args": [{ "t": "obj", "fields": [["from", { "t": "lit", "v": "a" }], ["to", { "t": "lit", "v": "b" }], ["subjct", { "t": "lit", "v": "c" }]] }], "named": { "from": { "t": "lit", "v": "a" }, "to": { "t": "lit", "v": "b" }, "subjct": { "t": "lit", "v": "c" } }, "span": { "start": 0, "end": 60 } }
+    ] },
+    { "id": "send-none", "lang": "ts", "language": "ts", "syntax": "code", "code": "await mail.emails.send()", "lowered": [
+      { "kind": "sdk", "language": "ts", "package": "mail-node", "chain": ["emails", "send"], "args": [], "named": {}, "span": { "start": 0, "end": 24 } }
+    ] },
+    { "id": "list-limit", "lang": "ts", "language": "ts", "syntax": "code", "code": "await mail.emails.list({ limit: 5 })", "lowered": [
+      { "kind": "sdk", "language": "ts", "package": "mail-node", "chain": ["emails", "list"], "args": [{ "t": "obj", "fields": [["limit", { "t": "lit", "v": 5 }]] }], "named": { "limit": { "t": "lit", "v": 5 } }, "span": { "start": 0, "end": 36 } }
+    ] }
+  ]
+}

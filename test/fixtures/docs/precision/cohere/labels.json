@@ -1,0 +1,619 @@
+{
+ "findings": [
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/chat|-|Chat|the markdown twin has no shell sample|typescript, python, go, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/v2/reference/chat|POST /v2/chat|Chat|-|stream",
+   "verdict": "true",
+   "why": "Accurate vs the published OpenAPI (identical to live copy): the only op on this path is the streaming variant with stream required, enum [true]; the page itself lists stream as required. The curl works (API defaults stream=false), so the fix belongs in the spec, not the example."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|swift: body field stream|curl: no body field stream",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|php: body field stream|curl: no body field stream",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|csharp: body field stream|curl: no body field stream",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|ruby: body field stream|curl: no body field stream",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/v2/reference/chat|POST /v2/chat|Chat|-|stream#2",
+   "verdict": "true",
+   "why": "Accurate vs the published OpenAPI (identical to live copy): the only op on this path is the streaming variant with stream required, enum [true]; the page itself lists stream as required. The curl works (API defaults stream=false), so the fix belongs in the spec, not the example."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|ruby: body field stream|curl: no body field stream#2",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|php: body field stream|curl: no body field stream#2",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|csharp: body field stream|curl: no body field stream#2",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|swift: body field stream|curl: no body field stream#2",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/v2/reference/chat|POST /v2/chat|Chat|-|stream#3",
+   "verdict": "true",
+   "why": "Accurate vs the published OpenAPI (identical to live copy): the only op on this path is the streaming variant with stream required, enum [true]; the page itself lists stream as required. The curl works (API defaults stream=false), so the fix belongs in the spec, not the example."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|php: model = \"command-r\"|curl: model = \"command-a-plus-05-2026\"",
+   "verdict": "true",
+   "why": "Generated tabs use a model id on Cohere's deprecations list (command / command-r alias) while the hand-written tabs use the current one; stale example source."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|swift: model = \"command-r\"|curl: model = \"command-a-plus-05-2026\"",
+   "verdict": "true",
+   "why": "Generated tabs use a model id on Cohere's deprecations list (command / command-r alias) while the hand-written tabs use the current one; stale example source."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|swift: body field stream|curl: no body field stream#3",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|ruby: body field stream|curl: no body field stream#3",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|php: body field stream|curl: no body field stream#3",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|ruby: model = \"command-r\"|curl: model = \"command-a-plus-05-2026\"",
+   "verdict": "true",
+   "why": "Generated tabs use a model id on Cohere's deprecations list (command / command-r alias) while the hand-written tabs use the current one; stale example source."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|csharp: body field stream|curl: no body field stream#3",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|csharp: model = \"command-r\"|curl: model = \"command-a-plus-05-2026\"",
+   "verdict": "true",
+   "why": "Generated tabs use a model id on Cohere's deprecations list (command / command-r alias) while the hand-written tabs use the current one; stale example source."
+  },
+  {
+   "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/v2/reference/chat|POST /v2/chat|Chat|message|-",
+   "verdict": "true",
+   "why": "TS Images example reads response.message; the published spec declares only the text/event-stream response for POST /v2/chat, so the non-stream response body is undeclared. Spec defect, accurately found."
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/v2/reference/chat|POST /v2/chat|Chat|-|stream#4",
+   "verdict": "true",
+   "why": "Accurate vs the published OpenAPI (identical to live copy): the only op on this path is the streaming variant with stream required, enum [true]; the page itself lists stream as required. The curl works (API defaults stream=false), so the fix belongs in the spec, not the example."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|csharp: body field stream|curl: no body field stream#4",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|ruby: body field stream|curl: no body field stream#4",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|php: body field stream|curl: no body field stream#4",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat|POST /v2/chat|Chat|swift: body field stream|curl: no body field stream#4",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/chat-stream|-|Chat with Streaming|the markdown twin has no shell sample|typescript, python, go, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/rerank|-|Rerank API (v2)|the markdown twin has no shell sample|typescript, python, shell, go, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/embed|-|Embed API (v2)|the markdown twin has no shell sample|go, typescript, python, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/v2/reference/create-embed-job|POST /v1/embed-jobs|Create an Embed Job|-|input_type",
+   "verdict": "true",
+   "why": "the hand-written curl omits input_type, which the spec and the API require"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-embed-job|POST /v1/embed-jobs|Create an Embed Job|php: body field input_type|curl: no body field input_type",
+   "verdict": "true",
+   "why": "the hand-written curl omits input_type, which the API requires for embed jobs; the generated tabs send it"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-embed-job|POST /v1/embed-jobs|Create an Embed Job|swift: body field input_type|curl: no body field input_type",
+   "verdict": "true",
+   "why": "the hand-written curl omits input_type, which the API requires for embed jobs; the generated tabs send it"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-embed-job|POST /v1/embed-jobs|Create an Embed Job|csharp: body field input_type|curl: no body field input_type",
+   "verdict": "true",
+   "why": "the hand-written curl omits input_type, which the API requires for embed jobs; the generated tabs send it"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-embed-job|POST /v1/embed-jobs|Create an Embed Job|ruby: body field input_type|curl: no body field input_type",
+   "verdict": "true",
+   "why": "the hand-written curl omits input_type, which the API requires for embed jobs; the generated tabs send it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/create-embed-job|-|Create an Embed Job|the markdown twin has no shell sample|go, python, typescript, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/list-embed-jobs|-|List Embed Jobs|the markdown twin has no shell sample|go, python, typescript, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/get-embed-job|-|Fetch an Embed Job|the markdown twin has no shell sample|go, python, typescript, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/cancel-embed-job|-|Cancel an Embed Job|the markdown twin has no shell sample|go, python, typescript, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/parse|-|Parse|the markdown twin has no shell sample|go, typescript, python, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/create-audio-transcription|-|Create a transcription|the markdown twin has no shell sample|go, python, typescript, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|csharp: language = \"{\\n  \\\"type\\\": \\\"json\\\",\\n  \\\"value\\\": \\\"string\\\"\\n}\"|curl: language = \"en\"",
+   "verdict": "true",
+   "why": "the generated multipart tab sends the JSON wrapper {\"type\": \"json\", \"value\": \"string\"} as the form value instead of a model or language"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|php: body field temperature|curl: no body field temperature",
+   "verdict": "true-not-defect",
+   "why": "Optional temperature part appears in generated tabs and not in the curl; presence of an optional field differing between tabs is not itself a defect (the garbage value is a separate issue this finding does not state)."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|php: model = \"{\\n  \\\"type\\\": \\\"json\\\",\\n  \\\"value\\\": \\\"string\\\"\\n}\"|curl: model = \"cohere-transcribe-03-2026\"",
+   "verdict": "true",
+   "why": "the generated multipart tab sends the JSON wrapper {\"type\": \"json\", \"value\": \"string\"} as the form value instead of a model or language"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|php: language = \"{\\n  \\\"type\\\": \\\"json\\\",\\n  \\\"value\\\": \\\"string\\\"\\n}\"|curl: language = \"en\"",
+   "verdict": "true",
+   "why": "the generated multipart tab sends the JSON wrapper {\"type\": \"json\", \"value\": \"string\"} as the form value instead of a model or language"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|csharp: body field temperature|curl: no body field temperature",
+   "verdict": "true-not-defect",
+   "why": "Optional temperature part appears in generated tabs and not in the curl; presence of an optional field differing between tabs is not itself a defect (the garbage value is a separate issue this finding does not state)."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|csharp: model = \"{\\n  \\\"type\\\": \\\"json\\\",\\n  \\\"value\\\": \\\"string\\\"\\n}\"|curl: model = \"cohere-transcribe-03-2026\"",
+   "verdict": "true",
+   "why": "the generated multipart tab sends the JSON wrapper {\"type\": \"json\", \"value\": \"string\"} as the form value instead of a model or language"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|ruby: language = \"{\\n  \\\"type\\\": \\\"json\\\",\\n  \\\"value\\\": \\\"string\\\"\\n}\"|curl: language = \"en\"",
+   "verdict": "true",
+   "why": "the generated multipart tab sends the JSON wrapper {\"type\": \"json\", \"value\": \"string\"} as the form value instead of a model or language"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|ruby: model = \"{\\n  \\\"type\\\": \\\"json\\\",\\n  \\\"value\\\": \\\"string\\\"\\n}\"|curl: model = \"cohere-transcribe-03-2026\"",
+   "verdict": "true",
+   "why": "the generated multipart tab sends the JSON wrapper {\"type\": \"json\", \"value\": \"string\"} as the form value instead of a model or language"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|ruby: body field temperature|curl: no body field temperature",
+   "verdict": "true-not-defect",
+   "why": "Optional temperature part appears in generated tabs and not in the curl; presence of an optional field differing between tabs is not itself a defect (the garbage value is a separate issue this finding does not state)."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|swift: body field temperature|curl: no body field temperature",
+   "verdict": "true-not-defect",
+   "why": "Optional temperature part appears in generated tabs and not in the curl; presence of an optional field differing between tabs is not itself a defect (the garbage value is a separate issue this finding does not state)."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|swift: model = \"{\\n  \\\"type\\\": \\\"json\\\",\\n  \\\"value\\\": \\\"string\\\"\\n}\"|curl: model = \"cohere-transcribe-03-2026\"",
+   "verdict": "true",
+   "why": "the generated multipart tab sends the JSON wrapper {\"type\": \"json\", \"value\": \"string\"} as the form value instead of a model or language"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|swift: language = \"{\\n  \\\"type\\\": \\\"json\\\",\\n  \\\"value\\\": \\\"string\\\"\\n}\"|curl: language = \"en\"",
+   "verdict": "true",
+   "why": "the generated multipart tab sends the JSON wrapper {\"type\": \"json\", \"value\": \"string\"} as the form value instead of a model or language"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|go: body field temperature|curl: no body field temperature",
+   "verdict": "true-not-defect",
+   "why": "the generated multipart tab sends an optional temperature part that is empty; curl sends none. An optional field present in some tabs is not a defect"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|ruby: body field temperature|curl: no body field temperature#2",
+   "verdict": "true-not-defect",
+   "why": "the generated multipart tab sends an optional temperature part that is empty; curl sends none. An optional field present in some tabs is not a defect"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|java: body field temperature|curl: no body field temperature",
+   "verdict": "true-not-defect",
+   "why": "the generated multipart tab sends an optional temperature part that is empty; curl sends none. An optional field present in some tabs is not a defect"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-audio-transcription|POST /v2/audio/transcriptions|Create a transcription|csharp: body field temperature|curl: no body field temperature#2",
+   "verdict": "true-not-defect",
+   "why": "the generated multipart tab sends an optional temperature part that is empty; curl sends none. An optional field present in some tabs is not a defect"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/create-batch|-|Create a batch|the markdown twin has no shell sample|python, typescript, go, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-batch|POST /v2/batches|Create a batch|php: path /v2/batches|curl: path /v2/batches/v2/batches",
+   "verdict": "true",
+   "why": "the hand-written curl URL repeats the path: https://api.cohere.com/v2/batches/v2/batches"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-batch|POST /v2/batches|Create a batch|ruby: path /v2/batches|curl: path /v2/batches/v2/batches",
+   "verdict": "true",
+   "why": "the hand-written curl URL repeats the path: https://api.cohere.com/v2/batches/v2/batches"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-batch|POST /v2/batches|Create a batch|csharp: path /v2/batches|curl: path /v2/batches/v2/batches",
+   "verdict": "true",
+   "why": "the hand-written curl URL repeats the path: https://api.cohere.com/v2/batches/v2/batches"
+  },
+  {
+   "key": "LS-DOCS-UNKNOWN-ENDPOINT|/v2/reference/create-batch|-|Create a batch|POST /v2/batches/v2/batches|-",
+   "verdict": "true",
+   "why": "the hand-written curl URL repeats /v2/batches; no such route"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-batch|POST /v2/batches|Create a batch|swift: path /v2/batches|curl: path /v2/batches/v2/batches",
+   "verdict": "true",
+   "why": "the hand-written curl URL repeats the path: https://api.cohere.com/v2/batches/v2/batches"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/list-batches|-|List batches|the markdown twin has no shell sample|python, typescript, go, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/get-batch|-|Retrieve a batch|the markdown twin has no shell sample|python, typescript, go, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/cancel-batch|-|Cancel a batch|the markdown twin has no shell, javascript sample|python, typescript, go, shell, ruby, php, csharp, swift, javascript, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|-|stream",
+   "verdict": "true",
+   "why": "Accurate vs the published OpenAPI (identical to live copy): the only op on this path is the streaming variant with stream required, enum [true]; the page itself lists stream as required. The curl works (API defaults stream=false), so the fix belongs in the spec, not the example."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|swift: body field stream|curl: no body field stream",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|php: body field stream|curl: no body field stream",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|csharp: body field stream|curl: no body field stream",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|ruby: body field stream|curl: no body field stream",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/chat-v1|-|Chat (V1)|the markdown twin has no shell sample|go, typescript, python, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|-|stream#2",
+   "verdict": "true",
+   "why": "Accurate vs the published OpenAPI (identical to live copy): the only op on this path is the streaming variant with stream required, enum [true]; the page itself lists stream as required. The curl works (API defaults stream=false), so the fix belongs in the spec, not the example."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|php: body field stream|curl: no body field stream#2",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|ruby: body field stream|curl: no body field stream#2",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|csharp: body field stream|curl: no body field stream#2",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|swift: body field stream|curl: no body field stream#2",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|-|stream#3",
+   "verdict": "true",
+   "why": "Accurate vs the published OpenAPI (identical to live copy): the only op on this path is the streaming variant with stream required, enum [true]; the page itself lists stream as required. The curl works (API defaults stream=false), so the fix belongs in the spec, not the example."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|swift: body field stream|curl: no body field stream#3",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|swift: message = \"Can you provide a sales summary for 29th September 2023, and also give me some details about the products in the 'Electronics' category, for example their prices and stock levels?\"|curl: message = \"Can you provide a sales summary for 29th September 2023, and also give me some details about the products in the Electronics category, for example their prices and stock levels?\"",
+   "verdict": "true",
+   "why": "the curl --data is single-quoted, so the shell drops the quotes around 'Electronics' and curl sends a different message than the other tabs"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|ruby: body field stream|curl: no body field stream#3",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|ruby: message = \"Can you provide a sales summary for 29th September 2023, and also give me some details about the products in the 'Electronics' category, for example their prices and stock levels?\"|curl: message = \"Can you provide a sales summary for 29th September 2023, and also give me some details about the products in the Electronics category, for example their prices and stock levels?\"",
+   "verdict": "true",
+   "why": "the curl --data is single-quoted, so the shell drops the quotes around 'Electronics' and curl sends a different message than the other tabs"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|php: message = \"Can you provide a sales summary for 29th September 2023, and also give me some details about the products in the 'Electronics' category, for example their prices and stock levels?\"|curl: message = \"Can you provide a sales summary for 29th September 2023, and also give me some details about the products in the Electronics category, for example their prices and stock levels?\"",
+   "verdict": "true",
+   "why": "the curl --data is single-quoted, so the shell drops the quotes around 'Electronics' and curl sends a different message than the other tabs"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|php: body field stream|curl: no body field stream#3",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|csharp: message = \"Can you provide a sales summary for 29th September 2023, and also give me some details about the products in the 'Electronics' category, for example their prices and stock levels?\"|curl: message = \"Can you provide a sales summary for 29th September 2023, and also give me some details about the products in the Electronics category, for example their prices and stock levels?\"",
+   "verdict": "true",
+   "why": "the curl --data is single-quoted, so the shell drops the quotes around 'Electronics' and curl sends a different message than the other tabs"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-v1|POST /v1/chat|Chat (V1)|csharp: body field stream|curl: no body field stream#3",
+   "verdict": "true-not-defect",
+   "why": "the generated tab sends \"stream\": false and the hand-written curl omits it; stream defaults to false, so both send the same call"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-stream-v1|POST /v1/chat|Chat with Streaming Outputs (API V1)|swift: message = \"hello!\"|curl: message = \"Tell me about LLMs\"",
+   "verdict": "true-not-defect",
+   "why": "the generated tab uses the spec's example value and the hand-written curl another; both are valid requests"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-stream-v1|POST /v1/chat|Chat with Streaming Outputs (API V1)|ruby: message = \"hello!\"|curl: message = \"Tell me about LLMs\"",
+   "verdict": "true-not-defect",
+   "why": "the generated tab uses the spec's example value and the hand-written curl another; both are valid requests"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-stream-v1|POST /v1/chat|Chat with Streaming Outputs (API V1)|php: message = \"hello!\"|curl: message = \"Tell me about LLMs\"",
+   "verdict": "true-not-defect",
+   "why": "the generated tab uses the spec's example value and the hand-written curl another; both are valid requests"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/chat-stream-v1|POST /v1/chat|Chat with Streaming Outputs (API V1)|csharp: message = \"hello!\"|curl: message = \"Tell me about LLMs\"",
+   "verdict": "true-not-defect",
+   "why": "the generated tab uses the spec's example value and the hand-written curl another; both are valid requests"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/chat-stream-v1|-|Chat with Streaming Outputs (API V1)|the markdown twin has no shell sample|go, typescript, python, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/tokenize|POST /v1/tokenize|Tokenize|ruby: model = \"command\"|curl: model = \"command-a-03-2025\"",
+   "verdict": "true",
+   "why": "Generated tabs use a model id on Cohere's deprecations list (command / command-r alias) while the hand-written tabs use the current one; stale example source."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/tokenize|POST /v1/tokenize|Tokenize|php: model = \"command\"|curl: model = \"command-a-03-2025\"",
+   "verdict": "true",
+   "why": "Generated tabs use a model id on Cohere's deprecations list (command / command-r alias) while the hand-written tabs use the current one; stale example source."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/tokenize|POST /v1/tokenize|Tokenize|csharp: model = \"command\"|curl: model = \"command-a-03-2025\"",
+   "verdict": "true",
+   "why": "Generated tabs use a model id on Cohere's deprecations list (command / command-r alias) while the hand-written tabs use the current one; stale example source."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/tokenize|POST /v1/tokenize|Tokenize|swift: model = \"command\"|curl: model = \"command-a-03-2025\"",
+   "verdict": "true",
+   "why": "Generated tabs use a model id on Cohere's deprecations list (command / command-r alias) while the hand-written tabs use the current one; stale example source."
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/tokenize|-|Tokenize|the markdown twin has no shell sample|go, typescript, python, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/detokenize|-|Detokenize|the markdown twin has no shell sample|go, typescript, python, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/detokenize|POST /v1/detokenize|Detokenize|php: model = \"command\"|curl: model = \"command-a-03-2025\"",
+   "verdict": "true",
+   "why": "Generated tabs use a model id on Cohere's deprecations list (command / command-r alias) while the hand-written tabs use the current one; stale example source."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/detokenize|POST /v1/detokenize|Detokenize|ruby: model = \"command\"|curl: model = \"command-a-03-2025\"",
+   "verdict": "true",
+   "why": "Generated tabs use a model id on Cohere's deprecations list (command / command-r alias) while the hand-written tabs use the current one; stale example source."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/detokenize|POST /v1/detokenize|Detokenize|csharp: model = \"command\"|curl: model = \"command-a-03-2025\"",
+   "verdict": "true",
+   "why": "Generated tabs use a model id on Cohere's deprecations list (command / command-r alias) while the hand-written tabs use the current one; stale example source."
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/detokenize|POST /v1/detokenize|Detokenize|swift: model = \"command\"|curl: model = \"command-a-03-2025\"",
+   "verdict": "true",
+   "why": "Generated tabs use a model id on Cohere's deprecations list (command / command-r alias) while the hand-written tabs use the current one; stale example source."
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|-|data",
+   "verdict": "true",
+   "why": "the hand-written curl sends -F file=, so the required multipart field data is missing"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|php: body field data|curl: no body field data",
+   "verdict": "true",
+   "why": "the hand-written curl uploads -F file=, the API's multipart field is data (the generated tabs send data)"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|csharp: no body field file|curl: body field file",
+   "verdict": "true",
+   "why": "the hand-written curl uploads -F file=, the API's multipart field is data (the generated tabs send data)"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|php: body field eval_data|curl: no body field eval_data",
+   "verdict": "true-not-defect",
+   "why": "the tab also sets the optional eval_data file; the curl does not; both are valid requests"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|csharp: body field eval_data|curl: no body field eval_data",
+   "verdict": "true-not-defect",
+   "why": "the tab also sets the optional eval_data file; the curl does not; both are valid requests"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|csharp: body field data|curl: no body field data",
+   "verdict": "true",
+   "why": "the hand-written curl uploads -F file=, the API's multipart field is data (the generated tabs send data)"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|php: no body field file|curl: body field file",
+   "verdict": "true",
+   "why": "the hand-written curl uploads -F file=, the API's multipart field is data (the generated tabs send data)"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|csharp: name = \"name\"|curl: name = \"my-dataset\"",
+   "verdict": "true-not-defect",
+   "why": "the generated tab uses the spec's example value and the hand-written curl another; both are valid requests"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|php: name = \"name\"|curl: name = \"my-dataset\"",
+   "verdict": "true-not-defect",
+   "why": "the generated tab uses the spec's example value and the hand-written curl another; both are valid requests"
+  },
+  {
+   "key": "LS-DOCS-UNKNOWN-FIELD|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|file|-",
+   "verdict": "true",
+   "why": "the hand-written curl sends multipart field file; the spec (and the API) call it data"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|ruby: body field eval_data|curl: no body field eval_data",
+   "verdict": "true-not-defect",
+   "why": "the tab also sets the optional eval_data file; the curl does not; both are valid requests"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|ruby: no body field file|curl: body field file",
+   "verdict": "true",
+   "why": "the hand-written curl uploads -F file=, the API's multipart field is data (the generated tabs send data)"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|ruby: body field data|curl: no body field data",
+   "verdict": "true",
+   "why": "the hand-written curl uploads -F file=, the API's multipart field is data (the generated tabs send data)"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|ruby: name = \"name\"|curl: name = \"my-dataset\"",
+   "verdict": "true-not-defect",
+   "why": "the generated tab uses the spec's example value and the hand-written curl another; both are valid requests"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|swift: body field eval_data|curl: no body field eval_data",
+   "verdict": "true-not-defect",
+   "why": "the tab also sets the optional eval_data file; the curl does not; both are valid requests"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|swift: no body field file|curl: body field file",
+   "verdict": "true",
+   "why": "the hand-written curl uploads -F file=, the API's multipart field is data (the generated tabs send data)"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|swift: name = \"name\"|curl: name = \"my-dataset\"",
+   "verdict": "true-not-defect",
+   "why": "the generated tab uses the spec's example value and the hand-written curl another; both are valid requests"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|swift: body field data|curl: no body field data",
+   "verdict": "true",
+   "why": "the hand-written curl uploads -F file=, the API's multipart field is data (the generated tabs send data)"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/v2/reference/create-dataset|POST /v1/datasets|Create a Dataset|python: argument eval_data|curl: no eval_data in the request",
+   "verdict": "true-not-defect",
+   "why": "the tab also sets the optional eval_data file; the curl does not; both are valid requests"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/create-dataset|-|Create a Dataset|the markdown twin has no shell sample|go, python, typescript, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/list-datasets|-|List Datasets|the markdown twin has no shell sample|go, python, typescript, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/get-dataset-usage|-|Get Dataset Usage|the markdown twin has no shell sample|go, python, typescript, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/v2/reference/get-dataset|-|Get a Dataset|the markdown twin has no shell sample|go, python, typescript, shell, ruby, php, csharp, swift, java as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin has no curl (or JS) sample while the HTML page shows one: an agent reading the twin loses the raw HTTP example"
+  }
+ ]
+}

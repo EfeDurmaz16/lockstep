@@ -2240,6 +2240,42 @@ Not done, on purpose: request and result lies of the self-test are still applied
 What would flip it: a founder decision that a spelling some servers refuse (`True`) should fail a run; an emitter that writes one spelling everywhere (then the advisory can become a test of the emitter).
 
 
+## parse5 is the one HTML reader of the docs adapters (2026-12-01)
+
+PR 9 reads docs sites rendered by Mintlify, Fern, ReadMe, Docusaurus and Redoc, and their code samples sit in HTML: `pre` and `code` elements, tab containers, and JSON inside `script` elements that the old reader deleted (`src/docs-check/extract.ts`). A tolerant reader of real HTML (unclosed elements, entities, scripts kept) is a second product to write; `parse5` is the accepted dependency (design-pr9 decision D11), pinned to the exact version 8.1.1 with no caret.
+
+Rules:
+- `src/docs/adapters/html.ts` is the only file that imports `parse5`. Every adapter asks that file for elements, text and offsets. A second importer is a review failure.
+- It reads HTML Lockstep fetched or was given. It never fetches, never runs a script, and its output is never written into a kit: the generated kit imports nothing new.
+
+What was checked before pinning (2026-12-01, `npm view parse5 license dependencies version`): license MIT, version 8.1.1, an ES module with one `exports` entry, one runtime dependency, `entities` 9.0.0 (BSD-2-Clause, no dependencies of its own). Unpacked sizes about 390 kB and 330 kB.
+
+The alternative was an own tolerant tokenizer of about 400 lines in `adapters/html.ts`: no dependency, and a higher risk on malformed pages, which docs platforms serve often.
+
+What would flip it: a page the count check (design-pr9 4.3) shows parse5 losing blocks on, which a narrow tokenizer reads, would put that tokenizer behind the same file; a second runtime dependency in a later parse5 release would be read again before the pin moves.
+
+## The routes view reads HTML through parse5; there is one HTML reader (2026-12-01)
+
+The routes view (`src/docs/legacy/routes-view.ts`, `extractDocs` and `extractDocsText`, re-exported by the `src/routes/docs.ts` shim for fleet, routes, recover, read and the org probe) reads HTML through `src/docs/adapters/html.ts`, the only file that imports parse5. The v1 regex reader `src/docs/legacy/text-reader.ts` is deleted. Markdown, MDX and the plain-text formats (`.txt`, `.rst`, `.adoc`) are still read as text with the v1 rules.
+
+What the routes view reads in HTML: verb-and-path mentions in text outside scripts, with their context (code, heading, table, list, block, prose) taken from the elements around them and their anchor from the nearest preceding heading or id; curl samples in text, in script and noscript text parsed again as HTML (a sample in `<script type="text/template">`), and in attribute values (island props). Inside one code or pre element highlighter spans join with nothing and a line break with a newline, so a highlighted curl sample keeps its whole URL. Lines are page lines (offsets mapped back through entity decoding).
+
+Why: one HTML reader, so entity decoding and malformed markup are handled one way. The routes view still does not read the docs model: the model does not hold endpoint mentions in tables and lists, which `test/fleet.test.ts` and the org probe's one-GET contract depend on.
+
+Measured against the deleted reader on 4,070 local pages (test fixtures, apps/web, experiments HTML and Markdown): 4,243 endpoints before, 4,245 after, three rows differ, all on recorded docs pages: two highlighted or Markdoc curl samples the regex reader missed (Sentry `GET /api/0/projects/{}/{}/events`, Stripe `POST /v1/customers`) and one curl sample whose body keys it missed (ElevenLabs).
+
+Rules:
+- Nothing but `src/docs/adapters/html.ts` imports parse5.
+- The one converter from a DocsModel to endpoint rows is `triangulate/consensus.ts` `referenceFromDocsModel`.
+
+What would flip it: the docs model gaining table and list endpoint mentions; then the routes view moves onto `referenceFromDocsModel`.
+
+## The command line keeps Node's compile cache (2026-12-01)
+
+`src/cli.ts` calls `module.enableCompileCache()` before it loads a command, as `tsc` and the reader's worker (`src/read/isolate.ts`) already do. A warm start then reads compiled code for the TypeScript compiler (9 MB) and the command's modules instead of compiling them again: on docs-check over the v1 fixture, 438 to 365 ms with two SDKs and 251 to 188 ms with the spec alone (medians of 10 paired runs, 2026-12-01).
+
+The cache lives under the Lockstep cache root, `~/.cache/lockstep/node-compile-cache`, not the OS temp folder: commands promise to leave nothing in TMPDIR, and the engine tests check that. Node checks every entry against its source, so an upgrade or an edited module recompiles. It holds compiled JavaScript of Lockstep and its dependencies, never a spec, a token or user data. A folder that cannot be written, or a Node without the API, only means no cache.
+
 ## oasdiff 1.38.0 as a pinned, downloaded wire engine (2026-12-01)
 
 Lockstep rents its wire rules from oasdiff (Apache-2.0) instead of keeping its own list. The binary is never bundled and never looked up on PATH. `resolveEngine` takes `LOCKSTEP_OASDIFF` when it reports 1.38.0, else the cached binary under `<cache>/tools/oasdiff/1.38.0/<platform>/` (its sha256 rechecked on every start against the unpacked binary's sha256 in `pin.ts`, not against a record beside it), else downloads the release archive from github.com and checks its sha256 against `src/change/wire/pin.ts` before unpacking. A wrong checksum or a wrong version is a refusal, never a miss.
@@ -2417,6 +2453,18 @@ Follow-up: a labeled sample of reader missing-in-sdk findings, scored and export
 Then a product commit removes the skip and flips `precisionOf(finding)` in test/read-claims.test.ts.
 
 What would flip it: that labeled set existing.
+
+## A docs snippet's boundary is the OS sandbox, not the Node preload (2026-12-01)
+
+Review proved the Node run tier could be bypassed: the preload patches JS functions, and a snippet routed around
+them (a custom `lookup` sent "localhost" to a public address, c-ares DNS never passed the patched dgram), reached any
+loopback port, and read any file. Node snippets now run only inside the same `sandbox-exec` mechanism as Python and
+Go, with a per-run profile: connections only to the recording proxy's loopback port (for all three languages),
+and for Node writes only in the run folder, reads only of the system, Node, the preload and the SDK, no child
+process. The preload stays only to redirect API hosts to the proxy. Without an OS sandbox no snippet runs, and the
+block is reported not judged with the reason. Tested in `test/docs-judge-run-sandbox.test.ts`.
+
+What would flip it: a Linux sandbox (bubblewrap or landlock) behind the same SandboxPolicy, so snippets run on CI.
 
 ## The guard lets a kernel-debt entry leave with the product change that pays it (2026-12-01)
 

@@ -1,0 +1,15 @@
+%% site: hubspot
+%% url: https://developers.hubspot.com/robots.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+User-agent: *
+Disallow: /_hcms/preview 
+Disallow: /_hcms/iplookup
+
+Sitemap: https://developers.hubspot.com/sitemap.xml
+Sitemap: https://developers.hubspot.com/hubfs/developers.hubspot.com-sitemap.xml
+Disallow: /_hcms/preview/
+Disallow: /hs/manage-preferences/
+Disallow: /hs/preferences-center/
+Disallow: /*?*hs_preview=*
+Disallow: /*?*hsCacheBuster=*

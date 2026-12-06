@@ -1,0 +1,13 @@
+%% site: dwolla
+%% url: https://developers.dwolla.com/robots.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+# robots.txt for developers.dwolla.com
+# Content-Signal directives per https://contentsignals.org/
+# (ai-train=no, search=yes, ai-input=yes)
+
+User-agent: *
+Content-Signal: ai-train=no, search=yes, ai-input=yes
+Allow: /
+
+Sitemap: https://developers.dwolla.com/sitemap.xml

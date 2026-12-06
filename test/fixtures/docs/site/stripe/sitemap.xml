@@ -1,0 +1,64 @@
+%% site: stripe
+%% url: https://docs.stripe.com/sitemap.xml
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://docs.stripe.com/get-started/account/checklist</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/account/set-up</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/account/add-funds</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/account/approvals</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/data-migrations/payment-method-imports</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/data-migrations/export-file-formats</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/data-migrations/map-payment-data</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/data-migrations/pan-copy-self-serve</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/data-migrations/pan-export</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/data-migrations/pan-import</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/data-migrations/supplementary-data</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/account</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/account/linked-external-accounts</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/account/multiple-accounts</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/account/orgs/build</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/account/orgs</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/account/orgs/setup</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/account/orgs/sharing/customers-payment-methods</loc>
+  </url>
+  <url>
+    <loc>https://docs.stripe.com/get-started/account/orgs/sharing/customers-payment-methods/how-sharing-works</loc>
+  </url>
+  <url>

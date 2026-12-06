@@ -61,6 +61,8 @@ export interface ParamIR {
   name: string;
   index: number;
   default?: Expr;
+  /** Declared optional with no default (TypeScript `name?: T`). */
+  optional?: true;
   variadic: boolean;
   keyword: boolean;
   type?: string;

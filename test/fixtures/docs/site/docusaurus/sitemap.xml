@@ -1,0 +1,65 @@
+%% site: docusaurus
+%% url: https://docusaurus.io/sitemap.xml
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+%% note: line breaks added after each entry
+<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"><url><loc>https://docusaurus.io/blog</loc></url>
+<url><loc>https://docusaurus.io/blog/2017/12/14/introducing-docusaurus</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/2018/04/30/How-I-Converted-Profilo-To-Docusaurus</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/2018/09/11/Towards-Docusaurus-2</loc><lastmod>2026-05-07</lastmod></url>
+<url><loc>https://docusaurus.io/blog/2018/12/14/Happy-First-Birthday-Slash</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/2019/12/30/docusaurus-2019-recap</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/2020/01/07/tribute-to-endi</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/2021/01/19/docusaurus-2020-recap</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/2021/03/09/releasing-docusaurus-i18n</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/2021/05/12/announcing-docusaurus-two-beta</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/2021/11/21/algolia-docsearch-migration</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/2022/01/24/docusaurus-2021-recap</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/2022/08/01/announcing-docusaurus-2.0</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/2022/09/01/docusaurus-2.1</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/archive</loc></url>
+<url><loc>https://docusaurus.io/blog/authors</loc></url>
+<url><loc>https://docusaurus.io/blog/authors/j-marcey</loc></url>
+<url><loc>https://docusaurus.io/blog/authors/josh-cena</loc></url>
+<url><loc>https://docusaurus.io/blog/authors/lex-111</loc></url>
+<url><loc>https://docusaurus.io/blog/authors/slorber</loc></url>
+<url><loc>https://docusaurus.io/blog/authors/slorber/page/2</loc></url>
+<url><loc>https://docusaurus.io/blog/authors/slorber/page/3</loc></url>
+<url><loc>https://docusaurus.io/blog/authors/slorber/page/4</loc></url>
+<url><loc>https://docusaurus.io/blog/authors/slorber/page/5</loc></url>
+<url><loc>https://docusaurus.io/blog/authors/yangshun</loc></url>
+<url><loc>https://docusaurus.io/blog/authors/zpao</loc></url>
+<url><loc>https://docusaurus.io/blog/page/2</loc></url>
+<url><loc>https://docusaurus.io/blog/page/3</loc></url>
+<url><loc>https://docusaurus.io/blog/page/4</loc></url>
+<url><loc>https://docusaurus.io/blog/page/5</loc></url>
+<url><loc>https://docusaurus.io/blog/page/6</loc></url>
+<url><loc>https://docusaurus.io/blog/preparing-your-site-for-docusaurus-v3</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/releases/2.2</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/releases/2.3</loc><lastmod>2026-05-28</lastmod></url>
+<url><loc>https://docusaurus.io/blog/releases/2.4</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/releases/3.0</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/releases/3.1</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/releases/3.10</loc><lastmod>2026-04-07</lastmod></url>
+<url><loc>https://docusaurus.io/blog/releases/3.2</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/releases/3.3</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/releases/3.4</loc><lastmod>2026-10-16</lastmod></url>
+<url><loc>https://docusaurus.io/blog/releases/3.5</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/releases/3.6</loc><lastmod>2026-10-15</lastmod></url>
+<url><loc>https://docusaurus.io/blog/releases/3.7</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/releases/3.8</loc><lastmod>2026-11-12</lastmod></url>
+<url><loc>https://docusaurus.io/blog/releases/3.9</loc><lastmod>2026-03-06</lastmod></url>
+<url><loc>https://docusaurus.io/blog/tags</loc></url>
+<url><loc>https://docusaurus.io/blog/tags/adoption</loc></url>
+<url><loc>https://docusaurus.io/blog/tags/beta</loc></url>
+<url><loc>https://docusaurus.io/blog/tags/birth</loc></url>
+<url><loc>https://docusaurus.io/blog/tags/blog</loc></url>
+<url><loc>https://docusaurus.io/blog/tags/documentation</loc></url>
+<url><loc>https://docusaurus.io/blog/tags/docusaurus</loc></url>
+<url><loc>https://docusaurus.io/blog/tags/endi</loc></url>
+<url><loc>https://docusaurus.io/blog/tags/i-18-n</loc></url>
+<url><loc>https://docusaurus.io/blog/tags/maintenance</loc></url>
+<url><loc>https://docusaurus.io/blog/tags/new</loc></url>
+<url><loc>https://docusaurus.io/blog/tags/profilo</loc></url>
+<url><loc>https://docusaurus.io/blog/tags/recap</loc></url>
+<url><loc>https://docusaurus.io/blog/tags/release</loc></url>

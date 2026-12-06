@@ -1,0 +1,59 @@
+{
+  "findings": [
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/api-keys/create-api-key|POST /api-keys|Create API key > Body Parameters|object|-",
+      "verdict": "true",
+      "why": "the docs sample shows object; the spec and resend-node ebbf51a (CreateApiKeyResponseSuccess {token, id}) both lack it, and the finding blames the docs"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/broadcasts/get-broadcast|GET /broadcasts/{id}|Retrieve Broadcast > Path Parameters|object|-",
+      "verdict": "true",
+      "why": "spec defect: resend-node ebbf51a GetBroadcastResponseSuccess declares object as the docs show; the finding blames the spec"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/contacts/add-contact-to-segment|POST /contacts/{contact_id}/segments/{segment_id}|Add Contact to Segment > Path Parameters|id|contact_id",
+      "verdict": "true",
+      "why": "spec defect: resend-node ebbf51a AddContactSegmentResponseSuccess is {id} as the docs show, the spec says contact_id and segment_id; blames the spec"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/contacts/delete-contact|DELETE /contacts/{id}|Delete Contact > Path Parameters|contact|-",
+      "verdict": "true",
+      "why": "Response example on the page shows the field; the spec response schema (resend-openapi 52ced56) does not declare it. Real docs/spec disagreement."
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/contacts/delete-contact-segment|DELETE /contacts/{contact_id}/segments/{segment_id}|Delete Contact Segment > Path Parameters|id|contact_id",
+      "verdict": "true",
+      "why": "spec defect: resend-node ebbf51a RemoveContactSegmentResponseSuccess has id as the docs show; blames the spec"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/contacts/delete-contact-segment|DELETE /contacts/{contact_id}/segments/{segment_id}|Delete Contact Segment > Path Parameters|audienceId|-",
+      "verdict": "true",
+      "why": "spec defect: resend-node ebbf51a RemoveContactSegmentResponseSuccess {id, audienceId, deleted} matches the docs; blames the spec"
+    },
+    {
+      "key": "LS-DOCS-INVALID-TYPE|/docs/api-reference/contacts/update-contact-topics|PATCH /contacts/{contact_id}/topics|Update Contact Topics > Body Parameters|array|object",
+      "verdict": "true",
+      "why": "curl sends a bare JSON array; spec request body is an object {topics:[...]}. One of them is wrong."
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/contacts/update-contact-topics|PATCH /contacts/{contact_id}/topics|Update Contact Topics > Body Parameters|id|contact_id",
+      "verdict": "true",
+      "why": "spec defect: the docs sample and resend-node ebbf51a's result type both have id where the spec says contact_id; blames the spec"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/emails/list-emails|GET /emails|List Sent Emails > Query Parameters|data.scheduled_at|-",
+      "verdict": "true",
+      "why": "spec defect (the known Resend case): docs and resend-node ebbf51a ListEmail carry scheduled_at, the spec does not; blames the spec"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/emails/retrieve-email|GET /emails/{email_id}|Retrieve Sent Email > Path Parameters|tags|-",
+      "verdict": "true",
+      "why": "spec defect: docs and resend-node ebbf51a GetEmailResponseSuccess carry tags; blames the spec"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/emails/retrieve-email|GET /emails/{email_id}|Retrieve Sent Email > Path Parameters|scheduled_at|-",
+      "verdict": "true",
+      "why": "spec defect (the known Resend case): docs and resend-node ebbf51a GetEmailResponseSuccess carry scheduled_at; blames the spec, not the docs"
+    }
+  ]
+}

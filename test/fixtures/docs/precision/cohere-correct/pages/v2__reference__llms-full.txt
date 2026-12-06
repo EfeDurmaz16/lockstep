@@ -1,0 +1,30 @@
+<!-- lockstep fixture
+site: docs.cohere.com (Fern)
+url: https://docs.cohere.com/v2/reference/llms-full.txt
+recorded: 2026-12-01
+license: excerpt of Cohere's public API reference, copyright Cohere. Trimmed for Lockstep's docs-check precision test; not for redistribution.
+trim: links cut to the crawled pages
+-->
+> For clean Markdown of any page, append .md to the page URL.
+> For a complete documentation index, see https://docs.cohere.com/v2/reference/llms.txt.
+> For AI client integration (Claude Code, Cursor, etc.), connect to the MCP server at https://docs.cohere.com/_mcp/server.
+
+# API Reference
+
+> Cohere's API documentation helps developers easily integrate natural language processing and generation into their products.
+
+## Docs
+
+
+## API Docs
+
+- [Retrieve a batch](https://docs.cohere.com/v2/reference/get-batch.md): Cohere API > Inference > batches
+- [List Datasets](https://docs.cohere.com/v2/reference/list-datasets.md): Cohere API > Utilities > datasets
+- [Get Dataset Usage](https://docs.cohere.com/v2/reference/get-dataset-usage.md): Cohere API > Utilities > datasets
+- [Create an Embed Job](https://docs.cohere.com/v2/reference/create-embed-job.md): Cohere API > Inference > embed-jobs
+- [Chat](https://docs.cohere.com/v2/reference/chat.md): Cohere API > Inference > chat
+
+## OpenAPI Specification
+
+- [OpenAPI JSON](https://docs.cohere.com/openapi.json): raw OpenAPI 3.1 specification for this API, JSON format
+- [OpenAPI YAML](https://docs.cohere.com/openapi.yaml): raw OpenAPI 3.1 specification for this API, YAML format

@@ -1,0 +1,13 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Notes", "version": "2.0.0" },
+  "paths": {
+    "/v1/notes": {
+      "get": { "operationId": "list-notes", "responses": { "200": { "description": "ok" } } },
+      "post": { "operationId": "create-note", "responses": { "201": { "description": "ok" } } }
+    },
+    "/v1/notes/{note_id}": {
+      "get": { "operationId": "get-note", "responses": { "200": { "description": "ok" } } }
+    }
+  }
+}

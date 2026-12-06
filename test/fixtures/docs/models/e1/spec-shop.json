@@ -1,0 +1,31 @@
+{
+  "blocks": [
+    { "id": "unknown-endpoint", "code": "curl https://api.shop.test/v2/order/o_1", "lowered": [{ "wire": "GET /v2/order/o_1", "host": "api.shop.test" }] },
+    { "id": "wrong-method", "code": "curl -X DELETE https://api.shop.test/v2/orders?store_id=s1", "lowered": [{ "wire": "DELETE /v2/orders?store_id=s1" }] },
+    { "id": "unknown-param", "code": "curl 'https://api.shop.test/v2/orders?state=paid&store_id=s1'", "lowered": [{ "wire": "GET /v2/orders?state=paid&store_id=s1" }] },
+    { "id": "missing-query", "code": "curl https://api.shop.test/v2/orders", "lowered": [{ "wire": "GET /v2/orders" }] },
+    { "id": "missing-body-field", "code": "curl -X POST https://api.shop.test/v2/orders -d '{\"id\": \"o_1\"}'", "lowered": [{ "wire": "POST /v2/orders", "json": { "id": "o_1" } }] },
+    { "id": "enum-and-field", "code": "curl -X POST https://api.shop.test/v2/orders -d '{\"id\": \"o_1\", \"status\": \"closed\", \"lines\": [{\"sku\": \"a\", \"quantity\": 2}]}'", "lowered": [{ "wire": "POST /v2/orders", "json": { "id": "o_1", "status": "closed", "lines": [{ "sku": "a", "quantity": 2 }] } }] },
+    { "id": "invalid-type", "code": "curl -X POST https://api.shop.test/v2/orders -d '{\"id\": \"o_1\", \"status\": \"open\", \"total\": \"12\"}'", "lowered": [{ "wire": "POST /v2/orders", "json": { "id": "o_1", "status": "open", "total": "12" } }] },
+    { "id": "holes", "code": "curl -X POST https://api.shop.test/v2/orders/{ORDER_ID} -d '{\"id\": \"<ID>\", \"status\": \"<STATUS>\"}'", "holes": [{ "raw": "<ID>", "kind": "id", "start": 0, "end": 1 }, { "raw": "<STATUS>", "kind": "value", "start": 2, "end": 3 }], "lowered": [{ "wire": "POST /v2/orders", "json": { "id": "@hole:0", "status": "@hole:1" } }] },
+    { "id": "get-order", "code": "curl https://api.shop.test/v2/orders/{order_id}", "lowered": [{ "wire": "GET /v2/orders/{order_id}" }] },
+    { "id": "order-response", "lang": "json", "syntax": "json", "kind": "response-sample", "code": "{\"id\":\"o_1\",\"status\":\"open\",\"state\":\"x\"}", "lowered": [{ "response": { "id": "o_1", "status": "open", "state": "x" } }] },
+    { "id": "list-response", "lang": "json", "syntax": "json", "kind": "response-sample", "code": "[{\"id\":\"o_1\",\"status\":\"open\",\"note\":\"a\"},{\"id\":\"o_2\",\"status\":\"paid\",\"note\":\"b\"}]", "lowered": [{ "response": [{ "id": "o_1", "status": "open", "note": "a" }, { "id": "o_2", "status": "paid", "note": "b" }] }] },
+    { "id": "metrics", "code": "curl https://api.shop.test/v2/metrics", "lowered": [{ "wire": "GET /v2/metrics" }] },
+    { "id": "metrics-response", "lang": "json", "syntax": "json", "kind": "response-sample", "code": "{\"period\":\"d\",\"sent\":1}", "lowered": [{ "response": { "period": "d", "sent": 1 } }] },
+    { "id": "unbound-response", "lang": "json", "syntax": "json", "kind": "response-sample", "code": "{\"a\":1}", "lowered": [{ "response": { "a": 1 } }] },
+    { "id": "third-party", "hostClass": "third-party", "code": "curl https://oauth.other.test/token", "lowered": [{ "wire": "GET /token", "host": "oauth.other.test" }] },
+    { "id": "app-code", "kind": "app-code", "hostClass": "localhost", "code": "curl http://localhost:3000/hook", "lowered": [{ "wire": "GET /hook", "host": "localhost:3000" }] }
+  ],
+  "groups": [
+    { "id": "g-order", "operation": "GET /orders/{order_id}", "requests": ["get-order"], "responses": ["order-response"] },
+    { "id": "g-list", "operation": "GET /orders", "requests": [], "responses": ["list-response"] },
+    { "id": "g-metrics", "operation": "GET /metrics", "requests": ["metrics"], "responses": ["metrics-response"] }
+  ],
+  "params": [
+    { "file": "orders.md", "line": 12, "name": "store_id", "location": "query", "required": false, "nested": false, "style": "table", "endpoint": { "method": "GET", "path": "/orders", "file": "orders.md", "line": 3, "source": "heading" } },
+    { "file": "orders.md", "line": 13, "name": "status", "location": "query", "required": false, "nested": false, "style": "table", "endpoint": { "method": "GET", "path": "/orders", "file": "orders.md", "line": 3, "source": "heading" } },
+    { "file": "orders.md", "line": 14, "name": "state", "location": "query", "nested": false, "style": "table", "endpoint": { "method": "GET", "path": "/orders", "file": "orders.md", "line": 3, "source": "heading" } },
+    { "file": "orders.md", "line": 30, "name": "status", "location": "body", "required": true, "nested": false, "style": "table", "endpoint": { "method": "POST", "path": "/v2/orders", "file": "orders.md", "line": 25, "source": "heading" } }
+  ]
+}

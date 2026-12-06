@@ -1,0 +1,347 @@
+{
+  "blocks": [
+    {
+      "id": "clean",
+      "lang": "python",
+      "language": "python",
+      "syntax": "code",
+      "code": "from parcel import Parcel\nclient = Parcel(api_key=\"k\")\nclient.messages.send(to=\"a\", subject=\"b\")",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "parcel",
+          "chain": [
+            "Parcel"
+          ],
+          "args": [],
+          "named": {
+            "api_key": {
+              "t": "lit",
+              "v": "k"
+            }
+          },
+          "span": {
+            "start": 26,
+            "end": 54
+          }
+        },
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "parcel",
+          "chain": [
+            "messages",
+            "send"
+          ],
+          "args": [],
+          "named": {
+            "to": {
+              "t": "lit",
+              "v": "a"
+            },
+            "subject": {
+              "t": "lit",
+              "v": "b"
+            }
+          },
+          "span": {
+            "start": 55,
+            "end": 98
+          }
+        }
+      ]
+    },
+    {
+      "id": "typo-method",
+      "lang": "python",
+      "language": "python",
+      "syntax": "code",
+      "code": "client.messages.sendd(to=\"a\", subject=\"b\")",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "parcel",
+          "chain": [
+            "messages",
+            "sendd"
+          ],
+          "args": [],
+          "named": {
+            "to": {
+              "t": "lit",
+              "v": "a"
+            },
+            "subject": {
+              "t": "lit",
+              "v": "b"
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 43
+          }
+        }
+      ]
+    },
+    {
+      "id": "typo-import",
+      "lang": "python",
+      "language": "python",
+      "syntax": "code",
+      "code": "from parcel import Parcle\nParcle()",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "parcel",
+          "chain": [
+            "Parcle"
+          ],
+          "args": [],
+          "named": {},
+          "span": {
+            "start": 26,
+            "end": 34
+          }
+        }
+      ]
+    },
+    {
+      "id": "typo-argument",
+      "lang": "python",
+      "language": "python",
+      "syntax": "code",
+      "code": "client.messages.send(to=\"a\", subjet=\"b\")",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "parcel",
+          "chain": [
+            "messages",
+            "send"
+          ],
+          "args": [],
+          "named": {
+            "to": {
+              "t": "lit",
+              "v": "a"
+            },
+            "subjet": {
+              "t": "lit",
+              "v": "b"
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 40
+          }
+        }
+      ]
+    },
+    {
+      "id": "missing-argument",
+      "lang": "python",
+      "language": "python",
+      "syntax": "code",
+      "code": "client.messages.send(to=\"a\")",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "parcel",
+          "chain": [
+            "messages",
+            "send"
+          ],
+          "args": [],
+          "named": {
+            "to": {
+              "t": "lit",
+              "v": "a"
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 28
+          }
+        }
+      ]
+    },
+    {
+      "id": "bad-value",
+      "lang": "python",
+      "language": "python",
+      "syntax": "code",
+      "code": "client.messages.send(to=\"a\", subject=\"b\", priority=\"urgent\")",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "parcel",
+          "chain": [
+            "messages",
+            "send"
+          ],
+          "args": [],
+          "named": {
+            "to": {
+              "t": "lit",
+              "v": "a"
+            },
+            "subject": {
+              "t": "lit",
+              "v": "b"
+            },
+            "priority": {
+              "t": "lit",
+              "v": "urgent"
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 60
+          }
+        }
+      ]
+    },
+    {
+      "id": "positional",
+      "lang": "python",
+      "language": "python",
+      "syntax": "code",
+      "code": "client.messages.get(\"m_1\")",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "parcel",
+          "chain": [
+            "messages",
+            "get"
+          ],
+          "args": [
+            {
+              "t": "lit",
+              "v": "m_1"
+            }
+          ],
+          "named": {},
+          "span": {
+            "start": 0,
+            "end": 26
+          }
+        }
+      ]
+    },
+    {
+      "id": "other-package",
+      "lang": "python",
+      "language": "python",
+      "syntax": "code",
+      "code": "import stripe\nstripe.Customer.create()",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "stripe",
+          "chain": [
+            "Customer",
+            "create"
+          ],
+          "args": [],
+          "named": {},
+          "span": {
+            "start": 14,
+            "end": 38
+          }
+        }
+      ]
+    },
+    {
+      "id": "java-call",
+      "lang": "java",
+      "language": "java",
+      "syntax": "code",
+      "code": "client.messages().send(params);",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "java",
+          "package": "com.parcel",
+          "chain": [
+            "messages",
+            "send"
+          ],
+          "args": [
+            {
+              "t": "hole",
+              "hole": 0
+            }
+          ],
+          "named": {},
+          "span": {
+            "start": 0,
+            "end": 31
+          }
+        }
+      ]
+    },
+    {
+      "id": "unmodeled-namespace",
+      "lang": "python",
+      "language": "python",
+      "syntax": "code",
+      "code": "client.messages.runs.get(run_id=\"r1\")",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "parcel",
+          "chain": [
+            "messages",
+            "runs",
+            "get"
+          ],
+          "args": [],
+          "named": {
+            "run_id": {
+              "t": "lit",
+              "v": "r1"
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 37
+          }
+        }
+      ]
+    },
+    {
+      "id": "unmodeled-root",
+      "lang": "python",
+      "language": "python",
+      "syntax": "code",
+      "code": "client.Automations.list()",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "parcel",
+          "chain": [
+            "Automations",
+            "list"
+          ],
+          "args": [],
+          "named": {},
+          "span": {
+            "start": 0,
+            "end": 25
+          }
+        }
+      ]
+    }
+  ]
+}

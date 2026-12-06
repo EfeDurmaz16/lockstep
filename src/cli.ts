@@ -2,10 +2,22 @@
 // The lockstep entry point. Every command is one row in src/commands/index.ts and one module under
 // src/commands; dispatch() keeps the order the old if-chain had: help, the table, the spec shortcut,
 // then "unknown command" with exit 2.
+import * as nodeModule from "node:module";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { dispatch, findCommand } from "./commands/registry.js";
 import { CannotJudgeError, EXIT } from "./exit-policy.js";
 
 async function main(): Promise<void> {
+  // Node's code cache for every module loaded from here on (the TypeScript compiler most of all), as tsc and the
+  // reader's worker keep it: a warm start skips compiling them again. It lives under the Lockstep cache root
+  // (~/.cache/lockstep), never the temp folder, so a command leaves nothing in TMPDIR. Node checks each entry
+  // against its source, and a folder that cannot be written only means no cache.
+  try {
+    nodeModule.enableCompileCache?.(join(homedir(), ".cache", "lockstep", "node-compile-cache"));
+  } catch {
+    // An older Node: modules compile as before.
+  }
   // `lockstep inspect | head` closes the pipe early. Stop quietly instead of a stack
   // trace; a verdict that was never fully written is not a pass, so the code is
   // the one already set, else 2.

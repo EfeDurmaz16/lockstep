@@ -30,7 +30,7 @@ function importersOf(entry: string, target: string): { modules: number; importer
 }
 
 describe("what a command loads when it starts", () => {
-  it.each(["inspect", "names", "generate", "generate-kit", "check", "diff", "serve"])("%s does not load the TypeScript compiler until it compiles something", (command) => {
+  it.each(["inspect", "names", "generate", "generate-kit", "check", "diff", "serve", "docs-check"])("%s does not load the TypeScript compiler until it compiles something", (command) => {
     const { modules, importers } = importersOf(`src/commands/${command}.ts`, "typescript");
     // The walk found the command's real import graph, not an empty one.
     expect(modules).toBeGreaterThan(20);

@@ -1,0 +1,64 @@
+%% site: perplexity
+%% url: https://docs.perplexity.ai/sitemap.xml
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+    
+  <url>
+    <loc>https://docs.perplexity.ai/api-reference/admin-audit-events-get</loc>
+    <lastmod>2026-10-28T23:58:16.758Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://docs.perplexity.ai/api-reference/agent-cancel-post</loc>
+    <lastmod>2026-07-15T21:31:09.524Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://docs.perplexity.ai/api-reference/agent-file-content-get</loc>
+    <lastmod>2026-07-15T21:31:09.527Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://docs.perplexity.ai/api-reference/agent-files-get</loc>
+    <lastmod>2026-07-15T21:31:09.530Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://docs.perplexity.ai/api-reference/agent-get</loc>
+    <lastmod>2026-07-10T14:36:58.944Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://docs.perplexity.ai/api-reference/agent-post</loc>
+    <lastmod>2026-03-11T15:51:06.079Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://docs.perplexity.ai/api-reference/batches-cancel-post</loc>
+    <lastmod>2026-10-22T18:28:32.868Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://docs.perplexity.ai/api-reference/batches-create-post</loc>
+    <lastmod>2026-10-22T18:28:32.868Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://docs.perplexity.ai/api-reference/batches-get</loc>
+    <lastmod>2026-11-12T20:37:01.962Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://docs.perplexity.ai/api-reference/batches-list-get</loc>
+    <lastmod>2026-10-22T18:28:32.940Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://docs.perplexity.ai/api-reference/computer-analytics-usage-get</loc>
+    <lastmod>2026-08-26T21:21:33.696Z</lastmod>
+  </url>
+
+  <url>
+    <loc>https://docs.perplexity.ai/api-reference/computer-analytics-usage-v2-get</loc>

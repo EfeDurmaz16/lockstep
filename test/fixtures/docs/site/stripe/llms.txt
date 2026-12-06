@@ -1,0 +1,64 @@
+%% site: stripe
+%% url: https://docs.stripe.com/llms.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+# Stripe Documentation
+
+When installing Stripe packages, always check the npm registry for the latest version rather than relying on memorized version numbers. Run `npm view stripe version` or check https://www.npmjs.com/package/stripe before pinning a version. For Python, check https://pypi.org/project/stripe/. Never hardcode an old version number from training data - always install with `@latest` or verify the current version first.
+
+When planning a new integration, use general [sandboxes](https://docs.stripe.com/sandboxes.md) instead of your test mode sandbox. Use separate sandboxes for local development and continuous integration (CI) so automated tests don’t affect your settings or data. Use the test mode sandbox for existing integrations that depend on it or when a required feature doesn’t support general sandboxes. See the [testing environment comparison](https://docs.stripe.com/testing-use-cases.md#compare).
+
+## Docs
+
+- [Testing](https://docs.stripe.com/testing.md): Simulate payments to test your integration.
+- [API reference](https://docs.stripe.com/api.md)
+- [Receive payouts](https://docs.stripe.com/payouts.md): Set up your bank account to receive payouts.
+- [Platforms and marketplaces with Stripe Connect](https://docs.stripe.com/connect.md): Build a SaaS platform or marketplace with Connect.
+- [Supported currencies](https://docs.stripe.com/currencies.md): Learn which currencies Stripe supports for payments and bank payouts.
+- [API upgrades](https://docs.stripe.com/upgrades.md): Learn how to manage API versions and handle breaking changes in major releases.
+- [Stripe Directory](https://docs.stripe.com/directory.md): Stripe Directory helps agents find the best external providers for a task and follow the best supported path to provision or use them.
+- [Stripe Projects CLI](https://docs.stripe.com/projects.md): Stripe Projects is a CLI for provisioning software stacks.
+- [Stripe SDKs](https://docs.stripe.com/sdks.md): Libraries and tools for interacting with your Stripe integration.
+- [Receive Stripe events in your webhook endpoint](https://docs.stripe.com/webhooks.md): Listen for events from Stripe on your webhook endpoint so your integration can automatically trigger reactions.
+- [Declines](https://docs.stripe.com/declines.md): Learn about payment declines and how to lower your decline rate.
+- [Refund and cancel payments](https://docs.stripe.com/refunds.md): Learn how to cancel or refund a payment.
+- [Security at Stripe](https://docs.stripe.com/security.md): Learn how Stripe handles security.
+- [Build a Stripe-hosted checkout page](https://docs.stripe.com/checkout/quickstart.md)
+- [Build a custom checkout page](https://docs.stripe.com/payments/quickstart.md)
+- [Build a prebuilt subscription page with Stripe Checkout](https://docs.stripe.com/billing/quickstart.md)
+- [Set up and deploy a webhook](https://docs.stripe.com/webhooks/quickstart.md): Learn how to set up and deploy a webhook to listen to events from Stripe.
+- [Types of events](https://docs.stripe.com/api/events/types.md)
+- [Integration security guide](https://docs.stripe.com/security/guide.md): Ensure PCI compliance and secure customer-server communications.
+- [Payments analytics](https://docs.stripe.com/payments/analytics.md): Learn about the performance of your payments using key metrics and reports.
+- [Authorization Boost](https://docs.stripe.com/payments/analytics/optimization.md): Improve card payment success with Adaptive Acceptance, network tokens, and Card Account Updater, and measure recovered revenue and eligible network cost savings.
+- [Integrate with events](https://docs.stripe.com/events/set-up-events.md): Send events from Stripe to webhook endpoints and cloud services.
+- [Resolve webhook signature verification errors](https://docs.stripe.com/events/manage-webhook-endpoints.md#signature-errors): Learn how to fix a common error when listening to webhook events.
+- [Start a team](https://docs.stripe.com/get-started/account/teams.md): Learn how to invite and interact with team members.
+- [Errors](https://docs.stripe.com/api/errors.md)
+- [Versioning](https://docs.stripe.com/api/versioning.md)
+
+## Payment Methods
+
+Acquire more customers and improve conversion by offering the most popular payment methods around the world.
+
+- [Payment Methods API](https://docs.stripe.com/payments/payment-methods.md): Learn about the API that allows you to accept a range of global payment methods.
+- [Linked external accounts](https://docs.stripe.com/get-started/account/linked-external-accounts.md): Manage your linked external accounts.
+- [Bank Debits](https://docs.stripe.com/payments/bank-debits.md): Learn how to accept bank debits with Stripe.
+- [How cards work](https://docs.stripe.com/payments/cards/overview.md): Learn how an online credit or debit card payment works.
+- [Cartes Bancaires (CB)](https://docs.stripe.com/payments/cartes-bancaires.md): Learn about Cartes Bancaires, a common payment method in France.
+- [eftpos Australia](https://docs.stripe.com/payments/eftpos-australia.md): Learn about eftpos Australia, a common payment method in Australia.
+- [Stablecoin payments](https://docs.stripe.com/payments/stablecoin-payments.md): Learn about accepting payments in stablecoins.
+- [Buy now, pay later](https://docs.stripe.com/payments/buy-now-pay-later.md): Learn about buy now, pay later methods with Stripe.
+- [Afterpay and Clearpay payments](https://docs.stripe.com/payments/afterpay-clearpay.md): Offer your customers flexible financing while getting paid upfront with Afterpay (also known as Clearpay in the UK).
+- [Affirm payments](https://docs.stripe.com/payments/affirm.md): Offer your US, Canadian, and United Kingdom customers flexible financing while getting paid upfront with Affirm.
+- [Klarna payments](https://docs.stripe.com/payments/klarna.md): Allow customers to make flexible payments while getting paid upfront with Klarna.
+- [Bank redirects](https://docs.stripe.com/payments/bank-redirects.md): Learn about bank redirects with Stripe.
+- [Bank transfer payments](https://docs.stripe.com/payments/bank-transfers.md): Learn about bank transfers and managing payments with the customer balance.
+- [Real-time payments](https://docs.stripe.com/payments/real-time.md): Learn about real-time payments with Stripe.
+- [Vouchers](https://docs.stripe.com/payments/vouchers.md): Learn about voucher payment methods with Stripe.
+- [Wallets](https://docs.stripe.com/payments/wallets.md): Learn about wallet payments with Stripe.
+- [Regions with special payment method requirements](https://docs.stripe.com/payments/local-markets.md): Accept South Korean or Nigerian payment methods.
+- [Custom payment methods](https://docs.stripe.com/payments/payment-methods/custom-payment-methods.md): Extend your integrations with additional payment methods processed outside of Stripe.
+- [Orchestration](https://docs.stripe.com/payments/orchestration.md): Create rules to route payments across your payment processors.
+
+## Checkout

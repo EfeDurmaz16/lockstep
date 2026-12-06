@@ -1,13 +1,12 @@
-// Read-only adapter: `lockstep docs-check --json` to kernel findings. Example findings and
-// prose findings both count. PR 9 deletes this with the docs-check Finding type
-// (bench/data/kernel-debt.json).
-import type { Finding as DocsFinding } from "../../docs-check/types.js";
+// Read-only adapter: `lockstep docs-check --json` to kernel findings. A v2 report (schema
+// lockstep.docs-check/v2) already carries kernel findings in `findings`, which pass through. A v1 report
+// file (example findings and prose findings) is still converted, so recorded v1 files stay readable.
 import type { EvidenceClass, Finding } from "../types.js";
-import { makeFinding } from "../fingerprint.js";
+import { isFinding, makeFinding } from "../fingerprint.js";
 import { asArray, asObject, asOperationKey, codePart, num, sentence, str } from "./read.js";
 
 function convert(value: unknown, where: string): Finding {
-  const row = asObject(value, where) as Partial<DocsFinding> & Record<string, unknown>;
+  const row = asObject(value, where);
   const kind = str(row.kind) ?? "unknown";
   // A docs example the reference server rejected was executed; every other kind was read from text.
   const evidenceClass: EvidenceClass = kind === "execution-rejected" ? "executed-wire" : "static-lexical";
@@ -43,6 +42,12 @@ function convert(value: unknown, where: string): Finding {
 
 export function fromDocsCheckJson(json: unknown): Finding[] {
   const doc = asObject(json, "docs-check --json output");
+  if (doc.schema === "lockstep.docs-check/v2") {
+    return asArray(doc.findings ?? [], "docs-check findings").map((finding, index) => {
+      if (!isFinding(finding)) throw new Error(`docs-check finding ${index} is not a kernel finding`);
+      return finding;
+    });
+  }
   const examples = asArray(doc.examples, "docs-check examples");
   const out: Finding[] = [];
   for (const [index, value] of examples.entries()) {

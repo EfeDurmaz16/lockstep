@@ -11,7 +11,7 @@ import { performance } from "node:perf_hooks";
 import { getHeapStatistics } from "node:v8";
 import { languageInfo, languageOfFile, type LanguageId } from "../lang.js";
 import { extractLegacy, legacyPythonFiles, type LegacyExtraction } from "../routes/extract.js";
-import { extractPythonFilesAsync } from "../routes/extract-python.js";
+import { extractPythonFilesAsync, type PythonExtraction } from "../routes/extract-python.js";
 import { assemble, type ProducerOutput } from "./assemble.js";
 import { indexWitness, unaccounted, witnessDataOf, type LiteralIndex } from "./claims/witness.js";
 import { callResolver, resolveCalls } from "./eval/callgraph.js";
@@ -20,13 +20,12 @@ import { sendsOf, summarize } from "./eval/summaries.js";
 import type { FnIR, ProgramFacts } from "./facts.js";
 import type { CallExpr } from "./eval/values.js";
 import { listSourceFiles, type SourceFile } from "./files.js";
-import { lowerTree } from "./frontends/treesitter.js";
-import { lowerTypeScript } from "./frontends/ts.js";
 import { CLIENT_GRAPH_LANGUAGES, clientGraph, reachedRequests } from "./graph/client-graph.js";
 import { declaredSurface, entryOf, hasDeclarations, type DeclaredSurface } from "./graph/entry.js";
 import { startThread } from "./isolate.js";
 import type { GeneratorInfo } from "./inputs.js";
 import { judge } from "./judge.js";
+import { lowerProgram, programsOf, type Program } from "./program.js";
 import { readLexical, type LexicalInput, type LexicalInputs, type LexicalMessage, type LexicalRest } from "./lexical.js";
 import { fromExtraction } from "./legacy/from-extraction.js";
 import { hasNameGuess, type RequestFact, type SdkModel, type SkippedFile, type SourceRef, type UnreadSite } from "./model.js";
@@ -191,30 +190,6 @@ function repeatedFiles(files: readonly SourceFile[], frontendOnly: (language: La
     }
   }
   return dropped;
-}
-
-/** One program the syntax frontends read: TypeScript and JavaScript together (imports cross them), else one language. */
-interface Program {
-  languages: LanguageId[];
-  files: SourceFile[];
-}
-
-function programsOf(files: readonly SourceFile[], languages: readonly LanguageId[]): Program[] {
-  const out: Program[] = [];
-  const compiler = languages.filter((language) => languageInfo(language).frontend === "ts-compiler");
-  if (compiler.length) out.push({ languages: compiler, files: files.filter((file) => compiler.includes(file.language)) });
-  for (const language of languages) {
-    if (languageInfo(language).frontend === "tree-sitter") out.push({ languages: [language], files: files.filter((file) => file.language === language) });
-  }
-  return out;
-}
-
-/** The facts of one program, and the files its frontend could not read at all (a missing grammar). */
-async function lowerProgram(program: Program): Promise<{ facts: ProgramFacts; skipped: SkippedFile[]; missing?: string }> {
-  const [first] = program.languages;
-  if (languageInfo(first!).frontend === "ts-compiler") return { facts: lowerTypeScript(program.files, program.languages.includes("ts") ? "ts" : "js"), skipped: [] };
-  const lowered = await lowerTree(first!, program.files);
-  return { facts: lowered.facts, skipped: lowered.skipped, ...(lowered.grammarMissing ? { missing: lowered.grammarMissing } : {}) };
 }
 
 /** A syntax error the frontend recovered from, as an unread site of its file: the file may hold a request no fact shows. */
@@ -511,6 +486,47 @@ function entryText(entry: NonNullable<SdkModel["entry"]>): string {
   return entry.exportName ? `${entry.kind} ${entry.exportName}` : `${entry.kind} entry`;
 }
 
+/** python3 reads started before their readSdk (prestartPythonRead), by file list. Taken once, within a minute. */
+const prestarted = new Map<string, { at: number; run: Promise<PythonExtraction | undefined> }>();
+const PRESTART_TTL_MS = 60_000;
+
+function pythonFilesKey(files: ReadonlyArray<{ path: string; rel: string }>): string {
+  return files.map((file) => `${file.path}\t${file.rel}`).join("\n");
+}
+
+/** The python3 files readSdk hands the old Python extractor for these options. */
+function pythonFilesOf(files: readonly SourceFile[], legacyMode: NonNullable<ReadOptions["legacy"]>): ReturnType<typeof legacyPythonFiles> {
+  const present = [...new Set(files.map((file) => file.language))].sort();
+  const legacyLanguages = present.filter((language) => legacyReads(language, legacyMode));
+  return legacyLanguages.includes("python") ? legacyPythonFiles(files, legacyLanguages) : [];
+}
+
+/**
+ * Starts the python3 reader of a Python source now, for a readSdk of the same root and options that runs later in
+ * this thread (docs-check starts it before it parses the spec, so the subprocess runs while the spec loads).
+ * readSdk takes the running read instead of starting its own; the answer is the same. A root that cannot be
+ * listed starts nothing.
+ */
+export function prestartPythonRead(root: string, options: Pick<ReadOptions, "languages" | "maxFileBytes" | "legacy"> = {}): void {
+  try {
+    const listed = listSourceFiles(resolve(root), { ...(options.languages ? { languages: options.languages } : {}), ...(options.maxFileBytes !== undefined ? { maxFileBytes: options.maxFileBytes } : {}) });
+    const pythonFiles = pythonFilesOf(listed.files, options.legacy ?? "dual");
+    if (!pythonFiles.length) return;
+    const key = pythonFilesKey(pythonFiles);
+    if (!prestarted.has(key)) prestarted.set(key, { at: Date.now(), run: extractPythonFilesAsync(pythonFiles) });
+  } catch {
+    // readSdk lists the root again and reports what is wrong with it.
+  }
+}
+
+function takePrestarted(files: ReadonlyArray<{ path: string; rel: string }>): Promise<PythonExtraction | undefined> | undefined {
+  const key = pythonFilesKey(files);
+  const entry = prestarted.get(key);
+  if (!entry) return undefined;
+  prestarted.delete(key);
+  return Date.now() - entry.at <= PRESTART_TTL_MS ? entry.run : undefined;
+}
+
 /** Reads a local folder. Pure: no network, no child process of its own, no write outside the OS temp dir. */
 export async function readSdk(root: string, options: ReadOptions = {}): Promise<ReadResult> {
   const started = performance.now();
@@ -525,8 +541,9 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   // of 3), and nothing below needs its answer before step 4 collects it.
   const present = [...new Set(files.map((file) => file.language))].sort();
   const legacyLanguages = present.filter((language) => legacyReads(language, legacyMode));
-  const pythonFiles = legacyLanguages.includes("python") ? legacyPythonFiles(files, legacyLanguages) : [];
-  const pythonRun = pythonFiles.length ? extractPythonFilesAsync(pythonFiles, options.onChild) : undefined;
+  const pythonFiles = pythonFilesOf(files, legacyMode);
+  // A read prestarted in this thread has no child to report: a worker's reads (onChild) always start their own.
+  const pythonRun = pythonFiles.length ? ((!options.onChild ? takePrestarted(pythonFiles) : undefined) ?? extractPythonFilesAsync(pythonFiles, options.onChild)) : undefined;
   const repeated = new Set([...repeatedFiles(files, (language) => hasSyntaxFrontend(language) && !legacyReads(language, legacyMode))].map((file) => file.rel));
   if (repeated.size) {
     const names = [...repeated].sort();
@@ -670,3 +687,4 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
 }
 
 export { readSdkIsolated, type IsolatedReadOptions } from "./isolate.js";
+export { programFactsOf, requestsReachedBy, sendsOfFunction, type ProgramFactsOptions } from "./program.js";

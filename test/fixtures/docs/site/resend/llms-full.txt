@@ -1,0 +1,63 @@
+%% site: resend
+%% url: https://resend.com/docs/llms-full.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+# Resend
+
+> This file is very large and may be truncated. For an index of this content, please refer to https://resend.com/docs/llms.txt instead.
+
+> Resend is the email API for developers. The documentation covers the REST API, official SDKs, the CLI, the MCP server, webhooks, deliverability guides, and step-by-step quickstarts for every major language and framework.
+
+# Add and verify a domain
+Source: https://resend.com/docs/add-a-domain
+
+Get started sending emails by adding a domain to your account.
+
+Resend sends emails using a domain you own. Before you can send or receive emails with Resend, you must have a verified domain associated with your account.
+
+> [!NOTE]
+>
+> If you don't own a domain, please purchase one from a domain registrar such as
+> [Cloudflare](https://www.cloudflare.com/) or
+> [Namecheap](https://www.namecheap.com/) before continuing.
+
+## Choose a sending domain
+
+For deliverability best practices, send emails from a subdomain (e.g., `notifications.example.com`) instead of your root domain (`example.com`).
+
+If you are [transferring from another provider](/docs/dashboard/domains/introduction#moving-from-another-provider) and already have an established sender reputation for your marketing emails, add the domain or subdomain that matches your existing `from` address, then verify it to continue sending from that address.
+
+You can have multiple subdomains associated with your root domain (e.g., `updates.example.com`, `notifications.example.com`). Each one must be added and verified individually, and they will be displayed as separate entries in the [**Domains** Dashboard page](https://resend.com/domains) where you can manage and configure them independently.
+
+> [!NOTE]
+>
+> If you only verify a subdomain, you must send from an address at that subdomain, not your
+> root domain.
+>
+> For example, if you verify `newsletters.example.com`, you can
+> send from `updates@newsletters.example.com` but not from `updates@example.com`.
+>
+> If you encounter a 403 domain mismatch error, check the [**Logs** Dashboard page](https://resend.com/logs) and make sure the `from` field in your API requests matches one of your verified domains.
+
+## Add a domain
+
+You can add and verify a domain you own in four ways:
+
+* in the [**Domains** Dashboard page](/docs/dashboard/domains/introduction)
+* using the [Resend API](/docs/api-reference/domains/create-domain)
+* with a [Resend CLI command](/docs/cli#domains)
+* with the [Resend MCP server](/docs/mcp-server)
+
+To add a new domain from the Resend Dashboard:
+
+**1. In your Resend Dashboard, navigate to the **Domains** page.**
+
+**2. Click the **Add Domain** button.**
+
+**3. Enter your domain (including a subdomain, if you wish) to use for your Resend emails.**
+
+Enter the existing domain you send emails from, or choose a subdomain that reflects the purpose of your emails, such as `customers.example.com` or `updates.example.com`.
+
+If you add a domain already used by another team, the Dashboard will notify you and you can [claim the domain](/docs/dashboard/domains/claim) to transfer it to your team.
+
+**4. Choose a region from the list provided.**

@@ -1,0 +1,8 @@
+%% site: resend
+%% url: https://resend.com/sitemap.xml
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+<?xml version="1.0" encoding="UTF-8"?>
+    <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <sitemap><loc>https://resend.com/blog/sitemap.xml</loc></sitemap><sitemap><loc>https://resend.com/changelog/sitemap.xml</loc></sitemap><sitemap><loc>https://resend.com/clubs/sitemap.xml</loc></sitemap><sitemap><loc>https://resend.com/customers/sitemap.xml</loc></sitemap><sitemap><loc>https://resend.com/docs/sitemap.xml</loc></sitemap><sitemap><loc>https://resend.com/guides/sitemap.xml</loc></sitemap><sitemap><loc>https://resend.com/handbook/sitemap.xml</loc></sitemap><sitemap><loc>https://resend.com/humans/sitemap.xml</loc></sitemap><sitemap><loc>https://resend.com/legal/sitemap.xml</loc></sitemap><sitemap><loc>https://resend.com/migrate/sitemap.xml</loc></sitemap><sitemap><loc>https://resend.com/other/sitemap.xml</loc></sitemap><sitemap><loc>https://resend.com/security/sitemap.xml</loc></sitemap>
+    </sitemapindex>

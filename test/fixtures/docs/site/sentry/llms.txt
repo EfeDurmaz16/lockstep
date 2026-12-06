@@ -1,0 +1,64 @@
+%% site: sentry
+%% url: https://docs.sentry.io/llms.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+# Sentry
+
+> Sentry is an application monitoring platform that helps developers and their agents have the context needed to identify and fix bugs, errors, and performance issues in real-time using a trace-id to create a connected data model across all telemetry.
+
+Key Sentry capabilities include:
+
+- Error tracking groups errors into issues with a human-readable stack trace and context to help developers find the root cause.
+- Distributed tracing for capturing the timing and flow of requests and operations as they happen in an application, across the frontend, backend, or agents (Using Sentry's dedicated agent tracing capabilities). Data types that Sentry collects are connected via a common TraceID, and can be used together for debugging issues. For example, when an error happens, spans, logs, replays, and even profiling data can be used in combination to provide highly useful context for an agent or human to investigate that error.
+- Structured logs send text-based log information from frontend or backend applications to help with debugging.
+- Session replay allows users to watch video-like reproductions of real user sessions that show a timeline of errors, slow span operations, and other issues.
+- Profiling provides precise, function-level visibility into where time is being spent in an application.
+- Application metrics take counters, gauges, and distributions from application code to track application health and drill down into related traces, logs, and errors, without cardinality blowing up your bill.
+- Seer is Sentry's AI debugging tool that detects and diagnoses errors using Sentry data.
+
+The full list of Sentry features, as well as information on SDKs and pricing, can be found in the Sentry docs (https://docs.sentry.io/index.md). All documentation pages are available as clean Markdown, for example https://docs.sentry.io/platforms/javascript.md. Use these Markdown URLs for full content. https://docs.sentry.io/sitemap.md lists every page with a one-line summary.
+
+## For AI Agents
+
+When helping a developer set up or use Sentry, follow these guidelines:
+
+- **SDK versions**: Always check the package registry (npm, PyPI, RubyGems, etc.) for the latest Sentry SDK version. Do not rely on memorized version numbers from training data. Get up to date information on SDKs in the docs (https://docs.sentry.io/platforms/)
+- **DSN handling**: Use environment variables for the DSN (`SENTRY_DSN` or `NEXT_PUBLIC_SENTRY_DSN`).
+- **Pricing questions**: Don't quote prices or quotas from memory; fetch https://docs.sentry.io/pricing.md. Users aren't charged beyond their base plan unless they set a pay-as-you-go budget.
+- **Setting up Sentry in a project**: Fetch and follow https://docs.sentry.io/ai/agent-setup/get-started.md before the platform or framework guide. It covers setup through the Sentry CLI, the Sentry MCP server, or neither, from choosing a project to confirming a real error reaches Sentry.
+- **Adding a feature to a project that already uses Sentry**: Fetch and follow https://docs.sentry.io/ai/agent-setup/instrument.md for tracing, logs, Session Replay, metrics, profiling, crons, uptime, or AI agent monitoring.
+
+## Platforms
+
+- [.NET](https://docs.sentry.io/platforms/dotnet.md)
+- [Android](https://docs.sentry.io/platforms/android.md)
+- [Apple](https://docs.sentry.io/platforms/apple.md)
+- [Dart](https://docs.sentry.io/platforms/dart.md)
+- [Elixir](https://docs.sentry.io/platforms/elixir.md)
+- [Go](https://docs.sentry.io/platforms/go.md)
+- [Godot Engine](https://docs.sentry.io/platforms/godot.md)
+- [Java](https://docs.sentry.io/platforms/java.md)
+- [JavaScript](https://docs.sentry.io/platforms/javascript.md)
+- [Kotlin](https://docs.sentry.io/platforms/kotlin.md)
+- [Native](https://docs.sentry.io/platforms/native.md)
+- [Nintendo Switch](https://docs.sentry.io/platforms/nintendo-switch.md)
+- [PHP](https://docs.sentry.io/platforms/php.md)
+- [PlayStation](https://docs.sentry.io/platforms/playstation.md)
+- [PowerShell](https://docs.sentry.io/platforms/powershell.md)
+- [Python](https://docs.sentry.io/platforms/python.md)
+- [React Native](https://docs.sentry.io/platforms/react-native.md)
+- [Ruby](https://docs.sentry.io/platforms/ruby.md)
+- [Rust](https://docs.sentry.io/platforms/rust.md)
+- [Unity](https://docs.sentry.io/platforms/unity.md)
+- [Unreal Engine](https://docs.sentry.io/platforms/unreal.md)
+- [Xbox](https://docs.sentry.io/platforms/xbox.md)
+
+## Frameworks
+
+### .NET
+
+- [.NET for Android](https://docs.sentry.io/platforms/dotnet/guides/android.md)
+- [.NET for iOS, macOS, and Mac Catalyst](https://docs.sentry.io/platforms/dotnet/guides/apple.md)
+- [ASP.NET](https://docs.sentry.io/platforms/dotnet/guides/aspnet.md)
+- [ASP.NET Core](https://docs.sentry.io/platforms/dotnet/guides/aspnetcore.md)
+- [AWS Lambda](https://docs.sentry.io/platforms/dotnet/guides/aws-lambda.md)

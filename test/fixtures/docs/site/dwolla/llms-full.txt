@@ -1,0 +1,64 @@
+%% site: dwolla
+%% url: https://developers.dwolla.com/llms-full.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+# Dwolla Developer Portal
+
+> This file is very large and may be truncated. For an index of this content, please refer to https://developers.dwolla.com/llms.txt instead.
+
+> Comprehensive guides, API documentation, SDKs, and tools for building, testing, and launching account-to-account payment integrations with Dwolla.
+
+# Guides and Concepts
+Source: https://developers.dwolla.com/docs
+
+Start with foundational concepts, move into quickstarts and use cases, and keep API reference and SDKs close at hand when you need them.
+
+# Everything you need to understand,  build, and launch  with Dwolla.
+
+Start with foundational concepts, move into quickstarts and use cases, and keep API reference and SDKs close at hand when you need them.
+
+Search docs or ask a question...
+<kbd>⌘K</kbd>
+
+[Quickstart](/docs/quickstart)
+[Webhooks](/docs/working-with-webhooks)
+[Funding sources](/docs/bank-funding-source)
+
+Start
+
+### [What is Dwolla](/docs/what-is-dwolla)
+
+Platform overview, core components, and how Dwolla fits into your payment architecture.
+
+Concept
+
+### [Customer Types](/docs/customer-types)
+
+Unverified, verified, and receive-only customer models. Choose before you design onboarding.
+
+Guide
+
+### [Quickstart](/docs/quickstart)
+
+Authenticate and make your first API call in under 5 minutes.
+
+Testing
+
+### [Sandbox Testing](/docs/testing)
+
+Simulate transfers, trigger events, and test failure scenarios before going live.
+
+## Full content index
+
+29 pages across 7 groups
+
+### Getting Started
+
+4 pages
+
+[What is Dwolla→](/docs/what-is-dwolla)
+[Customer Types→](/docs/customer-types)
+[Quickstart→](/docs/quickstart)
+[Testing→](/docs/testing)
+
+### Funds Flows

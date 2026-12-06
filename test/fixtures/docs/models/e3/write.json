@@ -1,0 +1,226 @@
+{
+  "schema": "lockstep.docs-model/v1",
+  "site": {
+    "schema": "lockstep.site/v1",
+    "origin": "file:///site",
+    "scope": "/",
+    "platform": "generic",
+    "fingerprint": [],
+    "robots": {
+      "fetched": false,
+      "disallowed": 0
+    },
+    "llms": {
+      "nested": []
+    },
+    "sitemaps": [],
+    "specs": [],
+    "pages": [
+      {
+        "url": "docs/quickstart.md",
+        "kind": "guide",
+        "foundBy": [
+          "local"
+        ]
+      },
+      {
+        "url": "docs/reference/emails.md",
+        "kind": "reference-generated",
+        "foundBy": [
+          "local"
+        ]
+      },
+      {
+        "url": "https://docs.acme.test/send",
+        "kind": "reference-hand",
+        "foundBy": [
+          "user"
+        ]
+      }
+    ],
+    "budget": {
+      "maxPages": 2000,
+      "maxBytes": 419430400,
+      "wallMs": 1200000,
+      "perHostConcurrency": 4,
+      "minIntervalMs": 0
+    },
+    "skipped": [],
+    "complete": true
+  },
+  "groups": [],
+  "blocks": [
+    {
+      "id": "db_qs_send",
+      "legacyId": "docs/quickstart.md:5",
+      "anchor": {
+        "page": "docs/quickstart.md",
+        "headingPath": [
+          "Quickstart",
+          "Send an email"
+        ],
+        "ordinal": 0,
+        "line": 5,
+        "rendition": "local-file"
+      },
+      "lang": "bash",
+      "syntax": "curl",
+      "code": "curl -X POST https://api.acme.test/emails \\\n  -H \"Authorization: Bearer re_123\" \\\n  -d '{\"form\": \"a@acme.test\", \"to\": \"b@acme.test\"}'",
+      "kind": "api",
+      "hostClass": "api",
+      "holes": [],
+      "lowered": [
+        {
+          "kind": "none",
+          "reason": "no-call-found",
+          "detail": "fixture"
+        }
+      ],
+      "contract": {
+        "check": "auto",
+        "unknownKeys": [],
+        "source": "default"
+      }
+    },
+    {
+      "id": "db_qs_list",
+      "legacyId": "docs/quickstart.md:13",
+      "anchor": {
+        "page": "docs/quickstart.md",
+        "headingPath": [
+          "Quickstart",
+          "List emails"
+        ],
+        "ordinal": 0,
+        "line": 13,
+        "rendition": "local-file"
+      },
+      "lang": "bash",
+      "syntax": "curl",
+      "code": "curl -X GET https://api.acme.test/email",
+      "kind": "api",
+      "hostClass": "api",
+      "holes": [],
+      "lowered": [
+        {
+          "kind": "none",
+          "reason": "no-call-found",
+          "detail": "fixture"
+        }
+      ],
+      "contract": {
+        "check": "auto",
+        "unknownKeys": [],
+        "source": "default"
+      }
+    },
+    {
+      "id": "db_qs_again",
+      "legacyId": "docs/quickstart.md:19",
+      "anchor": {
+        "page": "docs/quickstart.md",
+        "headingPath": [
+          "Quickstart",
+          "List emails again"
+        ],
+        "ordinal": 0,
+        "line": 19,
+        "rendition": "local-file"
+      },
+      "lang": "bash",
+      "syntax": "curl",
+      "code": "curl -X GET https://api.acme.test/email",
+      "kind": "api",
+      "hostClass": "api",
+      "holes": [],
+      "lowered": [
+        {
+          "kind": "none",
+          "reason": "no-call-found",
+          "detail": "fixture"
+        }
+      ],
+      "contract": {
+        "check": "auto",
+        "unknownKeys": [],
+        "source": "default"
+      }
+    },
+    {
+      "id": "db_ref_list",
+      "legacyId": "docs/reference/emails.md:3",
+      "anchor": {
+        "page": "docs/reference/emails.md",
+        "headingPath": [
+          "Emails"
+        ],
+        "ordinal": 0,
+        "line": 3,
+        "rendition": "local-file"
+      },
+      "lang": "bash",
+      "syntax": "curl",
+      "code": "curl -X GET https://api.acme.test/email",
+      "kind": "api",
+      "hostClass": "api",
+      "holes": [],
+      "lowered": [
+        {
+          "kind": "none",
+          "reason": "no-call-found",
+          "detail": "fixture"
+        }
+      ],
+      "contract": {
+        "check": "auto",
+        "unknownKeys": [],
+        "source": "default"
+      }
+    },
+    {
+      "id": "db_remote",
+      "legacyId": "https://docs.acme.test/send:3",
+      "anchor": {
+        "page": "https://docs.acme.test/send",
+        "headingPath": [
+          "Send"
+        ],
+        "ordinal": 0,
+        "line": 3,
+        "rendition": "html"
+      },
+      "lang": "bash",
+      "syntax": "curl",
+      "code": "curl -X POST https://api.acme.test/emails",
+      "kind": "api",
+      "hostClass": "api",
+      "holes": [],
+      "lowered": [
+        {
+          "kind": "none",
+          "reason": "no-call-found",
+          "detail": "fixture"
+        }
+      ],
+      "contract": {
+        "check": "auto",
+        "unknownKeys": [],
+        "source": "default"
+      }
+    }
+  ],
+  "params": [],
+  "endpoints": [],
+  "extraction": [],
+  "apiHosts": [
+    "api.acme.test"
+  ],
+  "stats": {
+    "pages": 3,
+    "blocks": 5,
+    "apiRelevant": 5,
+    "lowered": 0,
+    "outOfScopeLanguage": 0,
+    "ms": 1
+  }
+}

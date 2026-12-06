@@ -1,0 +1,16 @@
+A tool for notes
+
+Usage:
+  notes [command]
+
+Available Commands:
+  completion  Generate the autocompletion script for the specified shell
+  help        Help about any command
+  notes       Work with notes
+  tags        Work with tags
+
+Flags:
+  -h, --help            help for notes
+      --profile string  profile to use
+
+Use "notes [command] --help" for more information about a command.

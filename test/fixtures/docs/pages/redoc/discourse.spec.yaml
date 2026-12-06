@@ -1,0 +1,7 @@
+# lockstep fixture
+# site: docs.discourse.org (Redoc)
+# url: https://docs.discourse.org/openapi.json
+# recorded: 2026-12-01
+# license: excerpt of Civilized Discourse Construction Kit's public documentation, copyright Civilized Discourse Construction Kit. Trimmed for Lockstep's adapter tests; not for redistribution.
+# trim: the linked spec cut to its first 3 operations (it has no x-codeSamples; 0 here), fields other than id, summary, tags and path parameters dropped; JSON kept as YAML flow style
+{"openapi":"3.1.0","info":{"title":"Discourse API Documentation","version":"latest"},"servers":[{"url":"https://{defaultHost}","variables":{"defaultHost":{"default":"discourse.example.com"}}}],"paths":{"/discourse-post-event/events.json":{"get":{"operationId":"listEvents","summary":"List calendar events","tags":["Events"],"responses":{"200":{"description":"OK"}},"parameters":[]}},"/discourse-post-event/events.ics":{"get":{"operationId":"exportEventsICS","summary":"Export calendar events in iCalendar format","tags":["Events"],"responses":{"200":{"description":"OK"}},"parameters":[]}},"/admin/backups.json":{"get":{"operationId":"getBackups","summary":"List backups","tags":["Backups"],"responses":{"200":{"description":"OK"}}}}}}

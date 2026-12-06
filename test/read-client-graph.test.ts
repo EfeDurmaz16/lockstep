@@ -90,6 +90,14 @@ describe("client graph: a resource that holds its client", () => {
     ].join("\n"),
   };
 
+  it("a parameter declared name?: T is optional (resend-node batch.send(payload, requestOptions?: Options))", async () => {
+    const model = await readSnippetModel("ts", {
+      ...RESEND_SHAPE,
+      "index.ts": RESEND_SHAPE["index.ts"].replace("create(email: string) {", "create(email: string, options?: { idempotencyKey: string }) {"),
+    });
+    expect(model.methods.find((method) => method.callPath === "contacts.create")?.params.map((param) => [param.name, param.optional])).toEqual([["email", false], ["options", true]]);
+  });
+
   it("walks an alias once and never back into a class already on the path", async () => {
     const model = await readSnippetModel("ts", RESEND_SHAPE);
     expect(model.methods.map((method) => method.callPath).sort()).toEqual(["audiences.create", "contacts.create", "post", "segments.create"]);

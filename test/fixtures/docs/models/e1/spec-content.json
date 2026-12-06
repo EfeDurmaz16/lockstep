@@ -1,0 +1,13 @@
+{
+  "_source": "A content list whose items are oneOf two objects told apart by a one-value type enum, with no discriminator mapping (docs.cohere.com/v2/reference/chat, 2026-12-01: image_url was reported against the text variant's enum).",
+  "blocks": [
+    { "id": "both", "code": "curl -X POST https://api.acme.com/chat", "lowered": [{ "wire": "POST /chat", "json": { "content": [{ "type": "text", "text": "Describe this" }, { "type": "image_url", "image_url": { "url": "https://example.com/a.png" } }] } }] },
+    { "id": "bad-tag", "code": "curl -X POST https://api.acme.com/chat", "lowered": [{ "wire": "POST /chat", "json": { "content": [{ "type": "video", "text": "x" }] } }] },
+    { "id": "no-image", "code": "curl -X POST https://api.acme.com/chat", "lowered": [{ "wire": "POST /chat", "json": { "content": [{ "type": "image_url" }] } }] }
+  ],
+  "groups": [
+    { "id": "g-both", "operation": "POST /chat", "requests": ["both"] },
+    { "id": "g-bad", "operation": "POST /chat", "requests": ["bad-tag"] },
+    { "id": "g-no-image", "operation": "POST /chat", "requests": ["no-image"] }
+  ]
+}

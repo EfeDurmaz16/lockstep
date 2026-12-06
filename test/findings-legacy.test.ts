@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isFinding, type Finding } from "../src/findings/index.js";
+import { isFinding, makeFinding, type Finding } from "../src/findings/index.js";
 import {
   fromAuditJson,
   fromCheckJson,
@@ -114,6 +114,17 @@ describe("fromDocsCheckJson", () => {
     expect(findings).toHaveLength(json.examples.reduce((sum, example) => sum + example.findings.length, 0));
     expect(findings[0]).toMatchObject({ code: "LS-DOCS-UNKNOWN-PARAM", kind: "unknown-param" });
     for (const row of findings) expect(row.evidence[0]!.line).toBeGreaterThan(0);
+  });
+
+  it("passes the kernel findings of a v2 report through unchanged, and refuses a row that is not one", () => {
+    const finding = makeFinding({
+      code: "LS-DOCS-UNKNOWN-PARAM", tool: "docs-check", kind: "unknown-param", claim: "The docs example sends stauts; the spec lists status.",
+      blame: "ambiguous", subject: "docs", operationKey: "GET /orders", evidence: [{ class: "static-resolved", source: "docs", file: "orders.md", line: 4 }],
+      severity: "medium", confidence: "medium", anchors: ["block:db_0000000000000000", "found:stauts"],
+    });
+    const report = { schema: "lockstep.docs-check/v2", version: 2, examples: [{ id: "orders.md:4", findings: [finding.fingerprint] }], findings: [finding] };
+    expect(fromDocsCheckJson(report)).toEqual([finding]);
+    expect(() => fromDocsCheckJson({ ...report, findings: [{ kind: "unknown-param" }] })).toThrow(/not a kernel finding/);
   });
 });
 

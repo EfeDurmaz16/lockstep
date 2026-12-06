@@ -1,0 +1,629 @@
+{
+  "_source": "Shapes of real docs pages that gave false tab-mismatch findings on 2026-12-01: resend.com/docs/api-reference/api-keys/delete-api-key, resend.com/docs/api-reference/automations/cancel-automation-run, a list call with a numeric limit, a Python dict passed as params, docs.cohere.com/v2/reference/chat (several Python and TypeScript variants in one Fern example), and an unbound group. Values trimmed. Cohere embed-jobs pages: percent-encoded :id placeholders in the reader tabs, and a Go sample whose first request downloads an image from cohere.com. A Python SDK argument sent as a header (Cohere chat-v1: accepts= is the Accepts header the curl tab writes). resend.com/docs/api-reference/contacts/update-contact-topics: the curl tab sends a bare JSON array that the SDK's topics argument becomes.",
+  "blocks": [
+    {
+      "id": "del-curl",
+      "tab": {
+        "group": "del",
+        "label": "cURL"
+      },
+      "code": "curl -X DELETE 'https://api.resend.com/api-keys/b6d24b8e-af0b-4c3c-be0c-359bbd97381e'",
+      "lowered": [
+        {
+          "wire": "DELETE /api-keys/b6d24b8e-af0b-4c3c-be0c-359bbd97381e"
+        }
+      ]
+    },
+    {
+      "id": "del-python",
+      "tab": {
+        "group": "del",
+        "label": "Python"
+      },
+      "lang": "python",
+      "language": "python",
+      "syntax": "code",
+      "code": "resend.ApiKeys.remove(api_key_id=\"b6d24b8e-af0b-4c3c-be0c-359bbd97381e\")",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "resend",
+          "chain": [
+            "ApiKeys",
+            "remove"
+          ],
+          "args": [],
+          "named": {
+            "api_key_id": {
+              "t": "lit",
+              "v": "b6d24b8e-af0b-4c3c-be0c-359bbd97381e"
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "cancel-curl",
+      "tab": {
+        "group": "cancel",
+        "label": "cURL"
+      },
+      "code": "curl -X POST 'https://api.resend.com/automations/c9b1/runs/a1b2/cancel'",
+      "lowered": [
+        {
+          "wire": "POST /automations/c9b1/runs/a1b2/cancel"
+        }
+      ]
+    },
+    {
+      "id": "cancel-node",
+      "tab": {
+        "group": "cancel",
+        "label": "Node.js"
+      },
+      "lang": "ts",
+      "language": "ts",
+      "syntax": "code",
+      "code": "await resend.automations.runs.cancel({ automationId: x, runId: y })",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "ts",
+          "package": "resend",
+          "chain": [
+            "automations",
+            "runs",
+            "cancel"
+          ],
+          "args": [],
+          "named": {
+            "automationId": {
+              "t": "hole",
+              "hole": 0
+            },
+            "runId": {
+              "t": "hole",
+              "hole": 1
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "list-curl",
+      "tab": {
+        "group": "list",
+        "label": "cURL"
+      },
+      "code": "curl 'https://api.resend.com/emails?limit=10&verbose=true'",
+      "lowered": [
+        {
+          "wire": "GET /emails?limit=10&verbose=true"
+        }
+      ]
+    },
+    {
+      "id": "list-python",
+      "tab": {
+        "group": "list",
+        "label": "Python"
+      },
+      "lang": "python",
+      "language": "python",
+      "syntax": "code",
+      "code": "params = {\"limit\": 10}\nresend.Emails.list(params)",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "resend",
+          "chain": [
+            "Emails",
+            "list"
+          ],
+          "args": [],
+          "named": {
+            "limit": {
+              "t": "lit",
+              "v": 10
+            },
+            "verbose": {
+              "t": "lit",
+              "v": true
+            },
+            "params": {
+              "t": "obj",
+              "fields": [
+                [
+                  "limit",
+                  {
+                    "t": "lit",
+                    "v": 10
+                  }
+                ]
+              ]
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "list-node",
+      "tab": {
+        "group": "list",
+        "label": "Node.js"
+      },
+      "lang": "ts",
+      "language": "ts",
+      "syntax": "code",
+      "code": "await resend.emails.list({ limit: 20 })",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "ts",
+          "package": "resend",
+          "chain": [
+            "emails",
+            "list"
+          ],
+          "args": [],
+          "named": {
+            "limit": {
+              "t": "lit",
+              "v": 20
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "chat-curl",
+      "tab": {
+        "group": "chat",
+        "label": "curl"
+      },
+      "code": "curl -X POST https://api.cohere.com/v2/chat -d '{\"model\":\"command-a\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}'",
+      "lowered": [
+        {
+          "wire": "POST /v2/chat",
+          "json": {
+            "model": "command-a",
+            "messages": [
+              {
+                "role": "user",
+                "content": "hi"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "chat-ts-1",
+      "tab": {
+        "group": "chat",
+        "label": "typescript"
+      },
+      "lang": "typescript",
+      "language": "ts",
+      "syntax": "code",
+      "code": "await cohere.chat({ model: 'command-a', messages })",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "ts",
+          "package": "cohere-ai",
+          "chain": [
+            "chat"
+          ],
+          "args": [],
+          "named": {
+            "model": {
+              "t": "lit",
+              "v": "command-a"
+            },
+            "messages": {
+              "t": "hole",
+              "hole": 0
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "chat-ts-2",
+      "tab": {
+        "group": "chat",
+        "label": "typescript",
+        "flavor": "2"
+      },
+      "lang": "typescript",
+      "language": "ts",
+      "syntax": "code",
+      "code": "await cohere.chatStream({ model: 'command-a', messages, stream: true })",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "ts",
+          "package": "cohere-ai",
+          "chain": [
+            "chatStream"
+          ],
+          "args": [],
+          "named": {
+            "model": {
+              "t": "lit",
+              "v": "command-a"
+            },
+            "messages": {
+              "t": "hole",
+              "hole": 0
+            },
+            "stream": {
+              "t": "lit",
+              "v": true
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "chat-swift",
+      "tab": {
+        "group": "chat",
+        "label": "swift"
+      },
+      "lang": "swift",
+      "syntax": "code",
+      "code": "let body = [\"model\": \"command-a\", \"messages\": [[\"role\": \"user\", \"content\": \"hi\"]]]",
+      "lowered": [
+        {
+          "kind": "none",
+          "reason": "language-out-of-scope",
+          "detail": "swift"
+        }
+      ]
+    },
+    {
+      "id": "loose-curl",
+      "tab": {
+        "group": "loose",
+        "label": "cURL"
+      },
+      "code": "curl -X POST https://api.mail.test/notes -d '{\"text\":\"a\"}'",
+      "lowered": [
+        {
+          "wire": "POST /notes",
+          "json": {
+            "text": "a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "loose-go",
+      "tab": {
+        "group": "loose",
+        "label": "Go"
+      },
+      "lang": "go",
+      "language": "go",
+      "syntax": "code",
+      "code": "http.Post(...)",
+      "lowered": [
+        {
+          "wire": "PUT /notes",
+          "via": "reader:go-net-http",
+          "json": {
+            "text": "a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "job-curl",
+      "tab": {
+        "group": "job",
+        "label": "curl"
+      },
+      "code": "curl https://api.cohere.com/v1/embed-jobs/:id",
+      "lowered": [
+        {
+          "wire": "GET /v1/embed-jobs/:id",
+          "host": "api.cohere.com"
+        }
+      ]
+    },
+    {
+      "id": "job-go",
+      "tab": {
+        "group": "job",
+        "label": "go"
+      },
+      "lang": "go",
+      "language": "go",
+      "syntax": "code",
+      "code": "http.NewRequest(\"GET\", \"https://api.cohere.com/v1/embed-jobs/%3Aid\", nil)",
+      "lowered": [
+        {
+          "wire": "GET /v1/embed-jobs/%3Aid",
+          "via": "reader:go-net-http",
+          "host": "api.cohere.com"
+        }
+      ]
+    },
+    {
+      "id": "job-ruby",
+      "tab": {
+        "group": "job",
+        "label": "ruby"
+      },
+      "lang": "ruby",
+      "language": "ruby",
+      "syntax": "code",
+      "code": "URI(\"https://api.cohere.com/v1/embed-jobs/%3Aid:cancel\")",
+      "lowered": [
+        {
+          "wire": "GET /v1/embed-jobs/%3Aid:cancel",
+          "via": "reader:ruby-net-http",
+          "host": "api.cohere.com"
+        }
+      ]
+    },
+    {
+      "id": "job-image",
+      "tab": {
+        "group": "job",
+        "label": "java"
+      },
+      "lang": "java",
+      "language": "java",
+      "syntax": "code",
+      "code": "http.Get(\"https://cohere.com/favicon-32x32.png\")",
+      "lowered": [
+        {
+          "wire": "GET /favicon-32x32.png",
+          "via": "reader:java-unirest",
+          "host": "cohere.com"
+        }
+      ]
+    },
+    {
+      "id": "stream-curl",
+      "tab": {
+        "group": "stream",
+        "label": "curl"
+      },
+      "lang": "curl",
+      "syntax": "curl",
+      "code": "curl -X POST https://api.cohere.com/v1/chat -H \"Accepts: text/event-stream\" -d '{\"message\": \"hi\"}'",
+      "lowered": [
+        {
+          "wire": "POST /v1/chat",
+          "host": "api.cohere.com",
+          "headers": {
+            "Accepts": "text/event-stream"
+          },
+          "json": {
+            "message": "hi"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stream-python",
+      "tab": {
+        "group": "stream",
+        "label": "python"
+      },
+      "lang": "python",
+      "language": "python",
+      "syntax": "code",
+      "code": "client.chat_stream(accepts=\"text/event-stream\", message=\"hi\", streamm=\"x\")",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "python",
+          "package": "cohere",
+          "chain": [
+            "chat_stream"
+          ],
+          "args": [],
+          "named": {
+            "accepts": {
+              "t": "lit",
+              "v": "text/event-stream"
+            },
+            "message": {
+              "t": "lit",
+              "v": "hi"
+            },
+            "streamm": {
+              "t": "lit",
+              "v": "x"
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "topics-curl",
+      "tab": {
+        "group": "topics",
+        "label": "cURL"
+      },
+      "code": "curl -X PATCH 'https://api.resend.com/contacts/e169/topics' -d '[{\"id\":\"b6d2\",\"subscription\":\"opt_out\"}]'",
+      "lowered": [
+        {
+          "wire": "PATCH /contacts/e169/topics",
+          "json": [
+            {
+              "id": "b6d2",
+              "subscription": "opt_out"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "topics-node",
+      "tab": {
+        "group": "topics",
+        "label": "Node.js"
+      },
+      "lang": "ts",
+      "language": "ts",
+      "syntax": "code",
+      "code": "await resend.contacts.topics.update({ id: 'e169', topics: [{ id: 'b6d2', subscription: 'opt_out' }], tags: [] })",
+      "lowered": [
+        {
+          "kind": "sdk",
+          "language": "ts",
+          "package": "resend",
+          "chain": [
+            "contacts",
+            "topics",
+            "update"
+          ],
+          "args": [],
+          "named": {
+            "id": {
+              "t": "lit",
+              "v": "e169"
+            },
+            "topics": {
+              "t": "arr",
+              "items": [
+                {
+                  "t": "obj",
+                  "fields": [
+                    [
+                      "id",
+                      {
+                        "t": "lit",
+                        "v": "b6d2"
+                      }
+                    ],
+                    [
+                      "subscription",
+                      {
+                        "t": "lit",
+                        "v": "opt_out"
+                      }
+                    ]
+                  ]
+                }
+              ]
+            },
+            "mode": {
+              "t": "lit",
+              "v": "replace"
+            }
+          },
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "g-del",
+      "operation": "DELETE /api-keys/{api_key_id}",
+      "requests": [
+        "del-curl",
+        "del-python"
+      ]
+    },
+    {
+      "id": "g-cancel",
+      "operation": "POST /automations/{automation_id}/runs/{run_id}/cancel",
+      "requests": [
+        "cancel-curl",
+        "cancel-node"
+      ]
+    },
+    {
+      "id": "g-list",
+      "operation": "GET /emails",
+      "requests": [
+        "list-curl",
+        "list-python",
+        "list-node"
+      ]
+    },
+    {
+      "id": "g-chat",
+      "operation": "POST /v2/chat",
+      "requests": [
+        "chat-curl",
+        "chat-ts-1",
+        "chat-ts-2",
+        "chat-swift"
+      ]
+    },
+    {
+      "id": "g-loose",
+      "requests": [
+        "loose-curl",
+        "loose-go"
+      ]
+    },
+    {
+      "id": "g-job",
+      "operation": "GET /v1/embed-jobs/{id}",
+      "requests": [
+        "job-curl",
+        "job-go",
+        "job-ruby",
+        "job-image"
+      ]
+    },
+    {
+      "id": "g-stream",
+      "requests": [
+        "stream-curl",
+        "stream-python"
+      ]
+    },
+    {
+      "id": "g-topics",
+      "operation": "PATCH /contacts/{contact_id}/topics",
+      "requests": [
+        "topics-curl",
+        "topics-node"
+      ]
+    }
+  ]
+}

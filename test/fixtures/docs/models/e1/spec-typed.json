@@ -1,0 +1,9 @@
+{
+  "blocks": [
+    { "id": "bad-values", "code": "curl \"https://api.typed.test/items?limit=abc&ratio=x1&archived=maybe\" -H \"Typed-Version: 2\"", "lowered": [{ "wire": "GET /items?limit=abc&ratio=x1&archived=maybe", "headers": { "Typed-Version": "2" } }] },
+    { "id": "good-values", "code": "curl \"https://api.typed.test/items?limit=10&ratio=0.5&archived=true\" -H \"Typed-Version: 2\"", "lowered": [{ "wire": "GET /items?limit=10&ratio=0.5&archived=true", "headers": { "Typed-Version": "2" } }] },
+    { "id": "hole-value", "code": "curl \"https://api.typed.test/items?limit={LIMIT}\" -H \"Typed-Version: 2\"", "holes": [{ "raw": "{LIMIT}", "kind": "value", "name": "LIMIT", "start": 0, "end": 1 }], "lowered": [{ "wire": "GET /items?limit=@hole:0", "headers": { "Typed-Version": "2" } }] },
+    { "id": "no-header", "code": "curl https://api.typed.test/items", "lowered": [{ "wire": "GET /items" }] },
+    { "id": "no-header-script", "lang": "python", "syntax": "code", "code": "requests.get(url)", "lowered": [{ "wire": "GET /items", "via": "script" }] }
+  ]
+}

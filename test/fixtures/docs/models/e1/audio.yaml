@@ -1,0 +1,22 @@
+# Synthetic spec after the shape of Cohere POST /v2/audio/transcriptions (2026-12-01): a multipart body.
+openapi: 3.1.0
+info: { title: audio, version: "1" }
+servers: [{ url: "https://api.audio.test" }]
+paths:
+  /v2/audio/transcriptions:
+    post:
+      operationId: transcribe
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [model, file]
+              properties:
+                model: { type: string }
+                language: { type: string }
+                file: { type: string, format: binary }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }

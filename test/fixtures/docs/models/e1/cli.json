@@ -1,0 +1,11 @@
+{
+  "blocks": [
+    { "id": "typo-command", "syntax": "shell", "code": "parcel messages sned --to a", "lowered": [{ "kind": "cli", "bin": "parcel", "command": ["messages", "sned"], "flags": [["--to", { "t": "lit", "v": "a" }]], "positionals": [], "span": { "start": 0, "end": 27 } }] },
+    { "id": "typo-flag", "syntax": "shell", "code": "parcel messages send --to a --subjet hi", "lowered": [{ "kind": "cli", "bin": "parcel", "command": ["messages", "send"], "flags": [["--to", { "t": "lit", "v": "a" }], ["--subjet", { "t": "lit", "v": "hi" }]], "positionals": [], "span": { "start": 0, "end": 39 } }] },
+    { "id": "missing-subject", "syntax": "shell", "code": "parcel messages send --to ada@example.com", "lowered": [{ "kind": "cli", "bin": "parcel", "command": ["messages", "send"], "flags": [["--to", { "t": "lit", "v": "ada@example.com" }]], "positionals": [], "span": { "start": 0, "end": 41 } }] },
+    { "id": "missing-to", "syntax": "shell", "code": "parcel messages send --subject hi", "lowered": [{ "kind": "cli", "bin": "parcel", "command": ["messages", "send"], "flags": [["--subject", { "t": "lit", "v": "hi" }]], "positionals": [], "span": { "start": 0, "end": 33 } }] },
+    { "id": "equals-form", "syntax": "shell", "code": "parcel messages send --to=a --subject=b", "lowered": [{ "kind": "cli", "bin": "parcel", "command": ["messages", "send"], "flags": [["--to", { "t": "lit", "v": "a" }], ["--subject", { "t": "lit", "v": "b" }]], "positionals": [], "span": { "start": 0, "end": 39 } }] },
+    { "id": "global-flag", "syntax": "shell", "code": "npx parcel --json messages get msg_1", "lowered": [{ "kind": "cli", "bin": "parcel", "command": [], "flags": [["--json", { "t": "lit", "v": "messages" }]], "positionals": [{ "t": "lit", "v": "get" }, { "t": "lit", "v": "msg_1" }], "span": { "start": 0, "end": 36 } }] },
+    { "id": "other-bin", "syntax": "shell", "code": "gh repo view", "lowered": [{ "kind": "cli", "bin": "gh", "command": ["repo", "view"], "flags": [], "positionals": [], "span": { "start": 0, "end": 12 } }] }
+  ]
+}

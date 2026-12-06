@@ -1,0 +1,11 @@
+Usage: notes [OPTIONS] COMMAND [ARGS]...
+
+  Manage notes.
+
+Options:
+  --debug / --no-debug
+  --help                Show this message and exit.
+
+Commands:
+  create  Create a note.
+  delete  Delete a note.

@@ -1,0 +1,10 @@
+Usage: notes [options] [command]
+
+Options:
+  -V, --version             output the version number
+  -h, --help                display help for command
+
+Commands:
+  send|s [options] <to>     send a note
+  list [options]            list notes
+  help [command]            display help for command
