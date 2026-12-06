@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { parseParityArgs } from "../src/commands/parity.js";
 import { CATALOG_SCHEMA } from "../src/examples/catalog.js";
 import { openContract } from "../src/contract/doc.js";
-import { wireContextOf } from "../src/parity/evidence.js";
+import { casesFromCatalog, wireContextOf } from "../src/parity/evidence.js";
 import { checkFences } from "../src/parity/fences.js";
 import { inShard, parityAllowances, parityOk, parityRan, parityTotals } from "../src/parity/matrix.js";
 import { parityText } from "../src/parity/report.js";
@@ -100,6 +100,52 @@ paths:
     }
   });
 
+  it("answers an empty list when no value of a list's schema can be made, and says so on the case", () => {
+    // GitHub's event payload: a oneOf whose public-event branch has no required member, so every generated payload
+    // also matches public-event and fails the schema. The 17 event lists were refused on every surface.
+    const dir = mkdtempSync(join(tmpdir(), "parity-empty-list-"));
+    try {
+      const spec = join(dir, "spec.yaml");
+      const branch = (name: string, field: string) => `    ${name}: { type: object, required: [${field}], properties: { ${field}: { type: string } } }`;
+      writeFileSync(spec, [
+        "openapi: 3.0.3",
+        'info: { title: Events, version: "1" }',
+        "paths:",
+        "  /events:",
+        "    get:",
+        "      operationId: listEvents",
+        '      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/event" } } } } } }',
+        "  /events/latest:",
+        "    get:",
+        "      operationId: getLatestEvent",
+        '      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/event" } } } } }',
+        "components:",
+        "  schemas:",
+        "    event:",
+        "      type: object",
+        "      required: [payload]",
+        `      properties: { payload: { oneOf: [${["create", "delete", "fork", "public", "watch"].map((name) => `{ $ref: "#/components/schemas/${name}" }`).join(", ")}] } }`,
+        branch("create", "ref"),
+        branch("delete", "ref_type"),
+        branch("fork", "forkee"),
+        "    public: { type: object }",
+        branch("watch", "action"),
+        "",
+      ].join("\n"));
+      const contract = openContract(spec);
+      const entry = (id: string, operation: string) => ({ id, operation, purpose: "minimal" as const, values: { source: "synth" as const, path: {}, query: {}, headers: {} }, mode: "call" as const, files: {}, skip: {} });
+      const catalog = { schema: CATALOG_SCHEMA, graph: "sha256:0", entries: [entry("listEvents#minimal", "GET /events"), entry("getLatestEvent#minimal", "GET /events/latest")] };
+      const { cases, refused } = casesFromCatalog(catalog as never, contract, "");
+      const list = cases.get("listEvents#minimal");
+      expect(list?.script.steps.map((step) => step.respond.map((respond) => [respond.status, respond.body]))).toEqual([[[200, { json: [] }]]]);
+      expect(list?.answer).toMatch(/^the stand-in answered an empty list, the one value the schema holds that could be made \(the 200 response: no value passes the schema/);
+      // An object answer has no empty value the schema holds: still refused, with the reason.
+      expect(refused.get("getLatestEvent#minimal")).toMatch(/^no answer can be made for it: the 200 response: no value passes the schema/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("reads the credential's place off a curl example", () => {
     expect(curlAuth(`curl -H "Authorization: Bearer $GITHUB_API_KEY" https://x/y`)).toBe("bearer");
     expect(curlAuth(`curl -u "$KEY:" https://x/y`)).toBe("basic");
@@ -187,6 +233,8 @@ describe("the run's split and verdict", () => {
     expect(parityAllowances([cell("ts", "a#minimal")])).toEqual({});
     const report: ParityReport = { schema: "lockstep.parity/1", graph: "sha256:0", surfaces: ["http", "ts", "go", "cli"], cells, ...parityTotals(cells), ran: {}, excluded: [], ...allowances, wallMs: 1 };
     expect(parityText(report, "kit")).toContain("  match only under query-default (a query parameter sent with the default the spec declares equals it left out): 3 cells of 2 examples\n");
+    const answered: ParityReport = { ...report, cells: [{ ...cells[0]!, detail: "the stand-in answered an empty list, the one value the schema holds that could be made (x)" }, ...cells.slice(1)] };
+    expect(parityText(answered, "kit")).toContain("  the stand-in answered an empty list for 1 example: no other value of the schema could be made, so they compare the request and an empty answer\n");
   });
 
   it("says which files each column ran: ts, cli and mcp compiled, python and go from source", () => {

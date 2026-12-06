@@ -44,6 +44,9 @@ export function parityText(report: ParityReport, kitDir: string, jobs?: number, 
     const examples = new Set(entry.examples.map((item) => item.example)).size;
     lines.push(`  match only under ${rule} (${ALLOWANCE_TEXT[rule]}): ${entry.cells} cell${entry.cells === 1 ? "" : "s"} of ${examples} example${examples === 1 ? "" : "s"}`);
   }
+  // A case the stand-in answered with a fallback (evidence.ts emptyListAnswer) says so on its http cell.
+  const fallback = report.cells.filter((cell) => cell.surface === "http" && cell.status === "match" && cell.detail).length;
+  if (fallback) lines.push(`  the stand-in answered an empty list for ${fallback} example${fallback === 1 ? "" : "s"}: no other value of the schema could be made, so they compare the request and an empty answer`);
   const differences = report.cells.filter((cell) => cell.status !== "match" && cell.status !== "excluded");
   if (differences.length) lines.push("", "Not matching:", ...differences.map(row));
   if (report.excluded.length) lines.push("", "Excluded:", ...report.excluded.map((item) => `  ${item.example}  ${item.surface}  ${item.reason}`));

@@ -227,8 +227,9 @@ export async function runParity(kitDir: string, options: ParityOptions, runtime:
       if (answer.outcome.kind === "error") push({ ...base, surface: "http", status: "error", detail: `the stand-in answered the spec's own request with an error: ${answer.outcome.error.message}`, findings, ms: answer.ms });
       else {
         oracle = { example, outcome: answer };
-        oracles.set(id, oracle);
-        push({ ...base, surface: "http", status: "match", findings, ms: answer.ms });
+        // A fallback answer (an empty list) is not what the API answers: it is compared with, never recorded.
+        if (!example.answer) oracles.set(id, oracle);
+        push({ ...base, surface: "http", status: "match", ...(example.answer ? { detail: example.answer } : {}), findings, ms: answer.ms });
       }
     }
 
