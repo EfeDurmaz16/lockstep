@@ -13,6 +13,7 @@ import { currentRecording, formatRecordings, parseRecordings, RECORDINGS_SCHEMA 
 import { dedent, extractSnippet, indexSnippets, tagEnd, tagStart } from "../src/examples/snippets.js";
 import type { ExampleEntry, RecordingFile } from "../src/examples/types.js";
 import type { OperationRow } from "../src/kit-runtime/core/row.js";
+import { typeLookup } from "../src/kit-runtime/core/shapes.js";
 import { generateKit, kitFiles } from "../src/kit/generate.js";
 import { startRecordingServer, type RecordingServer } from "../src/wirekit/server.js";
 import { bodyText, header } from "../src/wirekit/exchange.js";
@@ -81,6 +82,20 @@ describe("the CLI line and the MCP call", () => {
   it("prints positionals in order, a flag per input, body fields as flags with an object's leaves as --parent.child, and the rest as --data", () => {
     expect(cliArgv(add, values)).toEqual(["teams", "members", "add", "core team", "--notify=true", "--x-trace=t-1", "--user=ada", "--roles=admin", "--roles=dev", "--profile.city=Berlin", "--profile.zip=10115", '--data={"extra":{"nested":[1]}}']);
     expect(cliLine("acme", cliArgv(add, values))).toBe(`acme teams members add 'core team' --notify=true --x-trace=t-1 --user=ada --roles=admin --roles=dev --profile.city=Berlin --profile.zip=10115 --data='{"extra":{"nested":[1]}}'`);
+  });
+
+  // Resend's forward: `to` is a string or a list. --to=a read as the text "a", so the example sent "a", not ["a"].
+  it("prints a list on a flag of a text-or-list union as one JSON word, and repeats a list flag", () => {
+    const types = typeLookup([
+      { id: "c:Recipients", name: "Recipients", shape: { k: "union", mode: "oneOf", variants: [STRING, { ref: "c:Emails" }] } },
+      { id: "c:Emails", name: "Emails", shape: { k: "array", items: STRING } },
+    ]);
+    const forward = row([
+      { id: "body:to", in: "body", wire: "to", type: { ref: "c:Recipients" }, required: true, bodyPath: ["to"], flag: "--to", arg: "to" },
+      { id: "body:cc", in: "body", wire: "cc", type: { ref: "c:Emails" }, required: false, bodyPath: ["cc"], flag: "--cc", arg: "cc" },
+    ], { encoding: "json", required: true, type: STRING, mode: "fields" });
+    const argv = cliArgv(forward, { ...values, path: {}, query: {}, headers: {}, body: { to: ["colleague@example.org"], cc: ["a@example.org", "b@example.org"] } }, [], types);
+    expect(argv).toEqual(["teams", "members", "add", '--to=["colleague@example.org"]', "--cc=a@example.org", "--cc=b@example.org"]);
   });
 
   it("puts a positional that starts with a dash after --, and a body the row takes whole under --data", () => {

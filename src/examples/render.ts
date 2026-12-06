@@ -23,6 +23,7 @@ import type { ApiGraph, GraphIndex } from "../graph/types.js";
 import { shellQuote } from "../judge/blame.js";
 import type { GenerationInputs } from "../kit/inputs.js";
 import type { InputRow, KitTable, OperationRow } from "../kit-runtime/core/row.js";
+import { resolveUse, typeLookup, type TypeLookup } from "../kit-runtime/core/shapes.js";
 import type { OperationKey } from "../match/key.js";
 import { projectLoadOptions } from "../project.js";
 import type { Digest, SourceDocument } from "../source/document.js";
@@ -181,16 +182,30 @@ function isPlainObject(value: JsonValue | undefined): value is { [key: string]: 
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-/** One flag and its value as argv words: a list repeats the flag; an object of a body field is its leaves as --parent.child. */
-function flagWords(flag: string, value: JsonValue, nested: boolean): string[] {
+/**
+ * One flag and its value as argv words: a list of scalars repeats the flag when the flag is a list (the CLI reads one
+ * word of a union of text and list as text, so there the list is one JSON word); an object of a body field is its
+ * leaves as --parent.child.
+ */
+function flagWords(flag: string, value: JsonValue, nested: boolean, list = true): string[] {
   if (Array.isArray(value)) {
-    return value.every((item) => item === null || typeof item !== "object") ? value.map((item) => `${flag}=${scalarText(item)}`) : [`${flag}=${JSON.stringify(value)}`];
+    return list && value.every((item) => item === null || typeof item !== "object") ? value.map((item) => `${flag}=${scalarText(item)}`) : [`${flag}=${JSON.stringify(value)}`];
   }
   if (isPlainObject(value)) {
     if (!nested || Object.keys(value).length === 0) return [`${flag}=${JSON.stringify(value)}`];
     return Object.entries(value).flatMap(([key, item]) => flagWords(`${flag}.${key}`, item, true));
   }
   return [`${flag}=${scalarText(value)}`];
+}
+
+/** Whether an input's flag is a list flag, which the CLI reads repeated (an array type, through aliases). */
+function listFlag(input: InputRow, types: TypeLookup | undefined): boolean {
+  if (!types) return true;
+  try {
+    return resolveUse(input.type, types).shape.k === "array";
+  } catch {
+    return true;
+  }
 }
 
 /** The value an input row takes from the example values, by where it is sent. */
@@ -213,7 +228,7 @@ function inputValue(input: InputRow, values: ExampleValues): JsonValue | undefin
  * the row takes whole, or the members no field flag carries, as --data. `extra` is the purpose's addition (the
  * planned pager flag of a page walk).
  */
-export function cliArgv(row: OperationRow, values: ExampleValues, extra: readonly string[] = []): string[] {
+export function cliArgv(row: OperationRow, values: ExampleValues, extra: readonly string[] = [], types?: TypeLookup): string[] {
   const positionals = row.inputs.filter((input) => input.position !== undefined).sort((a, b) => a.position! - b.position!);
   const flags: string[] = [];
   const carried = new Set<string>();
@@ -230,7 +245,7 @@ export function cliArgv(row: OperationRow, values: ExampleValues, extra: readonl
     // file): it goes in --data, where JSON escapes it, so every example stays one line.
     if (input.in === "body" && hasControl(value)) continue;
     if (input.in === "body") carried.add(input.bodyPath![0]!);
-    flags.push(...flagWords(input.flag, value, input.in === "body"));
+    flags.push(...flagWords(input.flag, value, input.in === "body", listFlag(input, types)));
   }
   if (values.body !== undefined && row.body) {
     if (whole || !isPlainObject(values.body)) flags.push(`--data=${typeof values.body === "string" && row.body.encoding !== "json" ? values.body : JSON.stringify(values.body)}`);
@@ -373,12 +388,13 @@ export function exampleSet(model: ClientModel, table: KitTable, catalog: Example
     return row;
   };
   const bin = model.identity.bins.cli;
+  const types = typeLookup(table.types);
   const cliText = (entry: ExampleEntry): string => {
     const contract = model.operations.get(entry.operation)!;
     const row = rowOf(entry);
     // A page walk adds what the CLI's planned pager adds to the command (PageStrategy.symbols.cli: "--all").
     const pager = entry.purpose === "page" ? contract.page?.symbols.cli?.path.slice(row.cli.path.length) ?? [] : [];
-    return cliLine(bin, cliArgv(row, entry.values, pager));
+    return cliLine(bin, cliArgv(row, entry.values, pager, types));
   };
   const curlText = (entry: ExampleEntry): string => {
     const request = deps.request(entry);
