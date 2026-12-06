@@ -56,7 +56,9 @@ function fieldValue(ctx: EmitContext, method: MethodPlan, field: WireField): Val
     : field.id === "body" ? examples.body : body?.[field.wire];
   // A body member the example gives as null, of a type that holds null, is sent as null.
   if (example === null && nullBodyMember(ctx, field)) return { code: "null", json: null };
-  return inputValue(ctx, field.type, example, field.wire);
+  // A raw body has no field name on the wire: its bytes are not a named file.
+  const raw = field.id === "body" && method.contract.body?.encoding === "bytes";
+  return inputValue(ctx, field.type, example, raw ? undefined : field.wire);
 }
 
 function nullBodyMember(ctx: EmitContext, field: WireField): boolean {

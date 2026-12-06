@@ -97,8 +97,12 @@ function scalarValue(scalar: Scalar, example: JsonValue | undefined, name?: stri
     case "number": return json(1.5);
     case "boolean": return json(true);
     case "literal": return json(scalar.value);
-    // The example's text as a file named after its field, the part the contract sends for a binary field's text.
-    case "binary": return { code: code`new File([${writer.string(typeof example === "string" ? example : "example")}], ${writer.string(name ?? "upload")})`, json: undefined, file: true };
+    // The example's text as a file named after its field, the part the contract sends for a binary field's text; a
+    // value with no field (a raw body) is the bytes alone, as no name reaches the wire.
+    case "binary": {
+      const text = writer.string(typeof example === "string" ? example : "example");
+      return { code: name === undefined ? code`new Blob([${text}])` : code`new File([${text}], ${writer.string(name)})`, json: undefined, file: true };
+    }
     case "null": return json(null);
     case "unknown": return json("example");
   }

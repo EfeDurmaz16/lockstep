@@ -129,7 +129,9 @@ function exampleOf(ctx: EmitContext, key: Parameters<LanguagePack["example"]>[1]
   if (contract.body && example.body !== undefined) {
     if (contract.body.mode === "value") {
       const whole = contract.fields.find((field) => field.id === "body")?.symbols.python?.name;
-      if (whole) args.push(`${whole}=${literal(example.body)}`);
+      // A raw bytes body is bytes: the runtime refuses a str for it.
+      const bytes = contract.body.encoding === "bytes" && typeof example.body === "string";
+      if (whole) args.push(`${whole}=${literal(example.body)}${bytes ? ".encode()" : ""}`);
     } else if (example.body && typeof example.body === "object" && !Array.isArray(example.body)) {
       const body = example.body as Readonly<Record<string, JsonValue>>;
       // A multipart file field's text is a file named after the field, the part the contract sends for it.
