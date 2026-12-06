@@ -1,0 +1,1 @@
+{ "schema": "lockstep.corrections/v1", "corrections": [{ "date": "2026-11-28", "was": "a", "now": "b", "why": "c", "approvedBy": "someone" }] }

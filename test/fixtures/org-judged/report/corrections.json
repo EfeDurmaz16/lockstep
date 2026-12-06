@@ -1,0 +1,19 @@
+{
+  "schema": "lockstep.corrections/v1",
+  "corrections": [
+    {
+      "date": "2026-11-28",
+      "fingerprint": "lsf_0123456789abcdef",
+      "was": "node lacks POST /v1/shipments.",
+      "now": "Hidden: the operation is internal.",
+      "why": "The spec marks it x-internal; the omission rule did not read the tag at the time.",
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "date": "2026-11-20",
+      "was": "The score was printed by default.",
+      "now": "The score is printed only with --show-score.",
+      "why": "Decision D2."
+    }
+  ]
+}
