@@ -7,7 +7,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { parseParityArgs } from "../src/commands/parity.js";
 import { CATALOG_SCHEMA } from "../src/examples/catalog.js";
 import { checkFences } from "../src/parity/fences.js";
-import { inShard, parityOk } from "../src/parity/matrix.js";
+import { inShard, parityOk, parityTotals } from "../src/parity/matrix.js";
+import { parityText } from "../src/parity/report.js";
 import { curlAuth, normalResult, normalWire, resultDifference, wireDifference, type WireContext } from "../src/parity/normalize.js";
 import type { ParityReport } from "../src/parity/types.js";
 import type { Exchange, WireRequest } from "../src/wirekit/exchange.js";
@@ -108,13 +109,27 @@ describe("the run's split and verdict", () => {
       graph: "sha256:0",
       surfaces: ["http", "ts"],
       cells: statuses.map(cell),
-      totals: { match: statuses.filter((s) => s === "match").length, "wire-diff": 0, "result-diff": 0, error: 0, refused: 0, excluded: statuses.filter((s) => s === "excluded").length, "not-run": 0 },
+      ...parityTotals(statuses.map(cell)),
       excluded: [],
       wallMs: 1,
     });
     expect(parityOk(report(Array(99).fill("match").concat(["excluded"])))).toBe(true);
     expect(parityOk(report(Array(98).fill("match").concat(["excluded", "excluded"])))).toBe(false);
     expect(parityOk(report(["match", "wire-diff"]))).toBe(false);
+  });
+
+  it("counts the http control apart from the kit's surfaces, in the totals, the share and the text", () => {
+    const cell = (surface: ParityReport["cells"][number]["surface"], status: ParityReport["cells"][number]["status"], example = "a#minimal") => ({ example, operation: "GET /a" as const, surface, status, findings: [], ms: 1 });
+    // One excluded ts cell in 100 surface cells is within the 1% share; counted over 200 cells with http it would hide a second.
+    const cells = [...Array.from({ length: 100 }, (_, at) => cell("http", "match", `e${at}#minimal`)), ...Array.from({ length: 98 }, (_, at) => cell("ts", "match", `e${at}#minimal`)), cell("ts", "excluded", "e98#minimal"), cell("ts", "excluded", "e99#minimal")];
+    const report: ParityReport = { schema: "lockstep.parity/1", graph: "sha256:0", surfaces: ["http", "ts"], cells, ...parityTotals(cells), excluded: [], wallMs: 1000 };
+    expect(report.totals).toMatchObject({ match: 98, excluded: 2 });
+    expect(report.control).toMatchObject({ match: 100, excluded: 0 });
+    expect(parityOk(report)).toBe(false);
+    const text = parityText(report, "kit").split("\n");
+    expect(text[0]).toBe("lockstep parity kit: 100 examples on ts, 100 cells in 1.0 s");
+    expect(text[1]).toBe("  match 98  wire-diff 0  result-diff 0  error 0  refused 0  excluded 2  not-run 0");
+    expect(text[2]).toBe("  compared with http, the spec's own request judged against the same contract (it matches by construction): match 100");
   });
 });
 

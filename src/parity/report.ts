@@ -17,9 +17,13 @@ function row(cell: ParityCell): string {
 
 export function parityText(report: ParityReport, kitDir: string, jobs?: number, fences?: FenceCheck): string {
   const examples = new Set(report.cells.map((cell) => cell.example)).size;
+  const surfaces = report.surfaces.filter((surface) => surface !== "http");
+  const surfaceCells = report.cells.filter((cell) => cell.surface !== "http").length;
+  const control = PARITY_STATUSES.filter((status) => status === "match" || report.control[status] > 0);
   const lines = [
-    `lockstep parity ${kitDir}: ${examples} example${examples === 1 ? "" : "s"} on ${report.surfaces.join(", ")}${report.shard ? `, shard ${report.shard[0]}/${report.shard[1]}` : ""}, ${report.cells.length} cells in ${seconds(report.wallMs)}${jobs ? ` with ${jobs} job${jobs === 1 ? "" : "s"}` : ""}`,
+    `lockstep parity ${kitDir}: ${examples} example${examples === 1 ? "" : "s"} on ${surfaces.join(", ")}${report.shard ? `, shard ${report.shard[0]}/${report.shard[1]}` : ""}, ${surfaceCells} cells in ${seconds(report.wallMs)}${jobs ? ` with ${jobs} job${jobs === 1 ? "" : "s"}` : ""}`,
     `  ${PARITY_STATUSES.map((status) => `${status} ${report.totals[status]}`).join("  ")}`,
+    `  compared with http, the spec's own request judged against the same contract (it matches by construction): ${control.map((status) => `${status} ${report.control[status]}`).join("  ")}`,
   ];
   const differences = report.cells.filter((cell) => cell.status !== "match" && cell.status !== "excluded");
   if (differences.length) lines.push("", "Not matching:", ...differences.map(row));

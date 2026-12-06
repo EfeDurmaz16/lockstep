@@ -2630,3 +2630,9 @@ founder default (D1 to D11 above).
   because some files are written only on some runs (`MIGRATION.md` with `--previous`), and those must not go.
   `verify` reports a retired file that is still there as orphaned by an earlier release, whatever the record says,
   and prints the `git rm` line; before, it called the dist files hand-added and did not see the root files.
+- `lockstep parity` counts the http column apart. That column is PR 5's control sending the spec's own request,
+  judged against the same contract, so it matches by construction; counted in the totals it made one cell in seven
+  of every match count the oracle compared with itself. `totals` and the excluded share now cover the kit's
+  surfaces only, `control` holds the http column (an additive field of `lockstep.parity/1`), and the text report
+  prints it on its own line. Bench G7-06 reads the cells and still counts http in its denominators; that is the
+  stick's to change.

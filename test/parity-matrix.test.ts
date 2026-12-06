@@ -70,7 +70,8 @@ describe.skipIf(!go || !uv)("lockstep parity on the Harbor kit", () => {
   it("matches every example on http, ts, python, python-async, go, cli and mcp; every README fence is a tested example; --record writes the http column", async () => {
     const report = await run(kit, { record: true });
     expect(report.cells.filter((row) => row.status !== "match").map((row) => `${row.example} ${row.surface} ${row.status} ${row.detail}`)).toEqual([]);
-    expect(report.totals.match).toBe(13 * 7);
+    expect(report.totals.match).toBe(13 * 6);
+    expect(report.control.match).toBe(13);
     expect(parityOk(report)).toBe(true);
     expect(checkFences(kit)).toMatchObject({ included: 8, findings: [] });
     const recordings = JSON.parse(readFileSync(join(kit, "examples/recordings.json"), "utf8"));

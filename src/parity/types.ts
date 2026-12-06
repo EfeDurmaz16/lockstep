@@ -23,7 +23,13 @@ export interface ParityReport {
   graph: Digest;
   surfaces: ParitySurface[];
   cells: ParityCell[];
+  /** The cells of the kit's own surfaces, by status: every column but http. */
   totals: Record<ParityStatus, number>;
+  /**
+   * The http column, by status. It is PR 5's control sending the spec's own request, judged against the same
+   * contract, so it matches by construction; it is what the other cells are compared with, not a surface tested.
+   */
+  control: Record<ParityStatus, number>;
   excluded: Array<{ example: ExampleId; surface: ParitySurface; reason: string }>;
   shard?: [index: number, of: number];
   wallMs: number;

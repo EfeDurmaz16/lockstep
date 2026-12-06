@@ -62,10 +62,23 @@ export function inShard(id: ExampleId, [index, of]: readonly [number, number]): 
   return Number.parseInt(createHash("sha256").update(id).digest("hex").slice(0, 8), 16) % of === index - 1;
 }
 
-/** Exit 0 holds when every cell matched or was excluded, and the excluded share is within the limit. */
+/**
+ * Exit 0 holds when every cell matched or was excluded, and the excluded share of the kit's surface cells (the
+ * http control left out) is within the limit.
+ */
 export function parityOk(report: ParityReport, limits: { maxExcludedShare: number } = { maxExcludedShare: DEFAULT_MAX_EXCLUDED_SHARE }): boolean {
   if (report.cells.some((cell) => cell.status !== "match" && cell.status !== "excluded")) return false;
-  return report.cells.length === 0 || report.totals.excluded / report.cells.length <= limits.maxExcludedShare;
+  const surfaceCells = report.cells.filter((cell) => cell.surface !== "http");
+  return surfaceCells.length === 0 || surfaceCells.filter((cell) => cell.status === "excluded").length / surfaceCells.length <= limits.maxExcludedShare;
+}
+
+/** The kit surfaces' cells by status, and the http control's apart: it matches by construction. */
+export function parityTotals(cells: readonly ParityCell[]): Pick<ParityReport, "totals" | "control"> {
+  const zero = () => Object.fromEntries(PARITY_STATUSES.map((status) => [status, 0])) as Record<ParityStatus, number>;
+  const totals = zero();
+  const control = zero();
+  for (const cell of cells) (cell.surface === "http" ? control : totals)[cell.status] += 1;
+  return { totals, control };
 }
 
 function surfacesOf(options: ParityOptions): ParitySurface[] {
@@ -244,14 +257,12 @@ export async function runParity(kitDir: string, options: ParityOptions, runtime:
 
   const order = new Map(plan.map((entry, index) => [entry.id, index] as const));
   cells.sort((a, b) => order.get(a.example)! - order.get(b.example)! || PARITY_SURFACES.indexOf(a.surface) - PARITY_SURFACES.indexOf(b.surface));
-  const totals = Object.fromEntries(PARITY_STATUSES.map((status) => [status, 0])) as Record<ParityStatus, number>;
-  for (const cell of cells) totals[cell.status] += 1;
   const report: ParityReport = {
     schema: "lockstep.parity/1",
     graph: kit.catalog.graph,
     surfaces,
     cells,
-    totals,
+    ...parityTotals(cells),
     excluded: cells.filter((cell) => cell.status === "excluded").map((cell) => ({ example: cell.example, surface: cell.surface, reason: cell.detail ?? "" })),
     ...(options.shard ? { shard: [options.shard[0], options.shard[1]] as [number, number] } : {}),
     wallMs: Math.round(performance.now() - started),
