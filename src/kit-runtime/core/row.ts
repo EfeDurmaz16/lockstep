@@ -154,7 +154,12 @@ export interface OperationRow {
   auth: { required: boolean; scopes?: string[][] };
   errors: Array<{ status: number | string; code?: PathRow; message?: PathRow; param?: PathRow }>;
   cli: { path: string[]; aliases?: string[][]; hidden?: true; columns?: string[] };
-  mcp: { tool: string; title: string; toolset: string; aliases?: string[] };
+  /**
+   * `toolset` is the top resource (contract.resource[0]). `resource` is the operation's own resource as the docs and
+   * the surface manifest name it (manifest docs.resource), present only when it is not the toolset: a nested
+   * resource such as certificatesActions under the toolset certificates.
+   */
+  mcp: { tool: string; title: string; toolset: string; resource?: string; aliases?: string[] };
   docs: { anchor: string; page: string[] };
   prose: { summary?: string; description?: string; returns?: string };
   deprecated?: { message?: string };

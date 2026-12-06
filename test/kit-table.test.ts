@@ -125,6 +125,10 @@ function checkOperation(row: OperationRow, contract: OperationContract, p: Plann
   expect(row.cli.aliases ?? []).toEqual((contract.names.cli?.aliases ?? []).map((alias) => [...alias]));
   expect(row.mcp.tool).toBe(contract.mcp.tool);
   expect(row.mcp.toolset).toBe(contract.resource[0] ?? "");
+  // The resource the docs and the surface manifest name (manifest docs.resource), kept when it is not the toolset.
+  const docsPath = contract.names.docs?.path;
+  const resource = docsPath && docsPath.length >= 2 ? docsPath[0] : undefined;
+  expect(row.mcp.resource).toBe(resource !== undefined && resource !== row.mcp.toolset ? resource : undefined);
   expect(row.mcp.title.length).toBeGreaterThan(0);
   expect(row.mcp.title.length).toBeLessThanOrEqual(TOOL_TITLE_MAX);
   expect(row.docs).toEqual({ anchor: contract.docs.anchor, page: [...contract.docs.page] });
@@ -236,6 +240,14 @@ describe("kit table on Harbor", () => {
     const get = p.table.operations.find((row) => row.key === "GET /v1/customers/{id}")!;
     expect(get.links?.list).toBe("GET /v1/customers");
     expect(get.links?.feeds).toEqual([{ input: "path:id", from: "GET /v1/customers", itemPath: ["id"] }]);
+  });
+
+  it("names a nested resource beside its toolset, so --toolsets can take the name the docs use", () => {
+    const items = p.table.operations.find((row) => row.key === "GET /v1/orders/{id}/items")!;
+    expect(items.mcp).toMatchObject({ toolset: "orders", resource: "ordersItems" });
+    const orders = p.table.operations.find((row) => row.key === "GET /v1/orders")!;
+    expect(orders.mcp.toolset).toBe("orders");
+    expect(orders.mcp.resource).toBeUndefined();
   });
 
   it("round-trips through its files", async () => {

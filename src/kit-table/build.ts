@@ -210,6 +210,10 @@ function operationRow(
   const descriptor: SdkDescriptorRow = descriptorOf(contract, graph, { index, target: "ts", transport: model.transport });
   const idempotencyField = contract.fields.find((field) => field.role === "idempotency-key")?.id;
   const maxPageSize = maxOf(limitField?.type, index);
+  const toolset = contract.resource[0] ?? "";
+  // The surface manifest's docs.resource (src/client/manifest.ts): the first segment of a docs path of two or more.
+  const docsPath = contract.names.docs?.path;
+  const resource = docsPath && docsPath.length >= 2 ? docsPath[0] : undefined;
   return {
     key: contract.key,
     ...(contract.operationId !== undefined ? { operationId: contract.operationId } : {}),
@@ -267,7 +271,8 @@ function operationRow(
     mcp: {
       tool: contract.mcp.tool,
       title: titles.get(contract.key) ?? contract.key,
-      toolset: contract.resource[0] ?? "",
+      toolset,
+      ...(resource !== undefined && resource !== toolset ? { resource } : {}),
       ...(contract.names.mcp?.aliases?.length ? { aliases: contract.names.mcp.aliases.map((alias) => alias.at(-1) ?? "").filter((alias) => alias !== "") } : {}),
     },
     docs: { anchor: contract.docs.anchor, page: [...contract.docs.page] },
