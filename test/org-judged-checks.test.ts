@@ -225,6 +225,21 @@ const TABLE: ReadonlyArray<[CheckId, Cases]> = [
 
 const OUTCOMES: readonly CheckOutcome[] = ["pass", "partial", "fail", "unknown", "not-applicable"];
 
+describe("sdks-published asks a registry (review T6)", () => {
+  it("is unknown when the SDKs have a package manifest and no registry was read (--no-registry)", () => {
+    const offline = { registry: undefined, release: { state: "unknown" as const, why: "no registry was asked" } };
+    const f = family([sdk("harbor-node", offline), sdk("harbor-python", { language: "python", ...offline })]);
+    const row = resultOf("sdks-published", { family: f });
+    expect(row.outcome).toBe("unknown");
+    expect(row.evidence).toEqual([]);
+  });
+
+  it("is unknown for a manifest whose registry answer was unknown", () => {
+    const f = family([sdk("harbor-node", { registry: { ...registry("harbor-node"), status: "unknown" } })]);
+    expect(resultOf("sdks-published", { family: f }).outcome).toBe("unknown");
+  });
+});
+
 describe("evaluateChecks: one row per check, five outcomes each", () => {
   it("covers every CheckDef in CHECKS order", () => {
     expect(TABLE.map(([id]) => id)).toEqual(CHECKS.map((def) => def.id));

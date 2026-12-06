@@ -63,7 +63,9 @@ interface CheckRule {
 const registryRead = (surface: OrgSurface): boolean => surface.registry !== undefined;
 
 const RULES: Readonly<Record<CheckId, CheckRule & { appliesTo(family: ApiFamily): OrgSurface[] }>> = {
-  "sdks-published": { probes: ["release-state"], words: "SDKs", appliesTo: sdks, known: (surface) => surface.package !== undefined || surface.release?.state === "not-published" },
+  // Known only from a registry answer: "published" from the registry read, "not-published" from the release state the
+  // registries and deps.dev gave. A package manifest alone says what would be published, not that it is (review T6).
+  "sdks-published": { probes: ["release-state"], words: "SDKs", appliesTo: sdks, known: (surface) => surface.registry?.status === "published" || surface.release?.state === "not-published" },
   "release-follows-code": {
     probes: ["release-state"],
     words: "published packages",
