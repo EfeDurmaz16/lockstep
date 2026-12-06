@@ -120,6 +120,17 @@ function setGlobal(globals: GlobalFlags, name: ValueGlobal, flag: string, text: 
 }
 
 /**
+ * The non-interactive answer to a typed confirmation, --yes=<the text the prompt would ask for>, before or after the
+ * command words: sets yes and the text, and says whether the value was such a text (not true, false or empty).
+ */
+function takeConfirmText(globals: GlobalFlags, flag: BooleanGlobal, text: string): boolean {
+  if (flag !== "yes" || text === "" || text === "true" || text === "false") return false;
+  globals.yes = true;
+  globals.confirmText = text;
+  return true;
+}
+
+/**
  * Takes the global flags out of argv (for the commands of the CLI itself and before a leaf is known). The rest keeps
  * its order. An unknown flag is left in the rest for the caller to judge.
  */
@@ -147,12 +158,7 @@ export function parseGlobals(argv: readonly string[]): { globals: GlobalFlags; r
     if (flag) {
       if (eq >= 0) {
         const text = token.slice(eq + 1);
-        if (flag === "yes" && text !== "true" && text !== "false" && text !== "") {
-          // The non-interactive answer to a typed confirmation: --yes=<the text the prompt would ask for>.
-          globals.yes = true;
-          globals.confirmText = text;
-          continue;
-        }
+        if (takeConfirmText(globals, flag, text)) continue;
         if (text !== "true" && text !== "false") return { globals, rest, failure: usage(`--${name} takes no value`) };
         globals[flag] = text === "true";
       } else globals[flag] = true;
@@ -322,6 +328,7 @@ export function parseLeaf(row: OperationRow, rest: readonly string[], io: ParseI
     };
     const booleanGlobal = BOOLEAN_GLOBALS.get(name);
     if (booleanGlobal && !byFlag.has(name)) {
+      if (inline !== undefined && takeConfirmText(globals, booleanGlobal, inline)) continue;
       if (inline !== undefined && inline !== "true" && inline !== "false") return { ok: false, failure: usage(`--${name} takes no value`) };
       globals[booleanGlobal] = inline === undefined || inline === "true";
       continue;

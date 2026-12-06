@@ -389,6 +389,40 @@ describe("consent", () => {
     }
   });
 
+  // G7-21 on GitHub: DELETE /installation/token asks for the typed text, and the next step it printed said only
+  // --yes, which is refused the same way. The next step is the command that sends.
+  it("names the typed text in the next step of a delete on a whole collection, and that step sends", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kit-cli-typed-"));
+    const spec = join(dir, "sessions.yaml");
+    writeFileSync(spec, [
+      "openapi: 3.0.3",
+      "info: {title: Sessions, version: '1'}",
+      "servers: [{url: 'https://api.example.com'}]",
+      "paths:",
+      "  /v1/sessions:",
+      "    delete:",
+      "      operationId: deleteSessions",
+      "      responses:",
+      "        '204': {description: ended}",
+      "",
+    ].join("\n"));
+    const kit = writeContractKit(spec);
+    try {
+      const ended: Script = { steps: [{ match: { method: "DELETE" }, respond: [{ status: 204 }] }] };
+      const refused = await runCli(kit, server, ["sessions", "delete", "--yes", "--json"], { script: ended });
+      expect(refused.exit).toBe(2);
+      expect(refused.requests).toHaveLength(0);
+      const next = (errorDoc(refused.stderr)?.next as string[] | undefined)?.[0] ?? "";
+      expect(next, refused.stderr).toContain("--yes=sessions");
+      const sent = await runCli(kit, server, [...next.split(" ").slice(1), "--json"], { script: ended });
+      expect(sent.exit, sent.stderr).toBe(0);
+      expect(sent.requests).toHaveLength(1);
+    } finally {
+      kit.cleanup();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("plans a write under --dry-run and sends nothing", async () => {
     const run = await runCli(vault, server, ["accounts", "create", "--name", "Ada", "--dry-run", "--json"]);
     expect(run.exit).toBe(0);

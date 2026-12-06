@@ -261,7 +261,8 @@ export async function nextLines(failure: Failure, bin: string, table: TableSourc
         row = undefined;
       }
       if (row) {
-        const extra = step.op === current?.key && failure.reason === "confirmation_required" ? ["--yes"] : [];
+        const expect = failure.detail?.confirm === "typed" && typeof failure.detail.expect === "string" ? failure.detail.expect : undefined;
+        const extra = step.op === current?.key && failure.reason === "confirmation_required" ? [expect === undefined ? "--yes" : `--yes=${shellWord(expect)}`] : [];
         out.push(commandLine(bin, row, step.args, extra));
         continue;
       }
