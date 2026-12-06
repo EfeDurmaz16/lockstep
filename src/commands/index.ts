@@ -282,6 +282,38 @@ const PUBLISH_FLAGS: readonly FlagSpec[] = [
   ...SPEC_INPUT_FLAGS,
 ];
 
+/** lockstep fleet (design PR 10 section 3.11): src/commands/fleet.ts parses argv against this list. */
+export const FLEET_FLAGS: readonly FlagSpec[] = [
+  { name: "--spec", kind: "value", summary: "a reference OpenAPI file (repeatable)" },
+  { name: "--docs", kind: "value", summary: "a docs URL or folder: read as a reference and judged" },
+  { name: "--title", kind: "value", summary: "the report's title (default fleet)" },
+  { name: "--no-registry", kind: "boolean", summary: "ask no package registry, so no release facts" },
+  { name: "--json", kind: "boolean", summary: "print the lockstep.fleet/v1 view on stdout" },
+  { name: "--out", kind: "value", summary: "write fleet.json (the view), report.json and report.html to this folder" },
+  { name: "--prove", kind: "boolean", summary: "run each generated test against the published SDK, in a container with no network" },
+  { name: "--prove-on", kind: "value", summary: "host: run the proofs on this machine instead of the container" },
+  { name: "--baseline", kind: "value", summary: "a lockstep-baseline.json whose entries are hidden" },
+];
+
+/** lockstep fix (design PR 10 section 4.14): src/commands/fix.ts parses argv against this list. */
+export const FIX_FLAGS: readonly FlagSpec[] = [
+  { name: "--finding", kind: "value", summary: "only this fingerprint (repeatable); default every shown finding" },
+  { name: "--out", kind: "value", summary: "write fix-report.json, fix-report.html and fix/<fingerprint>/ here (default lockstep-fix)" },
+  { name: "--prove", kind: "boolean", summary: "run each generated test against the published SDK, in a container with no network" },
+  { name: "--prove-on", kind: "value", summary: "host: run the proofs on this machine instead of the container" },
+  { name: "--repo", kind: "value", summary: "owner/name: open one pull request per test or edit, one issue per repro (with --write)" },
+  { name: "--write", kind: "boolean", summary: "send the pull requests and issues; without it nothing is written to GitHub" },
+  { name: "--rescore", kind: "boolean", summary: "print the score again from the stored checks and change nothing" },
+  { name: "--token-env", kind: "value", summary: "env name of the GitHub token (default LOCKSTEP_GITHUB_TOKEN, GITHUB_TOKEN, GH_TOKEN)" },
+];
+
+/** lockstep dashboard (design PR 10 section 4.13): src/commands/dashboard.ts parses argv against this list. */
+export const DASHBOARD_FLAGS: readonly FlagSpec[] = [
+  { name: "--repo", kind: "value", summary: "owner/name of the repository that holds the dashboard issue (required)" },
+  { name: "--write", kind: "boolean", summary: "create or rewrite the issue and act on ticked boxes; without it nothing is written" },
+  { name: "--token-env", kind: "value", summary: "env name of the GitHub token (default LOCKSTEP_GITHUB_TOKEN, GITHUB_TOKEN, GH_TOKEN)" },
+];
+
 const DOCTOR_FLAGS: readonly FlagSpec[] = [
   { name: "--online", kind: "boolean", summary: "also check the registries and GitHub can be reached" },
   { name: "--json", kind: "boolean", summary: "print the checks as JSON" },
@@ -314,7 +346,9 @@ export const COMMANDS: readonly Command[] = [
   { name: "run", group: "provider", summary: "generate into lockstep-out", flags: legacy, load: lazy(() => import("./run.js")) },
   // No spec yet
   { name: "routes", group: "no-spec", summary: "every HTTP call site in an SDK's source", flags: legacy, readsSource: true, load: lazy(() => import("./routes.js")) },
-  { name: "fleet", group: "no-spec", summary: "SDK by SDK by docs drift matrix", flags: legacy, readsSource: true, load: lazy(() => import("./routes.js")) },
+  { name: "fleet", group: "no-spec", summary: "typed SDKs, CLIs and MCP servers judged against a spec or docs: shown findings with measured precision", flags: FLEET_FLAGS, readsSource: true, load: lazy(() => import("./fleet.js")) },
+  { name: "fix", group: "no-spec", summary: "a fix plan per shown finding of a judged report: failing tests, repros, pull requests with --write", flags: FIX_FLAGS, load: lazy(() => import("./fix.js")) },
+  { name: "dashboard", group: "no-spec", summary: "one GitHub issue that lists a judged report's findings and acts on ticked boxes", flags: DASHBOARD_FLAGS, load: lazy(() => import("./dashboard.js")) },
   { name: "audit-surface", group: "no-spec", summary: "a hand-built CLI or MCP server: its tools and commands against the spec", flags: AUDIT_SURFACE_FLAGS, readsSource: true, load: lazy(() => import("./surface-audit.js")) },
   { name: "org", group: "no-spec", summary: "facts about a company's SDKs, CLIs and MCP servers, two links each", flags: "own", load: lazy(() => import("./org.js")) },
   { name: "recover", group: "no-spec", summary: "draft OpenAPI with provenance", flags: legacy, rawAfterDoubleDash: true, load: lazy(() => import("./recover.js")) },
