@@ -154,7 +154,11 @@ export function driftOf(violations: readonly Violation[], prefix = ""): DriftNot
   return violations.map((violation) => ({ where: "response", instancePath: `${prefix}${violation.instancePath}`, schemaPath: violation.schemaPath, expected: violation.expected, got: violation.got }));
 }
 
-/** Removes object fields the type does not declare (closed and open objects alike), for surfaces that must not pass them on. */
+/**
+ * Removes object fields the type does not declare (closed and open objects alike), for surfaces that must not pass them
+ * on. An open object that declares no field at all (`type: object` alone: a webhook payload, a headers bag) is the
+ * spec's free-form value, every key of which it allows, so it is kept whole: stripping it would return `{}`.
+ */
 export function stripUndocumented(value: unknown, use: UseRow, types: TypeLookup): unknown {
   const strip = (item: unknown, at: UseRow, depth: number): unknown => {
     if (item === null || item === undefined || depth > 64) return item;
@@ -174,6 +178,7 @@ export function stripUndocumented(value: unknown, use: UseRow, types: TypeLookup
           const target = typeof name === "string" && Object.hasOwn(tag.mapping, name) ? tag.mapping[name] : undefined;
           if (target !== undefined && target !== resolved.type?.id) return strip(item, { ref: target }, depth + 1);
         }
+        if (shape.extra === "open" && shape.fields.length === 0) return item;
         const out: Record<string, unknown> = {};
         const declared = new Set<string>();
         for (const field of shape.fields) {
