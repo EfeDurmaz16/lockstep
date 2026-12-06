@@ -4,15 +4,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isFinding, makeFinding, type Finding } from "../src/findings/index.js";
-import {
-  fromAuditJson,
-  fromCheckJson,
-  fromDocsCheckJson,
-  fromFleetJson,
-  fromImpactJson,
-  fromTrustJson,
-  fromVerifyJson,
-} from "../src/findings/legacy/index.js";
+// fromFleetJson moved to the bench in PR 10 with routes/fleet.ts: the recorded fleet views below are its input there.
+import { fromFleetJson } from "../bench/truth/tools/fleet-json.js";
+import { fromAuditJson, fromCheckJson, fromDocsCheckJson, fromImpactJson, fromTrustJson, fromVerifyJson } from "../src/findings/legacy/index.js";
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "legacy-findings");
 const recorded = (name: string): unknown => JSON.parse(readFileSync(join(FIXTURES, name), "utf8"));

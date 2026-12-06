@@ -1,14 +1,20 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// lockstep fleet: the command over the fleet door (design PR 10 section 3.11), and the modules of the old fleet that
+// stay: the docs reader (src/routes/docs.ts), the registry reads (src/routes/registry.ts) and the fetched-source caps
+// (src/routes/source.ts). The cases that asserted a finding kind on routes/fleet.ts buildFleet moved to
+// test/fleet-view.test.ts, where they run the fleet door on source folders.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { distinctLabels, fleetReport, runFleet } from "../src/routes/command.js";
+import { runFleet } from "../src/commands/fleet.js";
+import { distinctLabels } from "../src/org/judged/explicit.js";
+import { judgedExit } from "../src/org/report/fleet-view.js";
+import type { JudgedReport } from "../src/org/report/model.js";
 import { extractDocsText } from "../src/routes/docs.js";
-import { buildFleet, evidenceLocation, type SurfaceInput, type SurfaceRoute } from "../src/routes/fleet.js";
 import { escapeGoModule, fetchRelease, registryUrl, type FetchLike } from "../src/routes/registry.js";
-import { renderHtml, renderMarkdown } from "../src/routes/render.js";
 import { resolveSource } from "../src/routes/source.js";
-import { typedFleetFixtures } from "./helpers/read.js";
+import { createRuntimeContext } from "../src/runtime/index.js";
+import { typedClaimsFleetFixtures, typedFleetFixtures } from "./helpers/read.js";
 
 // The fleet fixtures with the node client's transport typed as jotform-api-nodejs types it (AxiosInstance): with
 // the fixture's `inner: any` every node verb is only a method name, which the reader never takes for a request
@@ -16,16 +22,15 @@ import { typedFleetFixtures } from "./helpers/read.js";
 const TYPED = typedFleetFixtures();
 afterAll(() => TYPED.remove());
 const F = TYPED.dir;
-const SDKS = ["node", "python", "go", "php", "ruby", "java"].map((name) => `${name}=${join(F, name)}`);
-const NOW = new Date("2026-11-17T00:00:00Z");
-
-function route(verb: SurfaceRoute["verb"], path: string, extra: Partial<SurfaceRoute> = {}): SurfaceRoute {
-  return { verb, path, query: [], body: [], paramsKnown: false, file: "src.x", line: 1, ...extra };
-}
-
-function sdk(id: string, routes: SurfaceRoute[], extra: Partial<SurfaceInput> = {}): SurfaceInput {
-  return { id: `sdk:${id}`, kind: "sdk", label: id, source: id, routes, ...extra };
-}
+const scratch: string[] = [];
+afterAll(() => {
+  for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
+});
+const temp = (prefix: string): string => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  scratch.push(dir);
+  return dir;
+};
 
 function fakeFetch(bodies: Record<string, unknown>): FetchLike {
   return async (url) => {
@@ -34,149 +39,80 @@ function fakeFetch(bodies: Record<string, unknown>): FetchLike {
   };
 }
 
-describe("fleet: injected drift across six SDKs and docs", async () => {
-  const { report } = await fleetReport({ sources: SDKS, json: false, docs: join(F, "docs"), registry: false, now: NOW });
-  const find = (kind: string): typeof report.findings => report.findings.filter((finding) => finding.kind === kind);
+/** `lockstep fleet` in this process, with no ambient environment and a fixed clock. */
+async function fleet(argv: string[], cwd = F): Promise<{ code: number; out: string; err: string }> {
+  let out = "";
+  let err = "";
+  const runtime = createRuntimeContext({ processEnv: {}, cwd, cacheDir: temp("lockstep-fleet-cache-"), now: () => new Date("2026-12-06T12:00:00Z") });
+  const code = await runFleet(argv, runtime, { out: (text) => (out += text), err: (text) => (err += text) });
+  return { code, out, err };
+}
 
-  it("reports the verb disagreement with evidence on both sides", () => {
-    const [finding] = find("verb-drift");
-    expect(finding!.title).toBe("/user/history: python, go, php, ruby, java and docs send GET, node sends POST");
-    expect(finding!.severity).toBe("high");
-    expect(finding!.surfaces).toEqual(["sdk:node"]);
-    expect(finding!.evidence).toContainEqual({ surface: "sdk:node", file: "lib/user.ts", line: 20, where: "User.getHistory" });
-    expect(finding!.evidence).toContainEqual({ surface: "sdk:python", file: "formo.py", line: 29, where: "FormoClient.get_history" });
-  });
-
-  it("reports the stray /v1 prefix once, not also as a missing route", () => {
-    const [finding] = find("prefix-drift");
-    expect(finding!.title).toBe("node uses GET /v1/user/logout; python, go, php, ruby, java and docs use /user/logout");
-    expect(report.findings.filter((entry) => entry.operations.includes("GET /user/logout"))).toHaveLength(1);
-  });
-
-  it("groups documented routes no SDK implements and ranks them high", () => {
-    const missing = find("missing-in-sdk").filter((finding) => finding.severity === "high");
-    expect(missing.map((finding) => finding.title).sort()).toEqual(["/label: 3 operations in the docs, missing in every SDK", "GET /user/labels in the docs, missing in every SDK"]);
-    expect(missing.flatMap((finding) => finding.operations).sort()).toEqual(["DELETE /label/{}", "GET /user/labels", "POST /label", "PUT /label/{}"]);
-  });
-
-  it("names the one SDK that lacks a documented route", () => {
-    const finding = find("missing-in-sdk").find((entry) => entry.severity === "medium")!;
-    expect(finding.title).toBe("DELETE /form/{formId} in the docs, missing in php");
-    expect(finding.surfaces).toEqual(["sdk:php"]);
-  });
-
-  it("separates undocumented routes in several SDKs from a route only one SDK has", () => {
-    expect(find("undocumented").map((finding) => finding.title)).toEqual(["PUT /form/{formID}/title called by php and ruby, not in the docs"]);
-    // OLD two SDK-only routes. NEW the Ruby frontend reads GET /form/{formID}/webhooks, which the ruby fixture sends
-    // (Net::HTTP.get_response in every wrapper), next to the old extractor's POST from the wrapper's name.
-    expect(find("sdk-only").map((finding) => finding.title)).toEqual(["GET /form/{formID}/webhooks only in ruby", "GET /status only in java", "GET /user/report/{reportID} only in go"]);
-  });
-
-  // OLD node's query list (offset, limit, orderby, direction) was read from the PaginationParameters interface
-  // its spread names, so "direction (not in python, go, php and java)" was reported. NEW the TypeScript frontend
-  // does not read the fields of an interface: node's list is open and is left out of the comparison, like ruby's.
-  it("reports parameter name differences only between SDKs whose lists were fully read", () => {
-    const [finding] = find("param-drift");
-    expect(finding!.operations).toEqual(["GET /user/forms"]);
-    expect(finding!.detail).toContain("orderby (not in go, php and java)");
-    expect(finding!.detail).not.toContain("direction");
-    expect(finding!.surfaces).not.toContain("sdk:ruby");
-    expect(finding!.surfaces).not.toContain("sdk:node");
-  });
-
-  it("joins a docs example value with the SDK parameter in the same position", () => {
-    const row = report.matrix.find((entry) => entry.shape === "DELETE /form/{}")!;
-    expect(row.presentIn).toContain("docs");
-    expect(report.matrix.some((entry) => entry.shape.includes("231456789012"))).toBe(false);
-  });
-
-  it("orders findings high first and says the verdict", () => {
-    const order = report.findings.map((finding) => finding.severity);
-    expect(order).toEqual([...order].sort((a, b) => ["high", "medium", "low", "info"].indexOf(a) - ["high", "medium", "low", "info"].indexOf(b)));
-    // OLD 17 operations; then 18 with ruby's GET /form/{formID}/webhooks; NEW 17 with 6 in every surface: node's
-    // GET /v1/user/logout and everyone else's /user/logout are one operation (the prefix-drift pair is one row).
-    expect(report.summary).toMatchObject({ verdict: "drift", operations: 17, inEverySurface: 6 });
-    expect(report.reference).toBe("docs");
-  });
-
-  it("renders Markdown and one self-contained HTML file", () => {
-    const html = renderHtml(report);
-    expect(html).not.toMatch(/<script|<link|<img|src=|url\(/i);
-    expect(html).toContain("missing in every SDK");
-    expect(html).toContain('<meta name="viewport"');
-    expect(html).not.toContain("\u2014");
-    const markdown = renderMarkdown(report);
-    expect(markdown).toContain("| `DELETE /form/{formId}` | yes | yes | yes | **missing** | yes | yes | yes |");
-  });
-});
+const readReport = (dir: string): JudgedReport => JSON.parse(readFileSync(join(dir, "report.json"), "utf8")) as JudgedReport;
 
 describe("fleet: verdicts and exit codes", () => {
-  it("exits 0 when two SDKs agree", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "fleet-agree-"));
+  it("exits 0 when two SDKs agree, and --out writes fleet.json, report.json and report.html", async () => {
+    const dir = temp("fleet-agree-");
+    mkdirSync(join(dir, "js"));
+    mkdirSync(join(dir, "py"));
+    writeFileSync(join(dir, "js/a.js"), "const axios = require('axios');\nclass A { list() { return axios.get('/notes'); } get(id) { return axios.get(`/notes/${id}`); } }");
+    writeFileSync(join(dir, "py/b.py"), "class B:\n    def list(self):\n        return self.session.get('/notes')\n    def get(self, note_id):\n        return self.session.get('/notes/' + note_id)\n");
+    const result = await fleet(["js=js", "py=py", "--no-registry", "--out", "out"], dir);
+    expect(result.code).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, "out/fleet.json"), "utf8")).schema).toBe("lockstep.fleet/v1");
+    expect(readReport(join(dir, "out")).schema).toBe("lockstep.org-report/v2");
+    expect(existsSync(join(dir, "out/report.html"))).toBe(true);
+    expect(existsSync(join(dir, "out/fleet.md"))).toBe(false);
+  });
+
+  it("exits as the judged report says on drift: 0 while the ledger holds the reader kinds back, with the drift in report.json", async () => {
+    const out = temp("fleet-drift-");
+    const drift = await fleet(["node=node", "python=python", "go=go", "--no-registry", "--out", out]);
+    const report = readReport(out);
+    expect(drift.code).toBe(judgedExit(report));
+    // src/data/precision.json has no labels for the reader kinds yet: the verb drift is a candidate, held back.
+    expect(report.findings.find((row) => row.kind === "verb-or-path-differs" && row.surface === "local/node")).toMatchObject({ disposition: "hidden", hiddenBecause: "kind-not-reliable" });
+  });
+
+  it("exits 2 when a source yields no requests to compare, and with one source", async () => {
+    const blind = await fleet(["node=node", "docs=docs", "--no-registry"]);
+    expect(blind.code).toBe(2);
+    const one = await fleet(["node", "--no-registry"]);
+    expect(one.code).toBe(2);
+  });
+
+  it("prints not judged with the reason in the text report and exits 2 when only one source can be compared", async () => {
+    const claims = typedClaimsFleetFixtures();
     try {
-      writeFileSync(join(dir, "a.js"), "const axios = require('axios');\nclass A { list() { return axios.get('/notes'); } get(id) { return axios.get(`/notes/${id}`); } }");
-      writeFileSync(join(dir, "b.py"), "class B:\n    def list(self):\n        return self.session.get('/notes')\n    def get(self, note_id):\n        return self.session.get('/notes/' + note_id)\n");
-      const result = await runFleet({ sources: [`js=${join(dir, "a.js")}`, `py=${join(dir, "b.py")}`], json: false, registry: false, out: join(dir, "out") });
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain("no drift");
-      expect(JSON.parse(readFileSync(join(dir, "out/fleet.json"), "utf8")).schema).toBe("lockstep.fleet/v1");
+      const result = await fleet(["notes=notes-js", "opaque=opaque-js", "--no-registry"], claims.dir);
+      expect(result.code).toBe(2);
+      expect(result.out).toMatch(/opaque sends requests in a way our reader resolves too rarely to judge it\. \(0 of 4 sites read, under the 0\.8 bar/);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      claims.remove();
     }
   });
 
-  it("exits 1 on drift and 2 when a source yields no routes", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "fleet-exit-"));
-    try {
-      const drift = await runFleet({ sources: [`node=${join(F, "node")}`, `python=${join(F, "python")}`], json: false, registry: false, out: join(dir, "a") });
-      expect(drift.exitCode).toBe(1);
-      const blind = await runFleet({ sources: [`node=${join(F, "node")}`, `docs=${join(F, "docs")}`], json: false, registry: false, out: join(dir, "b") });
-      expect(blind.exitCode).toBe(2);
-      expect(blind.stdout).toContain("cannot judge");
-      const one = await runFleet({ sources: [join(F, "node")], json: false, registry: false, out: join(dir, "c") });
-      expect(one.exitCode).toBe(2);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
+  it("prints the lockstep.fleet/v1 view with --json, and refuses a bad command line with exit 2 before reading", async () => {
+    const json = await fleet(["node=node", "python=python", "--no-registry", "--json"]);
+    expect(JSON.parse(json.out)).toMatchObject({ schema: "lockstep.fleet/v1", surfaces: [expect.objectContaining({ id: "sdk:node" }), expect.objectContaining({ id: "sdk:python" })] });
+    for (const argv of [[], ["node=node", "--stale-days", "30"], ["node=node", "--prove-on", "host"], ["node=node", "--spec", "missing.yaml"]]) {
+      const bad = await fleet(argv);
+      expect(bad.code, argv.join(" ")).toBe(2);
+      expect(bad.out).toBe("");
     }
   });
 
-  it("uses the majority as reference when there is no spec or docs", () => {
-    const shared = [route("GET", "/a"), route("GET", "/b")];
-    const report = buildFleet([sdk("one", shared), sdk("two", shared), sdk("three", [route("GET", "/a")])], { now: NOW });
-    expect(report.reference).toBe("majority");
-    expect(report.findings.map((finding) => `${finding.kind}: ${finding.title}`)).toEqual(["missing-in-sdk: GET /b in other SDKs, missing in three"]);
-  });
-
-  it("treats a /v1 prefix shared by a whole surface as its base path", () => {
-    const report = buildFleet([sdk("one", [route("GET", "/v1/a"), route("GET", "/v1/b"), route("GET", "/v1/c")]), sdk("two", [route("GET", "/a"), route("GET", "/b"), route("GET", "/c")])], { now: NOW });
-    expect(report.summary.verdict).toBe("no-drift");
-    expect(report.surfaces[0]!.basePath).toBe("/v1");
-  });
-
-  it("does not call an extra verb on one side verb drift", () => {
-    const report = buildFleet([sdk("one", [route("GET", "/a"), route("POST", "/a")]), sdk("two", [route("GET", "/a")])], { now: NOW });
-    expect(report.findings.map((finding) => finding.kind)).toEqual(["missing-in-sdk"]);
+  it("writes one self-contained HTML report", async () => {
+    const out = temp("fleet-html-");
+    await fleet(["node=node", "python=python", "go=go", "php=php", "--docs", "docs", "--no-registry", "--out", out]);
+    const html = readFileSync(join(out, "report.html"), "utf8");
+    expect(html).not.toMatch(/<script|<link|<img|src=|url\(/i);
+    expect(html).toContain('<meta name="viewport"');
+    expect(html).not.toContain("\u2014");
   });
 });
 
 describe("fleet: releases", () => {
-  const release = (name: string, releasedAt: string) => ({ registry: "npm" as const, name, status: "ok" as const, latestVersion: "1.0.0", releasedAt, url: `https://registry.npmjs.org/${name}` });
-
-  it("computes release lag against the newest release and flags unreleased commits", () => {
-    const routes = [route("GET", "/a")];
-    const report = buildFleet(
-      [
-        sdk("fresh", routes, { release: release("fresh", "2026-10-01T00:00:00Z") }),
-        sdk("old", routes, { release: release("old", "2023-10-02T00:00:00Z"), lastCommit: "2025-10-01T00:00:00Z" }),
-      ],
-      { now: NOW },
-    );
-    const old = report.surfaces[1]!;
-    expect(old).toMatchObject({ releaseLagDays: 1095, releaseAgeDays: 1142, unreleasedDays: 730 });
-    expect(report.findings.map((finding) => `${finding.kind} ${finding.severity}`)).toEqual(["unreleased-changes medium", "stale-release medium"]);
-    expect(report.summary.verdict).toBe("drift");
-  });
-
   it("reads version and date from each registry's response shape", async () => {
     const fetch = fakeFetch({
       "https://registry.npmjs.org/@acme%2fsdk": { "dist-tags": { latest: "2.0.0" }, time: { "2.0.0": "2026-01-02T00:00:00.000Z" } },
@@ -241,69 +177,6 @@ describe("fleet: docs reader", () => {
   });
 });
 
-describe("fleet: verb drift needs a real disagreement", () => {
-  it("does not report verb drift between two partial SDKs when a third has both verbs on that path", () => {
-    const report = buildFleet(
-      [sdk("full", [route("GET", "/s/{id}"), route("DELETE", "/s/{id}")]), sdk("reads", [route("GET", "/s/{id}")]), sdk("writes", [route("DELETE", "/s/{id}")])],
-      { now: NOW },
-    );
-    expect(report.findings.map((finding) => finding.kind)).not.toContain("verb-drift");
-    expect(report.findings.map((finding) => finding.kind).sort()).toEqual(["missing-in-sdk", "missing-in-sdk"]);
-  });
-});
-
-describe("fleet: a surface the reader could not read is not judged", () => {
-  const many = (prefix: string, count: number): SurfaceRoute[] => Array.from({ length: count }, (_, index) => route("GET", `/${prefix}/${index}`));
-  const high = { ratio: 1, level: "high" as const, extracted: 20, unparsed: 0 };
-
-  it("does not turn a low-confidence SDK's gaps into drift (resend-js against resend-ruby read with 1 site)", () => {
-    const report = buildFleet(
-      [
-        sdk("resend (js)", many("emails", 12), { confidence: high }),
-        sdk("resend (ruby)", [route("POST", "/rails/action_mailbox/resend/inbound_emails")], { confidence: { ratio: 0.01, level: "low", extracted: 1, unparsed: 0, basis: "1 of 70 public methods reach a call site this reader could see" } }),
-      ],
-      { now: NOW },
-    );
-    expect(report.surfaces.map((surface) => `${surface.label} ${surface.judged}`)).toEqual(["resend (js) true", "resend (ruby) false"]);
-    expect(report.findings.map((finding) => finding.kind)).toEqual(["not-judged"]);
-    expect(report.summary.verdict).toBe("cannot-judge");
-    expect(report.summary.reason).toContain("1 of 70 public methods");
-  });
-
-  it("does not judge an SDK that reads under 30% of the fleet median, even at high confidence", () => {
-    const report = buildFleet([sdk("a", many("x", 20), { confidence: high }), sdk("b", many("x", 20), { confidence: high }), sdk("c", many("x", 3), { confidence: high })], { now: NOW });
-    expect(report.surfaces.find((surface) => surface.id === "sdk:c")).toMatchObject({ judged: false });
-    expect(report.surfaces.find((surface) => surface.id === "sdk:c")!.notJudged).toContain("3 operation(s) against a fleet median of 20");
-    expect(report.findings.filter((finding) => finding.surfaces.includes("sdk:c")).map((finding) => finding.kind)).toEqual(["not-judged"]);
-  });
-
-  it("still reports drift between the judged surfaces, and never says no drift while one is unjudged", () => {
-    const drifting = buildFleet(
-      [sdk("a", [...many("x", 10), route("GET", "/only-a")], { confidence: high }), sdk("b", many("x", 10), { confidence: high }), sdk("c", [route("GET", "/x/1")], { confidence: high })],
-      { now: NOW },
-    );
-    expect(drifting.summary.verdict).toBe("drift");
-    expect(drifting.findings.map((finding) => finding.title)).toContain("GET /only-a in other SDKs, missing in b");
-    const quiet = buildFleet([sdk("a", many("x", 10), { confidence: high }), sdk("b", many("x", 10), { confidence: high }), sdk("c", [route("GET", "/x/1")], { confidence: high })], { now: NOW });
-    expect(quiet.summary.verdict).toBe("cannot-judge");
-    expect(quiet.summary.reason).toContain("No drift between the 2 judged surfaces");
-  });
-
-  it("exits 2 and says not judged when one SDK uses a call style the reader does not know", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "fleet-blind-"));
-    try {
-      const methods = ["send", "get", "list", "cancel", "update", "remove"].map((name) => `      def ${name}(params) Mailer.deliver_now(:emails, params, :${name}) end`);
-      writeFileSync(join(dir, "emails.rb"), ["module Acme", "  module Emails", "    class << self", ...methods, '      def ping() connection.get("/user") end', "    end", "  end", "end"].join("\n"));
-      const result = await runFleet({ sources: [`node=${join(F, "node")}`, `ruby=${dir}`], json: false, registry: false, out: join(dir, "out") });
-      expect(result.exitCode).toBe(2);
-      expect(result.stdout).toContain("not judged");
-      expect(result.stdout).not.toContain("only in node");
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
-
 describe("fleet: the docs reader weighs where an endpoint was written", () => {
   it("treats any number in a docs path as an example id, but not a version after api", () => {
     const [deleted] = extractDocsText("curl https://api.x.test/v1/users/123 -X DELETE", "a.md");
@@ -341,26 +214,6 @@ describe("fleet: the docs reader weighs where an endpoint was written", () => {
     ]);
   });
 
-  it("reports a documented route that only appears in prose at low severity, a sample at high", () => {
-    const dir = mkdtempSync(join(tmpdir(), "fleet-prose-"));
-    try {
-      writeFileSync(join(dir, "changelog.md"), "## Changes\n\nWe removed GET /legacy/users in March.\n\n```\nGET /teams\n```\n\n- GET /a\n");
-      const report = buildFleet(
-        [
-          sdk("one", [route("GET", "/a")]),
-          sdk("two", [route("GET", "/a")]),
-          { id: "docs", kind: "docs", label: "docs", source: dir, routes: extractDocsText(readFileSync(join(dir, "changelog.md"), "utf8"), "changelog.md").map((endpoint) => route(endpoint.verb, endpoint.path, { file: endpoint.file, line: endpoint.line, ...(endpoint.context === "prose" ? { prose: true } : {}) })) },
-        ],
-        { now: NOW },
-      );
-      const severity = (op: string): string | undefined => report.findings.find((finding) => finding.operations.includes(op))?.severity;
-      expect(severity("GET /legacy/users")).toBe("low");
-      expect(severity("GET /teams")).toBe("high");
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
   it("names the nearest heading or id in minified HTML instead of a line number", () => {
     const html = '<!doctype html><html><body><h2 id="create-user">Create user</h2><p><code>POST /users</code></p><h2>Delete user</h2><div>DELETE /users/{id}</div><p>Old clients called GET /legacy/users here.</p></body></html>';
     const endpoints = extractDocsText(html, "api.html");
@@ -369,7 +222,6 @@ describe("fleet: the docs reader weighs where an endpoint was written", () => {
       'GET /legacy/users prose "Delete user"',
       "POST /users code #create-user",
     ]);
-    expect(evidenceLocation({ file: "api.html", line: 1, anchor: "#create-user" })).toBe("api.html #create-user");
   });
 
   it("never carries a credential from a docs sample into the report", () => {
@@ -380,7 +232,7 @@ describe("fleet: the docs reader weighs where an endpoint was written", () => {
   });
 });
 
-describe("fleet: labels and finding text are checked facts", () => {
+describe("fleet: labels are checked facts", () => {
   it("suffixes every colliding SDK label with its language, and with its source when that is not enough", () => {
     const labels = distinctLabels([
       { label: "jotform", languages: ["ts"], source: "npm:jotform" },
@@ -388,40 +240,8 @@ describe("fleet: labels and finding text are checked facts", () => {
       { label: "acme", languages: ["go"], source: "github:acme/a" },
       { label: "acme", languages: ["go"], source: "github:acme/b" },
       { label: "solo", languages: ["php"], source: "solo" },
-    ]).map((entry) => entry.label);
+    ]);
     expect(labels).toEqual(["jotform (ts)", "jotform (python)", "acme (github:acme/a)", "acme (github:acme/b)", "solo"]);
-  });
-
-  it("counts how many routes of the offender carry the prefix instead of asserting there are none", () => {
-    const report = buildFleet(
-      [
-        sdk("one", [route("GET", "/user/logout"), route("GET", "/a"), route("GET", "/b")]),
-        sdk("two", [route("GET", "/user/logout"), route("GET", "/a"), route("GET", "/b")]),
-        { id: "docs", kind: "docs", label: "docs", source: "docs", routes: [route("GET", "/v1/user/logout"), route("POST", "/v1/webhooks"), route("GET", "/a"), route("GET", "/b")] },
-      ],
-      { now: NOW },
-    );
-    const finding = report.findings.find((entry) => entry.kind === "prefix-drift")!;
-    expect(finding.detail).toContain("docs carries it on 2 route(s)");
-    expect(finding.detail).not.toContain("No other route");
-  });
-
-  // Jotform: the docs write /v1/user/logout on that one operation only, the SDK sends /v1/... everywhere and its
-  // /v1 base is stripped. The two rows were one operation that no surface covered on both sides.
-  it("counts a docs /v1/x row and an SDK /x row with a stripped base as one covered operation", () => {
-    const report = buildFleet(
-      [
-        sdk("python", [route("GET", "/v1/user/logout"), route("GET", "/v1/a"), route("GET", "/v1/b"), route("GET", "/v1/c")]),
-        { id: "docs", kind: "docs", label: "docs", source: "docs", routes: [route("GET", "/v1/user/logout"), route("GET", "/a"), route("GET", "/b"), route("GET", "/c"), route("GET", "/d")] },
-      ],
-      { now: NOW },
-    );
-    expect(report.findings.filter((entry) => entry.kind === "prefix-drift")).toHaveLength(1);
-    const logout = report.matrix.filter((row) => row.shape.endsWith("/user/logout"));
-    expect(logout).toHaveLength(1);
-    expect(logout[0]!.presentIn.sort()).toEqual(["docs", "sdk:python"]);
-    expect(logout[0]!.cells.docs!.path).toBe("/v1/user/logout");
-    expect(report.matrix.filter((row) => row.presentIn.includes("docs") && row.presentIn.includes("sdk:python"))).toHaveLength(4);
   });
 });
 

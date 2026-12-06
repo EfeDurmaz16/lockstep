@@ -3,7 +3,9 @@
 // hand-built models for the rules no fixture shape isolates.
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { fromFleetJson } from "../src/findings/legacy/fleet.js";
+// The fleet adapter the bench reads (the old src/findings/legacy/fleet.ts, moved there in PR 10): on a row with no
+// kernels it makes the code and kind the routes/fleet.ts view gave, which claimToFinding must keep.
+import { fromFleetJson } from "../bench/truth/tools/fleet-json.js";
 import { routeShape, type HttpVerb } from "../src/match/route.js";
 import { precisionOf } from "../src/read/calibrate.js";
 import { assemble, regionOf } from "../src/read/assemble.js";

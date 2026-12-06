@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { judgedExit, toFleetV1, type FleetV1, type FleetV1Finding } from "../src/org/report/fleet-view.js";
 import type { JudgedReport } from "../src/org/report/model.js";
 import {
@@ -16,6 +16,9 @@ import {
   typesReport,
   undocumentedMetrics,
 } from "./fixtures/org-judged/report/harbor.js";
+import { SDK } from "./fixtures/org-judged/core/harbor.js";
+import { copyOf, judgeDoor, smallSdks, type DoorRun } from "./fixtures/org-judged/door.js";
+import { typedClaimsFleetFixtures, typedFleetFixtures } from "./helpers/read.js";
 
 /** The bench's DRIFT filter (bench/criteria/fleet-report/fleet.ts), copied so a change there shows here. */
 const DRIFT = (finding: FleetV1Finding): boolean => !/not-judged|info|release|not-published|unreleased|lag/i.test(`${finding.kind} ${finding.severity}`);
@@ -128,5 +131,175 @@ describe("fleet view (lockstep.fleet/v1)", () => {
     expect(view.findings.map((row) => row.id)).toEqual(view.findings.map((_, index) => `F${String(index + 1).padStart(2, "0")}`));
     expect(view.digest).toBe(report.digest);
     expect(view.reference).toBe("spec");
+  });
+});
+
+// The cases below came from test/fleet.test.ts and test/fleet-reader.test.ts, which drove routes/fleet.ts buildFleet
+// (removed in PR 10). Each now runs the fleet door (explicitInventory, buildJudgedReport) on real source folders,
+// with every reader kind passing the precision bar, and asserts the kind the old case asserted, or what the judged
+// tier says instead. The reference of an SDK-only fleet is now the consensus of the judged SDKs (view reference
+// "majority"); docs that name fewer than 20 operations are not a reference.
+const shownKinds = (run: DoorRun): string[] => run.view.findings.filter((row) => row.disposition === "shown").map((row) => `${row.kind} ${row.surfaces.join(",")} ${row.operations.join(",")}`);
+
+describe("fleet door: six SDKs and docs (ported from test/fleet.test.ts)", async () => {
+  const typed = typedFleetFixtures();
+  afterAll(() => typed.remove());
+  const run = await judgeDoor(typed.dir, ["node=node", "python=python", "go=go", "php=php", "ruby=ruby", "java=java"], { docs: "docs" });
+  const rows = (kind: string) => run.view.findings.filter((row) => row.kind === kind);
+
+  it("reports the verb disagreement with evidence on both sides", () => {
+    const [finding] = rows("verb-drift");
+    expect(finding).toMatchObject({ severity: "high", surfaces: ["sdk:node"], operations: ["GET /user/history"] });
+    expect(finding!.evidence).toContainEqual(expect.objectContaining({ surface: "sdk:node", file: "lib/user.ts", line: 20 }));
+    // The other side is the consensus the five agreeing SDKs make, with the line of one of them.
+    expect(finding!.evidence.find((item) => item.surface === "consensus")).toMatchObject({ where: "GET /user/history", line: expect.any(Number) });
+  });
+
+  it("reports the stray /v1 prefix once, not also as a missing route", () => {
+    expect(rows("prefix-drift").map((row) => `${row.surfaces.join(",")} ${row.operations.join(",")}`)).toEqual(["sdk:node GET /user/logout"]);
+    expect(run.view.findings.filter((row) => row.operations.some((operation) => operation.endsWith("/user/logout")))).toHaveLength(1);
+    expect(run.view.matrix.filter((row) => row.shape.endsWith("/user/logout")).every((row) => row.missingIn.length === 0)).toBe(true);
+  });
+
+  it("names the one SDK that lacks a route the others send", () => {
+    expect(rows("missing-in-sdk").find((row) => row.surfaces.includes("sdk:php"))).toMatchObject({ severity: "medium", surfaces: ["sdk:php"], operations: ["DELETE /form/{}"] });
+    expect(run.view.matrix.find((row) => row.shape === "DELETE /form/{}")).toMatchObject({ missingIn: ["sdk:php"] });
+  });
+
+  it("joins a docs example value with the SDK parameter in the same position", () => {
+    expect(run.view.matrix.find((row) => row.shape === "DELETE /form/{}")!.presentIn).toContain("docs");
+    expect(run.view.matrix.some((row) => `${row.shape} ${row.path}`.includes("231456789012"))).toBe(false);
+  });
+
+  it("orders findings high first and says the verdict", () => {
+    const order = run.view.findings.map((row) => row.severity);
+    expect(order).toEqual([...order].sort((a, b) => ["critical", "high", "medium", "low", "info"].indexOf(a) - ["critical", "high", "medium", "low", "info"].indexOf(b)));
+    expect(run.view.summary).toMatchObject({ verdict: "drift", exit: 1 });
+    // The docs name too few operations to be the reference; the SDKs' consensus is.
+    expect(run.view.reference).toBe("majority");
+    expect(run.report.references.map((row) => row.from.kind)).toEqual(["consensus"]);
+  });
+});
+
+describe("fleet door: small fleets (ported from test/fleet.test.ts)", () => {
+  it("builds the reference from the SDKs when there is no spec or docs", async () => {
+    const root = smallSdks({ one: ["GET /a", "GET /b"], two: ["GET /a", "GET /b"], three: ["GET /a"] });
+    const run = await judgeDoor(root, ["one=one", "two=two", "three=three"]);
+    expect(run.view.reference).toBe("majority");
+    expect(run.report.references[0]!.from).toEqual({ kind: "consensus", link: "one, three, two" });
+    expect(run.view.matrix.find((row) => row.shape === "GET /b")).toMatchObject({ presentIn: ["sdk:one", "sdk:two"], missingIn: ["sdk:three"] });
+  });
+
+  it("does not call a /v1 prefix shared by a whole surface drift", async () => {
+    const root = smallSdks({ one: ["GET /v1/a", "GET /v1/b", "GET /v1/c"], two: ["GET /a", "GET /b", "GET /c"] });
+    const run = await judgeDoor(root, ["one=one", "two=two"]);
+    expect(run.view.findings.filter(DRIFT)).toEqual([]);
+    expect(run.view.summary.verdict).not.toBe("drift");
+  });
+
+  it("does not call an extra verb on one side verb drift", async () => {
+    const root = smallSdks({ one: ["GET /a", "POST /a"], two: ["GET /a"] });
+    const run = await judgeDoor(root, ["one=one", "two=two"]);
+    expect(run.view.findings.map((row) => row.kind)).not.toContain("verb-drift");
+  });
+
+  it("does not report verb drift between two partial SDKs when a third has both verbs on that path", async () => {
+    const root = smallSdks({ full: ["GET /s/{id}", "DELETE /s/{id}"], reads: ["GET /s/{id}"], writes: ["DELETE /s/{id}"] });
+    const run = await judgeDoor(root, ["full=full", "reads=reads", "writes=writes"]);
+    expect(run.view.findings.map((row) => row.kind)).not.toContain("verb-drift");
+    expect(shownKinds(run)).toEqual(["missing-in-sdk sdk:reads DELETE /s/{}", "missing-in-sdk sdk:writes GET /s/{}"]);
+  });
+
+  it("still reports drift between the judged surfaces while one is not judged, and names only that one as unread", async () => {
+    const root = smallSdks({ full: ["GET /s/{id}", "DELETE /s/{id}"], reads: ["GET /s/{id}"], writes: ["DELETE /s/{id}"], empty: [] });
+    const run = await judgeDoor(root, ["full=full", "reads=reads", "writes=writes", "empty=empty"]);
+    expect(shownKinds(run)).toEqual(["missing-in-sdk sdk:reads DELETE /s/{}", "missing-in-sdk sdk:writes GET /s/{}"]);
+    expect(run.view.findings.filter((row) => row.kind === "not-judged").map((row) => row.surfaces)).toEqual([["sdk:empty"]]);
+    expect(run.view.surfaces.find((row) => row.id === "sdk:empty")).toMatchObject({ judged: false });
+    // Quiet among the judged: the verdict says nothing clears the bar, and the unread one still has its row.
+    const quiet = await judgeDoor(root, ["full=full", "empty=empty"]);
+    expect(quiet.view.findings.map((row) => `${row.kind} ${row.surfaces.join(",")}`)).toEqual(["not-judged sdk:empty"]);
+    expect(quiet.view.summary.reason).not.toMatch(/no drift/i);
+  });
+});
+
+describe("fleet door: what the reader could not read (ported from test/fleet.test.ts and test/fleet-reader.test.ts)", async () => {
+  const claims = typedClaimsFleetFixtures();
+  afterAll(() => claims.remove());
+  const withSpec = await judgeDoor(claims.dir, ["notes=notes-js", "witnessed=witnessed-js", "opaque=opaque-js"], { spec: ["notes.yaml"] });
+
+  it("gives 0 drift findings from an unread source and a true not-judged line about it alone", () => {
+    expect(withSpec.view.surfaces.map((row) => `${row.id} ${row.judged}`)).toEqual(["sdk:notes true", "sdk:opaque false", "sdk:witnessed true", "spec true"]);
+    expect(withSpec.view.surfaces.find((row) => row.id === "sdk:opaque")!.notJudged).toMatch(/0 of 4 sites read, under the 0\.8 bar/);
+    expect(withSpec.view.findings.filter((row) => row.surfaces.includes("sdk:opaque")).map((row) => row.kind)).toEqual(["not-judged"]);
+    expect(withSpec.report.findings.filter((row) => row.surface === "local/opaque")).toEqual([]);
+  });
+
+  it("does not call a route missing whose path a string literal names, and proves the one nothing names", () => {
+    const missing = withSpec.report.findings.filter((row) => row.kind === "endpoint-missing-in-sdk");
+    expect(missing.map((row) => `${row.finding.operationKey} ${row.surface}`)).toEqual(["GET /tags local/notes", "GET /tags local/witnessed"]);
+    expect(missing.every((row) => row.finding.severity === "high" && row.finding.evidenceClass === "absence-proof")).toBe(true);
+    // witnessed names POST /notes/{id}/archive in a string the reader did not follow: not confirmed absent, not missing.
+    expect(withSpec.view.matrix.find((row) => row.shape === "POST /notes/{}/archive")).toMatchObject({ missingIn: [], notConfirmed: ["sdk:witnessed"] });
+  });
+
+  it("calls nothing undocumented from docs that name too few operations to be a reference", async () => {
+    for (const docs of ["docs-landing", "docs-full"]) {
+      const run = await judgeDoor(claims.dir, ["notes=notes-js"], { docs });
+      expect(run.report.findings.filter((row) => row.kind === "sdk-calls-undocumented")).toEqual([]);
+      expect(run.view.notes.join(" ")).toMatch(/the docs name \d+ operations, fewer than 20/);
+    }
+  });
+
+  it("does not judge an SDK whose call style the reader does not know, and names the call it could not follow", async () => {
+    const root = copyOf(SDK.node);
+    const blind = smallSdks({});
+    const { writeFileSync } = await import("node:fs");
+    const methods = ["send", "get", "list", "cancel", "update", "remove"].map((name) => `      def ${name}(params) Mailer.deliver_now(:emails, params, :${name}) end`);
+    writeFileSync(join(blind, "emails.rb"), ["module Acme", "  module Emails", "    class << self", ...methods, '      def ping() connection.get("/user") end', "    end", "  end", "end"].join("\n"));
+    const run = await judgeDoor("/", [`node=${root}`, `ruby=${blind}`]);
+    expect(run.view.surfaces.find((row) => row.id === "sdk:ruby")).toMatchObject({ judged: false, notJudged: expect.stringContaining("Mailer.deliver_now") });
+    expect(run.view.findings.filter((row) => row.surfaces.includes("sdk:ruby")).map((row) => row.kind)).toEqual(["not-judged"]);
+  });
+
+  it("judges a small SDK the reader read well, with no fleet median", async () => {
+    const many = Array.from({ length: 20 }, (_, index) => `GET /x/${index}`);
+    const root = smallSdks({ a: many, b: many, c: many.slice(0, 3) });
+    const run = await judgeDoor(root, ["a=a", "b=b", "c=c"]);
+    expect(run.view.surfaces.find((row) => row.id === "sdk:c")).toMatchObject({ judged: true });
+  });
+});
+
+describe("fleet door: the consensus reference (ported from test/fleet-reader.test.ts)", () => {
+  const three = (): string =>
+    smallSdks({
+      "notes-a": ["GET /v1/notes", "POST /v1/notes", "GET /v1/notes/{id}", "GET /v1/tags"],
+      "notes-b": ["GET /v1/notes", "POST /v1/notes", "GET /v1/notes/{id}"],
+      "notes-c": ["GET /v1/notes", "GET /v1/notes/{id}", "DELETE /v1/notes/{id}"],
+    });
+
+  it("builds a consensus reference from three judged sources and names its members", async () => {
+    const run = await judgeDoor(three(), ["notes-a=notes-a", "notes-b=notes-b", "notes-c=notes-c"]);
+    expect(run.view.surfaces.map((row) => `${row.id} ${row.judged}`)).toEqual(["sdk:notes-a true", "sdk:notes-b true", "sdk:notes-c true"]);
+    expect(run.report.references).toEqual([expect.objectContaining({ from: { kind: "consensus", link: "notes-a, notes-b, notes-c" }, operations: 3 })]);
+    // An operation one SDK alone sends is not in the consensus, so nothing is called undocumented.
+    expect(run.report.findings.filter((row) => row.kind === "sdk-calls-undocumented")).toEqual([]);
+    expect(shownKinds(run)).toEqual(["missing-in-sdk sdk:notes-c POST /v1/notes"]);
+  });
+
+  it("builds no consensus from one judged source, or when a spec is the reference", async () => {
+    const root = three();
+    const one = await judgeDoor(root, ["notes-a=notes-a"]);
+    expect(one.report.references).toEqual([]);
+    expect(one.view.summary).toMatchObject({ verdict: "cannot-judge", exit: 2 });
+    const claims = typedClaimsFleetFixtures();
+    try {
+      const { cpSync } = await import("node:fs");
+      cpSync(join(claims.dir, "notes.yaml"), join(root, "notes.yaml"));
+      const withSpec = await judgeDoor(root, ["notes-a=notes-a", "notes-b=notes-b", "notes-c=notes-c"], { spec: ["notes.yaml"] });
+      expect(withSpec.report.references.map((row) => row.from.kind)).toEqual(["user-spec"]);
+    } finally {
+      claims.remove();
+    }
   });
 });
