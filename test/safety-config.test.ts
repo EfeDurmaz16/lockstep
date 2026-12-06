@@ -115,6 +115,60 @@ paths:
     post: { operationId: donations, summary: Make a donation, responses: { "200": { description: ok } } }
   /notes:
     post: { operationId: createNote, summary: Create a note, description: "Creates a note.\\n\\n#### Errors\\n\\n| 409 | the note deletes all drafts |", responses: { "201": { description: ok } } }
+  /pricing:
+    get:
+      operationId: getPricing
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pricing:
+                    type: object
+                    properties:
+                      currency: { type: string }
+                      server_types: { type: array, items: { type: object, properties: { name: { type: string } } } }
+                      volume: { type: object, properties: { price_per_gb_month: { type: string } } }
+  /servers:
+    post: { operationId: createServer, summary: Create a Server, responses: { "201": { description: ok } } }
+  /servers/{id}/actions/change_type:
+    post: { operationId: changeServerType, summary: Change the Type of a Server, parameters: [{ name: id, in: path, required: true, schema: { type: integer } }], responses: { "201": { description: ok } } }
+  /servers/{id}/actions/attach_iso:
+    post: { operationId: attachIso, summary: Attach an ISO to a Server, parameters: [{ name: id, in: path, required: true, schema: { type: integer } }], responses: { "201": { description: ok } } }
+  /volumes/{id}/actions/resize:
+    post: { operationId: resizeVolume, summary: Resize Volume, parameters: [{ name: id, in: path, required: true, schema: { type: integer } }], responses: { "201": { description: ok } } }
+  /currencies:
+    post: { operationId: createCurrency, summary: Create a currency, responses: { "201": { description: ok } } }
+  /refs/{ref}:
+    patch:
+      operationId: updateRef
+      summary: Update a reference
+      parameters: [{ name: ref, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sha: { type: string }
+                force: { type: boolean, description: "Leaving this out or setting it to false will make sure you are not overwriting work." }
+      responses: { "200": { description: ok } }
+  /labels/{id}:
+    put:
+      operationId: replaceLabels
+      summary: Update labels
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                labels: { type: object, description: "New labels. Will overwrite the existing labels.", additionalProperties: { type: string } }
+      responses: { "200": { description: ok } }
 `;
 
 describe("the spec text classes what the words alone miss", () => {
@@ -136,12 +190,24 @@ describe("the spec text classes what the words alone miss", () => {
     ["POST /donations", "money"],
     // An error table under a heading never decides the class.
     ["POST /notes", "write"],
+    // GET /pricing prices servers and volumes: creating one, retyping one or growing one raises the bill.
+    ["POST /servers", "money"],
+    ["POST /servers/{id}/actions/change_type", "money"],
+    ["POST /volumes/{id}/actions/resize", "money"],
+    // An action on a priced resource that neither creates, retypes nor grows it stays a write; so does a price
+    // field that is not a price table (`currency` is a string).
+    ["POST /servers/{id}/actions/attach_iso", "write"],
+    ["POST /currencies", "write"],
+    // A boolean switch whose text warns of overwriting work makes the call destructive; a field that only replaces
+    // its own value does not.
+    ["PATCH /refs/{ref}", "destructive"],
+    ["PUT /labels/{id}", "write"],
   ])("%s is %s", (key, expected) => {
     expect(classOf(key)).toBe(expected);
   });
 
   it("names every write still sent with no consent in the generate notice, so the owner can class it", () => {
-    expect(ungatedWriteNotice(model)).toMatch(/^safety: 1 write is sent with no --yes and no approval.*POST \/notes\. Set any that can lose data, money or service under safety: in lockstep\.yaml/);
+    expect(ungatedWriteNotice(model)).toMatch(/^safety: 4 writes are sent with no --yes and no approval.*POST \/notes.*\. Set any that can lose data, money or service under safety: in lockstep\.yaml/);
   });
 });
 

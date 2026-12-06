@@ -748,7 +748,7 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       if (found) symbols[target] = found;
     }
     const selectorNames = safetySelectorNames(node, name, symbols, classic.get(node.key));
-    const safety = safetyOf(node, name, config.safety, selectorNames);
+    const safety = safetyOf(node, name, config.safety, selectorNames, index);
     selectorRows.push(selectorNames);
     let owned: CommandFlagsOwned = {
       pageable: entry.pageable,
