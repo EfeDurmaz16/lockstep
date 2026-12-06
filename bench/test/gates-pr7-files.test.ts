@@ -9,6 +9,7 @@ import { fencesOf } from "../gates/pr7/docs.js";
 import { shellWords, snippetOf } from "../gates/pr7/kit.js";
 import { exclusionProblem, readExclusions } from "../gates/pr7/parity.js";
 import { isPathActionVerb } from "../gates/pr7/surface.js";
+import { kitCopyFilter } from "../gates/pr7/agent.js";
 import { shownMarker } from "../gates/pr7/cli-behavior.js";
 import { argumentPath } from "../gates/pr7/mcp.js";
 import { cleanup, dataRoot, FIXTURES, inputs, kitCopy, readJson, REPO, SPEC, status, temp, writeJson } from "./fixtures/gates-pr7/support.js";
@@ -287,5 +288,13 @@ describe("scorer helpers", () => {
     expect(shownMarker("ok\u001b]8;;https://evil.test\u0007click\u001b]8;;\u0007")).toBe("click");
     expect(shownMarker("ab\u0007cdef")).toBe("cdef");
     expect(shownMarker("\u009b2Jzz")).toBeUndefined();
+  });
+
+  it("G7-17: a copy of the kit leaves out the root node_modules and keeps a vendored one", () => {
+    const keep = kitCopyFilter("/k");
+    expect(keep("/k/node_modules")).toBe(false);
+    expect(keep("/k/.bench-cache")).toBe(false);
+    expect(keep("/k/agent/runtime/node_modules")).toBe(true);
+    expect(keep("/k/agent/runtime/node_modules/zod")).toBe(true);
   });
 });

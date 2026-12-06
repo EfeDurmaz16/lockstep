@@ -35,6 +35,15 @@ async function step(command: string, args: string[], cwd: string, env: Record<st
   return result.exit === 0 ? undefined : `${what} exited ${result.exit}: ${lastLines(result.stderr || result.stdout)}`;
 }
 
+/**
+ * What a copy of the kit as shipped leaves out: what an install wrote at the kit root (node_modules) and the bench's
+ * own files. A node_modules folder inside the kit (the MCP runtime vendored under agent/runtime) is part of the kit.
+ */
+export function kitCopyFilter(kitDir: string): (path: string) => boolean {
+  const installed = join(kitDir, "node_modules");
+  return (path) => path !== installed && !/(^|\/)\.bench[^/]*$/.test(path);
+}
+
 /** Runs one kit's install fence; undefined when the server it starts lists at least one tool, else why not. */
 export async function tryInstall(ctx: Pr7Context, kit: KitHandle): Promise<{ why?: string; tools?: number }> {
   const identity = identityOf(kit.dir);
@@ -53,7 +62,7 @@ export async function tryInstall(ctx: Pr7Context, kit: KitHandle): Promise<{ why
     // The printed npx command runs where the packed kit is installed, with npm offline: it can resolve
     // only the kit itself, never a package of the same name on the registry.
     const source = join(work, "source");
-    cpSync(kit.dir, source, { recursive: true, filter: (path) => !/(^|\/)(node_modules|\.bench[^/]*)$/.test(path) });
+    cpSync(kit.dir, source, { recursive: true, filter: kitCopyFilter(kit.dir) });
     for (const [command, args, what] of [["npm", ["install"], "npm install in the kit"], ["npm", ["pack", "--pack-destination", work], "npm pack"]] as const) {
       const why = await step(command, [...args], source, env, what);
       if (why) return { why };
@@ -67,7 +76,7 @@ export async function tryInstall(ctx: Pr7Context, kit: KitHandle): Promise<{ why
     if (why) return { why };
   } else {
     cwd = join(work, "source");
-    cpSync(kit.dir, cwd, { recursive: true, filter: (path) => !/(^|\/)(node_modules|\.bench[^/]*)$/.test(path) });
+    cpSync(kit.dir, cwd, { recursive: true, filter: kitCopyFilter(kit.dir) });
     for (const line of lines.slice(0, -1)) {
       const words = shellWords(line)!;
       const why = await step(words[0]!, words.slice(1), cwd, env, line);
