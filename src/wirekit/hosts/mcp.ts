@@ -176,7 +176,9 @@ async function call(request: CallRequest): Promise<CallReply> {
   const result = (reply.result ?? {}) as { content?: Array<{ type: string; text?: string }>; structuredContent?: Record<string, unknown>; isError?: boolean };
   if (result.isError) return { outcome: { kind: "error", error: toolError(result.structuredContent ?? parseText(result)) } };
   const structured = result.structuredContent;
-  const value = structured && "result" in structured ? structured.result : structured ?? parseText(result) ?? null;
+  // mcp-envelope: a client before structuredContent reads the same envelope from the text part.
+  const envelope = structured ?? parseText(result);
+  const value = envelope !== null && typeof envelope === "object" && !Array.isArray(envelope) && "result" in envelope ? (envelope as { result: unknown }).result : envelope ?? null;
   const outcome: Outcome = { kind: "value", value: jsonSafe(value) };
   return { outcome };
 }

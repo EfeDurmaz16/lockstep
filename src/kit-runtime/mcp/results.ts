@@ -196,7 +196,8 @@ export function shapeResult(result: CommandResult, row: OperationRow, era: EraFe
   const meta = result.meta;
   const warnings = meta.warnings.length ? meta.warnings : undefined;
   if (row.response.kind === "empty" || row.response.kind === "bytes") {
-    const value = row.response.kind === "bytes" ? bytesSummary(result.data, row) : { status: meta.status ?? null };
+    // An empty success still has a `result` (null), as every other success does, so a model reads one shape.
+    const value = row.response.kind === "bytes" ? bytesSummary(result.data, row) : { result: null, status: meta.status ?? null };
     const body: Record<string, unknown> = { ...value, ...(warnings ? { warnings } : {}), ...(meta.idempotencyKey !== undefined ? { idempotencyKey: meta.idempotencyKey } : {}) };
     return textResult(JSON.stringify(body));
   }
