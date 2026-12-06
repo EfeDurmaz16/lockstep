@@ -180,6 +180,13 @@ describe("documented requests pass the spec's own constraints, not only the IR's
     expect(fromPattern("^[0-9]+(\\.[0-9]+)?$")).toBe("1");
     expect(fromPattern("^(?=.*[A-Z]).+$")).toBeUndefined();
   });
+
+  // Adyen's ShopperIdPaymentMethod.type is "payTo|upi_collect": no value was built, so the example sent
+  // "example type", which the CLI and the MCP server refuse before sending.
+  it("builds the first alternative of a pattern that is alternatives at the top", () => {
+    expect(fromPattern("payTo|upi_collect")).toBe("payTo");
+    expect(fromPattern("^ab|cd$")).toBe("ab");
+  });
 });
 
 describe("spec examples never put a credential or prose into a documented call", () => {
