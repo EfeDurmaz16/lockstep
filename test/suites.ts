@@ -79,6 +79,7 @@ export const SLOW_SUITE: readonly string[] = [
   "test/kit-deliverable.test.ts", // 12.3
   "test/kit-mcp-server.test.ts", // 19.0 (2026-12-05, Node 26); inline kits over stdio and HTTP
   "test/multipart-write.test.ts", // 13.9
+  "test/org-fix-prove-docker.test.ts", // a fixture package proven inside docker run --network none (needs Docker and the local node:22-alpine image)
   "test/pager-coverage.test.ts", // 11.5
   "test/paginate.test.ts", // 15.8
   "test/parse-generate.test.ts", // 5.8
