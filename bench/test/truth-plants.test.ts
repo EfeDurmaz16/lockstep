@@ -46,18 +46,18 @@ describe("live drift-matrix plants", () => {
   it("measure nothing from a row that could not run or that changed version", () => {
     expect(readCell("mcp-vs-sdk", ["mcp-drops-email"], [verdict("DM-09", "unknown")]).measured.size).toBe(0);
     expect(readCell("mcp-vs-sdk", ["mcp-drops-email"], []).measured.size).toBe(0);
-    const bumped = readCell("mcp-vs-sdk", ["mcp-drops-email"], [verdict("DM-09", "pass", [], { version: 2 })]);
+    const bumped = readCell("mcp-vs-sdk", ["mcp-drops-email"], [verdict("DM-09", "pass", [], { version: 3 })]);
     expect(bumped.measured.size).toBe(0);
-    expect(bumped.why).toMatch(/version 2/);
+    expect(bumped.why).toMatch(/version 3/);
     // Evidence data { plant, caught } is read at any version and wins over the status.
-    const data = verdict("DM-09", "pass", [], { version: 2, evidence: [{ kind: "exit", summary: "planted", data: { plant: "mcp-drops-email", caught: false } }] });
+    const data = verdict("DM-09", "pass", [], { version: 3, evidence: [{ kind: "exit", summary: "planted", data: { plant: "mcp-drops-email", caught: false } }] });
     expect([...readCell("mcp-vs-sdk", ["mcp-drops-email"], [data]).measured]).toEqual([["mcp-drops-email", false]]);
   });
 
   it("score a cell live only where a plant was measured, and keep the regrade's verdict for the rest", async () => {
     const sets = DATASETS.find((dataset) => dataset.id === "wire/drift-matrix/plants")!.sets(labelsDir(benchEnv().repoRoot));
     const cell = (name: string) => sets.find((set) => set.file.id.endsWith(`#${name}`))!;
-    const run = { verdicts: [verdict("DM-08", "pass"), verdict("DM-06", "fail", DM06_LINES), verdict("DM-09", "unknown")], tier: "merge" as const };
+    const run = { verdicts: [verdict("DM-08", "pass", [], { version: 2 }), verdict("DM-06", "fail", DM06_LINES), verdict("DM-09", "unknown", [], { version: 2 })], tier: "merge" as const };
 
     // cli-vs-sdk: DM-08 re-plants one of three. The regrade missed it (2 of 3); a pass now makes 3 of 3.
     const cli = await cell("cli-vs-sdk").live!(benchEnv(), run);
