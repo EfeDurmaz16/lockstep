@@ -124,8 +124,11 @@ export const JUDGED_KIND_TITLES: Readonly<Record<JudgedKind, string>> = Object.f
 
 type Sentence = (finding: JudgedFinding, who: string, op: string, ref: string) => string;
 
+/** "the docs" and "the other SDKs" take the plural verb: "which the other SDKs list", "which the spec lists". */
+const plural = (ref: string): boolean => ref === "the docs" || ref === "the other SDKs";
+
 const KIND_SENTENCES: Readonly<Record<JudgedKind, Sentence>> = {
-  "endpoint-missing-in-sdk": (_finding, who, op, ref) => `${who} lacks ${op}, which ${ref} lists.`,
+  "endpoint-missing-in-sdk": (_finding, who, op, ref) => `${who} lacks ${op}, which ${ref} ${plural(ref) ? "list" : "lists"}.`,
   "verb-or-path-differs": (finding, who, op, ref) => {
     const verb = anchorValues(finding.finding, "verb:")[0];
     if (verb) return `For ${op}, ${who} sends the verb ${verb}, which differs from ${ref}.`;
@@ -136,10 +139,10 @@ const KIND_SENTENCES: Readonly<Record<JudgedKind, Sentence>> = {
   "generator-input-lag": (_finding, who) => `${who} is generated from an older description of the API than its sibling SDKs.`,
   "surface-pins-old-sdk": (_finding, who) => `${who} still depends on an older version of the company's own SDK.`,
   "docs-sample-wrong": (finding, _who, op) => `A code sample in the docs for ${op} differs from ${finding.finding.blame === "sdk" ? "the SDK" : "the reference"}.`,
-  "sdk-calls-undocumented": (_finding, who, op, ref) => `${who} sends ${op}, which ${ref} does not list.`,
+  "sdk-calls-undocumented": (_finding, who, op, ref) => `${who} sends ${op}, which ${ref} ${plural(ref) ? "do" : "does"} not list.`,
   "deprecated-still-shipped": (_finding, who, op, ref) => {
     const source = ref === "the reference" ? "the API" : ref;
-    return `${who} still calls ${op}, which ${source} ${source === "the docs" || source === "the other SDKs" ? "mark" : "marks"} as deprecated.`;
+    return `${who} still calls ${op}, which ${source} ${plural(source) ? "mark" : "marks"} as deprecated.`;
   },
   "release-lag": (_finding, who) => `${who} has code changes that are not in a published release yet.`,
   "registry-vs-repo-mismatch": (_finding, who) => `${who} names a version in its repository that differs from the version on the registry.`,
