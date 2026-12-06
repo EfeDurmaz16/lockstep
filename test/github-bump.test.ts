@@ -6,7 +6,7 @@ import { parseReleaseManifest, proveArtifactManifest } from "../src/artifact-pro
 import { diffIr, type Change } from "../src/impact.js";
 import { writeGenerated } from "../src/write.js";
 import { CHANGELOG_MARKER, carriedChangelog, changelogEntry, decideBump, levelOfChanges, mergeChangelog, nextVersion } from "../src/github/bump.js";
-import { generateRepoKit as generateKit, parseSpec } from "../src/github/kit.js";
+import { generateRepoKit as generateKit, parseSpec, surfaceOfFile } from "../src/github/kit.js";
 import type { ApiIR } from "../src/ir.js";
 import { loadProjectFile } from "../src/project.js";
 import { computeSdkImpact } from "../src/github/sdk-impact.js";
@@ -45,6 +45,18 @@ describe("semver bump from the diff", () => {
 
   it("releases a patch when code changed with no API change", () => {
     expect(decideBump("1.0.0", [], true)).toMatchObject({ level: "patch", to: "1.0.1" });
+  });
+
+  it("files the CLI and MCP server under agent/ as code, so a change there releases the kit", () => {
+    const files = Object.keys(generateKit(harbor(1).ir, { specText: harbor(1).text }));
+    expect(surfaceOfFile("agent/cli.ts")).toBe("cli");
+    expect(surfaceOfFile("cli-surface.json")).toBe("cli");
+    expect(surfaceOfFile("agent/mcp-server.ts")).toBe("mcp");
+    expect(surfaceOfFile("mcp/tools.snapshot.json")).toBe("mcp");
+    // Every file the kit writes under agent/ or mcp/ counts as CLI or MCP code, never as a release file.
+    const agentFiles = files.filter((file) => file.startsWith("agent/") || file.startsWith("mcp/"));
+    expect(agentFiles.length).toBeGreaterThan(10);
+    expect(agentFiles.filter((file) => surfaceOfFile(file) === "release")).toEqual([]);
   });
 
   it("reads Harbor v1 to v2 as breaking for all three SDKs", () => {

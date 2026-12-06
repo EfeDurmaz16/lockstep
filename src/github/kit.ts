@@ -9,6 +9,7 @@ import { isGraphqlSource } from "../graphql.js";
 import type { ApiIR } from "../ir.js";
 import { graphOfView, legacyApi } from "../graph/legacy.js";
 import type { ProjectConfig } from "../project.js";
+import { LAYOUT } from "../surfaces/layout.js";
 
 /** The parts of a kit a reader thinks of as separate deliverables. */
 export type KitSurface = GeneratedLanguageWord | Exclude<TargetId, "ts" | "python" | "go"> | "release";
@@ -27,8 +28,13 @@ export const SURFACE_LABEL: Record<KitSurface, string> = {
 export function surfaceOfFile(file: string): KitSurface {
   // The kit layout after #91 (go/), #85 (sdk/ and dist/sdk/), #93 (CLI.md), #78 (mcp-server.ts,
   // MCP.md, the -mcp bin) and #95 (reference/, api.md, llms.txt, MAINTAINING.md, MIGRATION.md).
+  // PR 7 moved the CLI and the MCP server under agent/ (src/surfaces/layout.ts); the older rows stay so a sync that
+  // deletes an old kit's cli.ts or mcp-server.ts still files it under its surface. The kit runtime and table under
+  // agent/ serve both; they are filed under the CLI, all but the MCP package the runtime vendors.
   if (file === "sdk.go" || file.startsWith("go/")) return "go";
+  if (file === LAYOUT.mcp.entry || file.startsWith(`${LAYOUT.mcp.dir}/`) || file.startsWith(`${LAYOUT.mcp.vendor}/`)) return "mcp";
   if (file === "mcp.ts" || file.startsWith("dist/mcp.") || file === "mcp-server.ts" || file.startsWith("dist/mcp-server.") || file === "MCP.md" || /^bin\/.*-mcp\.mjs$/.test(file)) return "mcp";
+  if (file === LAYOUT.cli.surface || file.startsWith(`${LAYOUT.agent.dir}/`)) return "cli";
   if (file === "cli.ts" || file.startsWith("dist/cli.") || file.startsWith("bin/") || file === "CLI.md") return "cli";
   if (file === "README.md" || file === "AGENTS.md" || file === "MAINTAINING.md" || file === "MIGRATION.md" || file === "api.md" || file.startsWith("llms") || file.startsWith("reference/") || file.startsWith("skills/") || file.startsWith("quickstart")) return "docs";
   if (file === "sdk.py" || file === "adapter.py" || file === "webhooks.py" || file === "pyproject.toml" || file.startsWith("src/") || /^tests\/.*\.py$/.test(file)) return "python";
