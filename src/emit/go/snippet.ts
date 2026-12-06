@@ -9,7 +9,7 @@ import type { OperationKey } from "../../match/key.js";
 import type { ExampleEntry } from "../../examples/types.js";
 import { tagEnd, tagStart, type ExamplePack, type PackFile } from "../../examples/snippets.js";
 import type { EmitContext } from "../pack.js";
-import { exampleCallSource } from "./examples.js";
+import { exampleCall } from "./examples.js";
 import { goEmitOf, goPack } from "./index.js";
 import { GO_FLOOR } from "./kit.js";
 import type { GoMethod } from "./resources.js";
@@ -46,9 +46,10 @@ function region(ctx: EmitContext, entry: ExampleEntry, client: string): Region {
   const pager = entry.purpose === "page" ? method.pager : undefined;
   let body: string[];
   if (pager) {
-    // The pager takes the method's arguments: the same call printer with the pager's name.
-    const call = exampleCallSource({ ...method, name: pager.name }, pkg);
-    body = [`for item, err := range ${call} {`, "\tif err != nil {", "\t\treturn nil, err", "\t}", "\tfmt.Println(item)", "}"];
+    // The pager takes the method's arguments: the same call printer with the pager's name, after the lines that
+    // build its union values.
+    const { prelude, call } = exampleCall({ ...method, name: pager.name }, pkg, goEmitOf(ctx).unions);
+    body = [...prelude, `for item, err := range ${call} {`, "\tif err != nil {", "\t\treturn nil, err", "\t}", "\tfmt.Println(item)", "}"];
     imports.push("fmt");
   } else {
     body = goPack.example(ctx, entry.operation).split("\n");

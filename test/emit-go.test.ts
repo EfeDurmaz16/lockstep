@@ -78,13 +78,18 @@ async function run(command: string, args: string[], cwd: string): Promise<{ stat
   return { status: result.status, out: `${result.stdout}${result.stderr}`.trim() };
 }
 
-/** A test file that calls every example the pack renders, so `go vet` type-checks them. */
+/**
+ * A test file that calls every example the pack renders, so `go vet` type-checks them. Each sits in a function shaped
+ * as the example programs' (src/emit/go/snippet.ts: it returns a value and an error), so the lines that build a union
+ * value first may return their error.
+ */
 function examplesProgram(ctx: EmitContext, result: EmitResult): string {
   const pkg = ctx.model.identity.packages.goPackage;
   const bodies = result.emitted.operations.map((row, position) => {
     const source = goPack.example(ctx, row.key);
-    const names = source.split(":=")[0]!.split(",").map((name) => name.trim());
-    return `func lockstepExample${position}(ctx context.Context, client *${pkg}.Client) {\n\t${source}\n\t${names.map(() => "_").join(", ")} = ${names.join(", ")}\n}`;
+    const names = source.split("\n").at(-1)!.split(/:?=/)[0]!.split(",").map((name) => name.trim());
+    const lines = source.split("\n").map((line) => `\t${line}`).join("\n");
+    return `func lockstepExample${position}(ctx context.Context, client *${pkg}.Client) (any, error) {\n${lines}\n\t${names.map(() => "_").join(", ")} = ${names.join(", ")}\n\treturn nil, nil\n}`;
   });
   // An example may read a raw bytes body from a string (strings.NewReader).
   return `package ${pkg}_test\n\nimport (\n\t"context"\n\t"strings"\n\n\t${pkg} ${JSON.stringify(ctx.model.identity.packages.goModule)}\n)\n\nvar _ = context.Background\nvar _ = strings.NewReader\nvar _ = ${pkg}.NewClient\n\n${bodies.join("\n\n")}\n`;
@@ -277,6 +282,16 @@ describe("the Go pack's files and settings", () => {
     expect(goPack.gates("/kit", ctx.model.identity).map((gate) => [gate.id, gate.level, gate.cwd])).toEqual([
       ["gofmt", "offline", "/kit/go"], ["go-vet", "offline", "/kit/go"], ["go-build", "offline", "/kit/go"], ["go-test", "full", "/kit/go"],
     ]);
+  });
+
+  it("example() builds a union value with its constructor first and names it in the call", () => {
+    const ctx = contextOf("test/fixtures/audit-corpus/resend.yaml");
+    const source = goPack.example(ctx, "POST /emails").split("\n");
+    // `to` is oneOf string or array of strings: the example's string goes through the string variant's constructor.
+    const built = source.findIndex((line) => /^sendEmailRequestTo, err := resend\.SendEmailRequestToFromString\("[^"]*"\)$/.test(line));
+    expect(built, source.join("\n")).toBeGreaterThanOrEqual(0);
+    expect(source.slice(built + 1, built + 4)).toEqual(["if err != nil {", "\treturn nil, err", "}"]);
+    expect(source.at(-1)).toMatch(/^result, err := client\.Emails\.Send\(ctx, &?resend\.SendEmailRequest\{.*To: sendEmailRequestTo[,}]/);
   });
 });
 
