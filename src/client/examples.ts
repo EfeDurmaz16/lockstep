@@ -132,8 +132,11 @@ class Synth {
     switch (shape.kind) {
       case "object": {
         const out: Record<string, JsonValue> = {};
+        // An object that needs one of several sets of fields (anyOf of required lists) gets the first set that is
+        // not empty, so the example passes the same check the kit runs before it sends.
+        const chosenSet = new Set(shape.requiredOneOf?.find((group) => group.length) ?? []);
         for (const field of shape.fields) {
-          if (!field.required) continue;
+          if (!field.required && !chosenSet.has(field.wire)) continue;
           if (request && field.access === "readOnly") continue;
           if (!request && field.access === "writeOnly") continue;
           if (field.examples?.length) out[field.wire] = field.examples[0]!;

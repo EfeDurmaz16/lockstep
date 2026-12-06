@@ -52,6 +52,8 @@ function graph(): ApiGraph {
       { method: "get", path: "/things/{id}", operationId: "getThing" },
       { method: "get", path: "/items", operationId: "listItems" },
       { method: "get", path: "/scores", operationId: "listScores" },
+      { method: "patch", path: "/inboxes/{id}", operationId: "updateInbox" },
+      { method: "post", path: "/notes", operationId: "createNote" },
     ],
   });
   const types = new Map<TypeId, TypeDecl>([
@@ -69,6 +71,13 @@ function graph(): ApiGraph {
         field("note", str(), false),
       ],
     })],
+    ["c:InboxPatch" as TypeId, decl("c:InboxPatch", {
+      kind: "object",
+      extra: "closed",
+      fields: [field("name", str(), false), field("from_name", str(), false)],
+      requiredOneOf: [["name"], ["from_name"]],
+    })],
+    ["c:Note" as TypeId, decl("c:Note", { kind: "object", extra: "closed", fields: [field("text", str(), false)] })],
   ]);
   const success: ResponseDecl = { id: "i:GET /things/{id}#200" as ResponseId, headers: [], content: [json(str(), [{ id: "thing_9", name: "Thing" }])], pointer: P };
   const edits: Record<string, (node: OperationNode) => OperationNode> = {
@@ -91,6 +100,8 @@ function graph(): ApiGraph {
         param("header", "Authorization", str(), true),
       ],
     }),
+    "PATCH /inboxes/{id}": (node) => ({ ...node, params: [param("path", "id", str(), true)], body: { required: false, media: [json(ref("c:InboxPatch"))], chosen: 0 } }),
+    "POST /notes": (node) => ({ ...node, body: { required: false, media: [json(ref("c:Note"))], chosen: 0 } }),
     "GET /scores": (node) => ({
       ...node,
       params: [param("query", "rank", num(0.5, "int32"), true), param("query", "ratio", num(0.5), true)],
@@ -116,6 +127,11 @@ describe("exampleValues", () => {
     const imported = values("POST /widgets/import");
     expect(imported.body).toEqual({ name: "From the spec", color: "blue" });
     expect(imported.source).toBe("spec-example");
+  });
+
+  it("fills the first set of fields an object needs one of, and leaves out an optional body with nothing in it", () => {
+    expect(values("PATCH /inboxes/{id}").body).toEqual({ name: "example name" });
+    expect(values("POST /notes").body).toBeUndefined();
   });
 
   it("builds a body from field examples, defaults and the type, skipping read-only and optional fields", () => {
