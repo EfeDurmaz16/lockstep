@@ -12,6 +12,7 @@ export type FactSource =
   | "cli"
   | "mcp"
   | "mcp-module"
+  | "kit-table"
   | "readme"
   | "agents-md"
   | "serve-banner"

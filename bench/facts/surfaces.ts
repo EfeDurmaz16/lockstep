@@ -1,6 +1,6 @@
 // Cross-surface facts read through the hosts or the emitted constants.
 //   base-url.env   one base URL env name on every surface (the constant each emitter wrote, the
-//                  mcp module, README and AGENTS.md).
+//                  kit table, README and AGENTS.md).
 //   user-agent     every surface that sends a User-Agent names the same package version (behavior:
 //                  the get or list role through each host, the header read off the wire).
 //   operation.set  every surface can call every operation the spec declares (behavior: each host
@@ -31,7 +31,7 @@ function textOf(root: string, file: string): string | undefined {
 
 export const baseUrlEnv: Fact = {
   id: "base-url.env",
-  describe: "one base URL env name on every surface: TypeScript, Python, Go, the CLI, the MCP server, the mcp module, README and AGENTS.md",
+  describe: "one base URL env name on every surface: TypeScript, Python, Go, the CLI, the MCP server, the kit table, README and AGENTS.md",
   async read(ctx) {
     const readings: FactReading[] = [];
     const env = ctx.subject.manifest?.env ?? {};
@@ -39,7 +39,9 @@ export const baseUrlEnv: Fact = {
       const name = env[manifest]?.baseUrl;
       readings.push(name ? { source, value: name, how: "file", detail: "the constant the emitter wrote" } : { source, unreadable: ctx.subject.manifest?.packages[manifest] ? "no base URL env constant found" : "the kit has no such surface", how: "file" });
     }
-    for (const [source, file] of [["mcp-module", "mcp.ts"], ["readme", "README.md"], ["agents-md", "AGENTS.md"]] as const) {
+    // PR 7: the kit table's index (agent/table/index.json) names the env both the CLI and MCP fronts read; the
+    // code-mode mcp.ts it replaces is gone.
+    for (const [source, file] of [["kit-table", "agent/table/index.json"], ["readme", "README.md"], ["agents-md", "AGENTS.md"]] as const) {
       const text = textOf(ctx.subject.root, file);
       const name = text?.match(BASE_URL_NAME)?.[0];
       readings.push(text === undefined ? { source, unreadable: `${file} is not in the kit`, how: "file" } : name ? { source, value: name, how: "file" } : { source, unreadable: `${file} names no base URL env`, how: "file" });
