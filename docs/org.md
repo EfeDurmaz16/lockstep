@@ -1,6 +1,6 @@
 # lockstep org
 
-`lockstep org` takes a company and returns facts about what it ships for developers: its SDKs, CLIs and MCP servers, found from public data, with two links behind every fact. It needs no spec, no account and no full clone.
+`lockstep org` takes a company and returns facts about what it ships for developers: its SDKs, CLIs and MCP servers, found from public data, with two links behind every fact. It needs no spec, no account and no full clone. With `--depth judged` it also reads what each of them sends and says where they differ (see "The judged tier" below).
 
 ```bash
 pnpm lockstep org jotform
@@ -139,16 +139,120 @@ One repository that cannot be read stops nothing. It is listed under the reposit
 - Any other error (a timeout, a reset connection, a 5xx answer, a git transfer that broke off) may not happen on a second run. The report is then partial: `limits.networkErrors` counts those repositories, the header says how many could not be read, and the command exits 2.
 - A rate limit or a spent budget still stops the run: the repositories not yet read are listed for the budget.
 
+## The judged tier: `--depth judged`
+
+```bash
+pnpm lockstep org acme --depth judged --out report
+pnpm lockstep org acme --depth judged --spec openapi.yaml --json
+```
+
+The facts above say what two files state. `--depth judged` goes one step further: it reads the requests each SDK, CLI and MCP server sends and says where one of them differs from the reference of its API. It runs the facts depth first, then clones each surface at the commit the inventory read (each clone counts in `limits.clones`), reads it with the one reader `lockstep read` uses, and judges what it read. `lockstep fleet` is the same judgment over sources you name instead of an org (docs/fleet.md).
+
+### The reference
+
+Each API family is judged against one reference, the first of:
+
+1. a spec given with `--spec` (repeatable);
+2. a spec found in the org;
+3. a spec a judged SDK ships as its answer key (the one with the most operations);
+4. the docs, when they list at least 20 operations that cover what the SDKs send;
+5. the agreement of at least two judged SDKs (the consensus).
+
+A spec that cannot be read, or is a stub, is listed under "What was tried" and the next one is taken. With no reference, the family is not judged and the report says why.
+
+### Judged, not judged, and absence
+
+A source is judged when the reader read at least 0.8 of its request sites, or the answer key it ships at 0.9 or more. Otherwise it is **not judged**, with a typed reason (the share it read, a GraphQL client, a generic client, an SDK whose calls are built at run time). Nothing is claimed about a source that is not judged, and it is never a pass. An operation is missing from an SDK only with an absence proof; any other gap is "not confirmed absent", never a finding.
+
+### Dispositions
+
+Every candidate finding ends in one of four rows. The JSON keeps all of them.
+
+| Disposition | Meaning |
+| --- | --- |
+| shown | The finding passed every rule below and is printed |
+| fact | A statement two links prove, with no judgment: the fact-basis kinds (release lag, a registry and repository version that differ, a package that points to a repository that answers 404), and a finding an owner annotation or the omission prior calls true but intended. Printed as a fact row, never counted against anyone |
+| hidden | Kept in the JSON with the reason in `hiddenBecause`: the show rule (`kind-not-reliable`), `--min-severity`, a proof test that passed on the published SDK (`contradicted-by-execution`), a member of a root-cause group whose head is shown, the baseline, an owner's `false-positive`, or a side with no file and line (`evidence-incomplete`) |
+| not-judged | A source or a family the run could not judge, with its reason |
+
+### The show rule
+
+A finding is shown only when the labeled corpus measured its kind well enough at its evidence class (`src/org/judged/ledger.ts`, the counts in `src/data/precision.json`):
+
+| Shown at | Labels of that kind | Point estimate | Wilson lower bound |
+| --- | --- | --- | --- |
+| high | 100 or more | 0.95 or more | 0.88 or more |
+| medium | 60 or more | none | 0.80 or more |
+
+Labels pool over the evidence class asked for and every weaker one, never a stronger one. When the asked class's own cell holds 20 labels or more and less than 0.8 of them were defects, the kind is hidden there even if the pool passes. A kind that clears only the medium bar is shown at medium.
+
+**Today every finding-basis kind is held back.** `src/data/precision.json` holds no kind that clears either bar, so every finding of the finding basis (the eleven kinds from `endpoint-missing-in-sdk` to `params-differ`) is hidden with `kind-not-reliable`, and the report says how many each kind held back and what it still needs. Fact rows are not affected. The labels arrive with the bench lane, in stick-only commits; this command changes no count.
+
+### Owner annotations: `.lockstep/annotations.yml`
+
+An owner can say a surface is out of scope, a finding is true but intended, or a finding is not true. Lockstep reads `.lockstep/annotations.yml` (or `.yaml`, or `.json`) at the root of each surface repository it judges. An annotation in a surface repository's file is about that surface unless it names another one.
+
+```yaml
+version: 1
+annotations:
+  - reason: internal-endpoint
+    operation: "POST /v1/admin/**"
+    note: Admin routes are not part of the public SDK.
+  - reason: superseded-by
+    surface: acme/acme-node-legacy
+    supersededBy: acme/acme-node
+  - reason: false-positive
+    fingerprint: lsf_0123456789abcdef
+    expires: 2027-06-30
+```
+
+| Reason | What it does |
+| --- | --- |
+| `not-an-sdk` | The surface is not read (needs `surface`) |
+| `superseded-by` | The surface is not read; `supersededBy` names the one that replaces it (needs `surface`) |
+| `generic-client` | The surface is a not-judged row with reason `generic-client` (needs `surface`) |
+| `intentional`, `internal-endpoint`, `deprecated-endpoint` | The finding is true and not a defect: it becomes a fact row |
+| `false-positive` | The finding is not true: it is hidden with `annotation-false-positive` |
+
+Each annotation needs a `surface` (`owner/repo` or `owner/repo#dir`), an `operation` (a key such as `GET /v1/users/{}`, where `*` matches one path segment and `**` the rest) or a `fingerprint` (one exact finding); every selector it names must match. `note` is at most 240 characters and is shown in the report. From the `expires` date on, the annotation no longer applies. An unknown key or reason stops the run with exit 2 and the allowed list.
+
+The org's own `.github` repository is not read for this file yet: the judged run reads only what it clones, and it does not clone `.github`. An annotation does not change the score beyond removing the finding. `--emit-labels <file>` writes every matched annotation as a label row, for the bench lane to import.
+
+### Judged flags
+
+These flags are read only with `--depth judged`; given at another depth, they are refused before any request (exit 2).
+
+| Flag | What it does |
+| --- | --- |
+| `--spec <file>` | The reference spec (repeatable). Default: a spec found in the org |
+| `--sandbox-base-url <url>`, `--sandbox-token-env <NAME>` | Run the evidence engine read-only against a sandbox or staging URL, with the credential named by the env variable (never a value on the command line) |
+| `--prove`, `--prove-on host` | Run each generated failing test against the published SDK (docs/fix.md) |
+| `--baseline <file>` | A `lockstep-baseline.json` whose entries are hidden |
+| `--corrections <file>` | The correction log printed under the method (`lockstep.corrections/v1`) |
+| `--min-severity high\|medium\|low` | Shown findings under it are hidden (default low) |
+| `--show-score` | Print the score in the HTML and the text. It is always in the JSON, never a letter or a band |
+| `--emit-labels <file>` | Write the matched owner annotations as label rows |
+
+### Judged output
+
+- Plain stdout: the judged text report. `--json`: the `lockstep.org-report/v2` document, which holds the facts report, the matrix (one row per operation, one column per surface), the findings with their dispositions, the not-judged rows, the checks and the method.
+- `--out <dir>`: `report.json` and `report.html` next to `facts.json`, `facts.html` and `inventory.json`, and one `fix/<fingerprint>/` folder per shown finding with a fix plan. `report.html` is one static file, marked private and `noindex`.
+- `lockstep fix` and `lockstep dashboard` read `report.json` (docs/fix.md).
+
+No model is called anywhere in the path that makes a finding, a disposition, a score, a sentence or a fix plan.
+
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | 0 | The report is complete: every repository the run chose was read, or left out by Lockstep's own rules |
+| 1 | `--depth judged` only: the report is complete and a shown finding is high or critical |
 | 2 | The report is partial (a rate limit, the run's budget or wall clock, a repository a network error kept out); a partial report is still written and the reason is on stderr |
 | 2 | Nothing was reported: the input is none of the four doors or names no login, a flag is wrong, a `--github-token-env` name holds no token, or an offline run needed an answer the store does not hold |
+| 2 | `--depth judged` only: no family could be judged, or a judged-only flag was given at another depth |
 
 A replay of a partial run exits 2 again, as the recorded run did.
 
-There is no exit 1: a facts report has no pass or fail.
+At the facts depth there is no exit 1: a facts report has no pass or fail. A judged run with no shown finding at high exits 0 even when it shows medium or low findings.
 
 Nothing is sent to the company and nothing is published. A report is a file on your machine.
