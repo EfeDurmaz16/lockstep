@@ -246,6 +246,26 @@ describe("errors", () => {
     expect((errorDoc(missing.stderr)!.next as string[]).length).toBeGreaterThan(0);
   });
 
+  it("names the field a 422 is about in the API's common error shapes, where the spec declares no path for it", async () => {
+    const refusal = (json: Record<string, unknown>): Script => ({ steps: [{ match: { method: "PATCH" }, respond: [{ status: 422, body: { json } }] }] });
+    const shapes: Array<[Record<string, unknown>, string | undefined]> = [
+      [{ error: { code: "invalid_input", message: "invalid input", details: { fields: [{ name: "nickname", messages: ["is too long"] }] } } }, "is too long"],
+      [{ message: "Validation Failed", errors: [{ resource: "Account", field: "nickname", code: "invalid" }] }, undefined],
+      [{ error: { type: "invalid_request_error", message: "Too long", param: "nickname" } }, undefined],
+      [{ message: "Too long", field: "nickname" }, undefined],
+    ];
+    for (const [json, message] of shapes) {
+      const run = await runCli(vault, server, ["accounts", "update", "acc_1", "--name", "Ada"], { script: refusal(json) });
+      expect(run.exit).toBe(1);
+      const fields = errorDoc(run.stderr)?.fields as Array<{ path: string; message: string }> | undefined;
+      expect(fields?.map((field) => field.path), JSON.stringify(json)).toEqual(["nickname"]);
+      if (message) expect(fields?.[0]?.message).toBe(message);
+    }
+    // A name that is the error's type, not a field, is not read as one.
+    const typed = await runCli(vault, server, ["accounts", "update", "acc_1", "--name", "Ada"], { script: refusal({ name: "validation_error", message: "bad" }) });
+    expect(errorDoc(typed.stderr)?.fields).toBeUndefined();
+  });
+
   it("refuses a usage problem with exit 2 before any request, naming every bad value at once", async () => {
     const both = await runCli(harbor, server, ["orders", "list", "--page-size", "abc", "--status", "bogus"]);
     expect(both.exit).toBe(2);
