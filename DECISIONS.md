@@ -2636,3 +2636,7 @@ founder default (D1 to D11 above).
   surfaces only, `control` holds the http column (an additive field of `lockstep.parity/1`), and the text report
   prints it on its own line. Bench G7-06 reads the cells and still counts http in its denominators; that is the
   stick's to change.
+- `lockstep parity` says which files each column ran (`ran` in the JSON, two lines in the text): ts, cli and mcp run
+  the compiled `dist/sdk` and the bundled `bin/` files, python and go their source. A TypeScript source edited after
+  generation therefore reaches no parity cell; `lockstep verify` is what finds it. Refusing to run when the record
+  shows the compiled files and their sources apart was the review's other option; it was not built here.

@@ -1,6 +1,6 @@
 /** The parity report as text for a person and as lockstep.parity/1 JSON, with the README fence check when it ran. */
 import type { FenceCheck } from "./fences.js";
-import { PARITY_STATUSES } from "./matrix.js";
+import { PARITY_STATUSES, PARITY_SURFACES } from "./matrix.js";
 import type { ParityCell, ParityReport } from "./types.js";
 
 export function parityJson(report: ParityReport, fences?: FenceCheck): string {
@@ -15,6 +15,17 @@ function row(cell: ParityCell): string {
   return `  ${cell.example}  ${cell.surface}  ${cell.status}${cell.detail ? `  ${cell.detail.replace(/\s+/g, " ").slice(0, 400)}` : ""}`;
 }
 
+/** Which files the columns ran: a TypeScript source edited after generation reaches only lockstep verify, not ts, cli or mcp. */
+function ranLines(report: ParityReport): string[] {
+  const of = (form: "compiled" | "source") => PARITY_SURFACES.flatMap((surface) => (report.ran[surface]?.form === form ? [`${surface} ${report.ran[surface]!.file}`] : []));
+  const compiled = of("compiled");
+  const source = of("source");
+  return [
+    ...(compiled.length ? [`  ran compiled files: ${compiled.join(", ")}; a TypeScript source edited since generation does not reach them (lockstep verify finds it)`] : []),
+    ...(source.length ? [`  ran source: ${source.join(", ")}`] : []),
+  ];
+}
+
 export function parityText(report: ParityReport, kitDir: string, jobs?: number, fences?: FenceCheck): string {
   const examples = new Set(report.cells.map((cell) => cell.example)).size;
   const surfaces = report.surfaces.filter((surface) => surface !== "http");
@@ -24,6 +35,7 @@ export function parityText(report: ParityReport, kitDir: string, jobs?: number, 
     `lockstep parity ${kitDir}: ${examples} example${examples === 1 ? "" : "s"} on ${surfaces.join(", ")}${report.shard ? `, shard ${report.shard[0]}/${report.shard[1]}` : ""}, ${surfaceCells} cells in ${seconds(report.wallMs)}${jobs ? ` with ${jobs} job${jobs === 1 ? "" : "s"}` : ""}`,
     `  ${PARITY_STATUSES.map((status) => `${status} ${report.totals[status]}`).join("  ")}`,
     `  compared with http, the spec's own request judged against the same contract (it matches by construction): ${control.map((status) => `${status} ${report.control[status]}`).join("  ")}`,
+    ...ranLines(report),
   ];
   const differences = report.cells.filter((cell) => cell.status !== "match" && cell.status !== "excluded");
   if (differences.length) lines.push("", "Not matching:", ...differences.map(row));

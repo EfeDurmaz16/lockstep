@@ -18,6 +18,7 @@ import type { ExampleEntry, ExampleId, Recording, RecordingFile } from "../examp
 import type { Finding } from "../findings/types.js";
 import { contractDigest } from "../graph/hash.js";
 import type { RuntimeContext } from "../runtime/context.js";
+import type { SurfaceManifestV2 } from "../surface/manifest.js";
 import type { JsonValue } from "../source/json.js";
 import { plannedKitSpec } from "../subjects/kit.js";
 import type { SubjectSpec } from "../subjects/types.js";
@@ -70,6 +71,17 @@ export function parityOk(report: ParityReport, limits: { maxExcludedShare: numbe
   if (report.cells.some((cell) => cell.status !== "match" && cell.status !== "excluded")) return false;
   const surfaceCells = report.cells.filter((cell) => cell.surface !== "http");
   return surfaceCells.length === 0 || surfaceCells.filter((cell) => cell.status === "excluded").length / surfaceCells.length <= limits.maxExcludedShare;
+}
+
+/** What each kit column runs, from the surface manifest's packages. */
+export function parityRan(packages: SurfaceManifestV2["packages"]): ParityReport["ran"] {
+  const ran: ParityReport["ran"] = {};
+  if (packages.ts) ran.ts = { file: packages.ts.entry, form: "compiled" };
+  if (packages.python) ran.python = ran["python-async"] = { file: `${packages.python.importRoot}/${packages.python.module}`, form: "source" };
+  if (packages.go) ran.go = { file: packages.go.dir, form: "source" };
+  if (packages.cli) ran.cli = { file: packages.cli.entry, form: "compiled" };
+  if (packages.mcp) ran.mcp = { file: packages.mcp.entry, form: "compiled" };
+  return ran;
 }
 
 /** The kit surfaces' cells by status, and the http control's apart: it matches by construction. */
@@ -263,6 +275,7 @@ export async function runParity(kitDir: string, options: ParityOptions, runtime:
     surfaces,
     cells,
     ...parityTotals(cells),
+    ran: Object.fromEntries(Object.entries(parityRan(kit.manifest.packages)).filter(([surface]) => surfaces.includes(surface as ParitySurface))),
     excluded: cells.filter((cell) => cell.status === "excluded").map((cell) => ({ example: cell.example, surface: cell.surface, reason: cell.detail ?? "" })),
     ...(options.shard ? { shard: [options.shard[0], options.shard[1]] as [number, number] } : {}),
     wallMs: Math.round(performance.now() - started),

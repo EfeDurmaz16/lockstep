@@ -72,6 +72,7 @@ describe.skipIf(!go || !uv)("lockstep parity on the Harbor kit", () => {
     expect(report.cells.filter((row) => row.status !== "match").map((row) => `${row.example} ${row.surface} ${row.status} ${row.detail}`)).toEqual([]);
     expect(report.totals.match).toBe(13 * 6);
     expect(report.control.match).toBe(13);
+    expect(report.ran).toMatchObject({ ts: { form: "compiled" }, cli: { form: "compiled" }, mcp: { form: "compiled" }, python: { form: "source" }, go: { form: "source" } });
     expect(parityOk(report)).toBe(true);
     expect(checkFences(kit)).toMatchObject({ included: 8, findings: [] });
     const recordings = JSON.parse(readFileSync(join(kit, "examples/recordings.json"), "utf8"));

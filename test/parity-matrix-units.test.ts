@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { parseParityArgs } from "../src/commands/parity.js";
 import { CATALOG_SCHEMA } from "../src/examples/catalog.js";
 import { checkFences } from "../src/parity/fences.js";
-import { inShard, parityOk, parityTotals } from "../src/parity/matrix.js";
+import { inShard, parityOk, parityRan, parityTotals } from "../src/parity/matrix.js";
 import { parityText } from "../src/parity/report.js";
 import { curlAuth, normalResult, normalWire, resultDifference, wireDifference, type WireContext } from "../src/parity/normalize.js";
 import type { ParityReport } from "../src/parity/types.js";
@@ -110,6 +110,7 @@ describe("the run's split and verdict", () => {
       surfaces: ["http", "ts"],
       cells: statuses.map(cell),
       ...parityTotals(statuses.map(cell)),
+      ran: {},
       excluded: [],
       wallMs: 1,
     });
@@ -122,7 +123,7 @@ describe("the run's split and verdict", () => {
     const cell = (surface: ParityReport["cells"][number]["surface"], status: ParityReport["cells"][number]["status"], example = "a#minimal") => ({ example, operation: "GET /a" as const, surface, status, findings: [], ms: 1 });
     // One excluded ts cell in 100 surface cells is within the 1% share; counted over 200 cells with http it would hide a second.
     const cells = [...Array.from({ length: 100 }, (_, at) => cell("http", "match", `e${at}#minimal`)), ...Array.from({ length: 98 }, (_, at) => cell("ts", "match", `e${at}#minimal`)), cell("ts", "excluded", "e98#minimal"), cell("ts", "excluded", "e99#minimal")];
-    const report: ParityReport = { schema: "lockstep.parity/1", graph: "sha256:0", surfaces: ["http", "ts"], cells, ...parityTotals(cells), excluded: [], wallMs: 1000 };
+    const report: ParityReport = { schema: "lockstep.parity/1", graph: "sha256:0", surfaces: ["http", "ts"], cells, ...parityTotals(cells), ran: {}, excluded: [], wallMs: 1000 };
     expect(report.totals).toMatchObject({ match: 98, excluded: 2 });
     expect(report.control).toMatchObject({ match: 100, excluded: 0 });
     expect(parityOk(report)).toBe(false);
@@ -130,6 +131,20 @@ describe("the run's split and verdict", () => {
     expect(text[0]).toBe("lockstep parity kit: 100 examples on ts, 100 cells in 1.0 s");
     expect(text[1]).toBe("  match 98  wire-diff 0  result-diff 0  error 0  refused 0  excluded 2  not-run 0");
     expect(text[2]).toBe("  compared with http, the spec's own request judged against the same contract (it matches by construction): match 100");
+  });
+
+  it("says which files each column ran: ts, cli and mcp compiled, python and go from source", () => {
+    const ran = parityRan({
+      ts: { name: "harbor", entry: "dist/sdk/index.mjs", clientExport: "HarborClient" },
+      python: { name: "harbor", importRoot: "src", module: "harbor", clientClass: "HarborClient", asyncClientClass: "AsyncHarborClient" },
+      go: { module: "example.com/harbor", dir: "go", pkg: "harbor", constructor: "NewClient" },
+      cli: { bin: "harbor", entry: "bin/harbor.mjs" },
+      mcp: { bin: "harbor-mcp", entry: "bin/harbor-mcp.mjs", mode: "code" },
+    });
+    const report: ParityReport = { schema: "lockstep.parity/1", graph: "sha256:0", surfaces: ["http", "ts", "python", "python-async", "go", "cli", "mcp"], cells: [], ...parityTotals([]), ran, excluded: [], wallMs: 1 };
+    const text = parityText(report, "kit");
+    expect(text).toContain("  ran compiled files: ts dist/sdk/index.mjs, cli bin/harbor.mjs, mcp bin/harbor-mcp.mjs; a TypeScript source edited since generation does not reach them (lockstep verify finds it)\n");
+    expect(text).toContain("  ran source: python src/harbor, python-async src/harbor, go go\n");
   });
 });
 

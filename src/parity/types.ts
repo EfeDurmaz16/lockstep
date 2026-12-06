@@ -30,6 +30,11 @@ export interface ParityReport {
    * contract, so it matches by construction; it is what the other cells are compared with, not a surface tested.
    */
   control: Record<ParityStatus, number>;
+  /**
+   * What each column ran, from the kit's surface manifest. ts, cli and mcp run the compiled and bundled files, so a
+   * TypeScript source edited after generation does not reach them; python and go run their source.
+   */
+  ran: Partial<Record<ParitySurface, { file: string; form: "compiled" | "source" }>>;
   excluded: Array<{ example: ExampleId; surface: ParitySurface; reason: string }>;
   shard?: [index: number, of: number];
   wallMs: number;
