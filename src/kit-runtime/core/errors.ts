@@ -161,7 +161,9 @@ function conventionalFields(body: unknown, message: string | undefined): Array<{
     if (out.length) return out;
     for (const key of FIELD_KEYS) {
       const path = textOf(place[key]);
-      if (path) return [{ path, ...(message !== undefined ? { message } : {}) }];
+      if (!path) continue;
+      const said = itemMessage(place) ?? message;
+      return [{ path, ...(said !== undefined ? { message: said } : {}) }];
     }
   }
   return out;
