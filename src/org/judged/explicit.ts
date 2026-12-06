@@ -67,7 +67,11 @@ function isDirectory(path: string): boolean {
   }
 }
 
-/** The GitHub repository a local git checkout's origin names, its commit, and the folder's place in it. */
+/**
+ * The GitHub repository a local git checkout's origin names, its commit, and the folder's place in it. A folder with
+ * changes git has not committed (modified, staged or untracked files under it) gets none: its evidence links would
+ * name the commit, and the commit does not hold what was read. It stays a local surface.
+ */
 async function gitOrigin(root: string, runtime: RuntimeContext): Promise<{ repo: RepoRef; dir: string } | undefined> {
   const git = async (args: string[]): Promise<string | undefined> => {
     try {
@@ -77,10 +81,15 @@ async function gitOrigin(root: string, runtime: RuntimeContext): Promise<{ repo:
       return undefined;
     }
   };
-  // Two git calls at once: the origin, and the top level, commit and branch in one rev-parse.
-  const [origin, revParse] = await Promise.all([git(["remote", "get-url", "origin"]), git(["rev-parse", "--show-toplevel", "HEAD", "--abbrev-ref", "HEAD"])]);
+  // Three git calls at once: the origin; the top level, commit and branch in one rev-parse; the folder's own changes.
+  const [origin, revParse, changes] = await Promise.all([
+    git(["remote", "get-url", "origin"]),
+    git(["rev-parse", "--show-toplevel", "HEAD", "--abbrev-ref", "HEAD"]),
+    git(["status", "--porcelain", "--untracked-files=normal", "--", "."]),
+  ]);
   const slug = origin ? githubRepoOf(origin) : undefined;
   if (!slug) return undefined;
+  if (changes === undefined || changes !== "") return undefined;
   const [top, sha, branch] = (revParse ?? "").split(/\r?\n/);
   if (!top || !sha) return undefined;
   // git prints the top level with links resolved (/private/var on macOS); the folder is compared the same way.

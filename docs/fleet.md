@@ -250,7 +250,9 @@ no label the package name from the manifest is used. Two sources that end with
 the same label get the language, then the source, after it. A local folder
 inside a git checkout whose origin is on GitHub takes the id the org door gives
 it (`owner/repo#folder`), so a report from a checkout and one from `lockstep org`
-name the same surface the same way.
+name the same surface the same way. A folder with a change git has not committed
+(a modified, staged or untracked file under it) stays a local surface with no
+commit link, because the commit does not hold what was read.
 
 ```
 lockstep fleet node=./sdks/node python=./sdks/python cli=./cli \

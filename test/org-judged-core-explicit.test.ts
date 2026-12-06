@@ -2,7 +2,7 @@
 // their place ("local/<label>"), a git checkout of a GitHub repository takes the org door's id, and the inventory
 // ends in the same judged pipeline.
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync } from "node:fs";
+import { cpSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -67,6 +67,20 @@ describe("explicitInventory", () => {
     const { inventory } = await explicitInventory([{ label: "node", source: dirs.node }], runtime, { registry: false, store });
     const [surface] = inventory.apis[0]!.surfaces;
     expect(surface).toMatchObject({ id: "harbor/harbor-sdks#node", dir: "node", repo: { owner: "harbor", name: "harbor-sdks", sha: git("rev-parse", "HEAD").trim() } });
+
+    // Review S7: a change git has not committed under the folder means the commit does not hold what was read, so
+    // the folder stays local, with no commit link. A change in another folder of the checkout does not count.
+    writeFileSync(join(dirs.python, "uncommitted.txt"), "elsewhere\n");
+    const other = await explicitInventory([{ label: "node", source: dirs.node }], runtime, { registry: false, store });
+    expect(other.inventory.apis[0]!.surfaces[0]).toMatchObject({ id: "harbor/harbor-sdks#node" });
+    for (const change of [() => writeFileSync(join(dirs.node, "untracked.js"), "// new\n"), () => git("add", ".")]) {
+      change();
+      const dirty = await explicitInventory([{ label: "node", source: dirs.node }], runtime, { registry: false, store });
+      const [local] = dirty.inventory.apis[0]!.surfaces;
+      expect(local!.id).toBe("local/node");
+      expect(local!.repo).not.toMatchObject({ owner: "harbor", name: "harbor-sdks" });
+      expect(local!.repo?.sha ?? "").toBe("");
+    }
   });
 
   it("ends in the same judged pipeline as the org door", async () => {
