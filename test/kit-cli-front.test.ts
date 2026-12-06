@@ -354,6 +354,62 @@ describe("arguments", () => {
     expect(body.ok && body.value).toEqual({ name: "Ada", nickname: null });
   });
 
+  // The GitHub kit's own example for repos rulesets create repeats --conditions.ref_name.include once per branch,
+  // as a top-level array flag takes it; the nested flag refused each plain word ("should be a JSON array").
+  it("builds a nested array field from repeated plain words, like a top-level array flag", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kit-cli-rules-"));
+    const spec = join(dir, "rules.yaml");
+    writeFileSync(spec, `openapi: 3.0.3
+info: { title: Ruler, version: "1.0.0" }
+servers: [{ url: "https://api.ruler.test" }]
+paths:
+  /v1/rules:
+    post:
+      operationId: createRule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                conditions:
+                  type: object
+                  properties:
+                    include: { type: array, items: { type: string } }
+                    exclude: { type: array, items: { type: string } }
+                    limits: { type: array, items: { type: integer } }
+      responses: { "201": { description: made, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }
+`);
+    const ruler = writeContractKit(spec);
+    const made = { steps: [{ match: { method: "POST", path: "/v1/rules" }, respond: [{ status: 201, body: { json: { id: "r_1" } } }] }] };
+    try {
+      const run = await runCli(ruler, server, ["rules", "create", "--name", "main", "--conditions.include", "refs/heads/main", "--conditions.include", "refs/heads/dev", "--conditions.exclude", "refs/heads/old", "--conditions.limits", "3"], { script: made });
+      expect(run.exit, run.stderr).toBe(0);
+      const body = bodyJson(run.requests[0]!.request);
+      expect(body.ok && body.value).toEqual({ name: "main", conditions: { include: ["refs/heads/main", "refs/heads/dev"], exclude: ["refs/heads/old"], limits: [3] } });
+      // A JSON array is still the whole value, and an item of the wrong type is still refused before any request.
+      const whole = await runCli(ruler, server, ["rules", "create", "--name", "main", "--conditions.include", '["a","b"]'], { script: made });
+      expect(whole.exit, whole.stderr).toBe(0);
+      const wholeBody = bodyJson(whole.requests[0]!.request);
+      expect(wholeBody.ok && wholeBody.value).toEqual({ name: "main", conditions: { include: ["a", "b"] } });
+      // The flag overrides the array the parent was given as a whole; its repeats then add to it.
+      const over = await runCli(ruler, server, ["rules", "create", "--name", "main", "--conditions", '{"include":["x"],"exclude":["y"]}', "--conditions.include", "a", "--conditions.include", "b"], { script: made });
+      expect(over.exit, over.stderr).toBe(0);
+      const overBody = bodyJson(over.requests[0]!.request);
+      expect(overBody.ok && overBody.value).toEqual({ name: "main", conditions: { include: ["a", "b"], exclude: ["y"] } });
+      const bad = await runCli(ruler, server, ["rules", "create", "--name", "main", "--conditions.limits", "three"], { script: made });
+      expect(bad.exit).toBe(2);
+      expect(bad.requests).toHaveLength(0);
+      expect(errorDoc(bad.stderr)?.message).toContain("--conditions.limits");
+    } finally {
+      ruler.cleanup();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("gives a one-letter query field its own long flag: --q is the field, -q is --quiet", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kit-cli-search-"));
     const spec = join(dir, "search.yaml");
