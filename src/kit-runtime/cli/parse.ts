@@ -31,6 +31,8 @@ export interface GlobalFlags {
   pageSize?: number;
   next?: string;
   yes: boolean;
+  /** `--yes=<text>`: yes, and the confirmation text a destructive call on a whole collection asks to be typed. */
+  confirmText?: string;
   dryRun: boolean;
   noInput: boolean;
   debug: boolean;
@@ -144,6 +146,12 @@ export function parseGlobals(argv: readonly string[]): { globals: GlobalFlags; r
     if (flag) {
       if (eq >= 0) {
         const text = token.slice(eq + 1);
+        if (flag === "yes" && text !== "true" && text !== "false" && text !== "") {
+          // The non-interactive answer to a typed confirmation: --yes=<the text the prompt would ask for>.
+          globals.yes = true;
+          globals.confirmText = text;
+          continue;
+        }
         if (text !== "true" && text !== "false") return { globals, rest, failure: usage(`--${name} takes no value`) };
         globals[flag] = text === "true";
       } else globals[flag] = true;

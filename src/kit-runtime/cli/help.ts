@@ -7,7 +7,7 @@
  */
 import type { FailureReason } from "../core/result.js";
 import type { IdentityRow, InputRow, OpKey, OperationRow, TableSource } from "../core/row.js";
-import { consentLevel, isGated } from "../core/safety.js";
+import { consentLevel, isGated, typedExpectation } from "../core/safety.js";
 import { untrusted } from "../core/sanitize.js";
 import { describeUse, resolveUse, type TypeLookup } from "../core/shapes.js";
 import type { CliNode, GroupNode } from "./tree.js";
@@ -58,7 +58,7 @@ export const GLOBAL_FLAGS: ReadonlyArray<{ flag: string; short?: string; value?:
   { flag: "--max-all", value: "n", doc: "the bound of --all (default 10000)" },
   { flag: "--page-size", value: "n", doc: "rows asked for per request" },
   { flag: "--next", value: "token", doc: "resume a list where the last one stopped" },
-  { flag: "--yes", short: "-y", doc: "confirm an operation that moves money or deletes" },
+  { flag: "--yes", short: "-y", doc: "confirm an operation that moves money or deletes; --yes=<text> also gives the text a delete of a whole collection asks to be typed" },
   { flag: "--dry-run", doc: "print the request and send nothing" },
   { flag: "--no-input", doc: "never prompt" },
   { flag: "--debug", doc: "print request details on stderr" },
@@ -196,7 +196,7 @@ export function leafHelp(identity: IdentityRow, row: OperationRow, types: TypeLo
   if (row.page) facts.push(`A list: --limit, --all, --page-size and --next page through it${row.page.kind === "page" ? " (page-numbered)" : ""}.`);
   if (isGated(row)) {
     const what = row.safety.class === "money" ? "Moves money" : row.safety.class === "destructive" ? "Deletes or ends something" : "Asks for confirmation";
-    facts.push(`${what}: pass --yes to send it${consentLevel(row) === "typed" ? " and type the confirmation text" : ""}; --dry-run shows the request.`);
+    facts.push(`${what}: pass ${consentLevel(row) === "typed" ? `--yes=${typedExpectation(row)} (or --yes and type ${typedExpectation(row)} at the prompt)` : "--yes"} to send it; --dry-run shows the request.`);
   }
   if (row.response.kind === "sse" || row.response.kind === "jsonOrSse") facts.push("Streams events, one JSON value per line.");
   if (row.response.kind === "bytes") facts.push("Writes the response bytes to stdout.");

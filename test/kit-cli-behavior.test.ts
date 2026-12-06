@@ -165,7 +165,7 @@ async function failingExamples(kit: ContractKit, options: RunOptions = {}): Prom
       // of a whole collection) is refused without a terminal even so; that refusal comes after validation, so the
       // example's inputs were complete.
       const run = await runCli(kit, server, [...words, "--dry-run", "--yes", "--json"], options);
-      const typedOnly = run.exit === 2 && errorDoc(run.stderr)?.reason === "confirmation_required" && run.stderr.includes("the confirmation text");
+      const typedOnly = run.exit === 2 && errorDoc(run.stderr)?.reason === "confirmation_required" && run.stderr.includes("--yes=");
       if ((run.exit !== 0 && !typedOnly) || run.requests.length) failures.push(`${example} -> ${run.exit}: ${run.stderr.trim()}`);
     }
   }

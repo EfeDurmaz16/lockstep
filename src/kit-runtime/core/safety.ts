@@ -112,7 +112,7 @@ export function gate(row: OperationRow, input: SdkCallInput, target: ResolvedTar
   }
   const level = consentLevel(row);
   if (consent.yes && (level !== "typed" || consent.typed === request.expect)) return { allow: true };
-  const needs = level === "typed" ? `--yes and the confirmation text ${request.expect}` : "--yes";
+  const needs = level === "typed" ? `--yes=${request.expect} (or --yes and type ${request.expect} at the prompt)` : "--yes";
   const wrongTyped = consent.typed !== undefined && level === "typed" && consent.typed !== request.expect;
   return {
     allow: false,
@@ -120,7 +120,7 @@ export function gate(row: OperationRow, input: SdkCallInput, target: ResolvedTar
     failure: makeFailure("confirmation_required", wrongTyped
       ? `The confirmation text does not match: type ${request.expect} to confirm. Nothing was sent.`
       : `${row.key} ${what}. ${consent.interactive ? "Confirm to send it." : `Pass ${needs} to send it.`} Nothing was sent.`, {
-      next: [{ op: row.key, args: input, text: level === "typed" ? `run it again and type ${request.expect} to confirm` : "run the same command with --yes" }],
+      next: [{ op: row.key, args: input, text: level === "typed" ? `run the same command with --yes=${request.expect}` : "run the same command with --yes" }],
       detail: { class: request.class, confirm: level, ...(request.expect ? { expect: request.expect } : {}) },
     }),
   };

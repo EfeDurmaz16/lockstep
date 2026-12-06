@@ -286,7 +286,8 @@ async function contextCommand(s: Session, words: readonly string[], globals: Glo
  * --------------------------------------------------------------------- */
 
 function consentOf(globals: GlobalFlags, interactive: boolean, typed?: string): Consent {
-  return { surface: "cli", yes: globals.yes, ...(typed !== undefined ? { typed } : {}), readOnly: false, preApproved: () => false, interactive };
+  const text = typed ?? globals.confirmText;
+  return { surface: "cli", yes: globals.yes, ...(text !== undefined ? { typed: text } : {}), readOnly: false, preApproved: () => false, interactive };
 }
 
 function plannedText(planned: PlannedRequest): string {
