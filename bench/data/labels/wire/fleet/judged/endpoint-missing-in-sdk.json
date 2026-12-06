@@ -11,10 +11,10 @@
   "classRule": "T: defect. T-weak: true-not-defect. Partial: false (the claim as stated does not hold in full). F: false.",
   "match": "FindingMatch { kind: producer kind, subject: <owner>/<repo>[#dir] of the pinned source the row names, operationKey with path holes written {} }; a verb-drift row is keyed by the reference operation",
   "counts": {
-    "cases": 203,
+    "cases": 204,
     "byClass": {
       "defect": 77,
-      "true-not-defect": 67,
+      "true-not-defect": 68,
       "false": 59
     }
   },
@@ -7114,6 +7114,43 @@
         "part": "main",
         "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
       }
+    },
+    {
+      "id": "l2/elevenlabs/021",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "GET /v1/convai/conversation/get_signed_url"
+          },
+          "class": "true-not-defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "absence-proof",
+          "note": "true, and by design: elevenlabs-python has no method for GET /v1/convai/conversation/get_signed_url, which the pinned spec marks deprecated (#/paths/~1v1~1convai~1conversation~1get_signed_url/get); the SDK sends its non-deprecated twin GET /v1/convai/conversation/get-signed-url instead (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/conversations/raw_client.py:92), which the spec also lists. Dropping a deprecated alias is deliberate."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "absent: no \"v1/convai/conversation/get_signed_url\" route in elevenlabs-python@bc81400 raw_client.py files; the SDK sends the hyphen form at elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/conversations/raw_client.py:92",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1convai~1conversation~1get_signed_url/get (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/endpoint-missing-in-sdk",
+        "part": "elevenlabs/endpoint-missing-in-sdk",
+        "candidate": "lsf_3c0a25fec5d02db7"
+      }
     }
   ],
   "additions": [
@@ -7218,6 +7255,38 @@
         }
       ],
       "method": "Candidates are the non-sends claims of `read <clone> --claims` on every judged source of the lock (stats.stratifiedSample over orgs, perStratum per org, seed per part), against the pinned spec (corpus/gate/manifest.json, test/support/pinned-specs.ts) or the org's docs snapshot. Held-out orgs with no pinned reference get consensus candidates: an operation one judged source of the org sends and another does not. Every row was ruled by opening the pinned clone and the reference; `evidence` names both, `note` gives the reason. Run under the no-egress wrapper; no live URL, vendor host or key.",
+      "classRule": "defect: true at the pinned shas and a maintainer of the blamed artifact would change it. true-not-defect: true and kept on purpose, reason in note. false: not true, including true only for a different surface (another host, a WebSocket handshake, another operation)."
+    },
+    {
+      "stage": "l2",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "cases": 1,
+      "ids": "l2/elevenlabs/021 ... (prefix l2/<org>/)",
+      "byClass": {
+        "true-not-defect": 1
+      },
+      "byStratum": {
+        "well-known": 1
+      },
+      "heldOut": 1,
+      "seed": "pr10-l2-2026-12-06/heldOut/<org>/<judged kind>",
+      "draws": [
+        {
+          "part": "heldOut",
+          "seed": "pr10-l2-2026-12-06/heldOut",
+          "total": 300,
+          "population": 1,
+          "strata": [
+            {
+              "org": "elevenlabs",
+              "population": 1,
+              "drawn": 1
+            }
+          ]
+        }
+      ],
+      "method": "Candidates are every held-out finding, shown or hidden, of the l2 corpus pass (node dist/src/cli.js fleet <label>=<pinned clone>... [--spec <pinned spec file>] --no-registry --json under the no-egress wrapper; the reference is the pinned spec for elevenlabs and consensus for messagebird and loops-so), read by key only, minus keys already labeled in any judged file. Drawn with stats.stratifiedSample over <org>/<judged kind> (total 300, which takes the whole population of 220). Every row was ruled by opening the pinned clone (elevenlabs-python and elevenlabs-js, the four bird-sdk repos, the four Loops SDKs) and, for elevenlabs, the pinned spec; evidence names the file and line, note gives the reason. No live URL, vendor host or key.",
       "classRule": "defect: true at the pinned shas and a maintainer of the blamed artifact would change it. true-not-defect: true and kept on purpose, reason in note. false: not true, including true only for a different surface (another host, a WebSocket handshake, another operation)."
     }
   ]

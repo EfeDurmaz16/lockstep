@@ -1,0 +1,797 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/fleet/judged/deprecated-still-shipped",
+  "level": "wire",
+  "tool": "fleet",
+  "judgedKind": "deprecated-still-shipped",
+  "source": "l2 held-out sample of the PR 10 corpus pass (design PR 10 7.4); no earlier label of this kind exists",
+  "provenance": "observed-live",
+  "labeledBy": "PR 10 agent, for founder review",
+  "labeledAt": "2026-12-06",
+  "classRule": "defect: true at the pinned shas and a maintainer of the blamed artifact would change it. true-not-defect: true and kept on purpose, reason in note. false: not true, including true only for a different surface (another host, a WebSocket handshake, another operation).",
+  "match": "FindingMatch { kind: producer kind, subject: <owner>/<repo>[#dir] of the pinned source the row names, operationKey with path holes written {} }",
+  "counts": {
+    "cases": 20,
+    "byClass": {
+      "true-not-defect": 18,
+      "defect": 2
+    }
+  },
+  "cases": [
+    {
+      "id": "l2/elevenlabs/001",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/convai/knowledge-base"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks POST /v1/convai/knowledge-base deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/raw_client.py:63) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/raw_client.py:63",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1convai~1knowledge-base/post (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_36cece9ac9a0eb62"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/002",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/dubbing/resource/{}/speaker/{}/segment"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks POST /v1/dubbing/resource/{dubbing_id}/speaker/{speaker_id}/segment deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/speaker/segment/raw_client.py:64) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/speaker/segment/raw_client.py:64",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1dubbing~1resource~1{dubbing_id}~1speaker~1{speaker_id}~1segment/post (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_a77ec20f956d2b84"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/003",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/dubbing/resource/{}/migrate-segments"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks POST /v1/dubbing/resource/{dubbing_id}/migrate-segments deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/raw_client.py:114) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/raw_client.py:114",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1dubbing~1resource~1{dubbing_id}~1migrate-segments/post (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_aad13b189ddc3d86"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/004",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "GET /v1/usage/character-stats"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks GET /v1/usage/character-stats deprecated (replacement named: /v1/workspace/analytics/query/usage-by-product-over-time) and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/usage/raw_client.py:71) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/usage/raw_client.py:71",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1usage~1character-stats/get (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_7651afb3caf8bac4"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/005",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/dubbing/resource/{}/dub"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks POST /v1/dubbing/resource/{dubbing_id}/dub deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/raw_client.py:328) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/raw_client.py:328",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1dubbing~1resource~1{dubbing_id}~1dub/post (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_282326c4f9920763"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/006",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/text-to-voice/create-previews"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks POST /v1/text-to-voice/create-previews deprecated (replacement named: /v1/text-to-voice/design) and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/text_to_voice/raw_client.py:84) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/text_to_voice/raw_client.py:84",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1text-to-voice~1create-previews/post (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_88583035da800328"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/007",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "GET /v1/dubbing/resource/{}/speaker/{}/similar-voices"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks GET /v1/dubbing/resource/{dubbing_id}/speaker/{speaker_id}/similar-voices deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/speaker/raw_client.py:235) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/speaker/raw_client.py:235",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1dubbing~1resource~1{dubbing_id}~1speaker~1{speaker_id}~1similar-voices/get (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_1baa2e12e21ff348"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/008",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "GET /v1/dubbing/{}/transcript/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks GET /v1/dubbing/{dubbing_id}/transcript/{language_code} deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/transcript/raw_client.py:57) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/transcript/raw_client.py:57",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1dubbing~1{dubbing_id}~1transcript~1{language_code}/get (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_6a9f9586be373094"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/009",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/convai/agents/{}/simulate-conversation"
+          },
+          "class": "defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and a defect: the pinned spec marks POST /v1/convai/agents/{agent_id}/simulate-conversation deprecated and says it \"will be removed on 31 Oct 2026\"; elevenlabs-python at a sha dated 2026-11-16, after that date, still ships the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/agents/raw_client.py:595) with the same notice in its docstring. A maintainer would drop the method or correct the notice. Whether the API still answers is not checked (no egress)."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/agents/raw_client.py:595",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1convai~1agents~1{agent_id}~1simulate-conversation/post (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_2e83d78f72d2c52c"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/010",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "DELETE /v1/dubbing/resource/{}/segment/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks DELETE /v1/dubbing/resource/{dubbing_id}/segment/{segment_id} deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/segment/raw_client.py:132) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/segment/raw_client.py:132",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1dubbing~1resource~1{dubbing_id}~1segment~1{segment_id}/delete (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_276ca2460454e67f"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/011",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/dubbing/resource/{}/language"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks POST /v1/dubbing/resource/{dubbing_id}/language deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/language/raw_client.py:52) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/language/raw_client.py:52",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1dubbing~1resource~1{dubbing_id}~1language/post (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_243dfd42f3ee0803"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/012",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/dubbing/resource/{}/render/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks POST /v1/dubbing/resource/{dubbing_id}/render/{language} deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/raw_client.py:405) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/raw_client.py:405",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1dubbing~1resource~1{dubbing_id}~1render~1{language}/post (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_61f992cb96b74ba0"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/013",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "GET /v1/dubbing/resource/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks GET /v1/dubbing/resource/{dubbing_id} deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/raw_client.py:51) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/raw_client.py:51",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1dubbing~1resource~1{dubbing_id}/get (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_ff905d975b5bf2ab"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/014",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "PATCH /v1/dubbing/resource/{}/speaker/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks PATCH /v1/dubbing/resource/{dubbing_id}/speaker/{speaker_id} deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/speaker/raw_client.py:78) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/speaker/raw_client.py:78",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1dubbing~1resource~1{dubbing_id}~1speaker~1{speaker_id}/patch (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_19bd413b7e26e91e"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/015",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/dubbing/resource/{}/transcribe"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks POST /v1/dubbing/resource/{dubbing_id}/transcribe deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/raw_client.py:183) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/raw_client.py:183",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1dubbing~1resource~1{dubbing_id}~1transcribe/post (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_07e7f66d0cf403d9"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/016",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "PATCH /v1/convai/mcp-servers/{}/approval-policy"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks PATCH /v1/convai/mcp-servers/{mcp_server_id}/approval-policy deprecated (replacement named: /mcp-servers/{id}) and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/mcp_servers/approval_policy/raw_client.py:53) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/mcp_servers/approval_policy/raw_client.py:53",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1convai~1mcp-servers~1{mcp_server_id}~1approval-policy/patch (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_5be4fd054e0ea954"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/017",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "PATCH /v1/dubbing/resource/{}/segment/{}/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks PATCH /v1/dubbing/resource/{dubbing_id}/segment/{segment_id}/{language} deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/segment/raw_client.py:66) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/segment/raw_client.py:66",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1dubbing~1resource~1{dubbing_id}~1segment~1{segment_id}~1{language}/patch (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_46683eedc13ec98c"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/018",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/dubbing/resource/{}/speaker"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks POST /v1/dubbing/resource/{dubbing_id}/speaker deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/speaker/raw_client.py:167) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/speaker/raw_client.py:167",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1dubbing~1resource~1{dubbing_id}~1speaker/post (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_8e4b7797745e980a"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/019",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/dubbing/resource/{}/translate"
+          },
+          "class": "true-not-defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and kept on purpose: the pinned spec marks POST /v1/dubbing/resource/{dubbing_id}/translate deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/raw_client.py:255) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/raw_client.py:255",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1dubbing~1resource~1{dubbing_id}~1translate/post (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_b3d4aad98a50225b"
+      }
+    },
+    {
+      "id": "l2/elevenlabs/020",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "deprecated-still-shipped",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/convai/agents/{}/simulate-conversation/stream"
+          },
+          "class": "defect",
+          "kind": "deprecated-still-shipped",
+          "evidenceClass": "static-resolved",
+          "note": "true, and a defect: the pinned spec marks POST /v1/convai/agents/{agent_id}/simulate-conversation/stream deprecated and says it \"will be removed on 31 Oct 2026\"; elevenlabs-python at a sha dated 2026-11-16, after that date, still ships the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/agents/raw_client.py:678) with the same notice in its docstring. A maintainer would drop the method or correct the notice. Whether the API still answers is not checked (no egress)."
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/agents/raw_client.py:678",
+        "reference": "elevenlabs openapi.json, Wayback capture 20261004192001 (corpus/gate/manifest.json; cache/specs/bcda2b74) #/paths/~1v1~1convai~1agents~1{agent_id}~1simulate-conversation~1stream/post (deprecated: true)"
+      },
+      "sampled": {
+        "seed": "pr10-l2-2026-12-06/heldOut/elevenlabs/deprecated-still-shipped",
+        "part": "elevenlabs/deprecated-still-shipped",
+        "candidate": "lsf_086b2564f2de690f"
+      }
+    }
+  ],
+  "additions": [
+    {
+      "stage": "l2",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "cases": 20,
+      "ids": "l2/elevenlabs/001 ... (prefix l2/<org>/)",
+      "byClass": {
+        "true-not-defect": 18,
+        "defect": 2
+      },
+      "byStratum": {
+        "well-known": 20
+      },
+      "heldOut": 20,
+      "seed": "pr10-l2-2026-12-06/heldOut/<org>/<judged kind>",
+      "draws": [
+        {
+          "part": "heldOut",
+          "seed": "pr10-l2-2026-12-06/heldOut",
+          "total": 300,
+          "population": 20,
+          "strata": [
+            {
+              "org": "elevenlabs",
+              "population": 20,
+              "drawn": 20
+            }
+          ]
+        }
+      ],
+      "method": "Candidates are every held-out finding, shown or hidden, of the l2 corpus pass (node dist/src/cli.js fleet <label>=<pinned clone>... [--spec <pinned spec file>] --no-registry --json under the no-egress wrapper; the reference is the pinned spec for elevenlabs and consensus for messagebird and loops-so), read by key only, minus keys already labeled in any judged file. Drawn with stats.stratifiedSample over <org>/<judged kind> (total 300, which takes the whole population of 220). Every row was ruled by opening the pinned clone (elevenlabs-python and elevenlabs-js, the four bird-sdk repos, the four Loops SDKs) and, for elevenlabs, the pinned spec; evidence names the file and line, note gives the reason. No live URL, vendor host or key.",
+      "classRule": "defect: true at the pinned shas and a maintainer of the blamed artifact would change it. true-not-defect: true and kept on purpose, reason in note. false: not true, including true only for a different surface (another host, a WebSocket handshake, another operation)."
+    }
+  ]
+}
