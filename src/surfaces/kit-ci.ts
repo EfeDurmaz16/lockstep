@@ -3,8 +3,10 @@
  * in a clean directory and runs what the kit's documents print, so a README line that does not start the server
  * fails the kit's own CI:
  * - cliTestJob: the CLI bin from the installed tarball answers --help;
- * - mcpJob: the printed start command answers tools/list through the MCP Inspector, and the server's --conformance
- *   mode passes the official conformance suite. Both tools run at pinned versions.
+ * - mcpJob: the printed start command answers initialize and tools/list over stdio (a client of a few lines in the job,
+ *   no download), and the server's --conformance mode passes the official conformance suite, built from the commit
+ *   the bench gate G7-01 builds (bench/data/gates/pr7.json) with npm ci, so every package it runs is the one its
+ *   lockfile names, by integrity.
  *
  * src/ci-workflow.ts adds the jobs to ci/lockstep.yml only when the CLI or MCP renderer in effect is a contract
  * renderer, so a legacy kit's workflow keeps its bytes. The registry command runs with npm offline in the clean
@@ -15,21 +17,23 @@ import type { JobSpec, StepSpec } from "../ci-workflow.js";
 import type { InstallPlan } from "./mcp/install.js";
 
 export interface KitCiPins {
-  /** @modelcontextprotocol/conformance on npm. */
-  readonly conformance: string;
-  /** @modelcontextprotocol/inspector on npm. */
-  readonly inspector: string;
+  /** The official MCP conformance suite: its git repository, the commit the job builds, and that commit's package version. */
+  readonly conformance: { readonly repo: string; readonly commit: string; readonly version: string };
   /** The MCP spec revisions the suite checks. */
   readonly requirements: readonly string[];
 }
 
 /**
- * The versions the kit CI runs. The conformance version and revisions are bench/data/gates/pr7.json's pins (the
- * gate builds the suite from its commit; the kit installs the npm release of the same version).
+ * The suite the kit CI runs: bench/data/gates/pr7.json's conformance pin, the same commit and revisions gate G7-01
+ * builds and runs (test/surfaces-install-ci.test.ts holds them equal). The npm release of the same version
+ * (0.2.0-alpha.12, gitHead f44482b) is an older commit with fewer 2026-07-28 checks, so the job builds the commit.
  */
 export const KIT_CI_PINS: KitCiPins = Object.freeze({
-  conformance: "0.2.0-alpha.12",
-  inspector: "2.18.0",
+  conformance: Object.freeze({
+    repo: "https://github.com/modelcontextprotocol/conformance",
+    commit: "96a6f9478b7f2e125cf0360a213383cf57533893",
+    version: "0.2.0-alpha.12",
+  }),
   requirements: Object.freeze(["2025-11-25", "2026-07-28"]),
 });
 
@@ -48,8 +52,33 @@ const UNREACHABLE_API = "http://127.0.0.1:9";
 const CONFORMANCE_PORT = 18765;
 const SAFE_BIN = /^[a-z0-9][a-z0-9._-]*$/;
 const SAFE_PACKAGE = /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
-const SAFE_VERSION = /^[0-9A-Za-z.+-]+$/;
 const SAFE_REVISION = /^\d{4}-\d{2}-\d{2}$/;
+const SAFE_REPO = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const SAFE_COMMIT = /^[0-9a-f]{40}$/;
+/** Where the job builds the suite. Its name is the one bench criterion mcp/Q2 looks for. */
+const SUITE_DIR = "$RUNNER_TEMP/mcp-conformance";
+
+/**
+ * A stdio MCP client: starts the command in its arguments, sends initialize, notifications/initialized and
+ * tools/list, and exits 0 with the tool count, or 1 when the server exits, writes a line that is not JSON-RPC,
+ * answers with an error or an empty list, or does not answer within 120 s.
+ */
+const STDIO_SMOKE = [
+  "const cp=require(\"child_process\");const a=process.argv.slice(1);",
+  "const c=cp.spawn(a[0],a.slice(1),{stdio:[\"pipe\",\"pipe\",\"pipe\"]});c.stderr.pipe(process.stderr);",
+  "const fail=(m)=>{console.error(m);c.kill();process.exit(1)};",
+  "const t=setTimeout(()=>fail(\"no answer to tools/list within 120 s\"),120000);",
+  "c.on(\"error\",(e)=>fail(\"could not start \"+a[0]+\": \"+e.message));",
+  "c.on(\"exit\",(code,sig)=>fail(\"the server exited (\"+(code??sig)+\") before it answered tools/list\"));",
+  "const send=(m)=>c.stdin.write(JSON.stringify(m)+\"\\n\");let b=\"\";",
+  "c.stdout.on(\"data\",(d)=>{b+=d;let i;while((i=b.indexOf(\"\\n\"))>=0){const l=b.slice(0,i).trim();b=b.slice(i+1);if(!l)continue;",
+  "let m;try{m=JSON.parse(l)}catch{fail(\"stdout is not JSON-RPC: \"+l.slice(0,200))}if(m.method)continue;",
+  "if(m.error)fail(\"request \"+m.id+\" failed: \"+JSON.stringify(m.error));",
+  "if(m.id===1){send({jsonrpc:\"2.0\",method:\"notifications/initialized\"});send({jsonrpc:\"2.0\",id:2,method:\"tools/list\",params:{}})}",
+  "else if(m.id===2){const tools=m.result&&m.result.tools;if(!Array.isArray(tools)||!tools.length)fail(\"tools/list returned no tools\");",
+  "clearTimeout(t);c.removeAllListeners(\"exit\");console.log(tools.length+\" tools\");c.kill();process.exit(0)}}});",
+  "send({jsonrpc:\"2.0\",id:1,method:\"initialize\",params:{protocolVersion:\"2025-11-25\",capabilities:{},clientInfo:{name:\"kit-ci\",version:\"1.0.0\"}}});",
+].join("");
 
 /** Reads every checks.json under conformance/<revision> for each revision argument; exits 1 on a FAILURE or a revision with no checks. */
 const CHECKS_VERDICT = [
@@ -116,16 +145,13 @@ export function cliTestJob(identity: Pick<KitIdentity, "bins">, actions: KitCiAc
  */
 export function mcpJob(identity: CiIdentity, plan: InstallPlan, pins: KitCiPins, actions: KitCiActions): JobSpec {
   const mcp = checked(identity.bins.mcp, SAFE_BIN, "MCP bin");
-  const inspector = `@modelcontextprotocol/inspector@${checked(pins.inspector, SAFE_VERSION, "inspector version")}`;
-  const conformance = `@modelcontextprotocol/conformance@${checked(pins.conformance, SAFE_VERSION, "conformance version")}`;
+  const suiteRepo = checked(pins.conformance.repo, SAFE_REPO, "conformance repository");
+  const suiteCommit = checked(pins.conformance.commit, SAFE_COMMIT, "conformance commit");
   const revisions = pins.requirements.map((revision) => checked(revision, SAFE_REVISION, "requirements revision"));
   const credentials = [identity.credentialEnv, ...Object.values(identity.extraCredentialEnv)];
   const serverEnv = [...credentials.map((name) => `${name}=ci-placeholder`), `${identity.baseUrlEnv}=${UNREACHABLE_API}`];
-  const envFlags = serverEnv.map((pair) => `-e ${pair}`).join(" ");
-  const toolsList = (argv: string) => [
-    `npx -y ${inspector} --cli ${envFlags} --method tools/list -- ${argv} > tools.json`,
-    "node -e 'const r=JSON.parse(require(\"fs\").readFileSync(\"tools.json\",\"utf8\")); const t=Array.isArray(r)?r:r.tools; if(!Array.isArray(t)||!t.length) throw new Error(\"tools/list returned no tools\"); console.log(t.length+\" tools\")'",
-  ];
+  const stepEnv = Object.fromEntries(serverEnv.map((pair) => [pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1)]));
+  const toolsList = (argv: string) => [`node -e '${STDIO_SMOKE}' -- ${argv}`];
   const published = plan.publishable && plan.command.length > 0;
   const printed = published
     ? plan.command.map((word, index) => (index === 3 ? checked(word, SAFE_PACKAGE, "npm name") : word)).join(" ")
@@ -135,6 +161,7 @@ export function mcpJob(identity: CiIdentity, plan: InstallPlan, pins: KitCiPins,
     packStep(),
     {
       name: published ? "Run the printed npx command against the installed tarball, offline" : "Run the MCP bin from the installed tarball",
+      env: stepEnv,
       run: [
         'cd "$RUNNER_TEMP/kit-clean"',
         // Offline npm: npx can start only the package already installed here, never one fetched under the same name.
@@ -145,18 +172,31 @@ export function mcpJob(identity: CiIdentity, plan: InstallPlan, pins: KitCiPins,
   if (!published) {
     steps.push({
       name: "Run the printed from-source command in the kit folder",
+      env: stepEnv,
       run: toolsList(plan.fromSource.at(-1) ?? `node bin/${mcp}.mjs`).join("\n"),
     });
   }
   steps.push({
-    name: `Official conformance suite ${pins.conformance}`,
+    name: `Build the official conformance suite at ${suiteCommit.slice(0, 9)}`,
+    run: [
+      `git init -q "${SUITE_DIR}"`,
+      `git -C "${SUITE_DIR}" fetch -q --depth 1 ${suiteRepo} ${suiteCommit}`,
+      `git -C "${SUITE_DIR}" checkout -q FETCH_HEAD`,
+      // npm ci installs exactly the suite's lockfile, each package checked against its integrity hash.
+      `cd "${SUITE_DIR}"`,
+      "npm ci --ignore-scripts --no-audit --no-fund",
+      "npm run build",
+    ].join("\n"),
+  });
+  steps.push({
+    name: `Official conformance suite ${pins.conformance.version} (${suiteCommit.slice(0, 9)})`,
     run: [
       'cd "$RUNNER_TEMP/kit-clean"',
       `env ${serverEnv.join(" ")} ./node_modules/.bin/${mcp} --transport http --host 127.0.0.1 --port ${CONFORMANCE_PORT} --conformance > server.log 2>&1 &`,
       "server=$!",
       `for attempt in $(seq 1 50); do node -e 'require("net").connect(${CONFORMANCE_PORT}, "127.0.0.1").on("connect", () => process.exit(0)).on("error", () => process.exit(1))' && break; sleep 0.2; done`,
       "status=0",
-      ...revisions.map((revision) => `npx -y ${conformance} server --url http://127.0.0.1:${CONFORMANCE_PORT}/mcp --requirements ${revision} --output-dir "conformance/${revision}" || status=1`),
+      ...revisions.map((revision) => `node "${SUITE_DIR}/dist/index.js" server --url http://127.0.0.1:${CONFORMANCE_PORT}/mcp --requirements ${revision} --output-dir "conformance/${revision}" || status=1`),
       'kill "$server" || true',
       // The suite's exit status is not the verdict: its checks.json files are. A revision with no checks fails.
       `node -e '${CHECKS_VERDICT}' ${revisions.join(" ")} || { cat server.log; exit 1; }`,

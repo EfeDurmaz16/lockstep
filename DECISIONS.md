@@ -2596,3 +2596,22 @@ Not met here, each for its owner:
   `ts-sdk/N5` reads a generator name in a shipped document. Moving those lines to `MAINTAINING.md`, which does not
   ship, is the likely fix; it changes the docs, so it waits for a decision.
 - The Polar perf budget cannot run: the cached Polar spec's sha256 is not the one `bench/data` pins.
+
+## PR 7 review fixes: what the two adversarial reviews changed (2026-12-06)
+
+Each line is a finding of the PR 7 reviews at 630a9ee8 and what was done about it. None of them takes or changes a
+founder default (D1 to D11 above).
+
+- The kit's CI runs no tool it fetches by name. The MCP job used to run `npx -y @modelcontextprotocol/inspector@2.18.0`
+  and `npx -y @modelcontextprotocol/conformance@0.2.0-alpha.12`. npx resolves each package's dependency ranges when
+  it runs, so the version pin did not fix the bytes, and the npm release of the suite (gitHead f44482b, 2026-10-01)
+  is not the commit gate G7-01 measures (96a6f94). Now tools/list runs through a stdio client of a few lines written
+  into the job (initialize, then tools/list; an empty list, an error, a server that exits or a stdout line that is
+  not JSON-RPC fails), and the suite is fetched at the gate's commit by its full sha, installed with `npm ci
+  --ignore-scripts` from its own lockfile (every package checked against its integrity hash) and built with its own
+  build script. `KIT_CI_PINS` in `src/surfaces/kit-ci.ts` and `conformance` in `bench/data/gates/pr7.json` are one
+  pin: a test fails when they differ, so whoever moves the gate's pin (a stick change, through the ledger) moves the
+  kit's in the same change. The suite's code still runs in the customer's CI, with `contents: read` and placeholder
+  credentials only. Bench criterion `mcp/Q2` looks for the inspector by name, so it now reads "no inspector
+  tools/list" where it read "the inspector runs without --strict": partial both times. What would flip this: a
+  founder decision that a kit's CI runs no third-party code by default, which makes the MCP job opt in.
