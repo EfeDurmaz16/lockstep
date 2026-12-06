@@ -220,15 +220,20 @@ function withPrompt<T extends Exclude<FixPlan, { kind: "none" } | { kind: "regen
   return { ...plan, prompt: fixPrompt(finding, plan) };
 }
 
-/** What `lockstep read` takes for the surface: its published package, else its repository. */
-function readSourceOf(surface: OrgSurface | undefined): string | undefined {
+/**
+ * What `lockstep read` takes for the surface: its published package, else its repository, else (a folder typed in the
+ * fleet door, which has no owner) the folder as typed. Undefined leaves the "<sdk>" placeholder.
+ */
+function readSourceOf(surface: OrgSurface | undefined, read: ReadResult | undefined): string | undefined {
   const pkg = surface?.package;
   if (pkg?.system === "npm" || pkg?.system === "pypi") return `${pkg.system}:${pkg.name}`;
-  return surface ? `github:${surface.repo.owner}/${surface.repo.name}` : undefined;
+  if (surface?.repo.owner && surface.repo.name) return `github:${surface.repo.owner}/${surface.repo.name}`;
+  const typed = (read as { shownSource?: unknown } | undefined)?.shownSource;
+  return typeof typed === "string" && typed ? typed : undefined;
 }
 
 function wireRepro(finding: JudgedFinding, expectation: WireExpectation, ctx: FixContext): FixPlan {
-  const source = readSourceOf(surfaceOf(ctx.inventory, finding.surface));
+  const source = readSourceOf(surfaceOf(ctx.inventory, finding.surface), ctx.reads.get(finding.surface));
   const repro = wireReproFor(expectation, baseUrlFor(ctx, finding.family), finding.finding, source ? { source } : {});
   return withPrompt(finding, { kind: "wireRepro", expectation, curl: repro.curl, check: repro.check, prompt: "" });
 }
