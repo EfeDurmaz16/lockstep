@@ -1,9 +1,11 @@
 // ToolRunner: run a Lockstep command of the build under test as a real child process, or replay
-// canned output for a fixture subject. Findings go through the kernel's legacy adapters.
+// canned output for a fixture subject. Findings go through the kernel's legacy adapters; the fleet view goes
+// through bench's own adapter (truth/tools/fleet-json.ts), which also reads the PR 10 view's kernel findings.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Finding, Tool } from "../../src/findings/index.js";
-import { fromAuditJson, fromCheckJson, fromDocsCheckJson, fromFleetJson, fromImpactJson, fromTrustJson, fromVerifyJson } from "../../src/findings/legacy/index.js";
+import { fromAuditJson, fromCheckJson, fromDocsCheckJson, fromImpactJson, fromTrustJson, fromVerifyJson } from "../../src/findings/legacy/index.js";
+import { fromFleetJson } from "../truth/tools/fleet-json.js";
 import { runProcess } from "./proc.js";
 
 export interface ToolResult {

@@ -5,7 +5,7 @@
 //   node bench/truth/import/fleet.mjs <research-dir> <jotform-case-dir>
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fromFleetJson } from "../../../dist/src/findings/legacy/index.js";
+import { fromFleetJson } from "../../../dist/bench/truth/tools/fleet-json.js";
 import { fleetUnitOf } from "../../../dist/bench/truth/tools/fleet.js";
 
 const [research, jotformCase] = process.argv.slice(2);

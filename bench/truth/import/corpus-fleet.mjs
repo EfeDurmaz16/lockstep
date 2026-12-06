@@ -7,7 +7,7 @@
 // and share a route segment or two words with the hand-check text; the rest are reported, not guessed.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { fromFleetJson } from "../../../dist/src/findings/legacy/index.js";
+import { fromFleetJson } from "../../../dist/bench/truth/tools/fleet-json.js";
 import { fleetUnitOf } from "../../../dist/bench/truth/tools/fleet.js";
 
 const [research, corpus] = process.argv.slice(2);
