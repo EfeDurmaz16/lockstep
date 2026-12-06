@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "837a8bc0b22d438f470dcf2103e561dde648b35c88b25c7ec3c4f97d2e42d80e",
+  "corpusHash": "9f8072b6c4ef0f5befef32edb60fe147f56642131d9d0de1ecf0f51c09ea7ab0",
   "files": {
     "surface/change-impact/callers/compile.sh": "b343968d4e4c6ee4716ddafae09460c573602ce197f0a1201005b04b0e7c4899",
     "surface/change-impact/callers/go/main.go": "d517a13959d8a96852ae54f30f522189457d96925f79ab04907221ff07249b11",
@@ -163,9 +163,13 @@
     "wire/fleet/jotform-matrix.json": "6c33e83eb501ce3fe184ceb6008928574112453610b05845a247da9834698c28",
     "wire/fleet/jotform-samples.json": "58112098487c7e1d539615b1fdb3fa94d0233cebefb0398ba3b261b4588a01ed",
     "wire/fleet/judged/README.md": "73b6da5a8062bf2aa98f9f5cfe7ad91742d866ef1ee07bbf1e05f3be083611da",
-    "wire/fleet/judged/endpoint-missing-in-sdk.json": "9c767bd4d70a573f87224ab8dc7354e4605c9b99abf18600e264fc340f77c1a1",
+    "wire/fleet/judged/abstain-orgs.json": "3778eaed8a73c2460d8d9582ab2cbdcb017523e07cf73e3ad318580de8acd369",
+    "wire/fleet/judged/deprecated-still-shipped.json": "63d10a0d14a01e06efe8d675f183f5e5bd24f5e0ee4fd29cbb1d0a7eccfa5570",
+    "wire/fleet/judged/endpoint-missing-in-sdk.json": "8a2860af6097ecbc0dd07d11714e20ec5275a719fc9bd8694d3448842d062ba5",
+    "wire/fleet/judged/five-orgs.json": "ad52cefdbe0d917a8307fb588d83078a6f50ce26a50230a6127066cc412a58a8",
+    "wire/fleet/judged/known-drift-artifacts.json": "55dcbb289aa875dc7f5e5fed37cf61c1bb500e34b7974f38659fddb7a65c1a9e",
     "wire/fleet/judged/params-differ.json": "da6fd3a22634a06110589fac1a2ac1a02c24e02d2c5de49a8f57a703a90ebf3b",
-    "wire/fleet/judged/sdk-calls-undocumented.json": "493dbfc09b711ccfc746c644183d53a110c6070f688ee0d5d01abd3e0f015404",
+    "wire/fleet/judged/sdk-calls-undocumented.json": "9cc15048f7020e807dcdf7232b71efb8dda16c9b85cbd73c8f818a99a8d6b8cd",
     "wire/fleet/judged/verb-or-path-differs.json": "af7037073c678d03c827584bd857ae857dd789c6198026ce206194dcc7a2dba5",
     "wire/fleet/known-drift.json": "26ee5802a93d2afded8e524cc8855f62d8f33b6188c346efd760c096b28520f6",
     "wire/fleet/recorded/activecampaign.fleet.json": "28b9cd77748778ec8e962a9e7710b7df450abc865134a8fa1ddcb6696ed7d3ca",
