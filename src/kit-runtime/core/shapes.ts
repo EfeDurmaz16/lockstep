@@ -6,7 +6,8 @@
  *
  * Rules that are decided here once:
  * - a union (oneOf, anyOf or a type array) holds when at least one variant holds. A discriminated union reads the tag
- *   and checks the mapped type only; an unknown tag fails.
+ *   of an object and checks the mapped type only; an unknown tag fails. A value that is not an object holds when one
+ *   of the union's members that is not an object holds (objectMember).
  * - an object's own discriminator (a base whose subtypes extend it) sends a value whose tag names a subtype to that
  *   subtype; any other value is checked against the base.
  * - direction "request" skips readOnly fields, "response" skips writeOnly ones: present or absent, any value.
@@ -174,6 +175,20 @@ export function resolveUse(use: UseRow, types: TypeLookup): Resolved {
     type = next;
   }
   return { shape: type.shape, nullable, type };
+}
+
+/**
+ * Whether a union member is an object (an object or a map shape): a discriminated union reads its tag from those.
+ * Any other member (an array, a scalar, a union of its own) holds a value that is not an object by its own shape.
+ * A member that cannot be resolved counts as an object, so it never widens what the union accepts.
+ */
+export function objectMember(use: UseRow, types: TypeLookup): boolean {
+  try {
+    const kind = resolveUse(use, types).shape.k;
+    return kind === "object" || kind === "map";
+  } catch {
+    return true;
+  }
 }
 
 /** The type a use names, appended to `out`. The one copy: the generator (src/kit-table) uses it too. */
@@ -403,7 +418,15 @@ class Validator {
   private union(value: unknown, shape: Extract<ShapeRow, { k: "union" }>, at: string, schema: string, depth: number): boolean {
     const tag = shape.discriminator;
     if (tag) {
-      if (!isPlainObject(value)) return this.fail(at, `${schema}/type`, "object", kindOf(value));
+      if (!isPlainObject(value)) {
+        // The tag is read from an object. A member that is not an object (GitHub's get-content maps "array" to its
+        // array of directory entries) is checked by its own shape, as an untagged union checks its variants.
+        const others = shape.variants.filter((variant) => !objectMember(variant, this.types));
+        for (const variant of others) if (this.holds(value, variant, depth + 1)) return true;
+        const sameKind = others.filter((variant) => this.kindMatches(value, variant));
+        if (sameKind.length === 1) return this.use(value, sameKind[0]!, at, `${schema}/anyOf`, depth + 1);
+        return this.fail(at, `${schema}/type`, ["object", ...others.map((variant) => describeUse(variant, this.types, 1))].join(" or "), kindOf(value));
+      }
       const name = value[tag.property];
       if (name === undefined) return this.fail(pointer(at, tag.property), `${schema}/required`, `the tag ${tag.property}`, "nothing", `${at || "the value"} needs its ${tag.property} tag`);
       const target = typeof name === "string" && Object.hasOwn(tag.mapping, name) ? tag.mapping[name] : undefined;

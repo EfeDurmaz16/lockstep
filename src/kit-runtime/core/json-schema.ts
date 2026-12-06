@@ -11,7 +11,7 @@
  * Runs inside the customer's process: no import from the rest of src.
  */
 import type { FieldShapeRow, ScalarRow, ShapeRow, TagRow, TypeKey, TypeRow, UseRow } from "./row.js";
-import { compiledPattern, LOSSLESS_DIGITS, validBound, validLength, validMultiple, type Direction, type TypeLookup } from "./shapes.js";
+import { compiledPattern, LOSSLESS_DIGITS, objectMember, validBound, validLength, validMultiple, type Direction, type TypeLookup } from "./shapes.js";
 
 export type JsonSchema = Record<string, unknown>;
 export interface SchemaCut { path: string; reason: "optional-collapsed" | "depth" | "budget" }
@@ -162,9 +162,13 @@ class SchemaWriter {
         if (shape.open) return { type, ...(this.advertised ? {} : { examples: [...shape.values] }), ...(shape.format ? { format: shape.format } : {}) };
         return { type, enum: [...shape.values], ...(shape.format ? { format: shape.format } : {}), ...(shape.deprecated?.length ? { "x-deprecated-values": [...shape.deprecated] } : {}) };
       }
-      case "union":
-        if (shape.discriminator) return this.tagged(shape.discriminator, undefined, undefined);
-        return { anyOf: shape.variants.map((variant) => this.use(variant)) };
+      case "union": {
+        if (!shape.discriminator) return { anyOf: shape.variants.map((variant) => this.use(variant)) };
+        const tagged = this.tagged(shape.discriminator, undefined, undefined);
+        // A member that is not an object takes a value that is not an object by its own schema (core/shapes.ts union).
+        const others = shape.variants.filter((variant) => !objectMember(variant, this.types));
+        return others.length ? { anyOf: [tagged, { not: { type: "object" }, anyOf: others.map((variant) => this.use(variant)) }] } : tagged;
+      }
       case "scalar":
         return this.scalar(shape.scalar);
       case "alias":
