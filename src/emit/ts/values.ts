@@ -19,7 +19,7 @@ const MAX_DEPTH = 4;
 const MAX_ITEMS = 8;
 
 /** The JSON kind a use takes, through aliases: object, array, string, number, boolean, or undefined when it cannot tell. */
-function kindOfUse(ctx: EmitContext, use: Use, depth = 0): { kind: string; fields?: readonly Field[] } | undefined {
+function kindOfUse(ctx: EmitContext, use: Use, depth = 0): { kind: string; fields?: readonly Field[]; values?: readonly JsonValue[] } | undefined {
   if (!isTypeRef(use)) {
     const scalar = use.scalar.kind;
     return scalar === "integer" || scalar === "number" ? { kind: "number" } : scalar === "string" || scalar === "boolean" ? { kind: scalar } : undefined;
@@ -32,7 +32,7 @@ function kindOfUse(ctx: EmitContext, use: Use, depth = 0): { kind: string; field
     case "map": return { kind: "object" };
     case "array":
     case "tuple": return { kind: "array" };
-    case "enum": return { kind: typeof shape.values[0] === "number" ? "number" : "string" };
+    case "enum": return { kind: typeof shape.values[0] === "number" ? "number" : "string", values: shape.values };
     case "scalar": return kindOfUse(ctx, { scalar: shape.scalar } as Use, depth + 1);
     case "alias": return kindOfUse(ctx, shape.target, depth + 1);
     default: return undefined;
@@ -40,8 +40,9 @@ function kindOfUse(ctx: EmitContext, use: Use, depth = 0): { kind: string; field
 }
 
 /**
- * The variants of a union, the ones the example fits first: the same JSON kind, and for an object the most example
- * members the variant has (an enum member that the example names counts as a match). Ties keep the declared order.
+ * The variants of a union, the ones the example fits first: the same JSON kind, an enum that lists the example (a
+ * oneOf of one-member enums is GitHub's budget_type), and for an object the most example members the variant has (an
+ * enum member that the example names counts as a match). Ties keep the declared order.
  */
 function byFit(ctx: EmitContext, variants: readonly Use[], example: JsonValue | undefined): readonly Use[] {
   if (example === undefined || example === null) return variants;
@@ -49,6 +50,7 @@ function byFit(ctx: EmitContext, variants: readonly Use[], example: JsonValue | 
   const score = (use: Use): number => {
     const seen = kindOfUse(ctx, use);
     if (!seen || seen.kind !== kind) return -1;
+    if (seen.values?.length && !seen.values.includes(example)) return -1;
     if (kind !== "object" || !seen.fields) return 0;
     const given = example as Record<string, JsonValue>;
     let hits = 0;
@@ -115,12 +117,22 @@ export function inputValue(ctx: EmitContext, use: Use, example?: JsonValue, name
   return valueOf(ctx, use, example, 0, new Set(), "input", name) ?? json("example");
 }
 
+/** Whether `use` holds null: its own nullable mark or its declaration's, or the null scalar. */
+export function holdsNull(ctx: EmitContext, use: Use): boolean {
+  if (use.nullable) return true;
+  if (!isTypeRef(use)) return use.scalar.kind === "null";
+  return ctx.graph.types.get(use.id)?.nullable === true;
+}
+
 function valueOf(ctx: EmitContext, use: Use, example: JsonValue | undefined, depth: number, seen: ReadonlySet<TypeId>, variant: TypeVariant, name?: string): Value | undefined {
   if (!isTypeRef(use)) return scalarValue(use.scalar, example, name);
   const decl = ctx.graph.types.get(use.id);
-  if (!decl || seen.has(use.id) || depth > MAX_DEPTH) return use.nullable ? json(null) : undefined;
+  // The depth and cycle bounds stop a value built from the type alone. A value the example gives is followed as deep
+  // as it goes (it is finite), and what is built under it starts its own depth count.
+  const given = example !== undefined && example !== null;
+  if (!decl || (!given && (seen.has(use.id) || depth > MAX_DEPTH))) return use.nullable ? json(null) : undefined;
   const planned = ctx.types.types.get(`${use.id}|${variant}`) ?? ctx.types.types.get(`${use.id}|${variant === "input" ? "output" : "input"}`);
-  const built = declValue(ctx, decl, example, depth, new Set([...seen, use.id]), planned?.variant ?? variant, name);
+  const built = declValue(ctx, decl, example, given ? 0 : depth, new Set([...seen, use.id]), planned?.variant ?? variant, name);
   return built ?? (use.nullable || decl.nullable ? json(null) : undefined);
 }
 
@@ -141,8 +153,17 @@ function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefi
         if (!fieldKept(field, variant)) continue;
         // A required field always; an optional one when the example gives it, so the call sends what the example says.
         const shown = given?.[field.wire];
-        if (!field.required && (shown === undefined || shown === null)) continue;
-        const value = valueOf(ctx, fieldTypeOf(ctx.graph, ctx.types.tags, decl.id, field), shown ?? field.examples?.[0], depth + 1, seen, variant, field.wire);
+        const type = fieldTypeOf(ctx.graph, ctx.types.tags, decl.id, field);
+        if (!field.required && shown === undefined) continue;
+        // An optional null the type holds is sent as the example writes it; one it does not hold is left out.
+        if (!field.required && shown === null) {
+          if (holdsNull(ctx, type)) {
+            parts.push(code`${propertyKey(field.wire)}: null`);
+            out[field.wire] = null;
+          }
+          continue;
+        }
+        const value = valueOf(ctx, type, shown ?? field.examples?.[0], depth + 1, seen, variant, field.wire);
         if (!value) {
           if (field.required) return undefined;
           continue;
@@ -150,6 +171,19 @@ function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefi
         parts.push(code`${propertyKey(field.wire)}: ${value.code}`);
         if (value.json === undefined) jsonOk = false;
         else out[field.wire] = value.json;
+      }
+      // Members the example gives that the type does not declare, in an object the schema leaves open: as written
+      // where the type reads any key, else spread in, so the literal still type-checks (a spread member is not an
+      // excess property) and the call sends what the example says. With no declared member beside them the spread
+      // is an `object`: a type whose members are all optional refuses a literal that shares none of them.
+      const declared = new Set(shape.fields.map((field) => field.wire));
+      const extra = Object.entries(given ?? {}).filter(([key, item]) => !declared.has(key) && item !== undefined);
+      if (extra.length && shape.extra !== "closed") {
+        const written = extra.map(([key, item]) => code`${propertyKey(key)}: ${writer.literal(item)}`);
+        if (typeof shape.extra === "object" || !shape.fields.length) parts.push(...written);
+        else if (parts.length) parts.push(code`...{ ${join(written, ", ")} }`);
+        else parts.push(code`...({ ${join(written, ", ")} } as object)`);
+        for (const [key, item] of extra) out[key] = item;
       }
       return { code: parts.length ? code`{ ${join(parts, ", ")} }` : "{}", json: jsonOk ? out : undefined };
     }
@@ -167,8 +201,9 @@ function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefi
       return parts.length ? { code: code`{ ${join(parts, ", ")} }`, json: out } : json({});
     }
     case "array": {
-      // Every item the example gives (at most MAX_ITEMS), else one built item.
-      const shown = Array.isArray(example) && example.length ? example.slice(0, MAX_ITEMS) : [undefined];
+      // Every item the example gives (at most MAX_ITEMS): none for an empty one; one built item when it gives no array.
+      if (Array.isArray(example) && !example.length) return json([]);
+      const shown = Array.isArray(example) ? example.slice(0, MAX_ITEMS) : [undefined];
       const items: Value[] = [];
       for (const entry of shown) {
         const item = valueOf(ctx, shape.items, entry, depth + 1, seen, variant, name);

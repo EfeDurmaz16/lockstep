@@ -18,7 +18,7 @@ import type { ValuePath } from "../../graph/types.js";
 import type { EmitContext } from "../pack.js";
 import { INDEX_MODULE, member, NODE, propertyKey, TESTS_ROOT, TESTS_SUPPORT, TS_KIT_WRITER, coreValue, tsPath } from "./layout.js";
 import { fieldName, kitPlan, type MethodPlan } from "./plan.js";
-import { inputValue, outputJson, type Value } from "./values.js";
+import { holdsNull, inputValue, outputJson, type Value } from "./values.js";
 
 const writer = TS_KIT_WRITER;
 const HARNESS = `${TESTS_SUPPORT}/harness`;
@@ -54,17 +54,23 @@ function fieldValue(ctx: EmitContext, method: MethodPlan, field: WireField): Val
     : field.in === "query" ? examples.query[field.wire]
     : field.in === "header" ? examples.headers[field.wire]
     : field.id === "body" ? examples.body : body?.[field.wire];
+  // A body member the example gives as null, of a type that holds null, is sent as null.
+  if (example === null && nullBodyMember(ctx, field)) return { code: "null", json: null };
   return inputValue(ctx, field.type, example, field.wire);
+}
+
+function nullBodyMember(ctx: EmitContext, field: WireField): boolean {
+  return field.in === "body" && field.id !== "body" && holdsNull(ctx, field.type);
 }
 
 interface Invocation { readonly call: Code; readonly sent: readonly { field: WireField; value: Value }[] }
 
-/** True when the operation's example values give this field a value. */
-function givenByExample(method: MethodPlan, field: WireField): boolean {
+/** True when the operation's example values give this field a value: a null one only for a body member that holds null. */
+function givenByExample(ctx: EmitContext, method: MethodPlan, field: WireField): boolean {
   const examples = method.contract.examples;
   const body = examples.body !== null && typeof examples.body === "object" && !Array.isArray(examples.body) ? examples.body : undefined;
   const value = field.in === "query" ? examples.query[field.wire] : field.in === "header" ? examples.headers[field.wire] : field.id === "body" ? examples.body : field.in === "path" ? undefined : body?.[field.wire];
-  return value !== undefined && value !== null;
+  return value !== undefined && (value !== null || nullBodyMember(ctx, field));
 }
 
 /**
@@ -77,7 +83,7 @@ export function invocation(ctx: EmitContext, method: MethodPlan, all: boolean, c
   if (method.params) {
     const entries: Part[] = [];
     for (const field of method.paramFields) {
-      if (!all && !field.required && !(field === method.valueBody && method.contract.body?.required) && !(fromExample && givenByExample(method, field))) continue;
+      if (!all && !field.required && !(field === method.valueBody && method.contract.body?.required) && !(fromExample && givenByExample(ctx, method, field))) continue;
       const value = fieldValue(ctx, method, field);
       entries.push(code`${propertyKey(fieldName(field))}: ${value.code}`);
       sent.push({ field, value });

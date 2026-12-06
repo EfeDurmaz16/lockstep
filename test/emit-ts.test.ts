@@ -243,6 +243,26 @@ describe("the TypeScript kit layout and surface", () => {
     expect(tsPack.example(ctx, "POST /volumes")).toBe('const result = await client.volumes.create({ name: "db", size: 42, labels: { team: "core" }, tags: ["a", "b"], target: { kind: "server", server: 7 } });');
   });
 
+  test("the example call follows a deep example, an open object's own members, an empty list, an enum variant and a null", () => {
+    const spec = join(scratch, "example-shapes.yaml");
+    writeFileSync(spec, EXAMPLE_SHAPES);
+    const { ctx, dir } = build("example-shapes", spec);
+    const example = tsPack.example(ctx, "POST /policies");
+    // Five levels down: the depth bound is for values built from the type, not for what the example gives.
+    expect(example).toContain('rules: [{ type: "actors", parameters: { allowed: [{ id: 1234, kind: "Team" }] } }]');
+    // A free-form object takes the example's members; an open one with declared members takes the others spread in.
+    expect(example).toContain('metadata: { name: "notes.txt", text: "Some notes" }');
+    expect(example).toContain('resources: [{ resource_type: "file" }, { ...({ id: 789, _destroy: true } as object) }, { resource_type: "repository", ...{ id: 456 } }]');
+    expect(example).toContain("recipients: []");
+    expect(example).toContain('pricing: "ProductPricing"');
+    expect(example).toContain("cve_id: null");
+    // The values type-check in the kit's own tests, which send them, and those tests pass.
+    const checked = run(process.execPath, [TSC, "-p", "tsconfig.sdk.json"], dir);
+    expect(checked.output).toBe("");
+    const tested = run(process.execPath, ["--experimental-strip-types", "--test", "--test-reporter=tap", "tests/ts/**/*.test.ts"], dir);
+    expect(tested.status, tested.output.slice(-4000)).toBe(0);
+  }, 300_000);
+
   test("an SDK name that differs from the wire name is renamed in the call and in the binding, and the kit still passes its gates", () => {
     const planned = contextOf(join(ROOT, "examples/harbor/openapi.yaml"));
     const key = "GET /v1/orders" as never;
@@ -286,3 +306,60 @@ describe("the TypeScript kit layout and surface", () => {
     expect(() => kitPlan(clashing)).toThrow(CodegenCollision);
   });
 });
+
+/** GitHub's example shapes the TypeScript example call used to drop (actions policies, copilot spaces, budgets, advisories). */
+const EXAMPLE_SHAPES = `openapi: 3.0.3
+info: { title: Shapes, version: "1" }
+servers: [{ url: "https://api.shapes.test" }]
+paths:
+  /policies:
+    post:
+      operationId: createPolicy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                rules:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type: { type: string }
+                      parameters:
+                        type: object
+                        properties:
+                          allowed:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id: { type: integer }
+                                kind: { type: string, enum: [Team, User] }
+                metadata: { type: object, additionalProperties: true }
+                resources:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      resource_type: { type: string, enum: [repository, file] }
+                recipients: { type: array, items: { type: string } }
+                pricing:
+                  oneOf:
+                    - { type: string, enum: [BundlePricing] }
+                    - { type: string, enum: [ProductPricing] }
+                cve_id: { type: string, nullable: true }
+            example:
+              name: "Require approved actors"
+              rules: [{ type: actors, parameters: { allowed: [{ id: 1234, kind: Team }] } }]
+              metadata: { name: notes.txt, text: Some notes }
+              resources: [{ resource_type: file }, { id: 789, _destroy: true }, { resource_type: repository, id: 456 }]
+              recipients: []
+              pricing: ProductPricing
+              cve_id: null
+      responses: { "201": { description: ok } }
+`;
