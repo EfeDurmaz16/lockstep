@@ -14,7 +14,7 @@
       "manifests": {
         "generatedLockSha256": "dd2ac99d4e9136c9dedb04877ac0d6b329d00345a627cf68740cbb5dc85874de",
         "surfaceManifestSha256": "c21a7072d303b459706734d8b17250c7a8ad9ffc1e18aba5cf87f7abab45aa13",
-        "artifactManifestSha256": "8b73261f07cf6b40edb93cc04f339607e061363f542032c7e9f514afd4bf5a75"
+        "artifactManifestSha256": "ebc08c17147ff4432153b1244f83f71c619aa9d26c876257cf7bc393f48977af"
       },
       "operationIds": [
         "GET /things listThings"
@@ -52,8 +52,8 @@
         },
         {
           "path": "CLI.md",
-          "bytes": 4491,
-          "sha256": "266a5aacb48ee2e02d664a50c2450dded5073782588eaa6ac3c171258c084fc9"
+          "bytes": 4608,
+          "sha256": "b0db90a6ad6e6ffa6361d2f2c9436591279dc41c9d63d314fc4601c288165982"
         },
         {
           "path": "MAINTAINING.md",
@@ -62,8 +62,8 @@
         },
         {
           "path": "MCP.md",
-          "bytes": 6157,
-          "sha256": "c12493afd339a794d7fc130190c9b7e4c141cad02fef5b64f5bb2318ffd22606"
+          "bytes": 6403,
+          "sha256": "0397b5cfa88eaa18a67da96f06a7556f2667de04311ff216bb199ed60d4ef09d"
         },
         {
           "path": "README.md",
@@ -87,18 +87,18 @@
         },
         {
           "path": "agent/cli.ts",
-          "bytes": 1965,
-          "sha256": "670450060954e1a2fecbaf01c74d1ef2430f571a7180e6987ea0ee349d1f9c3e"
+          "bytes": 2252,
+          "sha256": "5590808a324b5643f602e9827e08b1c9be66bc2e34b0d0fe18b5ca91be249679"
         },
         {
           "path": "agent/mcp-server.ts",
           "bytes": 2016,
-          "sha256": "f9b264e50656d60dbb2706a2d48463b7af1c9b0fde446e5709030dac140e1420"
+          "sha256": "f9b9cdd591d8dcf424e6975b28be2c0511285fdcd86b32251079cb402cc9691e"
         },
         {
           "path": "agent/runtime/RUNTIME.json",
           "bytes": 150,
-          "sha256": "95220604bb94b3fc03528e66b38c5982994b497fa5b6594b3be39d446e0ac942"
+          "sha256": "e9dfae78100da5f2ee8779552e4f781d61c67f5b308a5982c2d280f333228e06"
         },
         {
           "path": "agent/runtime/cli/agent.mjs",
@@ -142,63 +142,73 @@
         },
         {
           "path": "agent/runtime/cli/context.mjs",
-          "bytes": 3466,
-          "sha256": "a577378bd160f60cd6492d556f062b46f9566c262dd3cff9975e3ed3df7d6a01"
+          "bytes": 5943,
+          "sha256": "ebcea9a6adf67f9784b3bd8526e0ad8cf9adac8b9a647637b945e574e63f745e"
         },
         {
           "path": "agent/runtime/cli/context.ts",
-          "bytes": 3867,
-          "sha256": "6909d10e8a66ddbf09ffe395ff7b05c67963c722d2510ee1d8039adcb19de6b5"
+          "bytes": 6358,
+          "sha256": "51c3d3407290852087b5ac0a987378f29900bbaa9417d51b2372299bddfcc522"
         },
         {
           "path": "agent/runtime/cli/help.mjs",
-          "bytes": 18013,
-          "sha256": "4e57def2f01d5f84b03e2d5fba928ba6f1ebd85245adb60e3ee564de2721d798"
+          "bytes": 19024,
+          "sha256": "8ada6f796f041f15c2821aa92d4b288a6ed166e633fddbb66421734cca8dd092"
         },
         {
           "path": "agent/runtime/cli/help.ts",
-          "bytes": 18986,
-          "sha256": "4b1ccd919921bba627b7caf039345fd6bb72df39b4337fbff972dca6d7ddeca6"
+          "bytes": 19965,
+          "sha256": "9efc6c42e2f42f272a4964e5428ec6fe4e133a8a2580bacf4f3c24a3cbce3151"
         },
         {
           "path": "agent/runtime/cli/main.mjs",
-          "bytes": 33603,
-          "sha256": "bdd31497614f4bdde388ecbc97c5d49bc5e0fa17a0ca3cfa4e6336edcd1b40b9"
+          "bytes": 34776,
+          "sha256": "a87ac3e1c6677037d43b9bc2369d6ec479c46e5ecf01093b8107091a3984cabe"
         },
         {
           "path": "agent/runtime/cli/main.ts",
-          "bytes": 31891,
-          "sha256": "4528d74122f01a18b622eba0547dcfc4d06e795cc7cbb56c955823c447f9baea"
+          "bytes": 33036,
+          "sha256": "013931df0338f4244272afcce9ea9422a7e96f4b3ac4777f570818558e380208"
         },
         {
           "path": "agent/runtime/cli/parse.mjs",
-          "bytes": 22650,
-          "sha256": "d1d425ffeb50259fa3289d09d15701577ad305527f0fd0cbc5742ab24341edcb"
+          "bytes": 23707,
+          "sha256": "e8b0d47b6b34badc683806d6db39d344f6a6dea458ce391f28e71bdeaf8327a3"
         },
         {
           "path": "agent/runtime/cli/parse.ts",
-          "bytes": 23198,
-          "sha256": "832727378705f438524768e619c8fc13b1ed919d72ec90deba7203a94f0582a7"
+          "bytes": 24059,
+          "sha256": "dee14c08b892adb389db0c931135aa8973dbccae757d054cfc73285cbbf8150f"
+        },
+        {
+          "path": "agent/runtime/cli/proxy.mjs",
+          "bytes": 1556,
+          "sha256": "e27ff168637465b3618bd7c49091a2a26331cc02f93a05325450d9a8f1a9c007"
+        },
+        {
+          "path": "agent/runtime/cli/proxy.ts",
+          "bytes": 1892,
+          "sha256": "879168a58ed506cc9565f826d6e611cae1204d4e3d7df9ecba782c250bd3798a"
         },
         {
           "path": "agent/runtime/cli/render.mjs",
-          "bytes": 16895,
-          "sha256": "8796f65b27683ed6f082a451e0fd3180d28ff40ff15f44f635f3e0789a2f4a8a"
+          "bytes": 17534,
+          "sha256": "ed00a9fd04ff79f6f6f8c5ce29a12d0bc3c4fd376f9338a12cb7d62491d25b99"
         },
         {
           "path": "agent/runtime/cli/render.ts",
-          "bytes": 18392,
-          "sha256": "c4c631fc8a21e1984e652e4ced64d22c4f23284c7a18bc1c2f5973df27f0bdf2"
+          "bytes": 19012,
+          "sha256": "43627b653bc6081c0e6b82b15d954b518be19e7315ab050123bc87d9c8d1a2f9"
         },
         {
           "path": "agent/runtime/cli/session.mjs",
-          "bytes": 4473,
-          "sha256": "034148a11faa9b759c296b499e7b3a549fabc664327ea94e74a57af9e67bf6ab"
+          "bytes": 5238,
+          "sha256": "8877b48da4333aa6b5e5a5d936934eeb83072668d51e3cbb63629ebb32e35c92"
         },
         {
           "path": "agent/runtime/cli/session.ts",
-          "bytes": 6300,
-          "sha256": "f09296e65d2466fbae3729facedfe6ebab0e1ad172e593977a29798fdca148da"
+          "bytes": 7161,
+          "sha256": "30bb1e9e5579dbae3b3e3c3569fdec3ae1cbc96457db2b9f91178e6ae6f9cd67"
         },
         {
           "path": "agent/runtime/cli/signals.mjs",
@@ -232,13 +242,13 @@
         },
         {
           "path": "agent/runtime/core/credentials.mjs",
-          "bytes": 10253,
-          "sha256": "42fd333d70f82f22829ed306e06611b273960680dec3ebb9e6f7a2e9a719d1b5"
+          "bytes": 10986,
+          "sha256": "af951171782991776f04165f3280d83320294f9e9cecb0c1a3fed5be73cf83fb"
         },
         {
           "path": "agent/runtime/core/credentials.ts",
-          "bytes": 11006,
-          "sha256": "ea26ab23d8c06e29a316aaa9cd199d21db4cfb07ee1249f4f327c713c0f32f2e"
+          "bytes": 12211,
+          "sha256": "7f699805f11be0633252a408130d4e5b2e0e7240bbafb3164158a22ace6546c5"
         },
         {
           "path": "agent/runtime/core/deadline.mjs",
@@ -252,13 +262,13 @@
         },
         {
           "path": "agent/runtime/core/errors.mjs",
-          "bytes": 9955,
-          "sha256": "548e97814626484d17d87e153c570b25ba02e047bd41e707ad8407d884bbf2a8"
+          "bytes": 13747,
+          "sha256": "126e907bb67cb07709c6056fa58a08e6949a98202ffe153081050330cbd09322"
         },
         {
           "path": "agent/runtime/core/errors.ts",
-          "bytes": 11352,
-          "sha256": "908ebff04d730dd092605235496721c4689f8a6beee5c522da9ec501ae92f156"
+          "bytes": 15213,
+          "sha256": "08d0e5f101724857b61b16626061181109782f6c2a850b6f3359699e4567a1e9"
         },
         {
           "path": "agent/runtime/core/index.mjs",
@@ -312,13 +322,13 @@
         },
         {
           "path": "agent/runtime/core/row.mjs",
-          "bytes": 6054,
-          "sha256": "d533a8e41b333b43f11e47861314b09fb3a1a4a580fd84fbb3c3e01a6b00d806"
+          "bytes": 17068,
+          "sha256": "adba8b92300c112abb2b42c8894252ad3b4123e6220138a3c2351750796501c3"
         },
         {
           "path": "agent/runtime/core/row.ts",
-          "bytes": 17075,
-          "sha256": "50afd6a85b4146ff886ff1f05c517acbfa4e12e15aea0c9ecbd3e3f8cdf1d40a"
+          "bytes": 29716,
+          "sha256": "d6e19956caf7f175e14d39674379d2c4f1943494bec8a78272986b29620d6cf4"
         },
         {
           "path": "agent/runtime/core/safety.mjs",
@@ -402,13 +412,13 @@
         },
         {
           "path": "agent/runtime/mcp/app.mjs",
-          "bytes": 22726,
-          "sha256": "09c9334b155adb62231036c720f5c07b7de13fe9906e7e13f565095ed9e45482"
+          "bytes": 23176,
+          "sha256": "4a49de5efb3bcddfa5875924be69eedc0699681a991d2eea10629a5303994acb"
         },
         {
           "path": "agent/runtime/mcp/app.ts",
-          "bytes": 24749,
-          "sha256": "38a33a0ec5be55f9206f2f1e9a5cca28d8772938779a2d45a6d384aee8869b8f"
+          "bytes": 25199,
+          "sha256": "f5383529b6bc9b27c306d3038e43519de0f2dadbdb41c591a825c22318b9c2ed"
         },
         {
           "path": "agent/runtime/mcp/approval.mjs",
@@ -422,13 +432,13 @@
         },
         {
           "path": "agent/runtime/mcp/config.mjs",
-          "bytes": 14339,
-          "sha256": "4b2403cdb261b6eb9950e20474c1f5c1a875276d7df6ecfadd17b897a0f49b0e"
+          "bytes": 14718,
+          "sha256": "0e57003f7173a3b4abcd3ccc4c4ce4d8d150065f342790e0ea126b28b1057892"
         },
         {
           "path": "agent/runtime/mcp/config.ts",
-          "bytes": 16777,
-          "sha256": "9be5a9cdd855d45464135d0af57e4e3a2df83d41df8560c025910245f5b83d53"
+          "bytes": 17157,
+          "sha256": "cdc42fd8e03037c81cc69c30eab82cfc5b7f8cb4467deaea2ee9dd6b86aa4d4a"
         },
         {
           "path": "agent/runtime/mcp/conformance.mjs",
@@ -442,13 +452,13 @@
         },
         {
           "path": "agent/runtime/mcp/describe.mjs",
-          "bytes": 5432,
-          "sha256": "9f429a828ab12b94d674b510aa7b02a3638c048b3815178c6b15c42ffbe5c18a"
+          "bytes": 9524,
+          "sha256": "97867f6bd9eeecdc044d4b6fa777377af1cb2ae01b29b203b5336dff07e528b9"
         },
         {
           "path": "agent/runtime/mcp/describe.ts",
-          "bytes": 6007,
-          "sha256": "8fbaedf5d57d9a7f2c1bd16381116c68285da2c6cb6e702d0fc7239f507d845b"
+          "bytes": 10080,
+          "sha256": "52a8ec5dce6de74e751559e92b3441d7fc2750d1a8749e8af716e932021a12b9"
         },
         {
           "path": "agent/runtime/mcp/era.mjs",
@@ -472,33 +482,33 @@
         },
         {
           "path": "agent/runtime/mcp/main.mjs",
-          "bytes": 7622,
-          "sha256": "1c4ed59ab3ffcb530a9a10ea8cd31eb88f5ea4b6edcf0235f7c18ef568d288bc"
+          "bytes": 7664,
+          "sha256": "c88ac9955419754515c8c2db4b5c0bbb2659c219a968b2df2e66831e5cfd7e26"
         },
         {
           "path": "agent/runtime/mcp/main.ts",
-          "bytes": 8598,
-          "sha256": "e0f2af988a6fcfe6514bcbefe2b87014d5d49e2b3a0ac0adcbd1148e268593e8"
+          "bytes": 8632,
+          "sha256": "faa7bbca70bfc97ce25afcac7a6e918bdc5cd40f88b1995333cabe07e2a7ddb3"
         },
         {
           "path": "agent/runtime/mcp/results.mjs",
-          "bytes": 15874,
-          "sha256": "b04db9054307c6cf24c127b6e83973e78aecb1aff415ee0a6aa8a0c34bbd89c8"
+          "bytes": 18442,
+          "sha256": "e94f13c8da8cab3e0dbf8325ee3f7dfdd5208ed36131cf5c7ad88ab3e95c7dce"
         },
         {
           "path": "agent/runtime/mcp/results.ts",
-          "bytes": 18026,
-          "sha256": "f60e875a74831facf263e477ea5a19950d82bacb443be25c46adb639bcb1ff84"
+          "bytes": 20563,
+          "sha256": "8d6f24cfcf489dbac822ed94735d839364a690f72ddaa5aa0bba2fe382449425"
         },
         {
           "path": "agent/runtime/mcp/search.mjs",
-          "bytes": 8214,
-          "sha256": "633d033f73ffe7002efe9b23eee102c8f39970452044cb88200409dca459df85"
+          "bytes": 10889,
+          "sha256": "c75fb3c03a69f341e1b2ff33be91cca6efab4346ac36d774348276b44809ecc8"
         },
         {
           "path": "agent/runtime/mcp/search.ts",
-          "bytes": 10171,
-          "sha256": "98db7f9e3f043212acb1683142e12ad102985b1b6014fb9a99fe1d3c99f27aaa"
+          "bytes": 12966,
+          "sha256": "9cdff824167053c3292b685f703957c91133ead39c4c82d88ef5d2cf3c86101a"
         },
         {
           "path": "agent/runtime/mcp/server.mjs",
@@ -522,13 +532,13 @@
         },
         {
           "path": "agent/runtime/mcp/tools.mjs",
-          "bytes": 9243,
-          "sha256": "a7fd534b3f1a84ab1f0cdd3f5643a13b05ee0118dd45d9ff3d8c7ed2d8d5f3a0"
+          "bytes": 10598,
+          "sha256": "430cf234f21c7175c10476f6d0f85fce77f3f7b481ef60a2133c8d8c6731ba53"
         },
         {
           "path": "agent/runtime/mcp/tools.ts",
-          "bytes": 11773,
-          "sha256": "9d4b8c63b23389164d862c845a875f08c315dbd6835e487331fd3c47cc2186bd"
+          "bytes": 13169,
+          "sha256": "ae47ae1451102909ba7433317a02c2b6dce6db34867d502e2a06196c7b628ff5"
         },
         {
           "path": "agent/runtime/mcp/verify-token.mjs",
@@ -542,13 +552,13 @@
         },
         {
           "path": "agent/runtime/mcp/whoami.mjs",
-          "bytes": 1447,
-          "sha256": "29e20ffd5c707c89ae790b5896965092e3a0582258c87a2bee3f5c28cb9bd263"
+          "bytes": 2672,
+          "sha256": "4ca86a2fc4aef55f596eb1335d1f7b43a866d9b4ba757c1b61e7661c6d5b0cc3"
         },
         {
           "path": "agent/runtime/mcp/whoami.ts",
-          "bytes": 2091,
-          "sha256": "d79669a2fdef277112074ff56a6ddac78fbdcae1b6a3e22678b4d2c78d5de826"
+          "bytes": 3220,
+          "sha256": "42a9abf7c0a486f03150d88ac656486c7e321ba1021b67e9d05d2ed9d0fbcef1"
         },
         {
           "path": "agent/runtime/node_modules/@modelcontextprotocol/core/LICENSE",
@@ -1162,13 +1172,13 @@
         },
         {
           "path": "agent/table/index.json",
-          "bytes": 1036,
-          "sha256": "e99dfe004c7c5cebb3e9010e603de2a02213713d5950be162f04c8a68de3fdd0"
+          "bytes": 1592,
+          "sha256": "a315e77539d592daace6e95359c83fee2ce58d8bc67e851e922d2d2c14d5b53b"
         },
         {
           "path": "agent/table/things.json",
-          "bytes": 1198,
-          "sha256": "b3f5ddcbbca5a85bdf9627d4f8fed59601b831ff3b7e36a32278e89b71a253f5"
+          "bytes": 621,
+          "sha256": "231f96f5225f955e1fcf9c1a50e67b955225a8d895db115d32d2005b94646cfe"
         },
         {
           "path": "api.md",
@@ -1177,18 +1187,18 @@
         },
         {
           "path": "artifact-manifest.json",
-          "bytes": 99497,
-          "sha256": "8b73261f07cf6b40edb93cc04f339607e061363f542032c7e9f514afd4bf5a75"
+          "bytes": 99946,
+          "sha256": "ebc08c17147ff4432153b1244f83f71c619aa9d26c876257cf7bc393f48977af"
         },
         {
           "path": "bin/customer-api-mcp.mjs",
           "bytes": 1898,
-          "sha256": "5cb710eb4cedca2e5a564260ae902e8e95fa70302ac6ccb236f18b563e01627f"
+          "sha256": "fd2bced306d90131d2314700ef30af28bf4f11d4ed18ab9912a1357c3e17b284"
         },
         {
           "path": "bin/customer-api.mjs",
-          "bytes": 1853,
-          "sha256": "941475d6dcc69a091dc56bc09219af145c856528779561848d15b6a75b19a7f4"
+          "bytes": 2145,
+          "sha256": "cc0da85014d6c880993b90bd481200af479a6eb79147bb039e30304e806875ad"
         },
         {
           "path": "ci/canonicalize-npm.mjs",
@@ -1718,7 +1728,7 @@
         {
           "path": "mcp/tools.snapshot.json",
           "bytes": 1202,
-          "sha256": "64dac4b7750f2c806cda4d0a92ffe06714abb2d145e958cfe3bffb85400fe8ba"
+          "sha256": "535a57c222fb04204e9ecd193df305644a70951ecadbfb41012d01f8e896aa40"
         },
         {
           "path": "openapi.overlay.yaml",
@@ -1767,8 +1777,8 @@
         },
         {
           "path": "release-manifest.json",
-          "bytes": 20613,
-          "sha256": "c50658a912497e654560549a0f214bef2a13dc93211db43ab7071474bfa57dff"
+          "bytes": 20686,
+          "sha256": "e9ff2ad4c36981dfe8a6f10f594c8d56af58992dd5115833e10a7b7c2a6e5a0c"
         },
         {
           "path": "sbom.cdx.json",
@@ -2202,8 +2212,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "8b73261f07cf6b40edb93cc04f339607e061363f542032c7e9f514afd4bf5a75",
-        "proofSha256": "18831eca8981999200bbbd87fab0e418c75cf854b3e1c251007aef0ba780928e",
+        "artifactManifestSha256": "ebc08c17147ff4432153b1244f83f71c619aa9d26c876257cf7bc393f48977af",
+        "proofSha256": "b8b0f2678e4de829dd6cafc4541d65d274cbf39088efb94a1e1663a75fdd75ff",
         "report": {
           "format": 1,
           "ok": true,
@@ -2221,7 +2231,7 @@
             {
               "id": "release.artifact-manifest",
               "status": "passed",
-              "evidence": "430 generated file hashes agree for IR 554af1f7d69c88ea64bffcbff87a190ee8e8c488f86541ff0d38320cfee7bc3f"
+              "evidence": "432 generated file hashes agree for IR 554af1f7d69c88ea64bffcbff87a190ee8e8c488f86541ff0d38320cfee7bc3f"
             },
             {
               "id": "release.version",
@@ -2241,7 +2251,7 @@
             {
               "id": "npm.pack.contents",
               "status": "passed",
-              "evidence": "297 exact files; 297 exact files; Node 26.7.0, npm 11.19.0"
+              "evidence": "299 exact files; 299 exact files; Node 26.7.0, npm 11.19.0"
             },
             {
               "id": "npm.consumer.esm",
@@ -2344,9 +2354,9 @@
             "pythonWheel": "pypi/customer_api-0.0.0-py3-none-any.whl",
             "pythonSdist": "pypi/customer_api-0.0.0.tar.gz",
             "sha256": {
-              "npm/customer-api-0.0.0.tgz": "d9deab139f6ea8bcd3b71bb99b0b0fff0095e3bc7675cf371f4e7637aa7d6aee",
+              "npm/customer-api-0.0.0.tgz": "6f8fb7c8b6aefc1bdb5a7c86ab79ccf91d9fd5165549726bd44f797ad10e15ee",
               "pypi/customer_api-0.0.0-py3-none-any.whl": "331b837a8d6a4e9c2e810413cb0f3a84283004e3c0033e3b19e9d84ed91e2afe",
-              "pypi/customer_api-0.0.0.tar.gz": "790d2445449d6babb3d22f7919f8dbd9a26f061a4d9b752bb1d76a3223415389"
+              "pypi/customer_api-0.0.0.tar.gz": "c2c68f8a976f4578a7593ef13e6f83f413208a62711c0f305538f3de034bff88"
             }
           }
         }
@@ -2365,7 +2375,7 @@
       "manifests": {
         "generatedLockSha256": "6becfbaf601aec438a6d9f8d2fa06e66dd5e64f9b1bc4f4f7f8965af5011aead",
         "surfaceManifestSha256": "4b40bc15a253e0b8720cc3d881f707c289667ae442e607aa47fcb064c4d1477c",
-        "artifactManifestSha256": "f774acaae00317a1a34373e4ca18d2cffda8676ccf71f96ad86a754aef600e13"
+        "artifactManifestSha256": "a2f580fe9dab9bcdee9f3ff2897ed22efe40f92c69f50ba0ff3a22c3f7d4025d"
       },
       "operationIds": [
         "GET /v1/customers listCustomers",
@@ -2414,8 +2424,8 @@
         },
         {
           "path": "CLI.md",
-          "bytes": 7294,
-          "sha256": "7ec4a09df5771335af930c60bb0a3c3bb0fa7f2172a896c21a41664c9ad41ca8"
+          "bytes": 7411,
+          "sha256": "a3781d1d7e86c99f9b9068bfe64053499f35f0bc788864319f6a21148ab7e6dd"
         },
         {
           "path": "MAINTAINING.md",
@@ -2424,8 +2434,8 @@
         },
         {
           "path": "MCP.md",
-          "bytes": 7005,
-          "sha256": "aae042827099a94e71c3d71e79d2e33ae44d0bb8209faeef223e70da00a519dd"
+          "bytes": 7251,
+          "sha256": "329f5e3e5556b9c1362e9967105f5dd885aa85d79be47dd7b0b1b8079dc3ae76"
         },
         {
           "path": "README.md",
@@ -2449,18 +2459,18 @@
         },
         {
           "path": "agent/cli.ts",
-          "bytes": 1955,
-          "sha256": "806e72d3dd018050fdaf317942ea5bb42cfc7f568ac95ee4bf5f488aecd5b71b"
+          "bytes": 2242,
+          "sha256": "886944534e41a2a440e83ed9fd0f588f2db780f61c01ac61cb1f4c4834fe7f33"
         },
         {
           "path": "agent/mcp-server.ts",
           "bytes": 2036,
-          "sha256": "ccbe48544e73cd4abbaa0fd619228b719aebbc72eb9b3eadd5364e1762e2eeb4"
+          "sha256": "25e56f4add4f8a2148a81dfd0046d7a5f7787a58d45d8f445210ff4032944152"
         },
         {
           "path": "agent/runtime/RUNTIME.json",
           "bytes": 150,
-          "sha256": "95220604bb94b3fc03528e66b38c5982994b497fa5b6594b3be39d446e0ac942"
+          "sha256": "e9dfae78100da5f2ee8779552e4f781d61c67f5b308a5982c2d280f333228e06"
         },
         {
           "path": "agent/runtime/cli/agent.mjs",
@@ -2504,63 +2514,73 @@
         },
         {
           "path": "agent/runtime/cli/context.mjs",
-          "bytes": 3466,
-          "sha256": "a577378bd160f60cd6492d556f062b46f9566c262dd3cff9975e3ed3df7d6a01"
+          "bytes": 5943,
+          "sha256": "ebcea9a6adf67f9784b3bd8526e0ad8cf9adac8b9a647637b945e574e63f745e"
         },
         {
           "path": "agent/runtime/cli/context.ts",
-          "bytes": 3867,
-          "sha256": "6909d10e8a66ddbf09ffe395ff7b05c67963c722d2510ee1d8039adcb19de6b5"
+          "bytes": 6358,
+          "sha256": "51c3d3407290852087b5ac0a987378f29900bbaa9417d51b2372299bddfcc522"
         },
         {
           "path": "agent/runtime/cli/help.mjs",
-          "bytes": 18013,
-          "sha256": "4e57def2f01d5f84b03e2d5fba928ba6f1ebd85245adb60e3ee564de2721d798"
+          "bytes": 19024,
+          "sha256": "8ada6f796f041f15c2821aa92d4b288a6ed166e633fddbb66421734cca8dd092"
         },
         {
           "path": "agent/runtime/cli/help.ts",
-          "bytes": 18986,
-          "sha256": "4b1ccd919921bba627b7caf039345fd6bb72df39b4337fbff972dca6d7ddeca6"
+          "bytes": 19965,
+          "sha256": "9efc6c42e2f42f272a4964e5428ec6fe4e133a8a2580bacf4f3c24a3cbce3151"
         },
         {
           "path": "agent/runtime/cli/main.mjs",
-          "bytes": 33603,
-          "sha256": "bdd31497614f4bdde388ecbc97c5d49bc5e0fa17a0ca3cfa4e6336edcd1b40b9"
+          "bytes": 34776,
+          "sha256": "a87ac3e1c6677037d43b9bc2369d6ec479c46e5ecf01093b8107091a3984cabe"
         },
         {
           "path": "agent/runtime/cli/main.ts",
-          "bytes": 31891,
-          "sha256": "4528d74122f01a18b622eba0547dcfc4d06e795cc7cbb56c955823c447f9baea"
+          "bytes": 33036,
+          "sha256": "013931df0338f4244272afcce9ea9422a7e96f4b3ac4777f570818558e380208"
         },
         {
           "path": "agent/runtime/cli/parse.mjs",
-          "bytes": 22650,
-          "sha256": "d1d425ffeb50259fa3289d09d15701577ad305527f0fd0cbc5742ab24341edcb"
+          "bytes": 23707,
+          "sha256": "e8b0d47b6b34badc683806d6db39d344f6a6dea458ce391f28e71bdeaf8327a3"
         },
         {
           "path": "agent/runtime/cli/parse.ts",
-          "bytes": 23198,
-          "sha256": "832727378705f438524768e619c8fc13b1ed919d72ec90deba7203a94f0582a7"
+          "bytes": 24059,
+          "sha256": "dee14c08b892adb389db0c931135aa8973dbccae757d054cfc73285cbbf8150f"
+        },
+        {
+          "path": "agent/runtime/cli/proxy.mjs",
+          "bytes": 1556,
+          "sha256": "e27ff168637465b3618bd7c49091a2a26331cc02f93a05325450d9a8f1a9c007"
+        },
+        {
+          "path": "agent/runtime/cli/proxy.ts",
+          "bytes": 1892,
+          "sha256": "879168a58ed506cc9565f826d6e611cae1204d4e3d7df9ecba782c250bd3798a"
         },
         {
           "path": "agent/runtime/cli/render.mjs",
-          "bytes": 16895,
-          "sha256": "8796f65b27683ed6f082a451e0fd3180d28ff40ff15f44f635f3e0789a2f4a8a"
+          "bytes": 17534,
+          "sha256": "ed00a9fd04ff79f6f6f8c5ce29a12d0bc3c4fd376f9338a12cb7d62491d25b99"
         },
         {
           "path": "agent/runtime/cli/render.ts",
-          "bytes": 18392,
-          "sha256": "c4c631fc8a21e1984e652e4ced64d22c4f23284c7a18bc1c2f5973df27f0bdf2"
+          "bytes": 19012,
+          "sha256": "43627b653bc6081c0e6b82b15d954b518be19e7315ab050123bc87d9c8d1a2f9"
         },
         {
           "path": "agent/runtime/cli/session.mjs",
-          "bytes": 4473,
-          "sha256": "034148a11faa9b759c296b499e7b3a549fabc664327ea94e74a57af9e67bf6ab"
+          "bytes": 5238,
+          "sha256": "8877b48da4333aa6b5e5a5d936934eeb83072668d51e3cbb63629ebb32e35c92"
         },
         {
           "path": "agent/runtime/cli/session.ts",
-          "bytes": 6300,
-          "sha256": "f09296e65d2466fbae3729facedfe6ebab0e1ad172e593977a29798fdca148da"
+          "bytes": 7161,
+          "sha256": "30bb1e9e5579dbae3b3e3c3569fdec3ae1cbc96457db2b9f91178e6ae6f9cd67"
         },
         {
           "path": "agent/runtime/cli/signals.mjs",
@@ -2594,13 +2614,13 @@
         },
         {
           "path": "agent/runtime/core/credentials.mjs",
-          "bytes": 10253,
-          "sha256": "42fd333d70f82f22829ed306e06611b273960680dec3ebb9e6f7a2e9a719d1b5"
+          "bytes": 10986,
+          "sha256": "af951171782991776f04165f3280d83320294f9e9cecb0c1a3fed5be73cf83fb"
         },
         {
           "path": "agent/runtime/core/credentials.ts",
-          "bytes": 11006,
-          "sha256": "ea26ab23d8c06e29a316aaa9cd199d21db4cfb07ee1249f4f327c713c0f32f2e"
+          "bytes": 12211,
+          "sha256": "7f699805f11be0633252a408130d4e5b2e0e7240bbafb3164158a22ace6546c5"
         },
         {
           "path": "agent/runtime/core/deadline.mjs",
@@ -2614,13 +2634,13 @@
         },
         {
           "path": "agent/runtime/core/errors.mjs",
-          "bytes": 9955,
-          "sha256": "548e97814626484d17d87e153c570b25ba02e047bd41e707ad8407d884bbf2a8"
+          "bytes": 13747,
+          "sha256": "126e907bb67cb07709c6056fa58a08e6949a98202ffe153081050330cbd09322"
         },
         {
           "path": "agent/runtime/core/errors.ts",
-          "bytes": 11352,
-          "sha256": "908ebff04d730dd092605235496721c4689f8a6beee5c522da9ec501ae92f156"
+          "bytes": 15213,
+          "sha256": "08d0e5f101724857b61b16626061181109782f6c2a850b6f3359699e4567a1e9"
         },
         {
           "path": "agent/runtime/core/index.mjs",
@@ -2674,13 +2694,13 @@
         },
         {
           "path": "agent/runtime/core/row.mjs",
-          "bytes": 6054,
-          "sha256": "d533a8e41b333b43f11e47861314b09fb3a1a4a580fd84fbb3c3e01a6b00d806"
+          "bytes": 17068,
+          "sha256": "adba8b92300c112abb2b42c8894252ad3b4123e6220138a3c2351750796501c3"
         },
         {
           "path": "agent/runtime/core/row.ts",
-          "bytes": 17075,
-          "sha256": "50afd6a85b4146ff886ff1f05c517acbfa4e12e15aea0c9ecbd3e3f8cdf1d40a"
+          "bytes": 29716,
+          "sha256": "d6e19956caf7f175e14d39674379d2c4f1943494bec8a78272986b29620d6cf4"
         },
         {
           "path": "agent/runtime/core/safety.mjs",
@@ -2764,13 +2784,13 @@
         },
         {
           "path": "agent/runtime/mcp/app.mjs",
-          "bytes": 22726,
-          "sha256": "09c9334b155adb62231036c720f5c07b7de13fe9906e7e13f565095ed9e45482"
+          "bytes": 23176,
+          "sha256": "4a49de5efb3bcddfa5875924be69eedc0699681a991d2eea10629a5303994acb"
         },
         {
           "path": "agent/runtime/mcp/app.ts",
-          "bytes": 24749,
-          "sha256": "38a33a0ec5be55f9206f2f1e9a5cca28d8772938779a2d45a6d384aee8869b8f"
+          "bytes": 25199,
+          "sha256": "f5383529b6bc9b27c306d3038e43519de0f2dadbdb41c591a825c22318b9c2ed"
         },
         {
           "path": "agent/runtime/mcp/approval.mjs",
@@ -2784,13 +2804,13 @@
         },
         {
           "path": "agent/runtime/mcp/config.mjs",
-          "bytes": 14339,
-          "sha256": "4b2403cdb261b6eb9950e20474c1f5c1a875276d7df6ecfadd17b897a0f49b0e"
+          "bytes": 14718,
+          "sha256": "0e57003f7173a3b4abcd3ccc4c4ce4d8d150065f342790e0ea126b28b1057892"
         },
         {
           "path": "agent/runtime/mcp/config.ts",
-          "bytes": 16777,
-          "sha256": "9be5a9cdd855d45464135d0af57e4e3a2df83d41df8560c025910245f5b83d53"
+          "bytes": 17157,
+          "sha256": "cdc42fd8e03037c81cc69c30eab82cfc5b7f8cb4467deaea2ee9dd6b86aa4d4a"
         },
         {
           "path": "agent/runtime/mcp/conformance.mjs",
@@ -2804,13 +2824,13 @@
         },
         {
           "path": "agent/runtime/mcp/describe.mjs",
-          "bytes": 5432,
-          "sha256": "9f429a828ab12b94d674b510aa7b02a3638c048b3815178c6b15c42ffbe5c18a"
+          "bytes": 9524,
+          "sha256": "97867f6bd9eeecdc044d4b6fa777377af1cb2ae01b29b203b5336dff07e528b9"
         },
         {
           "path": "agent/runtime/mcp/describe.ts",
-          "bytes": 6007,
-          "sha256": "8fbaedf5d57d9a7f2c1bd16381116c68285da2c6cb6e702d0fc7239f507d845b"
+          "bytes": 10080,
+          "sha256": "52a8ec5dce6de74e751559e92b3441d7fc2750d1a8749e8af716e932021a12b9"
         },
         {
           "path": "agent/runtime/mcp/era.mjs",
@@ -2834,33 +2854,33 @@
         },
         {
           "path": "agent/runtime/mcp/main.mjs",
-          "bytes": 7622,
-          "sha256": "1c4ed59ab3ffcb530a9a10ea8cd31eb88f5ea4b6edcf0235f7c18ef568d288bc"
+          "bytes": 7664,
+          "sha256": "c88ac9955419754515c8c2db4b5c0bbb2659c219a968b2df2e66831e5cfd7e26"
         },
         {
           "path": "agent/runtime/mcp/main.ts",
-          "bytes": 8598,
-          "sha256": "e0f2af988a6fcfe6514bcbefe2b87014d5d49e2b3a0ac0adcbd1148e268593e8"
+          "bytes": 8632,
+          "sha256": "faa7bbca70bfc97ce25afcac7a6e918bdc5cd40f88b1995333cabe07e2a7ddb3"
         },
         {
           "path": "agent/runtime/mcp/results.mjs",
-          "bytes": 15874,
-          "sha256": "b04db9054307c6cf24c127b6e83973e78aecb1aff415ee0a6aa8a0c34bbd89c8"
+          "bytes": 18442,
+          "sha256": "e94f13c8da8cab3e0dbf8325ee3f7dfdd5208ed36131cf5c7ad88ab3e95c7dce"
         },
         {
           "path": "agent/runtime/mcp/results.ts",
-          "bytes": 18026,
-          "sha256": "f60e875a74831facf263e477ea5a19950d82bacb443be25c46adb639bcb1ff84"
+          "bytes": 20563,
+          "sha256": "8d6f24cfcf489dbac822ed94735d839364a690f72ddaa5aa0bba2fe382449425"
         },
         {
           "path": "agent/runtime/mcp/search.mjs",
-          "bytes": 8214,
-          "sha256": "633d033f73ffe7002efe9b23eee102c8f39970452044cb88200409dca459df85"
+          "bytes": 10889,
+          "sha256": "c75fb3c03a69f341e1b2ff33be91cca6efab4346ac36d774348276b44809ecc8"
         },
         {
           "path": "agent/runtime/mcp/search.ts",
-          "bytes": 10171,
-          "sha256": "98db7f9e3f043212acb1683142e12ad102985b1b6014fb9a99fe1d3c99f27aaa"
+          "bytes": 12966,
+          "sha256": "9cdff824167053c3292b685f703957c91133ead39c4c82d88ef5d2cf3c86101a"
         },
         {
           "path": "agent/runtime/mcp/server.mjs",
@@ -2884,13 +2904,13 @@
         },
         {
           "path": "agent/runtime/mcp/tools.mjs",
-          "bytes": 9243,
-          "sha256": "a7fd534b3f1a84ab1f0cdd3f5643a13b05ee0118dd45d9ff3d8c7ed2d8d5f3a0"
+          "bytes": 10598,
+          "sha256": "430cf234f21c7175c10476f6d0f85fce77f3f7b481ef60a2133c8d8c6731ba53"
         },
         {
           "path": "agent/runtime/mcp/tools.ts",
-          "bytes": 11773,
-          "sha256": "9d4b8c63b23389164d862c845a875f08c315dbd6835e487331fd3c47cc2186bd"
+          "bytes": 13169,
+          "sha256": "ae47ae1451102909ba7433317a02c2b6dce6db34867d502e2a06196c7b628ff5"
         },
         {
           "path": "agent/runtime/mcp/verify-token.mjs",
@@ -2904,13 +2924,13 @@
         },
         {
           "path": "agent/runtime/mcp/whoami.mjs",
-          "bytes": 1447,
-          "sha256": "29e20ffd5c707c89ae790b5896965092e3a0582258c87a2bee3f5c28cb9bd263"
+          "bytes": 2672,
+          "sha256": "4ca86a2fc4aef55f596eb1335d1f7b43a866d9b4ba757c1b61e7661c6d5b0cc3"
         },
         {
           "path": "agent/runtime/mcp/whoami.ts",
-          "bytes": 2091,
-          "sha256": "d79669a2fdef277112074ff56a6ddac78fbdcae1b6a3e22678b4d2c78d5de826"
+          "bytes": 3220,
+          "sha256": "42a9abf7c0a486f03150d88ac656486c7e321ba1021b67e9d05d2ed9d0fbcef1"
         },
         {
           "path": "agent/runtime/node_modules/@modelcontextprotocol/core/LICENSE",
@@ -3524,28 +3544,28 @@
         },
         {
           "path": "agent/table/customers.json",
-          "bytes": 6696,
-          "sha256": "8ff6f93c677041936a4f63b4a632d5bf819e0ec5b52fc15edaf87ded32b69073"
+          "bytes": 2438,
+          "sha256": "22cad9188b9211d55b8a5f2ecad51f5d198ea9155fbcd228774c0086a77aa7e3"
         },
         {
           "path": "agent/table/health.json",
-          "bytes": 1124,
-          "sha256": "ec6129345381efdd563bf3f7577b904076fe8a00c735abefd6e747295399668a"
+          "bytes": 580,
+          "sha256": "43f9e4cead993c12868ec55a7e48a8090d5788095135a081c5535bf9275ef229"
         },
         {
           "path": "agent/table/index.json",
-          "bytes": 2834,
-          "sha256": "179a41c7cc55281615b6721a771558acb49422f1c41f83dd80912af99f0fa321"
+          "bytes": 4950,
+          "sha256": "f78e7b3f114126acbdd09ce18b2b341f57a5bbba63a7009c6f40c7b1fac4b61c"
         },
         {
           "path": "agent/table/orders.json",
-          "bytes": 9928,
-          "sha256": "0a0b484c50e7eaae823b368bdf7bc34ad806fc5452f58e2b16dd762881ffbf1b"
+          "bytes": 3670,
+          "sha256": "db22dd430e2314180afc8f7428153db53bf855fbb7f077eebe89f310b30cdb64"
         },
         {
           "path": "agent/table/shipments.json",
-          "bytes": 3287,
-          "sha256": "a749c4037d322f54851679684a4e718b2785857beaa76e8a6631d180a7c73552"
+          "bytes": 1464,
+          "sha256": "5a640704287f5d55c8ca8c0792206a7303bb495c87c6bb010ddbf859ad41ed0c"
         },
         {
           "path": "api.md",
@@ -3554,18 +3574,18 @@
         },
         {
           "path": "artifact-manifest.json",
-          "bytes": 115654,
-          "sha256": "f774acaae00317a1a34373e4ca18d2cffda8676ccf71f96ad86a754aef600e13"
+          "bytes": 116103,
+          "sha256": "a2f580fe9dab9bcdee9f3ff2897ed22efe40f92c69f50ba0ff3a22c3f7d4025d"
         },
         {
           "path": "bin/harbor-mcp.mjs",
           "bytes": 1918,
-          "sha256": "507102e6d0d4bfdcfdc4c75321f77c4681ae4a666c04e461faa4004a194d4a21"
+          "sha256": "c7b09b830e4f16c3778125bf9f16dc1eea07da1300ad0c0818ccd1dc4c36b13d"
         },
         {
           "path": "bin/harbor.mjs",
-          "bytes": 1843,
-          "sha256": "a60769b7c3cbd29b9aab0304ad4a93d8eeaa4d51a919538816ee485b613fb5e8"
+          "bytes": 2135,
+          "sha256": "8c105901fd74e6486de097996a69c1563f1d64896c75916bcf70687b63183a9b"
         },
         {
           "path": "ci/canonicalize-npm.mjs",
@@ -4319,8 +4339,8 @@
         },
         {
           "path": "mcp/tools.snapshot.json",
-          "bytes": 12115,
-          "sha256": "216c28b84e191fa2a482a98b92361598fb46c3862cce99dab8c943f21c942feb"
+          "bytes": 11749,
+          "sha256": "0df7772146b658761e0fbe35bc439bbb54bd9c77be1ab6c9d490bf5ff88265c4"
         },
         {
           "path": "openapi.overlay.yaml",
@@ -4384,8 +4404,8 @@
         },
         {
           "path": "release-manifest.json",
-          "bytes": 22919,
-          "sha256": "936c5aa7faf4d28724d813094fd86e79c193a4fb43c03b8765185d8694470a07"
+          "bytes": 22992,
+          "sha256": "d2df115fb776fbab283671f949ea2cf20a51341b01829f5ab478403f0197baac"
         },
         {
           "path": "sbom.cdx.json",
@@ -4934,8 +4954,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "f774acaae00317a1a34373e4ca18d2cffda8676ccf71f96ad86a754aef600e13",
-        "proofSha256": "a18bc1b3d4d176f0a02d7e18aad3e215837ac3d6bb05703ca34115e6a1eb7e46",
+        "artifactManifestSha256": "a2f580fe9dab9bcdee9f3ff2897ed22efe40f92c69f50ba0ff3a22c3f7d4025d",
+        "proofSha256": "6554151fa40aa306ceb649252b64b8a378d1b2e38c1fb7b64b0f40bd06c7e734",
         "report": {
           "format": 1,
           "ok": true,
@@ -4953,7 +4973,7 @@
             {
               "id": "release.artifact-manifest",
               "status": "passed",
-              "evidence": "504 generated file hashes agree for IR b449c771b1115138f8644d11a91d8600d6a4ebeed76a4c741de66bfa45b0887a"
+              "evidence": "506 generated file hashes agree for IR b449c771b1115138f8644d11a91d8600d6a4ebeed76a4c741de66bfa45b0887a"
             },
             {
               "id": "release.version",
@@ -4973,7 +4993,7 @@
             {
               "id": "npm.pack.contents",
               "status": "passed",
-              "evidence": "338 exact files; 338 exact files; Node 26.7.0, npm 11.19.0"
+              "evidence": "340 exact files; 340 exact files; Node 26.7.0, npm 11.19.0"
             },
             {
               "id": "npm.consumer.esm",
@@ -5076,9 +5096,9 @@
             "pythonWheel": "pypi/harbor-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/harbor-0.1.0.tar.gz",
             "sha256": {
-              "npm/harbor-0.1.0.tgz": "ddfa97135451924f4f5ba00621d38e2fd878eb0f1234cae1eb84e1da3a13a434",
+              "npm/harbor-0.1.0.tgz": "1186668b37395d24630199e9ba74744cad85a46e171d12d53e9b6bf94dd6ae12",
               "pypi/harbor-0.1.0-py3-none-any.whl": "0da517336ac934ce26e95403f8ea69cc53a2b6a3bddde2b021d0b409e765278a",
-              "pypi/harbor-0.1.0.tar.gz": "f498b843046a2d3e144afbcc8ca7ac6e0c6f3c807910219713b8f3ed4a90fde8"
+              "pypi/harbor-0.1.0.tar.gz": "f05aa5533753dee76494ba95d1ed2be2c15c763be5d83146d9f2067c2e345845"
             }
           }
         }
@@ -5097,7 +5117,7 @@
       "manifests": {
         "generatedLockSha256": "e325c2db1e2fe0bfeeda36bb09d318c8b1d39f638e7cdc217ca28a1221f9ab3b",
         "surfaceManifestSha256": "f6def87188097726b070ca76f620e762a7a2ab765356531e9d5276aa1144c2ed",
-        "artifactManifestSha256": "782cbb00ac19ed3c165fe8700a21d7cc2d6ece00a3098edd35ec2af3551e6882"
+        "artifactManifestSha256": "ea1ce05c3b0c6582f79f26fdc4f8dfc0bfb1f98edc2a4a59ad64c22d8bcd14fb"
       },
       "operationIds": [
         "GET /v1/customers listCustomers",
@@ -5147,8 +5167,8 @@
         },
         {
           "path": "CLI.md",
-          "bytes": 7526,
-          "sha256": "e2a38022c52c031025d049e092318f5ad2d740e88cd5d5c6c345d6cec71904e0"
+          "bytes": 7643,
+          "sha256": "b16bd424577161ea6473c4efab8f6088e2160de7bd6f0bbe81d2637ecfa5ad98"
         },
         {
           "path": "MAINTAINING.md",
@@ -5157,8 +5177,8 @@
         },
         {
           "path": "MCP.md",
-          "bytes": 7004,
-          "sha256": "0640723f61a39cc226e7f609e26dcd2e16725e42e1024400fdd619f0d2f2113b"
+          "bytes": 7250,
+          "sha256": "e495d8fd900e13012295afcd82ff40d79475f2faa2ab21856abd9be0b7e3c1a1"
         },
         {
           "path": "README.md",
@@ -5182,18 +5202,18 @@
         },
         {
           "path": "agent/cli.ts",
-          "bytes": 1955,
-          "sha256": "806e72d3dd018050fdaf317942ea5bb42cfc7f568ac95ee4bf5f488aecd5b71b"
+          "bytes": 2242,
+          "sha256": "886944534e41a2a440e83ed9fd0f588f2db780f61c01ac61cb1f4c4834fe7f33"
         },
         {
           "path": "agent/mcp-server.ts",
           "bytes": 2037,
-          "sha256": "8f6c661e9b70b2cff665b27ee82e90c7707996b971572681e1d06c0c156f7942"
+          "sha256": "0b7d3bb299cbad2d1db88b58d8ce7a214c59612e3052905050fb7558a6b29118"
         },
         {
           "path": "agent/runtime/RUNTIME.json",
           "bytes": 150,
-          "sha256": "95220604bb94b3fc03528e66b38c5982994b497fa5b6594b3be39d446e0ac942"
+          "sha256": "e9dfae78100da5f2ee8779552e4f781d61c67f5b308a5982c2d280f333228e06"
         },
         {
           "path": "agent/runtime/cli/agent.mjs",
@@ -5237,63 +5257,73 @@
         },
         {
           "path": "agent/runtime/cli/context.mjs",
-          "bytes": 3466,
-          "sha256": "a577378bd160f60cd6492d556f062b46f9566c262dd3cff9975e3ed3df7d6a01"
+          "bytes": 5943,
+          "sha256": "ebcea9a6adf67f9784b3bd8526e0ad8cf9adac8b9a647637b945e574e63f745e"
         },
         {
           "path": "agent/runtime/cli/context.ts",
-          "bytes": 3867,
-          "sha256": "6909d10e8a66ddbf09ffe395ff7b05c67963c722d2510ee1d8039adcb19de6b5"
+          "bytes": 6358,
+          "sha256": "51c3d3407290852087b5ac0a987378f29900bbaa9417d51b2372299bddfcc522"
         },
         {
           "path": "agent/runtime/cli/help.mjs",
-          "bytes": 18013,
-          "sha256": "4e57def2f01d5f84b03e2d5fba928ba6f1ebd85245adb60e3ee564de2721d798"
+          "bytes": 19024,
+          "sha256": "8ada6f796f041f15c2821aa92d4b288a6ed166e633fddbb66421734cca8dd092"
         },
         {
           "path": "agent/runtime/cli/help.ts",
-          "bytes": 18986,
-          "sha256": "4b1ccd919921bba627b7caf039345fd6bb72df39b4337fbff972dca6d7ddeca6"
+          "bytes": 19965,
+          "sha256": "9efc6c42e2f42f272a4964e5428ec6fe4e133a8a2580bacf4f3c24a3cbce3151"
         },
         {
           "path": "agent/runtime/cli/main.mjs",
-          "bytes": 33603,
-          "sha256": "bdd31497614f4bdde388ecbc97c5d49bc5e0fa17a0ca3cfa4e6336edcd1b40b9"
+          "bytes": 34776,
+          "sha256": "a87ac3e1c6677037d43b9bc2369d6ec479c46e5ecf01093b8107091a3984cabe"
         },
         {
           "path": "agent/runtime/cli/main.ts",
-          "bytes": 31891,
-          "sha256": "4528d74122f01a18b622eba0547dcfc4d06e795cc7cbb56c955823c447f9baea"
+          "bytes": 33036,
+          "sha256": "013931df0338f4244272afcce9ea9422a7e96f4b3ac4777f570818558e380208"
         },
         {
           "path": "agent/runtime/cli/parse.mjs",
-          "bytes": 22650,
-          "sha256": "d1d425ffeb50259fa3289d09d15701577ad305527f0fd0cbc5742ab24341edcb"
+          "bytes": 23707,
+          "sha256": "e8b0d47b6b34badc683806d6db39d344f6a6dea458ce391f28e71bdeaf8327a3"
         },
         {
           "path": "agent/runtime/cli/parse.ts",
-          "bytes": 23198,
-          "sha256": "832727378705f438524768e619c8fc13b1ed919d72ec90deba7203a94f0582a7"
+          "bytes": 24059,
+          "sha256": "dee14c08b892adb389db0c931135aa8973dbccae757d054cfc73285cbbf8150f"
+        },
+        {
+          "path": "agent/runtime/cli/proxy.mjs",
+          "bytes": 1556,
+          "sha256": "e27ff168637465b3618bd7c49091a2a26331cc02f93a05325450d9a8f1a9c007"
+        },
+        {
+          "path": "agent/runtime/cli/proxy.ts",
+          "bytes": 1892,
+          "sha256": "879168a58ed506cc9565f826d6e611cae1204d4e3d7df9ecba782c250bd3798a"
         },
         {
           "path": "agent/runtime/cli/render.mjs",
-          "bytes": 16895,
-          "sha256": "8796f65b27683ed6f082a451e0fd3180d28ff40ff15f44f635f3e0789a2f4a8a"
+          "bytes": 17534,
+          "sha256": "ed00a9fd04ff79f6f6f8c5ce29a12d0bc3c4fd376f9338a12cb7d62491d25b99"
         },
         {
           "path": "agent/runtime/cli/render.ts",
-          "bytes": 18392,
-          "sha256": "c4c631fc8a21e1984e652e4ced64d22c4f23284c7a18bc1c2f5973df27f0bdf2"
+          "bytes": 19012,
+          "sha256": "43627b653bc6081c0e6b82b15d954b518be19e7315ab050123bc87d9c8d1a2f9"
         },
         {
           "path": "agent/runtime/cli/session.mjs",
-          "bytes": 4473,
-          "sha256": "034148a11faa9b759c296b499e7b3a549fabc664327ea94e74a57af9e67bf6ab"
+          "bytes": 5238,
+          "sha256": "8877b48da4333aa6b5e5a5d936934eeb83072668d51e3cbb63629ebb32e35c92"
         },
         {
           "path": "agent/runtime/cli/session.ts",
-          "bytes": 6300,
-          "sha256": "f09296e65d2466fbae3729facedfe6ebab0e1ad172e593977a29798fdca148da"
+          "bytes": 7161,
+          "sha256": "30bb1e9e5579dbae3b3e3c3569fdec3ae1cbc96457db2b9f91178e6ae6f9cd67"
         },
         {
           "path": "agent/runtime/cli/signals.mjs",
@@ -5327,13 +5357,13 @@
         },
         {
           "path": "agent/runtime/core/credentials.mjs",
-          "bytes": 10253,
-          "sha256": "42fd333d70f82f22829ed306e06611b273960680dec3ebb9e6f7a2e9a719d1b5"
+          "bytes": 10986,
+          "sha256": "af951171782991776f04165f3280d83320294f9e9cecb0c1a3fed5be73cf83fb"
         },
         {
           "path": "agent/runtime/core/credentials.ts",
-          "bytes": 11006,
-          "sha256": "ea26ab23d8c06e29a316aaa9cd199d21db4cfb07ee1249f4f327c713c0f32f2e"
+          "bytes": 12211,
+          "sha256": "7f699805f11be0633252a408130d4e5b2e0e7240bbafb3164158a22ace6546c5"
         },
         {
           "path": "agent/runtime/core/deadline.mjs",
@@ -5347,13 +5377,13 @@
         },
         {
           "path": "agent/runtime/core/errors.mjs",
-          "bytes": 9955,
-          "sha256": "548e97814626484d17d87e153c570b25ba02e047bd41e707ad8407d884bbf2a8"
+          "bytes": 13747,
+          "sha256": "126e907bb67cb07709c6056fa58a08e6949a98202ffe153081050330cbd09322"
         },
         {
           "path": "agent/runtime/core/errors.ts",
-          "bytes": 11352,
-          "sha256": "908ebff04d730dd092605235496721c4689f8a6beee5c522da9ec501ae92f156"
+          "bytes": 15213,
+          "sha256": "08d0e5f101724857b61b16626061181109782f6c2a850b6f3359699e4567a1e9"
         },
         {
           "path": "agent/runtime/core/index.mjs",
@@ -5407,13 +5437,13 @@
         },
         {
           "path": "agent/runtime/core/row.mjs",
-          "bytes": 6054,
-          "sha256": "d533a8e41b333b43f11e47861314b09fb3a1a4a580fd84fbb3c3e01a6b00d806"
+          "bytes": 17068,
+          "sha256": "adba8b92300c112abb2b42c8894252ad3b4123e6220138a3c2351750796501c3"
         },
         {
           "path": "agent/runtime/core/row.ts",
-          "bytes": 17075,
-          "sha256": "50afd6a85b4146ff886ff1f05c517acbfa4e12e15aea0c9ecbd3e3f8cdf1d40a"
+          "bytes": 29716,
+          "sha256": "d6e19956caf7f175e14d39674379d2c4f1943494bec8a78272986b29620d6cf4"
         },
         {
           "path": "agent/runtime/core/safety.mjs",
@@ -5497,13 +5527,13 @@
         },
         {
           "path": "agent/runtime/mcp/app.mjs",
-          "bytes": 22726,
-          "sha256": "09c9334b155adb62231036c720f5c07b7de13fe9906e7e13f565095ed9e45482"
+          "bytes": 23176,
+          "sha256": "4a49de5efb3bcddfa5875924be69eedc0699681a991d2eea10629a5303994acb"
         },
         {
           "path": "agent/runtime/mcp/app.ts",
-          "bytes": 24749,
-          "sha256": "38a33a0ec5be55f9206f2f1e9a5cca28d8772938779a2d45a6d384aee8869b8f"
+          "bytes": 25199,
+          "sha256": "f5383529b6bc9b27c306d3038e43519de0f2dadbdb41c591a825c22318b9c2ed"
         },
         {
           "path": "agent/runtime/mcp/approval.mjs",
@@ -5517,13 +5547,13 @@
         },
         {
           "path": "agent/runtime/mcp/config.mjs",
-          "bytes": 14339,
-          "sha256": "4b2403cdb261b6eb9950e20474c1f5c1a875276d7df6ecfadd17b897a0f49b0e"
+          "bytes": 14718,
+          "sha256": "0e57003f7173a3b4abcd3ccc4c4ce4d8d150065f342790e0ea126b28b1057892"
         },
         {
           "path": "agent/runtime/mcp/config.ts",
-          "bytes": 16777,
-          "sha256": "9be5a9cdd855d45464135d0af57e4e3a2df83d41df8560c025910245f5b83d53"
+          "bytes": 17157,
+          "sha256": "cdc42fd8e03037c81cc69c30eab82cfc5b7f8cb4467deaea2ee9dd6b86aa4d4a"
         },
         {
           "path": "agent/runtime/mcp/conformance.mjs",
@@ -5537,13 +5567,13 @@
         },
         {
           "path": "agent/runtime/mcp/describe.mjs",
-          "bytes": 5432,
-          "sha256": "9f429a828ab12b94d674b510aa7b02a3638c048b3815178c6b15c42ffbe5c18a"
+          "bytes": 9524,
+          "sha256": "97867f6bd9eeecdc044d4b6fa777377af1cb2ae01b29b203b5336dff07e528b9"
         },
         {
           "path": "agent/runtime/mcp/describe.ts",
-          "bytes": 6007,
-          "sha256": "8fbaedf5d57d9a7f2c1bd16381116c68285da2c6cb6e702d0fc7239f507d845b"
+          "bytes": 10080,
+          "sha256": "52a8ec5dce6de74e751559e92b3441d7fc2750d1a8749e8af716e932021a12b9"
         },
         {
           "path": "agent/runtime/mcp/era.mjs",
@@ -5567,33 +5597,33 @@
         },
         {
           "path": "agent/runtime/mcp/main.mjs",
-          "bytes": 7622,
-          "sha256": "1c4ed59ab3ffcb530a9a10ea8cd31eb88f5ea4b6edcf0235f7c18ef568d288bc"
+          "bytes": 7664,
+          "sha256": "c88ac9955419754515c8c2db4b5c0bbb2659c219a968b2df2e66831e5cfd7e26"
         },
         {
           "path": "agent/runtime/mcp/main.ts",
-          "bytes": 8598,
-          "sha256": "e0f2af988a6fcfe6514bcbefe2b87014d5d49e2b3a0ac0adcbd1148e268593e8"
+          "bytes": 8632,
+          "sha256": "faa7bbca70bfc97ce25afcac7a6e918bdc5cd40f88b1995333cabe07e2a7ddb3"
         },
         {
           "path": "agent/runtime/mcp/results.mjs",
-          "bytes": 15874,
-          "sha256": "b04db9054307c6cf24c127b6e83973e78aecb1aff415ee0a6aa8a0c34bbd89c8"
+          "bytes": 18442,
+          "sha256": "e94f13c8da8cab3e0dbf8325ee3f7dfdd5208ed36131cf5c7ad88ab3e95c7dce"
         },
         {
           "path": "agent/runtime/mcp/results.ts",
-          "bytes": 18026,
-          "sha256": "f60e875a74831facf263e477ea5a19950d82bacb443be25c46adb639bcb1ff84"
+          "bytes": 20563,
+          "sha256": "8d6f24cfcf489dbac822ed94735d839364a690f72ddaa5aa0bba2fe382449425"
         },
         {
           "path": "agent/runtime/mcp/search.mjs",
-          "bytes": 8214,
-          "sha256": "633d033f73ffe7002efe9b23eee102c8f39970452044cb88200409dca459df85"
+          "bytes": 10889,
+          "sha256": "c75fb3c03a69f341e1b2ff33be91cca6efab4346ac36d774348276b44809ecc8"
         },
         {
           "path": "agent/runtime/mcp/search.ts",
-          "bytes": 10171,
-          "sha256": "98db7f9e3f043212acb1683142e12ad102985b1b6014fb9a99fe1d3c99f27aaa"
+          "bytes": 12966,
+          "sha256": "9cdff824167053c3292b685f703957c91133ead39c4c82d88ef5d2cf3c86101a"
         },
         {
           "path": "agent/runtime/mcp/server.mjs",
@@ -5617,13 +5647,13 @@
         },
         {
           "path": "agent/runtime/mcp/tools.mjs",
-          "bytes": 9243,
-          "sha256": "a7fd534b3f1a84ab1f0cdd3f5643a13b05ee0118dd45d9ff3d8c7ed2d8d5f3a0"
+          "bytes": 10598,
+          "sha256": "430cf234f21c7175c10476f6d0f85fce77f3f7b481ef60a2133c8d8c6731ba53"
         },
         {
           "path": "agent/runtime/mcp/tools.ts",
-          "bytes": 11773,
-          "sha256": "9d4b8c63b23389164d862c845a875f08c315dbd6835e487331fd3c47cc2186bd"
+          "bytes": 13169,
+          "sha256": "ae47ae1451102909ba7433317a02c2b6dce6db34867d502e2a06196c7b628ff5"
         },
         {
           "path": "agent/runtime/mcp/verify-token.mjs",
@@ -5637,13 +5667,13 @@
         },
         {
           "path": "agent/runtime/mcp/whoami.mjs",
-          "bytes": 1447,
-          "sha256": "29e20ffd5c707c89ae790b5896965092e3a0582258c87a2bee3f5c28cb9bd263"
+          "bytes": 2672,
+          "sha256": "4ca86a2fc4aef55f596eb1335d1f7b43a866d9b4ba757c1b61e7661c6d5b0cc3"
         },
         {
           "path": "agent/runtime/mcp/whoami.ts",
-          "bytes": 2091,
-          "sha256": "d79669a2fdef277112074ff56a6ddac78fbdcae1b6a3e22678b4d2c78d5de826"
+          "bytes": 3220,
+          "sha256": "42a9abf7c0a486f03150d88ac656486c7e321ba1021b67e9d05d2ed9d0fbcef1"
         },
         {
           "path": "agent/runtime/node_modules/@modelcontextprotocol/core/LICENSE",
@@ -6257,28 +6287,28 @@
         },
         {
           "path": "agent/table/customers.json",
-          "bytes": 6761,
-          "sha256": "cffeb91779a040fa6ad914ce8cfd746dbbac46ce84e909d1f3cc4f03f20359c9"
+          "bytes": 2458,
+          "sha256": "f77dcdf7d69fcfa4a4c4ffef183c65545b1d9b599a654375adb064cd171dce2e"
         },
         {
           "path": "agent/table/health.json",
-          "bytes": 1124,
-          "sha256": "ec6129345381efdd563bf3f7577b904076fe8a00c735abefd6e747295399668a"
+          "bytes": 580,
+          "sha256": "b30065b21c18b458f6ab8af01f3c3c7ea3a48dd73cd6db23bdec58e0017cc3c0"
         },
         {
           "path": "agent/table/index.json",
-          "bytes": 2959,
-          "sha256": "7a346951874095b233fccb248f07fc2ca5f154b29079427fd459537c07f05053"
+          "bytes": 5075,
+          "sha256": "489ed73b51ad1be787905f7dc67e8365ae8345070225131d2d13056ec5880bb4"
         },
         {
           "path": "agent/table/orders.json",
-          "bytes": 9892,
-          "sha256": "21c308fa7a2d45137cd5face526e788d7530c0622d58757462895719dd41f1d3"
+          "bytes": 3657,
+          "sha256": "35305ddc4dc223423384fca31c6f1354a60ff2390517e2af25e1c3b0053b06bc"
         },
         {
           "path": "agent/table/shipments.json",
-          "bytes": 4729,
-          "sha256": "1577a49c52385ef5018797dad770fe6a9f0c8351fe1b66f8d102537a1f3ed88b"
+          "bytes": 1918,
+          "sha256": "4c8b887fcd7dbd86e477ce4c302fbf0701803582cc0b0426ca6c9d4a2074c5db"
         },
         {
           "path": "api.md",
@@ -6287,18 +6317,18 @@
         },
         {
           "path": "artifact-manifest.json",
-          "bytes": 115659,
-          "sha256": "782cbb00ac19ed3c165fe8700a21d7cc2d6ece00a3098edd35ec2af3551e6882"
+          "bytes": 116108,
+          "sha256": "ea1ce05c3b0c6582f79f26fdc4f8dfc0bfb1f98edc2a4a59ad64c22d8bcd14fb"
         },
         {
           "path": "bin/harbor-mcp.mjs",
           "bytes": 1919,
-          "sha256": "d171e2b3125090f167853e04d5c13fede777943c25608674d070d281663bf1e6"
+          "sha256": "240ccfe70b34e2d392807eaa5ce3f346f358e0bd66ed899ac8a15a574147f2e3"
         },
         {
           "path": "bin/harbor.mjs",
-          "bytes": 1843,
-          "sha256": "a60769b7c3cbd29b9aab0304ad4a93d8eeaa4d51a919538816ee485b613fb5e8"
+          "bytes": 2135,
+          "sha256": "8c105901fd74e6486de097996a69c1563f1d64896c75916bcf70687b63183a9b"
         },
         {
           "path": "ci/canonicalize-npm.mjs",
@@ -7052,8 +7082,8 @@
         },
         {
           "path": "mcp/tools.snapshot.json",
-          "bytes": 12984,
-          "sha256": "2caa677154efa57fccec5f383e722885ce3325c4b6dc6a75c127ec7b703cfa1f"
+          "bytes": 12618,
+          "sha256": "2a1265b054e5c2d98e97f56a89f3fef9bd148bc434ec6d458e0b6bd92704a8dc"
         },
         {
           "path": "openapi.overlay.yaml",
@@ -7117,8 +7147,8 @@
         },
         {
           "path": "release-manifest.json",
-          "bytes": 22919,
-          "sha256": "a68507c9d24b40b8124dda41b6c29d8e90fc3a603156af666219157a918515fc"
+          "bytes": 22992,
+          "sha256": "3fb48d4b4f6a5ade59d2fe14cf6304b53d75ecad108839eee156c6ce78aa2596"
         },
         {
           "path": "sbom.cdx.json",
@@ -7667,8 +7697,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "782cbb00ac19ed3c165fe8700a21d7cc2d6ece00a3098edd35ec2af3551e6882",
-        "proofSha256": "1b0c0174be879865cbfba78908ccf10fd0d7bd457881e92047db147007b5ace7",
+        "artifactManifestSha256": "ea1ce05c3b0c6582f79f26fdc4f8dfc0bfb1f98edc2a4a59ad64c22d8bcd14fb",
+        "proofSha256": "e8bacb98ab741a8fc077244f146e1ca24a55d0982ece5789d4bbd6fc3547f664",
         "report": {
           "format": 1,
           "ok": true,
@@ -7686,7 +7716,7 @@
             {
               "id": "release.artifact-manifest",
               "status": "passed",
-              "evidence": "504 generated file hashes agree for IR d033aec50fcf420dc2b4dcdc82949704ee3d58cb93747434347c3e2e4e71d8c3"
+              "evidence": "506 generated file hashes agree for IR d033aec50fcf420dc2b4dcdc82949704ee3d58cb93747434347c3e2e4e71d8c3"
             },
             {
               "id": "release.version",
@@ -7706,7 +7736,7 @@
             {
               "id": "npm.pack.contents",
               "status": "passed",
-              "evidence": "338 exact files; 338 exact files; Node 26.7.0, npm 11.19.0"
+              "evidence": "340 exact files; 340 exact files; Node 26.7.0, npm 11.19.0"
             },
             {
               "id": "npm.consumer.esm",
@@ -7809,9 +7839,9 @@
             "pythonWheel": "pypi/harbor-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/harbor-0.1.0.tar.gz",
             "sha256": {
-              "npm/harbor-0.1.0.tgz": "9ed42fcbe6faa8e50686b09257d2a1544bc4eeba557d4d79218c54ab446b3ded",
+              "npm/harbor-0.1.0.tgz": "b7684d0320c16bbaae54a58ee531ae9e76a78b87e78c9a9f73aa61390236e3a1",
               "pypi/harbor-0.1.0-py3-none-any.whl": "6b06d4477d05f0c7cd5007672b8827431a9d127bcf30fe816e051c67f6eb3af3",
-              "pypi/harbor-0.1.0.tar.gz": "a195ab9418e1f20900482720de71fb8ca5672aadd3c31923938a34aeb1d56d55"
+              "pypi/harbor-0.1.0.tar.gz": "ab4a9605273c27d4407eb7e8bddc851e3187d010b36d23b72ed5ff85346c2463"
             }
           }
         }
@@ -7830,7 +7860,7 @@
       "manifests": {
         "generatedLockSha256": "bec0e4e5fed13f1ad16a0b180cfebbb285098292a07bbb71052b0de9cf8646da",
         "surfaceManifestSha256": "45c383ca3e00c18d858b7d9855ecc48da6fd2f93fab1169e88607c39019ee7de",
-        "artifactManifestSha256": "90364f5c4c75d3f7c35b3085b147d9498dd44750c3569cdb7093e6d5e887f3f2"
+        "artifactManifestSha256": "78d7dc6482f54474859affcb33ce36c9191dedfca040826696fe88c69c71880f"
       },
       "operationIds": [
         "GET /v4/anime/{id} getAnime"
@@ -7868,8 +7898,8 @@
         },
         {
           "path": "CLI.md",
-          "bytes": 4394,
-          "sha256": "c0fe5ddef84243c1767de5ffa21c4566be9d5a966aad1f476d96004ba1f78a54"
+          "bytes": 4511,
+          "sha256": "a66d2f99b5c0d08e2bd85fc002ae2b1bb4b0cb400583445df2e9ab3e197bcd48"
         },
         {
           "path": "MAINTAINING.md",
@@ -7878,8 +7908,8 @@
         },
         {
           "path": "MCP.md",
-          "bytes": 6028,
-          "sha256": "d7cb60e67d929c7564def8d1fbfb45e9904e5ba1ce8bec4e65644f2bd300be10"
+          "bytes": 6274,
+          "sha256": "927f0e9ec0a5f376a21cb465553195543d251a3377a2173acb14a9a5ac86ec49"
         },
         {
           "path": "README.md",
@@ -7903,18 +7933,18 @@
         },
         {
           "path": "agent/cli.ts",
-          "bytes": 1952,
-          "sha256": "3a52771e656b8b0bd52ddbbfc9e1b50463957f03491210edba8c7df25c5eb814"
+          "bytes": 2239,
+          "sha256": "19ae7230359d8e9e2378ff149edd17c160ea16ef7e1b2f4549eb75f6bf51c6c6"
         },
         {
           "path": "agent/mcp-server.ts",
           "bytes": 1977,
-          "sha256": "c9ac61381973564c5a800a232d20a781f1bbe27ea74eb9728191cefb5d749d88"
+          "sha256": "ae5e1df880d391d904ff0d2b4e1aab3dd4c39a8be89fd634daac06c6e336940e"
         },
         {
           "path": "agent/runtime/RUNTIME.json",
           "bytes": 150,
-          "sha256": "95220604bb94b3fc03528e66b38c5982994b497fa5b6594b3be39d446e0ac942"
+          "sha256": "e9dfae78100da5f2ee8779552e4f781d61c67f5b308a5982c2d280f333228e06"
         },
         {
           "path": "agent/runtime/cli/agent.mjs",
@@ -7958,63 +7988,73 @@
         },
         {
           "path": "agent/runtime/cli/context.mjs",
-          "bytes": 3466,
-          "sha256": "a577378bd160f60cd6492d556f062b46f9566c262dd3cff9975e3ed3df7d6a01"
+          "bytes": 5943,
+          "sha256": "ebcea9a6adf67f9784b3bd8526e0ad8cf9adac8b9a647637b945e574e63f745e"
         },
         {
           "path": "agent/runtime/cli/context.ts",
-          "bytes": 3867,
-          "sha256": "6909d10e8a66ddbf09ffe395ff7b05c67963c722d2510ee1d8039adcb19de6b5"
+          "bytes": 6358,
+          "sha256": "51c3d3407290852087b5ac0a987378f29900bbaa9417d51b2372299bddfcc522"
         },
         {
           "path": "agent/runtime/cli/help.mjs",
-          "bytes": 18013,
-          "sha256": "4e57def2f01d5f84b03e2d5fba928ba6f1ebd85245adb60e3ee564de2721d798"
+          "bytes": 19024,
+          "sha256": "8ada6f796f041f15c2821aa92d4b288a6ed166e633fddbb66421734cca8dd092"
         },
         {
           "path": "agent/runtime/cli/help.ts",
-          "bytes": 18986,
-          "sha256": "4b1ccd919921bba627b7caf039345fd6bb72df39b4337fbff972dca6d7ddeca6"
+          "bytes": 19965,
+          "sha256": "9efc6c42e2f42f272a4964e5428ec6fe4e133a8a2580bacf4f3c24a3cbce3151"
         },
         {
           "path": "agent/runtime/cli/main.mjs",
-          "bytes": 33603,
-          "sha256": "bdd31497614f4bdde388ecbc97c5d49bc5e0fa17a0ca3cfa4e6336edcd1b40b9"
+          "bytes": 34776,
+          "sha256": "a87ac3e1c6677037d43b9bc2369d6ec479c46e5ecf01093b8107091a3984cabe"
         },
         {
           "path": "agent/runtime/cli/main.ts",
-          "bytes": 31891,
-          "sha256": "4528d74122f01a18b622eba0547dcfc4d06e795cc7cbb56c955823c447f9baea"
+          "bytes": 33036,
+          "sha256": "013931df0338f4244272afcce9ea9422a7e96f4b3ac4777f570818558e380208"
         },
         {
           "path": "agent/runtime/cli/parse.mjs",
-          "bytes": 22650,
-          "sha256": "d1d425ffeb50259fa3289d09d15701577ad305527f0fd0cbc5742ab24341edcb"
+          "bytes": 23707,
+          "sha256": "e8b0d47b6b34badc683806d6db39d344f6a6dea458ce391f28e71bdeaf8327a3"
         },
         {
           "path": "agent/runtime/cli/parse.ts",
-          "bytes": 23198,
-          "sha256": "832727378705f438524768e619c8fc13b1ed919d72ec90deba7203a94f0582a7"
+          "bytes": 24059,
+          "sha256": "dee14c08b892adb389db0c931135aa8973dbccae757d054cfc73285cbbf8150f"
+        },
+        {
+          "path": "agent/runtime/cli/proxy.mjs",
+          "bytes": 1556,
+          "sha256": "e27ff168637465b3618bd7c49091a2a26331cc02f93a05325450d9a8f1a9c007"
+        },
+        {
+          "path": "agent/runtime/cli/proxy.ts",
+          "bytes": 1892,
+          "sha256": "879168a58ed506cc9565f826d6e611cae1204d4e3d7df9ecba782c250bd3798a"
         },
         {
           "path": "agent/runtime/cli/render.mjs",
-          "bytes": 16895,
-          "sha256": "8796f65b27683ed6f082a451e0fd3180d28ff40ff15f44f635f3e0789a2f4a8a"
+          "bytes": 17534,
+          "sha256": "ed00a9fd04ff79f6f6f8c5ce29a12d0bc3c4fd376f9338a12cb7d62491d25b99"
         },
         {
           "path": "agent/runtime/cli/render.ts",
-          "bytes": 18392,
-          "sha256": "c4c631fc8a21e1984e652e4ced64d22c4f23284c7a18bc1c2f5973df27f0bdf2"
+          "bytes": 19012,
+          "sha256": "43627b653bc6081c0e6b82b15d954b518be19e7315ab050123bc87d9c8d1a2f9"
         },
         {
           "path": "agent/runtime/cli/session.mjs",
-          "bytes": 4473,
-          "sha256": "034148a11faa9b759c296b499e7b3a549fabc664327ea94e74a57af9e67bf6ab"
+          "bytes": 5238,
+          "sha256": "8877b48da4333aa6b5e5a5d936934eeb83072668d51e3cbb63629ebb32e35c92"
         },
         {
           "path": "agent/runtime/cli/session.ts",
-          "bytes": 6300,
-          "sha256": "f09296e65d2466fbae3729facedfe6ebab0e1ad172e593977a29798fdca148da"
+          "bytes": 7161,
+          "sha256": "30bb1e9e5579dbae3b3e3c3569fdec3ae1cbc96457db2b9f91178e6ae6f9cd67"
         },
         {
           "path": "agent/runtime/cli/signals.mjs",
@@ -8048,13 +8088,13 @@
         },
         {
           "path": "agent/runtime/core/credentials.mjs",
-          "bytes": 10253,
-          "sha256": "42fd333d70f82f22829ed306e06611b273960680dec3ebb9e6f7a2e9a719d1b5"
+          "bytes": 10986,
+          "sha256": "af951171782991776f04165f3280d83320294f9e9cecb0c1a3fed5be73cf83fb"
         },
         {
           "path": "agent/runtime/core/credentials.ts",
-          "bytes": 11006,
-          "sha256": "ea26ab23d8c06e29a316aaa9cd199d21db4cfb07ee1249f4f327c713c0f32f2e"
+          "bytes": 12211,
+          "sha256": "7f699805f11be0633252a408130d4e5b2e0e7240bbafb3164158a22ace6546c5"
         },
         {
           "path": "agent/runtime/core/deadline.mjs",
@@ -8068,13 +8108,13 @@
         },
         {
           "path": "agent/runtime/core/errors.mjs",
-          "bytes": 9955,
-          "sha256": "548e97814626484d17d87e153c570b25ba02e047bd41e707ad8407d884bbf2a8"
+          "bytes": 13747,
+          "sha256": "126e907bb67cb07709c6056fa58a08e6949a98202ffe153081050330cbd09322"
         },
         {
           "path": "agent/runtime/core/errors.ts",
-          "bytes": 11352,
-          "sha256": "908ebff04d730dd092605235496721c4689f8a6beee5c522da9ec501ae92f156"
+          "bytes": 15213,
+          "sha256": "08d0e5f101724857b61b16626061181109782f6c2a850b6f3359699e4567a1e9"
         },
         {
           "path": "agent/runtime/core/index.mjs",
@@ -8128,13 +8168,13 @@
         },
         {
           "path": "agent/runtime/core/row.mjs",
-          "bytes": 6054,
-          "sha256": "d533a8e41b333b43f11e47861314b09fb3a1a4a580fd84fbb3c3e01a6b00d806"
+          "bytes": 17068,
+          "sha256": "adba8b92300c112abb2b42c8894252ad3b4123e6220138a3c2351750796501c3"
         },
         {
           "path": "agent/runtime/core/row.ts",
-          "bytes": 17075,
-          "sha256": "50afd6a85b4146ff886ff1f05c517acbfa4e12e15aea0c9ecbd3e3f8cdf1d40a"
+          "bytes": 29716,
+          "sha256": "d6e19956caf7f175e14d39674379d2c4f1943494bec8a78272986b29620d6cf4"
         },
         {
           "path": "agent/runtime/core/safety.mjs",
@@ -8218,13 +8258,13 @@
         },
         {
           "path": "agent/runtime/mcp/app.mjs",
-          "bytes": 22726,
-          "sha256": "09c9334b155adb62231036c720f5c07b7de13fe9906e7e13f565095ed9e45482"
+          "bytes": 23176,
+          "sha256": "4a49de5efb3bcddfa5875924be69eedc0699681a991d2eea10629a5303994acb"
         },
         {
           "path": "agent/runtime/mcp/app.ts",
-          "bytes": 24749,
-          "sha256": "38a33a0ec5be55f9206f2f1e9a5cca28d8772938779a2d45a6d384aee8869b8f"
+          "bytes": 25199,
+          "sha256": "f5383529b6bc9b27c306d3038e43519de0f2dadbdb41c591a825c22318b9c2ed"
         },
         {
           "path": "agent/runtime/mcp/approval.mjs",
@@ -8238,13 +8278,13 @@
         },
         {
           "path": "agent/runtime/mcp/config.mjs",
-          "bytes": 14339,
-          "sha256": "4b2403cdb261b6eb9950e20474c1f5c1a875276d7df6ecfadd17b897a0f49b0e"
+          "bytes": 14718,
+          "sha256": "0e57003f7173a3b4abcd3ccc4c4ce4d8d150065f342790e0ea126b28b1057892"
         },
         {
           "path": "agent/runtime/mcp/config.ts",
-          "bytes": 16777,
-          "sha256": "9be5a9cdd855d45464135d0af57e4e3a2df83d41df8560c025910245f5b83d53"
+          "bytes": 17157,
+          "sha256": "cdc42fd8e03037c81cc69c30eab82cfc5b7f8cb4467deaea2ee9dd6b86aa4d4a"
         },
         {
           "path": "agent/runtime/mcp/conformance.mjs",
@@ -8258,13 +8298,13 @@
         },
         {
           "path": "agent/runtime/mcp/describe.mjs",
-          "bytes": 5432,
-          "sha256": "9f429a828ab12b94d674b510aa7b02a3638c048b3815178c6b15c42ffbe5c18a"
+          "bytes": 9524,
+          "sha256": "97867f6bd9eeecdc044d4b6fa777377af1cb2ae01b29b203b5336dff07e528b9"
         },
         {
           "path": "agent/runtime/mcp/describe.ts",
-          "bytes": 6007,
-          "sha256": "8fbaedf5d57d9a7f2c1bd16381116c68285da2c6cb6e702d0fc7239f507d845b"
+          "bytes": 10080,
+          "sha256": "52a8ec5dce6de74e751559e92b3441d7fc2750d1a8749e8af716e932021a12b9"
         },
         {
           "path": "agent/runtime/mcp/era.mjs",
@@ -8288,33 +8328,33 @@
         },
         {
           "path": "agent/runtime/mcp/main.mjs",
-          "bytes": 7622,
-          "sha256": "1c4ed59ab3ffcb530a9a10ea8cd31eb88f5ea4b6edcf0235f7c18ef568d288bc"
+          "bytes": 7664,
+          "sha256": "c88ac9955419754515c8c2db4b5c0bbb2659c219a968b2df2e66831e5cfd7e26"
         },
         {
           "path": "agent/runtime/mcp/main.ts",
-          "bytes": 8598,
-          "sha256": "e0f2af988a6fcfe6514bcbefe2b87014d5d49e2b3a0ac0adcbd1148e268593e8"
+          "bytes": 8632,
+          "sha256": "faa7bbca70bfc97ce25afcac7a6e918bdc5cd40f88b1995333cabe07e2a7ddb3"
         },
         {
           "path": "agent/runtime/mcp/results.mjs",
-          "bytes": 15874,
-          "sha256": "b04db9054307c6cf24c127b6e83973e78aecb1aff415ee0a6aa8a0c34bbd89c8"
+          "bytes": 18442,
+          "sha256": "e94f13c8da8cab3e0dbf8325ee3f7dfdd5208ed36131cf5c7ad88ab3e95c7dce"
         },
         {
           "path": "agent/runtime/mcp/results.ts",
-          "bytes": 18026,
-          "sha256": "f60e875a74831facf263e477ea5a19950d82bacb443be25c46adb639bcb1ff84"
+          "bytes": 20563,
+          "sha256": "8d6f24cfcf489dbac822ed94735d839364a690f72ddaa5aa0bba2fe382449425"
         },
         {
           "path": "agent/runtime/mcp/search.mjs",
-          "bytes": 8214,
-          "sha256": "633d033f73ffe7002efe9b23eee102c8f39970452044cb88200409dca459df85"
+          "bytes": 10889,
+          "sha256": "c75fb3c03a69f341e1b2ff33be91cca6efab4346ac36d774348276b44809ecc8"
         },
         {
           "path": "agent/runtime/mcp/search.ts",
-          "bytes": 10171,
-          "sha256": "98db7f9e3f043212acb1683142e12ad102985b1b6014fb9a99fe1d3c99f27aaa"
+          "bytes": 12966,
+          "sha256": "9cdff824167053c3292b685f703957c91133ead39c4c82d88ef5d2cf3c86101a"
         },
         {
           "path": "agent/runtime/mcp/server.mjs",
@@ -8338,13 +8378,13 @@
         },
         {
           "path": "agent/runtime/mcp/tools.mjs",
-          "bytes": 9243,
-          "sha256": "a7fd534b3f1a84ab1f0cdd3f5643a13b05ee0118dd45d9ff3d8c7ed2d8d5f3a0"
+          "bytes": 10598,
+          "sha256": "430cf234f21c7175c10476f6d0f85fce77f3f7b481ef60a2133c8d8c6731ba53"
         },
         {
           "path": "agent/runtime/mcp/tools.ts",
-          "bytes": 11773,
-          "sha256": "9d4b8c63b23389164d862c845a875f08c315dbd6835e487331fd3c47cc2186bd"
+          "bytes": 13169,
+          "sha256": "ae47ae1451102909ba7433317a02c2b6dce6db34867d502e2a06196c7b628ff5"
         },
         {
           "path": "agent/runtime/mcp/verify-token.mjs",
@@ -8358,13 +8398,13 @@
         },
         {
           "path": "agent/runtime/mcp/whoami.mjs",
-          "bytes": 1447,
-          "sha256": "29e20ffd5c707c89ae790b5896965092e3a0582258c87a2bee3f5c28cb9bd263"
+          "bytes": 2672,
+          "sha256": "4ca86a2fc4aef55f596eb1335d1f7b43a866d9b4ba757c1b61e7661c6d5b0cc3"
         },
         {
           "path": "agent/runtime/mcp/whoami.ts",
-          "bytes": 2091,
-          "sha256": "d79669a2fdef277112074ff56a6ddac78fbdcae1b6a3e22678b4d2c78d5de826"
+          "bytes": 3220,
+          "sha256": "42a9abf7c0a486f03150d88ac656486c7e321ba1021b67e9d05d2ed9d0fbcef1"
         },
         {
           "path": "agent/runtime/node_modules/@modelcontextprotocol/core/LICENSE",
@@ -8978,13 +9018,13 @@
         },
         {
           "path": "agent/table/anime.json",
-          "bytes": 1493,
-          "sha256": "0dffcb74ac07240c0a4adbe47fee8e7932ed50898657f3acf8ed2fe12420f7ab"
+          "bytes": 778,
+          "sha256": "04889a77d09942f92a34769d26a74b787d1d354d048e7d872f9be1e7b9b62946"
         },
         {
           "path": "agent/table/index.json",
-          "bytes": 991,
-          "sha256": "8ba780325e12f2f369e363e84c67131717babb1355abc97b7169dfe4683d7976"
+          "bytes": 1626,
+          "sha256": "5396a4f410dd7b01b807cb71aba662e9302326012dd0f57cb42131891b008993"
         },
         {
           "path": "api.md",
@@ -8993,18 +9033,18 @@
         },
         {
           "path": "artifact-manifest.json",
-          "bytes": 99172,
-          "sha256": "90364f5c4c75d3f7c35b3085b147d9498dd44750c3569cdb7093e6d5e887f3f2"
+          "bytes": 99622,
+          "sha256": "78d7dc6482f54474859affcb33ce36c9191dedfca040826696fe88c69c71880f"
         },
         {
           "path": "bin/jikan-mcp.mjs",
           "bytes": 1859,
-          "sha256": "0c67d107a4572dfc08641d3680387f24c2f0a435dbc2a45035ec617d16e2e488"
+          "sha256": "3cdb200d456310ce2151d9f1edbdc1de9645dd60fe37f709bf98690da70d2b83"
         },
         {
           "path": "bin/jikan.mjs",
-          "bytes": 1840,
-          "sha256": "f43a722a0a5dc10c36acee755308d4324c551b5f1791a06c646ed0e553105b36"
+          "bytes": 2132,
+          "sha256": "63042b8781a7f0772a055b388f793982ead41d2a2c9baa9ea1e7d5d13441e601"
         },
         {
           "path": "ci/canonicalize-npm.mjs",
@@ -9534,7 +9574,7 @@
         {
           "path": "mcp/tools.snapshot.json",
           "bytes": 1262,
-          "sha256": "effeaab05c8664feff4c4737d459cc95f0f1485731e0efd78174fdeb94fd8ee2"
+          "sha256": "6858670b774f63e2a566d7676ab1fc6eb0e91aefe15d4e70b3f4b89f9e0d633e"
         },
         {
           "path": "openapi.overlay.yaml",
@@ -9583,8 +9623,8 @@
         },
         {
           "path": "release-manifest.json",
-          "bytes": 19447,
-          "sha256": "9a8cb07a5619d43b2f43956e3edbed09d503df01440b1d83bbaed229049fac6a"
+          "bytes": 19520,
+          "sha256": "310106224b18e06eac93081f1b49018fe08d29d5a98c7c19abbc8825dc23c957"
         },
         {
           "path": "sbom.cdx.json",
@@ -10018,8 +10058,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "90364f5c4c75d3f7c35b3085b147d9498dd44750c3569cdb7093e6d5e887f3f2",
-        "proofSha256": "649d9b1128613ffb14b90a78974b891647918a7d673729556d088a7e533b212f",
+        "artifactManifestSha256": "78d7dc6482f54474859affcb33ce36c9191dedfca040826696fe88c69c71880f",
+        "proofSha256": "05337212acc5cabd582db8614fa123ac568f41099e50265fa1ae11bbb08f7fe8",
         "report": {
           "format": 1,
           "ok": true,
@@ -10037,7 +10077,7 @@
             {
               "id": "release.artifact-manifest",
               "status": "passed",
-              "evidence": "430 generated file hashes agree for IR 89e7b2dc424c0ce684988f7f01cd7e4a058696f2c4aae9923a612cb96956b6f9"
+              "evidence": "432 generated file hashes agree for IR 89e7b2dc424c0ce684988f7f01cd7e4a058696f2c4aae9923a612cb96956b6f9"
             },
             {
               "id": "release.version",
@@ -10057,7 +10097,7 @@
             {
               "id": "npm.pack.contents",
               "status": "passed",
-              "evidence": "297 exact files; 297 exact files; Node 26.7.0, npm 11.19.0"
+              "evidence": "299 exact files; 299 exact files; Node 26.7.0, npm 11.19.0"
             },
             {
               "id": "npm.consumer.esm",
@@ -10160,9 +10200,9 @@
             "pythonWheel": "pypi/jikan-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/jikan-0.1.0.tar.gz",
             "sha256": {
-              "npm/jikan-0.1.0.tgz": "26d29fe590a1268b218bf4a15b00d1b666661d4eeb7e98b108cb8512a010d573",
+              "npm/jikan-0.1.0.tgz": "658fba22c2a290d411eaa3beaed2bc8f4784bbd927cd29f87ac58ef4b76638b0",
               "pypi/jikan-0.1.0-py3-none-any.whl": "dbd8eece7cf683ef09706d5f926b07133993db4fa5a5857d87d362ac7708966d",
-              "pypi/jikan-0.1.0.tar.gz": "c28831ba0e3b5f492a96c3b321c8853cbdde437a499a73f35c2cd9e9467f27c6"
+              "pypi/jikan-0.1.0.tar.gz": "2a90665ccc1df63ce232b819228d5fa33380a628812fa1064687f13414eb66d7"
             }
           }
         }
@@ -10181,7 +10221,7 @@
       "manifests": {
         "generatedLockSha256": "453704fa745ace845655fcf4ee8c231c3e2d867d695fab0e6a4d1d9115eb4b0b",
         "surfaceManifestSha256": "bc90ad1f4f1be50552b9e50a48a538f543d5b822b9bea01957dee3c76fd904be",
-        "artifactManifestSha256": "4cb6ae2bf5605266fcd3ac8773f7acb6ad59e8fa259a50391d9c297118d59113"
+        "artifactManifestSha256": "d0d45147db32ea7e24a0368683687bd821fedf3e57b52040e2884d89df3fe2ed"
       },
       "operationIds": [
         "GET /users/{id} getUser"
@@ -10219,8 +10259,8 @@
         },
         {
           "path": "CLI.md",
-          "bytes": 4412,
-          "sha256": "d0a1b2dcf3035338bed553607c1e97c9274135a9888e78137eb483da5c1e3031"
+          "bytes": 4529,
+          "sha256": "68826e6fbba7bcaab176b7a1fceced67646555b1b1f3d25e589ed6ef7c3567bf"
         },
         {
           "path": "MAINTAINING.md",
@@ -10229,8 +10269,8 @@
         },
         {
           "path": "MCP.md",
-          "bytes": 6034,
-          "sha256": "3a43018c3c5744e3da9e4ad935f58e222cf6880ee87df72ac00a9812a7e18731"
+          "bytes": 6280,
+          "sha256": "2d0baa2df8112dee7a1bc0855ad175060c7f29105031839cf6c2a285c06dbbb8"
         },
         {
           "path": "README.md",
@@ -10254,18 +10294,18 @@
         },
         {
           "path": "agent/cli.ts",
-          "bytes": 1949,
-          "sha256": "c1b5558a7dc40788e6f8b5f819c0d6bd80e1a8ede652f5e5427cf0e58727c227"
+          "bytes": 2236,
+          "sha256": "e7f5e7a069a2bb81b6e18be39989e9ebf6c8f2ac9ab2b2bda28ac9986bcc0072"
         },
         {
           "path": "agent/mcp-server.ts",
           "bytes": 1966,
-          "sha256": "a394808f48235053a1e7d58d61c4aea51a1e10fc2037fda0b4032a4eeb6283f2"
+          "sha256": "85da2f7e889523235483bca12ed6543f21a17c68607562ec24542002fac54509"
         },
         {
           "path": "agent/runtime/RUNTIME.json",
           "bytes": 150,
-          "sha256": "95220604bb94b3fc03528e66b38c5982994b497fa5b6594b3be39d446e0ac942"
+          "sha256": "e9dfae78100da5f2ee8779552e4f781d61c67f5b308a5982c2d280f333228e06"
         },
         {
           "path": "agent/runtime/cli/agent.mjs",
@@ -10309,63 +10349,73 @@
         },
         {
           "path": "agent/runtime/cli/context.mjs",
-          "bytes": 3466,
-          "sha256": "a577378bd160f60cd6492d556f062b46f9566c262dd3cff9975e3ed3df7d6a01"
+          "bytes": 5943,
+          "sha256": "ebcea9a6adf67f9784b3bd8526e0ad8cf9adac8b9a647637b945e574e63f745e"
         },
         {
           "path": "agent/runtime/cli/context.ts",
-          "bytes": 3867,
-          "sha256": "6909d10e8a66ddbf09ffe395ff7b05c67963c722d2510ee1d8039adcb19de6b5"
+          "bytes": 6358,
+          "sha256": "51c3d3407290852087b5ac0a987378f29900bbaa9417d51b2372299bddfcc522"
         },
         {
           "path": "agent/runtime/cli/help.mjs",
-          "bytes": 18013,
-          "sha256": "4e57def2f01d5f84b03e2d5fba928ba6f1ebd85245adb60e3ee564de2721d798"
+          "bytes": 19024,
+          "sha256": "8ada6f796f041f15c2821aa92d4b288a6ed166e633fddbb66421734cca8dd092"
         },
         {
           "path": "agent/runtime/cli/help.ts",
-          "bytes": 18986,
-          "sha256": "4b1ccd919921bba627b7caf039345fd6bb72df39b4337fbff972dca6d7ddeca6"
+          "bytes": 19965,
+          "sha256": "9efc6c42e2f42f272a4964e5428ec6fe4e133a8a2580bacf4f3c24a3cbce3151"
         },
         {
           "path": "agent/runtime/cli/main.mjs",
-          "bytes": 33603,
-          "sha256": "bdd31497614f4bdde388ecbc97c5d49bc5e0fa17a0ca3cfa4e6336edcd1b40b9"
+          "bytes": 34776,
+          "sha256": "a87ac3e1c6677037d43b9bc2369d6ec479c46e5ecf01093b8107091a3984cabe"
         },
         {
           "path": "agent/runtime/cli/main.ts",
-          "bytes": 31891,
-          "sha256": "4528d74122f01a18b622eba0547dcfc4d06e795cc7cbb56c955823c447f9baea"
+          "bytes": 33036,
+          "sha256": "013931df0338f4244272afcce9ea9422a7e96f4b3ac4777f570818558e380208"
         },
         {
           "path": "agent/runtime/cli/parse.mjs",
-          "bytes": 22650,
-          "sha256": "d1d425ffeb50259fa3289d09d15701577ad305527f0fd0cbc5742ab24341edcb"
+          "bytes": 23707,
+          "sha256": "e8b0d47b6b34badc683806d6db39d344f6a6dea458ce391f28e71bdeaf8327a3"
         },
         {
           "path": "agent/runtime/cli/parse.ts",
-          "bytes": 23198,
-          "sha256": "832727378705f438524768e619c8fc13b1ed919d72ec90deba7203a94f0582a7"
+          "bytes": 24059,
+          "sha256": "dee14c08b892adb389db0c931135aa8973dbccae757d054cfc73285cbbf8150f"
+        },
+        {
+          "path": "agent/runtime/cli/proxy.mjs",
+          "bytes": 1556,
+          "sha256": "e27ff168637465b3618bd7c49091a2a26331cc02f93a05325450d9a8f1a9c007"
+        },
+        {
+          "path": "agent/runtime/cli/proxy.ts",
+          "bytes": 1892,
+          "sha256": "879168a58ed506cc9565f826d6e611cae1204d4e3d7df9ecba782c250bd3798a"
         },
         {
           "path": "agent/runtime/cli/render.mjs",
-          "bytes": 16895,
-          "sha256": "8796f65b27683ed6f082a451e0fd3180d28ff40ff15f44f635f3e0789a2f4a8a"
+          "bytes": 17534,
+          "sha256": "ed00a9fd04ff79f6f6f8c5ce29a12d0bc3c4fd376f9338a12cb7d62491d25b99"
         },
         {
           "path": "agent/runtime/cli/render.ts",
-          "bytes": 18392,
-          "sha256": "c4c631fc8a21e1984e652e4ced64d22c4f23284c7a18bc1c2f5973df27f0bdf2"
+          "bytes": 19012,
+          "sha256": "43627b653bc6081c0e6b82b15d954b518be19e7315ab050123bc87d9c8d1a2f9"
         },
         {
           "path": "agent/runtime/cli/session.mjs",
-          "bytes": 4473,
-          "sha256": "034148a11faa9b759c296b499e7b3a549fabc664327ea94e74a57af9e67bf6ab"
+          "bytes": 5238,
+          "sha256": "8877b48da4333aa6b5e5a5d936934eeb83072668d51e3cbb63629ebb32e35c92"
         },
         {
           "path": "agent/runtime/cli/session.ts",
-          "bytes": 6300,
-          "sha256": "f09296e65d2466fbae3729facedfe6ebab0e1ad172e593977a29798fdca148da"
+          "bytes": 7161,
+          "sha256": "30bb1e9e5579dbae3b3e3c3569fdec3ae1cbc96457db2b9f91178e6ae6f9cd67"
         },
         {
           "path": "agent/runtime/cli/signals.mjs",
@@ -10399,13 +10449,13 @@
         },
         {
           "path": "agent/runtime/core/credentials.mjs",
-          "bytes": 10253,
-          "sha256": "42fd333d70f82f22829ed306e06611b273960680dec3ebb9e6f7a2e9a719d1b5"
+          "bytes": 10986,
+          "sha256": "af951171782991776f04165f3280d83320294f9e9cecb0c1a3fed5be73cf83fb"
         },
         {
           "path": "agent/runtime/core/credentials.ts",
-          "bytes": 11006,
-          "sha256": "ea26ab23d8c06e29a316aaa9cd199d21db4cfb07ee1249f4f327c713c0f32f2e"
+          "bytes": 12211,
+          "sha256": "7f699805f11be0633252a408130d4e5b2e0e7240bbafb3164158a22ace6546c5"
         },
         {
           "path": "agent/runtime/core/deadline.mjs",
@@ -10419,13 +10469,13 @@
         },
         {
           "path": "agent/runtime/core/errors.mjs",
-          "bytes": 9955,
-          "sha256": "548e97814626484d17d87e153c570b25ba02e047bd41e707ad8407d884bbf2a8"
+          "bytes": 13747,
+          "sha256": "126e907bb67cb07709c6056fa58a08e6949a98202ffe153081050330cbd09322"
         },
         {
           "path": "agent/runtime/core/errors.ts",
-          "bytes": 11352,
-          "sha256": "908ebff04d730dd092605235496721c4689f8a6beee5c522da9ec501ae92f156"
+          "bytes": 15213,
+          "sha256": "08d0e5f101724857b61b16626061181109782f6c2a850b6f3359699e4567a1e9"
         },
         {
           "path": "agent/runtime/core/index.mjs",
@@ -10479,13 +10529,13 @@
         },
         {
           "path": "agent/runtime/core/row.mjs",
-          "bytes": 6054,
-          "sha256": "d533a8e41b333b43f11e47861314b09fb3a1a4a580fd84fbb3c3e01a6b00d806"
+          "bytes": 17068,
+          "sha256": "adba8b92300c112abb2b42c8894252ad3b4123e6220138a3c2351750796501c3"
         },
         {
           "path": "agent/runtime/core/row.ts",
-          "bytes": 17075,
-          "sha256": "50afd6a85b4146ff886ff1f05c517acbfa4e12e15aea0c9ecbd3e3f8cdf1d40a"
+          "bytes": 29716,
+          "sha256": "d6e19956caf7f175e14d39674379d2c4f1943494bec8a78272986b29620d6cf4"
         },
         {
           "path": "agent/runtime/core/safety.mjs",
@@ -10569,13 +10619,13 @@
         },
         {
           "path": "agent/runtime/mcp/app.mjs",
-          "bytes": 22726,
-          "sha256": "09c9334b155adb62231036c720f5c07b7de13fe9906e7e13f565095ed9e45482"
+          "bytes": 23176,
+          "sha256": "4a49de5efb3bcddfa5875924be69eedc0699681a991d2eea10629a5303994acb"
         },
         {
           "path": "agent/runtime/mcp/app.ts",
-          "bytes": 24749,
-          "sha256": "38a33a0ec5be55f9206f2f1e9a5cca28d8772938779a2d45a6d384aee8869b8f"
+          "bytes": 25199,
+          "sha256": "f5383529b6bc9b27c306d3038e43519de0f2dadbdb41c591a825c22318b9c2ed"
         },
         {
           "path": "agent/runtime/mcp/approval.mjs",
@@ -10589,13 +10639,13 @@
         },
         {
           "path": "agent/runtime/mcp/config.mjs",
-          "bytes": 14339,
-          "sha256": "4b2403cdb261b6eb9950e20474c1f5c1a875276d7df6ecfadd17b897a0f49b0e"
+          "bytes": 14718,
+          "sha256": "0e57003f7173a3b4abcd3ccc4c4ce4d8d150065f342790e0ea126b28b1057892"
         },
         {
           "path": "agent/runtime/mcp/config.ts",
-          "bytes": 16777,
-          "sha256": "9be5a9cdd855d45464135d0af57e4e3a2df83d41df8560c025910245f5b83d53"
+          "bytes": 17157,
+          "sha256": "cdc42fd8e03037c81cc69c30eab82cfc5b7f8cb4467deaea2ee9dd6b86aa4d4a"
         },
         {
           "path": "agent/runtime/mcp/conformance.mjs",
@@ -10609,13 +10659,13 @@
         },
         {
           "path": "agent/runtime/mcp/describe.mjs",
-          "bytes": 5432,
-          "sha256": "9f429a828ab12b94d674b510aa7b02a3638c048b3815178c6b15c42ffbe5c18a"
+          "bytes": 9524,
+          "sha256": "97867f6bd9eeecdc044d4b6fa777377af1cb2ae01b29b203b5336dff07e528b9"
         },
         {
           "path": "agent/runtime/mcp/describe.ts",
-          "bytes": 6007,
-          "sha256": "8fbaedf5d57d9a7f2c1bd16381116c68285da2c6cb6e702d0fc7239f507d845b"
+          "bytes": 10080,
+          "sha256": "52a8ec5dce6de74e751559e92b3441d7fc2750d1a8749e8af716e932021a12b9"
         },
         {
           "path": "agent/runtime/mcp/era.mjs",
@@ -10639,33 +10689,33 @@
         },
         {
           "path": "agent/runtime/mcp/main.mjs",
-          "bytes": 7622,
-          "sha256": "1c4ed59ab3ffcb530a9a10ea8cd31eb88f5ea4b6edcf0235f7c18ef568d288bc"
+          "bytes": 7664,
+          "sha256": "c88ac9955419754515c8c2db4b5c0bbb2659c219a968b2df2e66831e5cfd7e26"
         },
         {
           "path": "agent/runtime/mcp/main.ts",
-          "bytes": 8598,
-          "sha256": "e0f2af988a6fcfe6514bcbefe2b87014d5d49e2b3a0ac0adcbd1148e268593e8"
+          "bytes": 8632,
+          "sha256": "faa7bbca70bfc97ce25afcac7a6e918bdc5cd40f88b1995333cabe07e2a7ddb3"
         },
         {
           "path": "agent/runtime/mcp/results.mjs",
-          "bytes": 15874,
-          "sha256": "b04db9054307c6cf24c127b6e83973e78aecb1aff415ee0a6aa8a0c34bbd89c8"
+          "bytes": 18442,
+          "sha256": "e94f13c8da8cab3e0dbf8325ee3f7dfdd5208ed36131cf5c7ad88ab3e95c7dce"
         },
         {
           "path": "agent/runtime/mcp/results.ts",
-          "bytes": 18026,
-          "sha256": "f60e875a74831facf263e477ea5a19950d82bacb443be25c46adb639bcb1ff84"
+          "bytes": 20563,
+          "sha256": "8d6f24cfcf489dbac822ed94735d839364a690f72ddaa5aa0bba2fe382449425"
         },
         {
           "path": "agent/runtime/mcp/search.mjs",
-          "bytes": 8214,
-          "sha256": "633d033f73ffe7002efe9b23eee102c8f39970452044cb88200409dca459df85"
+          "bytes": 10889,
+          "sha256": "c75fb3c03a69f341e1b2ff33be91cca6efab4346ac36d774348276b44809ecc8"
         },
         {
           "path": "agent/runtime/mcp/search.ts",
-          "bytes": 10171,
-          "sha256": "98db7f9e3f043212acb1683142e12ad102985b1b6014fb9a99fe1d3c99f27aaa"
+          "bytes": 12966,
+          "sha256": "9cdff824167053c3292b685f703957c91133ead39c4c82d88ef5d2cf3c86101a"
         },
         {
           "path": "agent/runtime/mcp/server.mjs",
@@ -10689,13 +10739,13 @@
         },
         {
           "path": "agent/runtime/mcp/tools.mjs",
-          "bytes": 9243,
-          "sha256": "a7fd534b3f1a84ab1f0cdd3f5643a13b05ee0118dd45d9ff3d8c7ed2d8d5f3a0"
+          "bytes": 10598,
+          "sha256": "430cf234f21c7175c10476f6d0f85fce77f3f7b481ef60a2133c8d8c6731ba53"
         },
         {
           "path": "agent/runtime/mcp/tools.ts",
-          "bytes": 11773,
-          "sha256": "9d4b8c63b23389164d862c845a875f08c315dbd6835e487331fd3c47cc2186bd"
+          "bytes": 13169,
+          "sha256": "ae47ae1451102909ba7433317a02c2b6dce6db34867d502e2a06196c7b628ff5"
         },
         {
           "path": "agent/runtime/mcp/verify-token.mjs",
@@ -10709,13 +10759,13 @@
         },
         {
           "path": "agent/runtime/mcp/whoami.mjs",
-          "bytes": 1447,
-          "sha256": "29e20ffd5c707c89ae790b5896965092e3a0582258c87a2bee3f5c28cb9bd263"
+          "bytes": 2672,
+          "sha256": "4ca86a2fc4aef55f596eb1335d1f7b43a866d9b4ba757c1b61e7661c6d5b0cc3"
         },
         {
           "path": "agent/runtime/mcp/whoami.ts",
-          "bytes": 2091,
-          "sha256": "d79669a2fdef277112074ff56a6ddac78fbdcae1b6a3e22678b4d2c78d5de826"
+          "bytes": 3220,
+          "sha256": "42a9abf7c0a486f03150d88ac656486c7e321ba1021b67e9d05d2ed9d0fbcef1"
         },
         {
           "path": "agent/runtime/node_modules/@modelcontextprotocol/core/LICENSE",
@@ -11329,13 +11379,13 @@
         },
         {
           "path": "agent/table/index.json",
-          "bytes": 932,
-          "sha256": "8fd8dcee86ce12003b78419ac219827a76f45d70a378017d8ff5582d3d80ad0d"
+          "bytes": 1640,
+          "sha256": "bbb01c0bf5c4efe0b018b10ceaaf8ff85090ff77ab79bee77d62f75cab17b0ab"
         },
         {
           "path": "agent/table/users.json",
-          "bytes": 2418,
-          "sha256": "47a8458d65394556ae485c4858a8a48aa8aec281fd9b3adec4b799263a382b0b"
+          "bytes": 1057,
+          "sha256": "9e78a808cd55eb8935931de2b6a076fc13497e2afa27fa7e289cf6ebe8b2a429"
         },
         {
           "path": "api.md",
@@ -11344,18 +11394,18 @@
         },
         {
           "path": "artifact-manifest.json",
-          "bytes": 99130,
-          "sha256": "4cb6ae2bf5605266fcd3ac8773f7acb6ad59e8fa259a50391d9c297118d59113"
+          "bytes": 99581,
+          "sha256": "d0d45147db32ea7e24a0368683687bd821fedf3e57b52040e2884d89df3fe2ed"
         },
         {
           "path": "bin/whop-mcp.mjs",
           "bytes": 1848,
-          "sha256": "3d4a2d47f707c09143e207244f21b41a48eb168ac863931d7ae42c0ce8e02779"
+          "sha256": "663d87ababd4d9382857e4132dc68c988c7c42fe144961d9767242ec0d01bc39"
         },
         {
           "path": "bin/whop.mjs",
-          "bytes": 1837,
-          "sha256": "62249d77c4b7094ec13a356616b1a6ff40db97eba52de67e901ede77e8560936"
+          "bytes": 2129,
+          "sha256": "43cd8a22d53d9c21de4d9b28a95fb2ca8c1537c6cce0f50ce36ef2bf65d66de7"
         },
         {
           "path": "ci/canonicalize-npm.mjs",
@@ -11885,7 +11935,7 @@
         {
           "path": "mcp/tools.snapshot.json",
           "bytes": 1308,
-          "sha256": "5a667c1ae8f76f4d570c64934c1bdf632e05f4709e51903796563cf4064e5da8"
+          "sha256": "dd1a63a0ee896aa76f49cee0537fb000fda9442becdd13e940b1004c79b4daa4"
         },
         {
           "path": "openapi.overlay.yaml",
@@ -11934,8 +11984,8 @@
         },
         {
           "path": "release-manifest.json",
-          "bytes": 19284,
-          "sha256": "eeaa9a3ae03551dd2435471c4cec88b764460a406e7a775bee86057ab52b22ed"
+          "bytes": 19357,
+          "sha256": "9c081f870f6928527469cd2d6505958c2080bde318117cf5db0178639d7da8dc"
         },
         {
           "path": "sbom.cdx.json",
@@ -12369,8 +12419,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "4cb6ae2bf5605266fcd3ac8773f7acb6ad59e8fa259a50391d9c297118d59113",
-        "proofSha256": "1d90143745e8b0cee347096595e923917323e12205fd83fbc51cc924be5d3518",
+        "artifactManifestSha256": "d0d45147db32ea7e24a0368683687bd821fedf3e57b52040e2884d89df3fe2ed",
+        "proofSha256": "8a5a7b056dca90fa4d2589f85a3d10cd4412d46d1bdb9d248d3b02cca61c620d",
         "report": {
           "format": 1,
           "ok": true,
@@ -12388,7 +12438,7 @@
             {
               "id": "release.artifact-manifest",
               "status": "passed",
-              "evidence": "430 generated file hashes agree for IR 1c40c70c516c4d7531dea5838616c95d41712ab48c474224a80ee239c28475be"
+              "evidence": "432 generated file hashes agree for IR 1c40c70c516c4d7531dea5838616c95d41712ab48c474224a80ee239c28475be"
             },
             {
               "id": "release.version",
@@ -12408,7 +12458,7 @@
             {
               "id": "npm.pack.contents",
               "status": "passed",
-              "evidence": "297 exact files; 297 exact files; Node 26.7.0, npm 11.19.0"
+              "evidence": "299 exact files; 299 exact files; Node 26.7.0, npm 11.19.0"
             },
             {
               "id": "npm.consumer.esm",
@@ -12511,9 +12561,9 @@
             "pythonWheel": "pypi/whop-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/whop-0.1.0.tar.gz",
             "sha256": {
-              "npm/whop-0.1.0.tgz": "b6ac79e500b9ae8820dbe8dd7efbaea153b1c573a359037794c5293658aed165",
+              "npm/whop-0.1.0.tgz": "ca03287705619b9a3412b6dd388376137c223291d0e67fd3a6ecc90211f70a2a",
               "pypi/whop-0.1.0-py3-none-any.whl": "6abb4f23bb1e3a131e46b23a6fa5a0c2c19b9deb6bfd7ccaeab6a5f6d4404288",
-              "pypi/whop-0.1.0.tar.gz": "8e2c7b2a17972d349cf47870d8c00a7e04fba89e265b68570884bb03ba45219e"
+              "pypi/whop-0.1.0.tar.gz": "fba2eea3a1d79d891bc8cfa0f823f9cddb09e3de99db3317b3f28d749f659bf5"
             }
           }
         }
@@ -12532,7 +12582,7 @@
       "manifests": {
         "generatedLockSha256": "bbf8b8dcd2b0657e1a9ff526a8050eb412d3ae2178edcbfe03becda078ebf04f",
         "surfaceManifestSha256": "b6aa1a7d27715c7c990eaa82016fe5b6aabd688915b7e9c0da6c1e42df8d2842",
-        "artifactManifestSha256": "a0cfdf05fad247c208588572002c9a796874245f4a6f5e50a70de0c8bc7a49e3"
+        "artifactManifestSha256": "57d2a113af5f4e624ddfec72b08bc2a614bcc781e10ff941eee86a7191f7f2bd"
       },
       "operationIds": [
         "DELETE /users/{id} deleteUser",
@@ -12574,8 +12624,8 @@
         },
         {
           "path": "CLI.md",
-          "bytes": 5360,
-          "sha256": "b004034e36ca0379849bc5f68425a6e0f8e3b7d06bd98879d212e7521b6ecba3"
+          "bytes": 5477,
+          "sha256": "55db602011fb276ea5693c682b878810af8b54fd8209495de0964269ebe82174"
         },
         {
           "path": "MAINTAINING.md",
@@ -12584,8 +12634,8 @@
         },
         {
           "path": "MCP.md",
-          "bytes": 7738,
-          "sha256": "3ea293ada4a0ce291baa5292c3703865a14ec9743032bbccece82f7c3d830740"
+          "bytes": 7984,
+          "sha256": "4d1c0d0488b685f7b10627adc6540a5a9c700d0e223881abb1963599712dec3e"
         },
         {
           "path": "README.md",
@@ -12609,18 +12659,18 @@
         },
         {
           "path": "agent/cli.ts",
-          "bytes": 1955,
-          "sha256": "cd62e67465af0e0a527fe3f47e527e59f9fe519fb04c18175d58366047135e93"
+          "bytes": 2242,
+          "sha256": "6a12149239994fb65afa68c573512441ed13e3a9e1ca100bbe692ae76a36249e"
         },
         {
           "path": "agent/mcp-server.ts",
           "bytes": 2167,
-          "sha256": "da8bd6bb1246703bbec83fee4570b38d0f1338325a95f81bdb84abf222d66bea"
+          "sha256": "3a3a8d0e817c9ed5a37ff9179d2c33b27f3d331615f2d73a557015a795957e04"
         },
         {
           "path": "agent/runtime/RUNTIME.json",
           "bytes": 150,
-          "sha256": "95220604bb94b3fc03528e66b38c5982994b497fa5b6594b3be39d446e0ac942"
+          "sha256": "e9dfae78100da5f2ee8779552e4f781d61c67f5b308a5982c2d280f333228e06"
         },
         {
           "path": "agent/runtime/cli/agent.mjs",
@@ -12664,63 +12714,73 @@
         },
         {
           "path": "agent/runtime/cli/context.mjs",
-          "bytes": 3466,
-          "sha256": "a577378bd160f60cd6492d556f062b46f9566c262dd3cff9975e3ed3df7d6a01"
+          "bytes": 5943,
+          "sha256": "ebcea9a6adf67f9784b3bd8526e0ad8cf9adac8b9a647637b945e574e63f745e"
         },
         {
           "path": "agent/runtime/cli/context.ts",
-          "bytes": 3867,
-          "sha256": "6909d10e8a66ddbf09ffe395ff7b05c67963c722d2510ee1d8039adcb19de6b5"
+          "bytes": 6358,
+          "sha256": "51c3d3407290852087b5ac0a987378f29900bbaa9417d51b2372299bddfcc522"
         },
         {
           "path": "agent/runtime/cli/help.mjs",
-          "bytes": 18013,
-          "sha256": "4e57def2f01d5f84b03e2d5fba928ba6f1ebd85245adb60e3ee564de2721d798"
+          "bytes": 19024,
+          "sha256": "8ada6f796f041f15c2821aa92d4b288a6ed166e633fddbb66421734cca8dd092"
         },
         {
           "path": "agent/runtime/cli/help.ts",
-          "bytes": 18986,
-          "sha256": "4b1ccd919921bba627b7caf039345fd6bb72df39b4337fbff972dca6d7ddeca6"
+          "bytes": 19965,
+          "sha256": "9efc6c42e2f42f272a4964e5428ec6fe4e133a8a2580bacf4f3c24a3cbce3151"
         },
         {
           "path": "agent/runtime/cli/main.mjs",
-          "bytes": 33603,
-          "sha256": "bdd31497614f4bdde388ecbc97c5d49bc5e0fa17a0ca3cfa4e6336edcd1b40b9"
+          "bytes": 34776,
+          "sha256": "a87ac3e1c6677037d43b9bc2369d6ec479c46e5ecf01093b8107091a3984cabe"
         },
         {
           "path": "agent/runtime/cli/main.ts",
-          "bytes": 31891,
-          "sha256": "4528d74122f01a18b622eba0547dcfc4d06e795cc7cbb56c955823c447f9baea"
+          "bytes": 33036,
+          "sha256": "013931df0338f4244272afcce9ea9422a7e96f4b3ac4777f570818558e380208"
         },
         {
           "path": "agent/runtime/cli/parse.mjs",
-          "bytes": 22650,
-          "sha256": "d1d425ffeb50259fa3289d09d15701577ad305527f0fd0cbc5742ab24341edcb"
+          "bytes": 23707,
+          "sha256": "e8b0d47b6b34badc683806d6db39d344f6a6dea458ce391f28e71bdeaf8327a3"
         },
         {
           "path": "agent/runtime/cli/parse.ts",
-          "bytes": 23198,
-          "sha256": "832727378705f438524768e619c8fc13b1ed919d72ec90deba7203a94f0582a7"
+          "bytes": 24059,
+          "sha256": "dee14c08b892adb389db0c931135aa8973dbccae757d054cfc73285cbbf8150f"
+        },
+        {
+          "path": "agent/runtime/cli/proxy.mjs",
+          "bytes": 1556,
+          "sha256": "e27ff168637465b3618bd7c49091a2a26331cc02f93a05325450d9a8f1a9c007"
+        },
+        {
+          "path": "agent/runtime/cli/proxy.ts",
+          "bytes": 1892,
+          "sha256": "879168a58ed506cc9565f826d6e611cae1204d4e3d7df9ecba782c250bd3798a"
         },
         {
           "path": "agent/runtime/cli/render.mjs",
-          "bytes": 16895,
-          "sha256": "8796f65b27683ed6f082a451e0fd3180d28ff40ff15f44f635f3e0789a2f4a8a"
+          "bytes": 17534,
+          "sha256": "ed00a9fd04ff79f6f6f8c5ce29a12d0bc3c4fd376f9338a12cb7d62491d25b99"
         },
         {
           "path": "agent/runtime/cli/render.ts",
-          "bytes": 18392,
-          "sha256": "c4c631fc8a21e1984e652e4ced64d22c4f23284c7a18bc1c2f5973df27f0bdf2"
+          "bytes": 19012,
+          "sha256": "43627b653bc6081c0e6b82b15d954b518be19e7315ab050123bc87d9c8d1a2f9"
         },
         {
           "path": "agent/runtime/cli/session.mjs",
-          "bytes": 4473,
-          "sha256": "034148a11faa9b759c296b499e7b3a549fabc664327ea94e74a57af9e67bf6ab"
+          "bytes": 5238,
+          "sha256": "8877b48da4333aa6b5e5a5d936934eeb83072668d51e3cbb63629ebb32e35c92"
         },
         {
           "path": "agent/runtime/cli/session.ts",
-          "bytes": 6300,
-          "sha256": "f09296e65d2466fbae3729facedfe6ebab0e1ad172e593977a29798fdca148da"
+          "bytes": 7161,
+          "sha256": "30bb1e9e5579dbae3b3e3c3569fdec3ae1cbc96457db2b9f91178e6ae6f9cd67"
         },
         {
           "path": "agent/runtime/cli/signals.mjs",
@@ -12754,13 +12814,13 @@
         },
         {
           "path": "agent/runtime/core/credentials.mjs",
-          "bytes": 10253,
-          "sha256": "42fd333d70f82f22829ed306e06611b273960680dec3ebb9e6f7a2e9a719d1b5"
+          "bytes": 10986,
+          "sha256": "af951171782991776f04165f3280d83320294f9e9cecb0c1a3fed5be73cf83fb"
         },
         {
           "path": "agent/runtime/core/credentials.ts",
-          "bytes": 11006,
-          "sha256": "ea26ab23d8c06e29a316aaa9cd199d21db4cfb07ee1249f4f327c713c0f32f2e"
+          "bytes": 12211,
+          "sha256": "7f699805f11be0633252a408130d4e5b2e0e7240bbafb3164158a22ace6546c5"
         },
         {
           "path": "agent/runtime/core/deadline.mjs",
@@ -12774,13 +12834,13 @@
         },
         {
           "path": "agent/runtime/core/errors.mjs",
-          "bytes": 9955,
-          "sha256": "548e97814626484d17d87e153c570b25ba02e047bd41e707ad8407d884bbf2a8"
+          "bytes": 13747,
+          "sha256": "126e907bb67cb07709c6056fa58a08e6949a98202ffe153081050330cbd09322"
         },
         {
           "path": "agent/runtime/core/errors.ts",
-          "bytes": 11352,
-          "sha256": "908ebff04d730dd092605235496721c4689f8a6beee5c522da9ec501ae92f156"
+          "bytes": 15213,
+          "sha256": "08d0e5f101724857b61b16626061181109782f6c2a850b6f3359699e4567a1e9"
         },
         {
           "path": "agent/runtime/core/index.mjs",
@@ -12834,13 +12894,13 @@
         },
         {
           "path": "agent/runtime/core/row.mjs",
-          "bytes": 6054,
-          "sha256": "d533a8e41b333b43f11e47861314b09fb3a1a4a580fd84fbb3c3e01a6b00d806"
+          "bytes": 17068,
+          "sha256": "adba8b92300c112abb2b42c8894252ad3b4123e6220138a3c2351750796501c3"
         },
         {
           "path": "agent/runtime/core/row.ts",
-          "bytes": 17075,
-          "sha256": "50afd6a85b4146ff886ff1f05c517acbfa4e12e15aea0c9ecbd3e3f8cdf1d40a"
+          "bytes": 29716,
+          "sha256": "d6e19956caf7f175e14d39674379d2c4f1943494bec8a78272986b29620d6cf4"
         },
         {
           "path": "agent/runtime/core/safety.mjs",
@@ -12924,13 +12984,13 @@
         },
         {
           "path": "agent/runtime/mcp/app.mjs",
-          "bytes": 22726,
-          "sha256": "09c9334b155adb62231036c720f5c07b7de13fe9906e7e13f565095ed9e45482"
+          "bytes": 23176,
+          "sha256": "4a49de5efb3bcddfa5875924be69eedc0699681a991d2eea10629a5303994acb"
         },
         {
           "path": "agent/runtime/mcp/app.ts",
-          "bytes": 24749,
-          "sha256": "38a33a0ec5be55f9206f2f1e9a5cca28d8772938779a2d45a6d384aee8869b8f"
+          "bytes": 25199,
+          "sha256": "f5383529b6bc9b27c306d3038e43519de0f2dadbdb41c591a825c22318b9c2ed"
         },
         {
           "path": "agent/runtime/mcp/approval.mjs",
@@ -12944,13 +13004,13 @@
         },
         {
           "path": "agent/runtime/mcp/config.mjs",
-          "bytes": 14339,
-          "sha256": "4b2403cdb261b6eb9950e20474c1f5c1a875276d7df6ecfadd17b897a0f49b0e"
+          "bytes": 14718,
+          "sha256": "0e57003f7173a3b4abcd3ccc4c4ce4d8d150065f342790e0ea126b28b1057892"
         },
         {
           "path": "agent/runtime/mcp/config.ts",
-          "bytes": 16777,
-          "sha256": "9be5a9cdd855d45464135d0af57e4e3a2df83d41df8560c025910245f5b83d53"
+          "bytes": 17157,
+          "sha256": "cdc42fd8e03037c81cc69c30eab82cfc5b7f8cb4467deaea2ee9dd6b86aa4d4a"
         },
         {
           "path": "agent/runtime/mcp/conformance.mjs",
@@ -12964,13 +13024,13 @@
         },
         {
           "path": "agent/runtime/mcp/describe.mjs",
-          "bytes": 5432,
-          "sha256": "9f429a828ab12b94d674b510aa7b02a3638c048b3815178c6b15c42ffbe5c18a"
+          "bytes": 9524,
+          "sha256": "97867f6bd9eeecdc044d4b6fa777377af1cb2ae01b29b203b5336dff07e528b9"
         },
         {
           "path": "agent/runtime/mcp/describe.ts",
-          "bytes": 6007,
-          "sha256": "8fbaedf5d57d9a7f2c1bd16381116c68285da2c6cb6e702d0fc7239f507d845b"
+          "bytes": 10080,
+          "sha256": "52a8ec5dce6de74e751559e92b3441d7fc2750d1a8749e8af716e932021a12b9"
         },
         {
           "path": "agent/runtime/mcp/era.mjs",
@@ -12994,33 +13054,33 @@
         },
         {
           "path": "agent/runtime/mcp/main.mjs",
-          "bytes": 7622,
-          "sha256": "1c4ed59ab3ffcb530a9a10ea8cd31eb88f5ea4b6edcf0235f7c18ef568d288bc"
+          "bytes": 7664,
+          "sha256": "c88ac9955419754515c8c2db4b5c0bbb2659c219a968b2df2e66831e5cfd7e26"
         },
         {
           "path": "agent/runtime/mcp/main.ts",
-          "bytes": 8598,
-          "sha256": "e0f2af988a6fcfe6514bcbefe2b87014d5d49e2b3a0ac0adcbd1148e268593e8"
+          "bytes": 8632,
+          "sha256": "faa7bbca70bfc97ce25afcac7a6e918bdc5cd40f88b1995333cabe07e2a7ddb3"
         },
         {
           "path": "agent/runtime/mcp/results.mjs",
-          "bytes": 15874,
-          "sha256": "b04db9054307c6cf24c127b6e83973e78aecb1aff415ee0a6aa8a0c34bbd89c8"
+          "bytes": 18442,
+          "sha256": "e94f13c8da8cab3e0dbf8325ee3f7dfdd5208ed36131cf5c7ad88ab3e95c7dce"
         },
         {
           "path": "agent/runtime/mcp/results.ts",
-          "bytes": 18026,
-          "sha256": "f60e875a74831facf263e477ea5a19950d82bacb443be25c46adb639bcb1ff84"
+          "bytes": 20563,
+          "sha256": "8d6f24cfcf489dbac822ed94735d839364a690f72ddaa5aa0bba2fe382449425"
         },
         {
           "path": "agent/runtime/mcp/search.mjs",
-          "bytes": 8214,
-          "sha256": "633d033f73ffe7002efe9b23eee102c8f39970452044cb88200409dca459df85"
+          "bytes": 10889,
+          "sha256": "c75fb3c03a69f341e1b2ff33be91cca6efab4346ac36d774348276b44809ecc8"
         },
         {
           "path": "agent/runtime/mcp/search.ts",
-          "bytes": 10171,
-          "sha256": "98db7f9e3f043212acb1683142e12ad102985b1b6014fb9a99fe1d3c99f27aaa"
+          "bytes": 12966,
+          "sha256": "9cdff824167053c3292b685f703957c91133ead39c4c82d88ef5d2cf3c86101a"
         },
         {
           "path": "agent/runtime/mcp/server.mjs",
@@ -13044,13 +13104,13 @@
         },
         {
           "path": "agent/runtime/mcp/tools.mjs",
-          "bytes": 9243,
-          "sha256": "a7fd534b3f1a84ab1f0cdd3f5643a13b05ee0118dd45d9ff3d8c7ed2d8d5f3a0"
+          "bytes": 10598,
+          "sha256": "430cf234f21c7175c10476f6d0f85fce77f3f7b481ef60a2133c8d8c6731ba53"
         },
         {
           "path": "agent/runtime/mcp/tools.ts",
-          "bytes": 11773,
-          "sha256": "9d4b8c63b23389164d862c845a875f08c315dbd6835e487331fd3c47cc2186bd"
+          "bytes": 13169,
+          "sha256": "ae47ae1451102909ba7433317a02c2b6dce6db34867d502e2a06196c7b628ff5"
         },
         {
           "path": "agent/runtime/mcp/verify-token.mjs",
@@ -13064,13 +13124,13 @@
         },
         {
           "path": "agent/runtime/mcp/whoami.mjs",
-          "bytes": 1447,
-          "sha256": "29e20ffd5c707c89ae790b5896965092e3a0582258c87a2bee3f5c28cb9bd263"
+          "bytes": 2672,
+          "sha256": "4ca86a2fc4aef55f596eb1335d1f7b43a866d9b4ba757c1b61e7661c6d5b0cc3"
         },
         {
           "path": "agent/runtime/mcp/whoami.ts",
-          "bytes": 2091,
-          "sha256": "d79669a2fdef277112074ff56a6ddac78fbdcae1b6a3e22678b4d2c78d5de826"
+          "bytes": 3220,
+          "sha256": "42a9abf7c0a486f03150d88ac656486c7e321ba1021b67e9d05d2ed9d0fbcef1"
         },
         {
           "path": "agent/runtime/node_modules/@modelcontextprotocol/core/LICENSE",
@@ -13684,13 +13744,13 @@
         },
         {
           "path": "agent/table/index.json",
-          "bytes": 1408,
-          "sha256": "d01b93fe311c9aaddabd539c5259e88f7bb24ca27624cb6fda16fe40f38c6c70"
+          "bytes": 2580,
+          "sha256": "5e5aaa57b0575761e8073bf6d5535bdf5e4c47bb71454727d5ca98b693e81924"
         },
         {
           "path": "agent/table/users.json",
-          "bytes": 6914,
-          "sha256": "0263dc52e0926c9cadd50b6d9097b636861f1bd091f768cc5b864bb127736b4b"
+          "bytes": 2516,
+          "sha256": "4f3eeef2d155bb4a5893776c83f770aa9d55d84c946e8dc5e80edaf44e07e8e9"
         },
         {
           "path": "api.md",
@@ -13699,18 +13759,18 @@
         },
         {
           "path": "artifact-manifest.json",
-          "bytes": 99230,
-          "sha256": "a0cfdf05fad247c208588572002c9a796874245f4a6f5e50a70de0c8bc7a49e3"
+          "bytes": 99680,
+          "sha256": "57d2a113af5f4e624ddfec72b08bc2a614bcc781e10ff941eee86a7191f7f2bd"
         },
         {
           "path": "bin/widget-mcp.mjs",
           "bytes": 2049,
-          "sha256": "a02c4c0a928715b3cd9ad8c95abe56ae20b78e3a7de04f82c59c7b761d86ce0e"
+          "sha256": "9598e4e9b7bd3f5a3eaa23cb9079d404f8dfb112359aa6bd15e6da7fdf0fc31d"
         },
         {
           "path": "bin/widget.mjs",
-          "bytes": 1843,
-          "sha256": "baa60a9c05a0fc21c3231ae8165a9ab4193ed60ebb237e09580d432103d0e6a5"
+          "bytes": 2135,
+          "sha256": "679c5e5ad6d452007013e6ef9e141ba432af283bb19a61cdfedfe26503666112"
         },
         {
           "path": "ci/canonicalize-npm.mjs",
@@ -14239,8 +14299,8 @@
         },
         {
           "path": "mcp/tools.snapshot.json",
-          "bytes": 4848,
-          "sha256": "3d8707cd5b816d9af3fa632a430e047d881e395782166568dd0cfbced7d50fc3"
+          "bytes": 4977,
+          "sha256": "b84210f0247534c2340628b64dda22aeddd289586d65bf8ea96512f984c9b2da"
         },
         {
           "path": "openapi.overlay.yaml",
@@ -14289,8 +14349,8 @@
         },
         {
           "path": "release-manifest.json",
-          "bytes": 19610,
-          "sha256": "40e5b2f54c1b2e6d547e6915ba882daee5ee190f7e9ac6c506ef48f10d9b8600"
+          "bytes": 19683,
+          "sha256": "c0b3f51337d4d80c9bf408c7bef89e535c8fbf0115080a05c4fb1915e81563f4"
         },
         {
           "path": "sbom.cdx.json",
@@ -14724,8 +14784,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "a0cfdf05fad247c208588572002c9a796874245f4a6f5e50a70de0c8bc7a49e3",
-        "proofSha256": "6c8cec8fb2ccae5bb1165b44ad181a4b0c4fdb897295df74c0d97c6ed0d2fa26",
+        "artifactManifestSha256": "57d2a113af5f4e624ddfec72b08bc2a614bcc781e10ff941eee86a7191f7f2bd",
+        "proofSha256": "babc2e2f44b336be2d337920dd61b25bf25360ae8b3d9140ddc4294b30febf47",
         "report": {
           "format": 1,
           "ok": true,
@@ -14743,7 +14803,7 @@
             {
               "id": "release.artifact-manifest",
               "status": "passed",
-              "evidence": "430 generated file hashes agree for IR 0e94eb82bdc85e1f9a987c25ad5e0f4115f803a67b0c4c9862dea4a91852aae3"
+              "evidence": "432 generated file hashes agree for IR 0e94eb82bdc85e1f9a987c25ad5e0f4115f803a67b0c4c9862dea4a91852aae3"
             },
             {
               "id": "release.version",
@@ -14763,7 +14823,7 @@
             {
               "id": "npm.pack.contents",
               "status": "passed",
-              "evidence": "297 exact files; 297 exact files; Node 26.7.0, npm 11.19.0"
+              "evidence": "299 exact files; 299 exact files; Node 26.7.0, npm 11.19.0"
             },
             {
               "id": "npm.consumer.esm",
@@ -14866,9 +14926,9 @@
             "pythonWheel": "pypi/widget-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/widget-0.1.0.tar.gz",
             "sha256": {
-              "npm/widget-0.1.0.tgz": "376d6b71fd6e4d39e5134b6015c077ed76fee1ae8f7a764620c3f579124ae115",
+              "npm/widget-0.1.0.tgz": "e8176a612a6181f55115a7c33f7961d85935ec55bd9b2be5dde2f719a4062a67",
               "pypi/widget-0.1.0-py3-none-any.whl": "47dee5ba3d8da40d748053eebbac0df983ad9529999504c05c9f41636be7e944",
-              "pypi/widget-0.1.0.tar.gz": "e5ed3b89405c9d32372b78f3055a237afad683524adcf3ee29c69a558930b628"
+              "pypi/widget-0.1.0.tar.gz": "a5cafedfd80445cfd55a89f5c4235c4d3d9ebe0907488559f7d4f5acfcf30c9e"
             }
           }
         }
@@ -14887,7 +14947,7 @@
       "manifests": {
         "generatedLockSha256": "debde6b8475da8f1f0f932ed3ed17466ec64572e0a54705aaaf44715c2aad857",
         "surfaceManifestSha256": "5adda5df72ff6421c676924a4780a74f9eb5695a4e8fca12f4a1917bd4265eb4",
-        "artifactManifestSha256": "7cb205738b55ae4f4d7c65f8d366fc1e7a6e3426c3dc6a89367abebad4ef952e"
+        "artifactManifestSha256": "9a101f204068efdc56d0c08bd088b181d0310be986997ae3ad01e1b24e421112"
       },
       "operationIds": [
         "GET /notes listNotes",
@@ -14927,8 +14987,8 @@
         },
         {
           "path": "CLI.md",
-          "bytes": 4816,
-          "sha256": "b2ddda55e4b59dd5e193c6c1c3650e8db91449405909a4f565a7f15aef9ceb4e"
+          "bytes": 4933,
+          "sha256": "b1b1beb929152dd5e4be055ee1acd2e9306e96983092e17cf9dd877e5b51dbae"
         },
         {
           "path": "MAINTAINING.md",
@@ -14937,8 +14997,8 @@
         },
         {
           "path": "MCP.md",
-          "bytes": 6585,
-          "sha256": "a94fcc761cd0a6373c625e8395a77c4a24ef3c211b9f7e6725675b103314315e"
+          "bytes": 6832,
+          "sha256": "db22e5a19507c5b55f39f8c3b6a772e78efb39792647e9f25c009e51b9d9c01b"
         },
         {
           "path": "README.md",
@@ -14962,18 +15022,18 @@
         },
         {
           "path": "agent/cli.ts",
-          "bytes": 1966,
-          "sha256": "8f8addbdc0c280ab811c4967d4e165677a3c00be8ed59bcfd774a372c8a154e1"
+          "bytes": 2253,
+          "sha256": "35859260e202d9a987a6936ab2007eaa7e4b72185861d052cc246f846e5ca5e6"
         },
         {
           "path": "agent/mcp-server.ts",
-          "bytes": 2078,
-          "sha256": "9b8b0ba5c72b4ec64d7c4bc94b2f3504f10dd4f7f9eb11d09e2d82e86d2fa22a"
+          "bytes": 2079,
+          "sha256": "418ea6a4d8a8c95abf309710a66ce5b722dfb19d003188d46a20093ad03ce8a3"
         },
         {
           "path": "agent/runtime/RUNTIME.json",
           "bytes": 150,
-          "sha256": "95220604bb94b3fc03528e66b38c5982994b497fa5b6594b3be39d446e0ac942"
+          "sha256": "e9dfae78100da5f2ee8779552e4f781d61c67f5b308a5982c2d280f333228e06"
         },
         {
           "path": "agent/runtime/cli/agent.mjs",
@@ -15017,63 +15077,73 @@
         },
         {
           "path": "agent/runtime/cli/context.mjs",
-          "bytes": 3466,
-          "sha256": "a577378bd160f60cd6492d556f062b46f9566c262dd3cff9975e3ed3df7d6a01"
+          "bytes": 5943,
+          "sha256": "ebcea9a6adf67f9784b3bd8526e0ad8cf9adac8b9a647637b945e574e63f745e"
         },
         {
           "path": "agent/runtime/cli/context.ts",
-          "bytes": 3867,
-          "sha256": "6909d10e8a66ddbf09ffe395ff7b05c67963c722d2510ee1d8039adcb19de6b5"
+          "bytes": 6358,
+          "sha256": "51c3d3407290852087b5ac0a987378f29900bbaa9417d51b2372299bddfcc522"
         },
         {
           "path": "agent/runtime/cli/help.mjs",
-          "bytes": 18013,
-          "sha256": "4e57def2f01d5f84b03e2d5fba928ba6f1ebd85245adb60e3ee564de2721d798"
+          "bytes": 19024,
+          "sha256": "8ada6f796f041f15c2821aa92d4b288a6ed166e633fddbb66421734cca8dd092"
         },
         {
           "path": "agent/runtime/cli/help.ts",
-          "bytes": 18986,
-          "sha256": "4b1ccd919921bba627b7caf039345fd6bb72df39b4337fbff972dca6d7ddeca6"
+          "bytes": 19965,
+          "sha256": "9efc6c42e2f42f272a4964e5428ec6fe4e133a8a2580bacf4f3c24a3cbce3151"
         },
         {
           "path": "agent/runtime/cli/main.mjs",
-          "bytes": 33603,
-          "sha256": "bdd31497614f4bdde388ecbc97c5d49bc5e0fa17a0ca3cfa4e6336edcd1b40b9"
+          "bytes": 34776,
+          "sha256": "a87ac3e1c6677037d43b9bc2369d6ec479c46e5ecf01093b8107091a3984cabe"
         },
         {
           "path": "agent/runtime/cli/main.ts",
-          "bytes": 31891,
-          "sha256": "4528d74122f01a18b622eba0547dcfc4d06e795cc7cbb56c955823c447f9baea"
+          "bytes": 33036,
+          "sha256": "013931df0338f4244272afcce9ea9422a7e96f4b3ac4777f570818558e380208"
         },
         {
           "path": "agent/runtime/cli/parse.mjs",
-          "bytes": 22650,
-          "sha256": "d1d425ffeb50259fa3289d09d15701577ad305527f0fd0cbc5742ab24341edcb"
+          "bytes": 23707,
+          "sha256": "e8b0d47b6b34badc683806d6db39d344f6a6dea458ce391f28e71bdeaf8327a3"
         },
         {
           "path": "agent/runtime/cli/parse.ts",
-          "bytes": 23198,
-          "sha256": "832727378705f438524768e619c8fc13b1ed919d72ec90deba7203a94f0582a7"
+          "bytes": 24059,
+          "sha256": "dee14c08b892adb389db0c931135aa8973dbccae757d054cfc73285cbbf8150f"
+        },
+        {
+          "path": "agent/runtime/cli/proxy.mjs",
+          "bytes": 1556,
+          "sha256": "e27ff168637465b3618bd7c49091a2a26331cc02f93a05325450d9a8f1a9c007"
+        },
+        {
+          "path": "agent/runtime/cli/proxy.ts",
+          "bytes": 1892,
+          "sha256": "879168a58ed506cc9565f826d6e611cae1204d4e3d7df9ecba782c250bd3798a"
         },
         {
           "path": "agent/runtime/cli/render.mjs",
-          "bytes": 16895,
-          "sha256": "8796f65b27683ed6f082a451e0fd3180d28ff40ff15f44f635f3e0789a2f4a8a"
+          "bytes": 17534,
+          "sha256": "ed00a9fd04ff79f6f6f8c5ce29a12d0bc3c4fd376f9338a12cb7d62491d25b99"
         },
         {
           "path": "agent/runtime/cli/render.ts",
-          "bytes": 18392,
-          "sha256": "c4c631fc8a21e1984e652e4ced64d22c4f23284c7a18bc1c2f5973df27f0bdf2"
+          "bytes": 19012,
+          "sha256": "43627b653bc6081c0e6b82b15d954b518be19e7315ab050123bc87d9c8d1a2f9"
         },
         {
           "path": "agent/runtime/cli/session.mjs",
-          "bytes": 4473,
-          "sha256": "034148a11faa9b759c296b499e7b3a549fabc664327ea94e74a57af9e67bf6ab"
+          "bytes": 5238,
+          "sha256": "8877b48da4333aa6b5e5a5d936934eeb83072668d51e3cbb63629ebb32e35c92"
         },
         {
           "path": "agent/runtime/cli/session.ts",
-          "bytes": 6300,
-          "sha256": "f09296e65d2466fbae3729facedfe6ebab0e1ad172e593977a29798fdca148da"
+          "bytes": 7161,
+          "sha256": "30bb1e9e5579dbae3b3e3c3569fdec3ae1cbc96457db2b9f91178e6ae6f9cd67"
         },
         {
           "path": "agent/runtime/cli/signals.mjs",
@@ -15107,13 +15177,13 @@
         },
         {
           "path": "agent/runtime/core/credentials.mjs",
-          "bytes": 10253,
-          "sha256": "42fd333d70f82f22829ed306e06611b273960680dec3ebb9e6f7a2e9a719d1b5"
+          "bytes": 10986,
+          "sha256": "af951171782991776f04165f3280d83320294f9e9cecb0c1a3fed5be73cf83fb"
         },
         {
           "path": "agent/runtime/core/credentials.ts",
-          "bytes": 11006,
-          "sha256": "ea26ab23d8c06e29a316aaa9cd199d21db4cfb07ee1249f4f327c713c0f32f2e"
+          "bytes": 12211,
+          "sha256": "7f699805f11be0633252a408130d4e5b2e0e7240bbafb3164158a22ace6546c5"
         },
         {
           "path": "agent/runtime/core/deadline.mjs",
@@ -15127,13 +15197,13 @@
         },
         {
           "path": "agent/runtime/core/errors.mjs",
-          "bytes": 9955,
-          "sha256": "548e97814626484d17d87e153c570b25ba02e047bd41e707ad8407d884bbf2a8"
+          "bytes": 13747,
+          "sha256": "126e907bb67cb07709c6056fa58a08e6949a98202ffe153081050330cbd09322"
         },
         {
           "path": "agent/runtime/core/errors.ts",
-          "bytes": 11352,
-          "sha256": "908ebff04d730dd092605235496721c4689f8a6beee5c522da9ec501ae92f156"
+          "bytes": 15213,
+          "sha256": "08d0e5f101724857b61b16626061181109782f6c2a850b6f3359699e4567a1e9"
         },
         {
           "path": "agent/runtime/core/index.mjs",
@@ -15187,13 +15257,13 @@
         },
         {
           "path": "agent/runtime/core/row.mjs",
-          "bytes": 6054,
-          "sha256": "d533a8e41b333b43f11e47861314b09fb3a1a4a580fd84fbb3c3e01a6b00d806"
+          "bytes": 17068,
+          "sha256": "adba8b92300c112abb2b42c8894252ad3b4123e6220138a3c2351750796501c3"
         },
         {
           "path": "agent/runtime/core/row.ts",
-          "bytes": 17075,
-          "sha256": "50afd6a85b4146ff886ff1f05c517acbfa4e12e15aea0c9ecbd3e3f8cdf1d40a"
+          "bytes": 29716,
+          "sha256": "d6e19956caf7f175e14d39674379d2c4f1943494bec8a78272986b29620d6cf4"
         },
         {
           "path": "agent/runtime/core/safety.mjs",
@@ -15277,13 +15347,13 @@
         },
         {
           "path": "agent/runtime/mcp/app.mjs",
-          "bytes": 22726,
-          "sha256": "09c9334b155adb62231036c720f5c07b7de13fe9906e7e13f565095ed9e45482"
+          "bytes": 23176,
+          "sha256": "4a49de5efb3bcddfa5875924be69eedc0699681a991d2eea10629a5303994acb"
         },
         {
           "path": "agent/runtime/mcp/app.ts",
-          "bytes": 24749,
-          "sha256": "38a33a0ec5be55f9206f2f1e9a5cca28d8772938779a2d45a6d384aee8869b8f"
+          "bytes": 25199,
+          "sha256": "f5383529b6bc9b27c306d3038e43519de0f2dadbdb41c591a825c22318b9c2ed"
         },
         {
           "path": "agent/runtime/mcp/approval.mjs",
@@ -15297,13 +15367,13 @@
         },
         {
           "path": "agent/runtime/mcp/config.mjs",
-          "bytes": 14339,
-          "sha256": "4b2403cdb261b6eb9950e20474c1f5c1a875276d7df6ecfadd17b897a0f49b0e"
+          "bytes": 14718,
+          "sha256": "0e57003f7173a3b4abcd3ccc4c4ce4d8d150065f342790e0ea126b28b1057892"
         },
         {
           "path": "agent/runtime/mcp/config.ts",
-          "bytes": 16777,
-          "sha256": "9be5a9cdd855d45464135d0af57e4e3a2df83d41df8560c025910245f5b83d53"
+          "bytes": 17157,
+          "sha256": "cdc42fd8e03037c81cc69c30eab82cfc5b7f8cb4467deaea2ee9dd6b86aa4d4a"
         },
         {
           "path": "agent/runtime/mcp/conformance.mjs",
@@ -15317,13 +15387,13 @@
         },
         {
           "path": "agent/runtime/mcp/describe.mjs",
-          "bytes": 5432,
-          "sha256": "9f429a828ab12b94d674b510aa7b02a3638c048b3815178c6b15c42ffbe5c18a"
+          "bytes": 9524,
+          "sha256": "97867f6bd9eeecdc044d4b6fa777377af1cb2ae01b29b203b5336dff07e528b9"
         },
         {
           "path": "agent/runtime/mcp/describe.ts",
-          "bytes": 6007,
-          "sha256": "8fbaedf5d57d9a7f2c1bd16381116c68285da2c6cb6e702d0fc7239f507d845b"
+          "bytes": 10080,
+          "sha256": "52a8ec5dce6de74e751559e92b3441d7fc2750d1a8749e8af716e932021a12b9"
         },
         {
           "path": "agent/runtime/mcp/era.mjs",
@@ -15347,33 +15417,33 @@
         },
         {
           "path": "agent/runtime/mcp/main.mjs",
-          "bytes": 7622,
-          "sha256": "1c4ed59ab3ffcb530a9a10ea8cd31eb88f5ea4b6edcf0235f7c18ef568d288bc"
+          "bytes": 7664,
+          "sha256": "c88ac9955419754515c8c2db4b5c0bbb2659c219a968b2df2e66831e5cfd7e26"
         },
         {
           "path": "agent/runtime/mcp/main.ts",
-          "bytes": 8598,
-          "sha256": "e0f2af988a6fcfe6514bcbefe2b87014d5d49e2b3a0ac0adcbd1148e268593e8"
+          "bytes": 8632,
+          "sha256": "faa7bbca70bfc97ce25afcac7a6e918bdc5cd40f88b1995333cabe07e2a7ddb3"
         },
         {
           "path": "agent/runtime/mcp/results.mjs",
-          "bytes": 15874,
-          "sha256": "b04db9054307c6cf24c127b6e83973e78aecb1aff415ee0a6aa8a0c34bbd89c8"
+          "bytes": 18442,
+          "sha256": "e94f13c8da8cab3e0dbf8325ee3f7dfdd5208ed36131cf5c7ad88ab3e95c7dce"
         },
         {
           "path": "agent/runtime/mcp/results.ts",
-          "bytes": 18026,
-          "sha256": "f60e875a74831facf263e477ea5a19950d82bacb443be25c46adb639bcb1ff84"
+          "bytes": 20563,
+          "sha256": "8d6f24cfcf489dbac822ed94735d839364a690f72ddaa5aa0bba2fe382449425"
         },
         {
           "path": "agent/runtime/mcp/search.mjs",
-          "bytes": 8214,
-          "sha256": "633d033f73ffe7002efe9b23eee102c8f39970452044cb88200409dca459df85"
+          "bytes": 10889,
+          "sha256": "c75fb3c03a69f341e1b2ff33be91cca6efab4346ac36d774348276b44809ecc8"
         },
         {
           "path": "agent/runtime/mcp/search.ts",
-          "bytes": 10171,
-          "sha256": "98db7f9e3f043212acb1683142e12ad102985b1b6014fb9a99fe1d3c99f27aaa"
+          "bytes": 12966,
+          "sha256": "9cdff824167053c3292b685f703957c91133ead39c4c82d88ef5d2cf3c86101a"
         },
         {
           "path": "agent/runtime/mcp/server.mjs",
@@ -15397,13 +15467,13 @@
         },
         {
           "path": "agent/runtime/mcp/tools.mjs",
-          "bytes": 9243,
-          "sha256": "a7fd534b3f1a84ab1f0cdd3f5643a13b05ee0118dd45d9ff3d8c7ed2d8d5f3a0"
+          "bytes": 10598,
+          "sha256": "430cf234f21c7175c10476f6d0f85fce77f3f7b481ef60a2133c8d8c6731ba53"
         },
         {
           "path": "agent/runtime/mcp/tools.ts",
-          "bytes": 11773,
-          "sha256": "9d4b8c63b23389164d862c845a875f08c315dbd6835e487331fd3c47cc2186bd"
+          "bytes": 13169,
+          "sha256": "ae47ae1451102909ba7433317a02c2b6dce6db34867d502e2a06196c7b628ff5"
         },
         {
           "path": "agent/runtime/mcp/verify-token.mjs",
@@ -15417,13 +15487,13 @@
         },
         {
           "path": "agent/runtime/mcp/whoami.mjs",
-          "bytes": 1447,
-          "sha256": "29e20ffd5c707c89ae790b5896965092e3a0582258c87a2bee3f5c28cb9bd263"
+          "bytes": 2672,
+          "sha256": "4ca86a2fc4aef55f596eb1335d1f7b43a866d9b4ba757c1b61e7661c6d5b0cc3"
         },
         {
           "path": "agent/runtime/mcp/whoami.ts",
-          "bytes": 2091,
-          "sha256": "d79669a2fdef277112074ff56a6ddac78fbdcae1b6a3e22678b4d2c78d5de826"
+          "bytes": 3220,
+          "sha256": "42a9abf7c0a486f03150d88ac656486c7e321ba1021b67e9d05d2ed9d0fbcef1"
         },
         {
           "path": "agent/runtime/node_modules/@modelcontextprotocol/core/LICENSE",
@@ -16037,13 +16107,13 @@
         },
         {
           "path": "agent/table/index.json",
-          "bytes": 1189,
-          "sha256": "c1959da7ec61fb0cbd1f2e3090d95e62edcc30c32572557ebc6571c1f9a2884e"
+          "bytes": 2295,
+          "sha256": "eab263aee34f33c4b01f000eaa9398f142cd3b76e5194a66c674ef6b7901de37"
         },
         {
           "path": "agent/table/notes.json",
-          "bytes": 3680,
-          "sha256": "1d8cac41fddeaa2ee80aa57d3c3e2f857dff0673070249e134ce85c3d0da9f5b"
+          "bytes": 1546,
+          "sha256": "3580031fc1eb5b3e0cb52d10bd45c78945edba135cba5934459c6689afcb7684"
         },
         {
           "path": "api.md",
@@ -16052,18 +16122,18 @@
         },
         {
           "path": "artifact-manifest.json",
-          "bytes": 99403,
-          "sha256": "7cb205738b55ae4f4d7c65f8d366fc1e7a6e3426c3dc6a89367abebad4ef952e"
+          "bytes": 99853,
+          "sha256": "9a101f204068efdc56d0c08bd088b181d0310be986997ae3ad01e1b24e421112"
         },
         {
           "path": "bin/cold-notes-mcp.mjs",
-          "bytes": 1960,
-          "sha256": "04d87496c0b1da2cf23477e75c6e191d6a0d463d4298122a8fc955b6b48e53f1"
+          "bytes": 1961,
+          "sha256": "eaad234aa515837b327ac57f7e740d461ccfe7704ce9401ae4a4df08ce284562"
         },
         {
           "path": "bin/cold-notes.mjs",
-          "bytes": 1854,
-          "sha256": "d9137e15cfdb47550309c6fc6f6408fec46f0758846425f0f8ca293d741ee161"
+          "bytes": 2146,
+          "sha256": "5f3df4de4f523d299340f1c41e25b6c66443a309363a3157cd42895e1e94cc20"
         },
         {
           "path": "ci/canonicalize-npm.mjs",
@@ -16592,8 +16662,8 @@
         },
         {
           "path": "mcp/tools.snapshot.json",
-          "bytes": 3086,
-          "sha256": "bb56857af2cd18292411ef3f0cc13bb0a04e66c05a6de97e5602271ac20b0111"
+          "bytes": 3025,
+          "sha256": "82785b2927544b0dd30e311ea8f440c5ce4513a4f6afa1e219b1155141c3921f"
         },
         {
           "path": "openapi.overlay.yaml",
@@ -16642,8 +16712,8 @@
         },
         {
           "path": "release-manifest.json",
-          "bytes": 20262,
-          "sha256": "a98536b13e676fd3e2c9f00a9c5ad4ad022f6b62988c9d4d03b052cf3ce02457"
+          "bytes": 20335,
+          "sha256": "ef2fc4fca7e4c06488dc390e33075fcdd63e239d3037be2d113ce5cae4d308a3"
         },
         {
           "path": "sbom.cdx.json",
@@ -17077,8 +17147,8 @@
         }
       ],
       "artifactProof": {
-        "artifactManifestSha256": "7cb205738b55ae4f4d7c65f8d366fc1e7a6e3426c3dc6a89367abebad4ef952e",
-        "proofSha256": "643413e8bfcc73c127f92d8bc655c0fb492df5e8a3e79f0eb6d3d6925a036f0e",
+        "artifactManifestSha256": "9a101f204068efdc56d0c08bd088b181d0310be986997ae3ad01e1b24e421112",
+        "proofSha256": "fd12b085e1964a5ce3d7fe3ccef4f0ed0debc63062028e3281736c41b4a86f6a",
         "report": {
           "format": 1,
           "ok": true,
@@ -17096,7 +17166,7 @@
             {
               "id": "release.artifact-manifest",
               "status": "passed",
-              "evidence": "430 generated file hashes agree for IR e2ea233c533fc4e77dccb1ee9f06343d561aa1dfa6e21f1d0aaef7e790e24c2e"
+              "evidence": "432 generated file hashes agree for IR e2ea233c533fc4e77dccb1ee9f06343d561aa1dfa6e21f1d0aaef7e790e24c2e"
             },
             {
               "id": "release.version",
@@ -17116,7 +17186,7 @@
             {
               "id": "npm.pack.contents",
               "status": "passed",
-              "evidence": "297 exact files; 297 exact files; Node 26.7.0, npm 11.19.0"
+              "evidence": "299 exact files; 299 exact files; Node 26.7.0, npm 11.19.0"
             },
             {
               "id": "npm.consumer.esm",
@@ -17219,9 +17289,9 @@
             "pythonWheel": "pypi/cold_notes-0.1.0-py3-none-any.whl",
             "pythonSdist": "pypi/cold_notes-0.1.0.tar.gz",
             "sha256": {
-              "npm/cold-notes-0.1.0.tgz": "a274873d4d1bfcb76e33a02ab0e40f3aefaff8707499739e84897e50ca238dfb",
+              "npm/cold-notes-0.1.0.tgz": "9f5ed63b29d7d234e4ee8c98a32d950a45e8d9242777b8b6b57d530e8ba2d31f",
               "pypi/cold_notes-0.1.0-py3-none-any.whl": "901db3f341f1c329b598ee3e015c63974a4c2a4345593af916078f83a377a2a6",
-              "pypi/cold_notes-0.1.0.tar.gz": "00803e1af495d635ff5b6204bbd3dae46d2d06ad4bf8efc2c2af35399e2f901e"
+              "pypi/cold_notes-0.1.0.tar.gz": "1fa1eefddd2367fb29fae395023dccbfc5d31909b4cb01e830901c9130b35d0d"
             }
           }
         }

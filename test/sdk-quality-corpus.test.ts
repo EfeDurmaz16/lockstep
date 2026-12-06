@@ -66,7 +66,8 @@ describe("tracked SDK quality corpus", () => {
     // and CLI session (cli/session) modules under agent/runtime: five kits of 430 and the two Harbor kits of 504.
     // Since design-pr8 D1, four hygiene files per kit: SECURITY.md, sbom.cdx.json, package-lock.json and
     // ci/requirements-build.txt: five kits of 434 and the two Harbor kits of 508 (quality-pass --json after PR 7
-    // merged main).
-    expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(3186);
+    // merged main). The kit CLI's proxy module (agent/runtime/cli/proxy.ts and proxy.mjs) adds two per kit: five
+    // kits of 436 and the two Harbor kits of 510.
+    expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(3200);
   }, 900_000);
 });
