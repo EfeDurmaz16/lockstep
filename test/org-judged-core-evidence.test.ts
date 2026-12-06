@@ -38,9 +38,14 @@ describe("checkEvidence", () => {
     expect(checkEvidence(finding([sdk]), { operations: ["PATCH /v1/customers/{id}"], sides: ["spec"], lineText })).toMatchObject({ ok: false, missing: ["spec"] });
   });
 
-  it("reads the excerpt only when the file cannot be read here", () => {
-    const remote: Evidence = { class: "static-resolved", source: "spec", file: "other.yaml", line: 40, excerpt: "PATCH /v1/customers/{id}" };
+  it("reads the excerpt only for a page fetched by URL", () => {
+    const remote: Evidence = { class: "static-resolved", source: "spec", file: "https://example.test/spec.yaml", line: 40, excerpt: "PATCH /v1/customers/{id}" };
     expect(checkEvidence(finding([sdk, remote]), { operations: ["PATCH /v1/customers/{id}"], lineText }).ok).toBe(true);
+  });
+
+  it("does not take the excerpt of a local file it cannot open (review R2: an adapter's sentence is not the line)", () => {
+    const unread: Evidence = { class: "static-resolved", source: "spec", file: "other.yaml", line: 40, excerpt: "PATCH /v1/customers/{id} is marked deprecated: true" };
+    expect(checkEvidence(finding([sdk, unread]), { operations: ["PATCH /v1/customers/{id}"], lineText })).toMatchObject({ ok: false, missing: ["spec"] });
   });
 
   it("asks a fact for two https links instead", () => {

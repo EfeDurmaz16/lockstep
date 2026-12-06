@@ -5,13 +5,14 @@
 // and every added item takes the finding's own evidence class, so the ledger cell a finding is judged in never moves.
 import { makeFinding, type Evidence, type EvidenceClass, type Finding } from "../../../findings/index.js";
 import type { OperationKey } from "../../../match/key.js";
+import { pathShape } from "../../../match/route.js";
 import { staticSegments } from "../../../match/template.js";
 import type { ReadResult } from "../../../read/index.js";
 import type { AnswerKey } from "../../../read/inputs.js";
 import { claimsFor, type ClaimSet, type RequestClaim } from "../../../read/claims/claim.js";
 import { claimToFinding, notJudgedFinding, sourceLines } from "../../../read/claims/findings.js";
 import { isJudged, judgedRequests, type RequestFact, type SdkModel, type SourceRef } from "../../../read/model.js";
-import { referenceOperations, type ReferenceModel } from "../../../read/reference.js";
+import { referenceOperations, type ReferenceModel, type RefOperation } from "../../../read/reference.js";
 import { firstSegment } from "../evidence-check.js";
 import type { ProbeContext, SourceAdapter } from "../probes.js";
 import { referenceKeyOf, type FamilyReference } from "../reference.js";
@@ -104,16 +105,94 @@ function sharedPrefix(a: string, b: string): number {
 
 const pathOf = (key: string): string => key.slice(key.indexOf(" ") + 1);
 
-interface Lines {
+export interface Lines {
   text(at: SourceRef): string | undefined;
 }
 
-/** The first place of the fact, sink first and then the via chain, whose line holds the segment. */
+/**
+ * How many lines from a call the line that writes its path may be. Generated SDKs write the call on one line and the
+ * path a few lines below it (`req = self._build_request(` then `path="/v1/...",`), or build the URL near the top of the
+ * method and send it 40 lines later (`url = Utils.generate_url(..., '/v1/...')` ... `connection.delete(url)`). The
+ * scan down stops when the call's parentheses close, the scan up at the line that starts the function.
+ */
+const SPAN_DOWN = 40;
+const SPAN_UP = 60;
+
+/** A line that starts a function or method: the scan up from a call stops there, so it never leaves the function. */
+const FUNCTION_START = /^\s*(?:(?:export|public|private|protected|internal|static|final|async|override|open|suspend|abstract|virtual|synchronized|pub)\s+)*(?:def|func|function|fn|fun)\b|\)\s*(?:->\s*[^{:]+)?(?:throws\s+[\w.,\s<>]+)?[{:]\s*$/;
+
+/** A comment or docstring line: a route written there is not the request. */
+const COMMENT = /^\s*(?:#|\/\/|\/\*|\*|--|"""|''')/;
+
+const OPENS_STRING = new Set(['"', "'", "`"]);
+
+/**
+ * Whether the line writes the segment where a path string starts: right after a quote (`"addresses"`, `'/v1/x'` read
+ * from the slash), or after a slash that follows a quote or an interpolation (`"/v1/..."`, `f"{base}/v1/..."`). A
+ * name that holds the segment, a URL in prose (`https://host/v1`) and a comment line are not taken.
+ */
+function writesSegment(text: string, segment: string): boolean {
+  if (COMMENT.test(text)) return false;
+  for (let at = text.indexOf(segment); at >= 0; at = text.indexOf(segment, at + 1)) {
+    const before = at > 0 ? text[at - 1]! : "";
+    if (OPENS_STRING.has(before)) return true;
+    const twoBefore = at > 1 ? text[at - 2]! : "";
+    if (before === "/" && (OPENS_STRING.has(twoBefore) || twoBefore === "}")) return true;
+  }
+  return false;
+}
+
+function parenDepth(text: string): number {
+  let depth = 0;
+  for (const char of text) {
+    if (char === "(") depth += 1;
+    else if (char === ")") depth -= 1;
+  }
+  return depth;
+}
+
+/**
+ * The line near `at` that writes the segment: first down through the rest of the call (while its parentheses are
+ * open, at most SPAN_DOWN lines), then up to the start of the enclosing function (at most SPAN_UP lines). A line is
+ * taken only when a path string starts with the segment there, so a name or a comment that holds it is not cited.
+ */
+export function spanLine(at: SourceRef, segment: string, lines: Lines): { at: SourceRef; text: string } | undefined {
+  const first = lines.text(at);
+  if (first === undefined) return undefined;
+  let depth = parenDepth(first);
+  for (let step = 1; step <= SPAN_DOWN && depth > 0; step += 1) {
+    const next = { file: at.file, line: at.line + step };
+    const text = lines.text(next);
+    if (text === undefined) break;
+    if (writesSegment(text, segment)) return { at: next, text };
+    depth += parenDepth(text);
+  }
+  for (let step = 1; step <= SPAN_UP && at.line - step > 0; step += 1) {
+    const previous = { file: at.file, line: at.line - step };
+    const text = lines.text(previous);
+    if (text === undefined || FUNCTION_START.test(text)) break;
+    if (writesSegment(text, segment)) return { at: previous, text };
+  }
+  return undefined;
+}
+
+/**
+ * The line that shows the fact's route: the sink, then the via chain, whose own line holds the segment; else the line
+ * near one of them that writes it (the rest of the call, or the lines above it in the same function).
+ */
 function routeLine(fact: RequestFact, segment: string, lines: Lines): { at: SourceRef; text: string; symbol?: string } | undefined {
   const places: Array<{ at: SourceRef; symbol?: string }> = [{ at: fact.site }, ...fact.via.map((step) => ({ at: step.at, ...(step.symbol ? { symbol: step.symbol } : {}) }))];
   for (const place of places) {
     const text = lines.text(place.at);
     if (text !== undefined && text.includes(segment)) return { at: place.at, text, ...(place.symbol ? { symbol: place.symbol } : {}) };
+  }
+  const seen = new Set<string>();
+  for (const place of places) {
+    const key = `${place.at.file}:${place.at.line}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const near = spanLine(place.at, segment, lines);
+    if (near) return { ...near, ...(place.symbol ? { symbol: place.symbol } : {}) };
   }
   return undefined;
 }
@@ -154,8 +233,77 @@ function sdkRouteEvidence(claim: Exclude<RequestClaim, { kind: "sends" }>, findi
   return undefined;
 }
 
+/** The judged reads of a family by model label, with their lines: a consensus row names `<label>:<file>`. */
+type Members = ReadonlyMap<string, { model: SdkModel; lines: Lines }>;
+
+/** The nearest operation of the reference to `key`: the most leading static segments in common, the same template first. */
+function nearestOperation(reference: FamilyReference, key: string): RefOperation | undefined {
+  let best: { operation: RefOperation; score: number } | undefined;
+  const holes = (path: string): string => path.replace(/\{[^}]*\}/g, "{}").toLowerCase();
+  for (const operation of referenceOperations(reference.model)) {
+    // The same template written with another verb first (the PATCH a PUT should have been), then the longest shared prefix.
+    const score = sharedPrefix(pathOf(key), operation.path) * 2 + (holes(operation.path) === holes(pathOf(key)) ? 1 : 0);
+    if (score > 0 && (!best || score > best.score)) best = { operation, score };
+  }
+  return best?.operation;
+}
+
+/**
+ * A consensus file name, `<label>:<file>` as PR 4 writes a consensus row (src/read/reference.ts): the member label and
+ * the place inside that member's folder. Undefined for any other name or a line below 1.
+ */
+export function memberFile(file: string | undefined, line: number | undefined): { label: string; at: SourceRef } | undefined {
+  const split = file?.indexOf(":") ?? -1;
+  if (!file || split <= 0 || !line || line <= 0) return undefined;
+  return { label: file.slice(0, split), at: { file: file.slice(split + 1), line } };
+}
+
+/** A consensus row's place: the member label and the file inside its folder. */
+function memberPlace(operation: RefOperation): { label: string; at: SourceRef } | undefined {
+  return "file" in operation.source ? memberFile(operation.source.file, operation.source.line) : undefined;
+}
+
+/**
+ * Consensus side: the line of the other SDK that sends the operation (or, for a route the other SDKs do not send, the
+ * nearest one they do), found the same way as the SDK side. The file is written `<label>:<file>`, as PR 4 writes a
+ * consensus row, so the line can be opened in that member's folder.
+ */
+function consensusRouteEvidence(claim: Exclude<RequestClaim, { kind: "sends" }>, finding: Finding, reference: FamilyReference, members: Members, own: string): Evidence | undefined {
+  const key = finding.operationKey;
+  const segment = key ? firstSegment(key) : undefined;
+  if (!key || !segment) return undefined;
+  const memberText = (item: Evidence): string | undefined => {
+    const place = memberFile(item.file, item.line);
+    return place ? members.get(place.label)?.lines.text(place.at) : undefined;
+  };
+  if (finding.evidence.some((item) => item.source === "consensus" && (memberText(item) ?? "").includes(segment))) return undefined;
+  const operation = claim.kind === "undocumented" ? nearestOperation(reference, key) : referenceOperations(reference.model).find((row) => row.key === claim.operationKey);
+  if (!operation) return undefined;
+  // Another member that sends the operation first (the row names only its first voter, which may be this surface).
+  const shape = `${operation.method} ${pathShape(operation.path).toLowerCase()}`;
+  for (const [label, member] of [...members].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (label === own) continue;
+    const fact = judgedRequests(member.model).find((row) => `${row.verb} ${pathShape(row.pathTemplate).toLowerCase()}` === shape);
+    const found = fact ? routeLine(fact, segment, member.lines) : undefined;
+    if (found) return consensusItem(finding, claim, operation, key, label, found);
+  }
+  const place = memberPlace(operation);
+  const member = place ? members.get(place.label) : undefined;
+  if (!place || !member) return undefined;
+  const fact = judgedRequests(member.model).find((row) => row.site.file === place.at.file && row.site.line === place.at.line && row.verb === operation.method);
+  const text = member.lines.text(place.at);
+  const found = fact ? routeLine(fact, segment, member.lines) : text !== undefined && text.includes(segment) ? { at: place.at, text } : spanLine(place.at, segment, member.lines);
+  return found ? consensusItem(finding, claim, operation, key, place.label, found) : undefined;
+}
+
+function consensusItem(finding: Finding, claim: Exclude<RequestClaim, { kind: "sends" }>, operation: RefOperation, key: string, label: string, found: { at: SourceRef; text: string }): Evidence {
+  const excerpt = claim.kind === "undocumented" ? `nearest operation the other SDKs send: ${operation.key} (${label}); ${key} is not among them` : found.text;
+  return { class: finding.evidenceClass, source: "consensus", file: `${label}:${found.at.file}`, line: found.at.line, excerpt };
+}
+
 /** Reference side: the line the reference writes the operation on or, for a route it lacks, its nearest operation. */
-function referenceRouteEvidence(claim: Exclude<RequestClaim, { kind: "sends" }>, finding: Finding, reference: FamilyReference): Evidence | undefined {
+function referenceRouteEvidence(claim: Exclude<RequestClaim, { kind: "sends" }>, finding: Finding, reference: FamilyReference, members: Members, own: string): Evidence | undefined {
+  if (reference.model.kind === "sdk-consensus") return consensusRouteEvidence(claim, finding, reference, members, own);
   if (!reference.lines) return undefined;
   const side = referenceSide(reference);
   const key = finding.operationKey;
@@ -166,13 +314,7 @@ function referenceRouteEvidence(claim: Exclude<RequestClaim, { kind: "sends" }>,
     if (!at || at.line <= 0) return undefined;
     return { class: finding.evidenceClass, source: side, file: at.file, line: at.line, excerpt: claim.operationKey };
   }
-  let best: { key: string; score: number } | undefined;
-  const holes = (path: string): string => path.replace(/\{[^}]*\}/g, "{}").toLowerCase();
-  for (const operation of referenceOperations(reference.model)) {
-    // The same template written with another verb first (the PATCH a PUT should have been), then the longest shared prefix.
-    const score = sharedPrefix(pathOf(key), operation.path) * 2 + (holes(operation.path) === holes(pathOf(key)) ? 1 : 0);
-    if (score > 0 && (!best || score > best.score)) best = { key: operation.key, score };
-  }
+  const best = nearestOperation(reference, key);
   const at = best ? reference.lines.get(best.key) : undefined;
   if (!best || !at || at.line <= 0) return undefined;
   return { class: finding.evidenceClass, source: side, file: at.file, line: at.line, excerpt: `nearest operation the ${referenceName(reference)} declares: ${best.key}; ${key} is not declared` };
@@ -282,6 +424,8 @@ export const adapter: SourceAdapter = async (ctx, probe) => {
   const reference = ctx.reference;
   const entries = [...ctx.reads.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const judgedModels = entries.map(([, read]) => read.model).filter(isJudged);
+  const readers = new Map(entries.map(([surface, read]) => [surface, sourceLines(rootOf(read))]));
+  const members: Members = new Map(entries.filter(([, read]) => isJudged(read.model)).map(([surface, read]) => [read.model.label, { model: read.model, lines: { text: readers.get(surface)! } }]));
   for (const [surface, read] of entries) {
     const row = abstainRow(ctx.family.id, surface, probe.id, read);
     if (row) {
@@ -291,7 +435,7 @@ export const adapter: SourceAdapter = async (ctx, probe) => {
     if (!reference) continue;
     const model = read.model;
     const viewId = viewIdOf(read);
-    const reader = sourceLines(rootOf(read));
+    const reader = readers.get(surface)!;
     const lines: Lines = { text: reader };
     const claims = claimSetFor(read, reference.model, judgedModels.filter((other) => other !== model));
     for (const claim of claims.claims) {
@@ -303,7 +447,7 @@ export const adapter: SourceAdapter = async (ctx, probe) => {
         continue;
       }
       const raw = claimToFinding(claim, { tool: "fleet", subject: viewId, reference: reference.model, model, excerpt: reader });
-      const finding = withRouteEvidence(raw, [sdkRouteEvidence(claim, raw, viewId, model, lines), referenceRouteEvidence(claim, raw, reference)]);
+      const finding = withRouteEvidence(raw, [sdkRouteEvidence(claim, raw, viewId, model, lines), referenceRouteEvidence(claim, raw, reference, members, model.label)]);
       candidates.push(candidateOf(claim, finding, ctx.family.id, surface, reference));
     }
   }

@@ -42,6 +42,12 @@ export interface FamilyReference {
    * reference side of a finding takes its line from here. Absent for a consensus reference (its rows name SDK lines).
    */
   lines?: ReadonlyMap<string, { file: string; line: number }>;
+  /**
+   * The file on disk each spec file named in `lines` is read from, by the name shown: the path as typed, a link at a
+   * pinned sha, or a path inside an SDK folder for an embedded spec. The evidence check opens the line here, never in
+   * the folder the run was started from. In memory only; never written to a report.
+   */
+  paths?: ReadonlyMap<string, string>;
 }
 
 export interface ReferenceChoice {
@@ -109,6 +115,8 @@ export function coverageOf(reference: ReferenceModel, models: readonly SdkModel[
 export interface LoadedSpec {
   view: SpecView;
   lines: Map<string, { file: string; line: number }>;
+  /** The file on disk behind each file name in `lines`. */
+  paths: Map<string, string>;
   markers: Map<string, SpecMarkers>;
   /** Operations with deprecated: true. */
   deprecated: Set<string>;
@@ -134,6 +142,7 @@ export function loadSpec(inputs: readonly SpecInput[]): LoadedSpec {
   const view = specView(opened.map(({ graph, doc, input }) => ({ graph, doc, file: input.label })));
   const known = new Set(view.operations.map((operation) => operation.key));
   const lines = new Map<string, { file: string; line: number }>();
+  const paths = new Map<string, string>();
   const markers = new Map<string, SpecMarkers>();
   const texts = new Map<string, ReturnType<typeof specLines> | undefined>();
   const linesOf = (path: string): ReturnType<typeof specLines> | undefined => {
@@ -164,11 +173,15 @@ export function loadSpec(inputs: readonly SpecInput[]): LoadedSpec {
       // origin uris are relative to the entry file's folder ("harbor.yaml", "paths/orders.yaml").
       const file = origin ? resolve(dirname(own), localPath(origin.uri)) : own;
       const located = linesOf(file)?.locate(pointerTokens(origin?.pointer ?? itemPointer) ?? tokens.slice(0, -1));
-      if (located && located.line > 0) lines.set(key, { file: file === own ? input.label : file, line: located.line });
+      if (located && located.line > 0) {
+        const shown = file === own ? input.label : file;
+        lines.set(key, { file: shown, line: located.line });
+        if (!paths.has(shown)) paths.set(shown, file);
+      }
     }
   }
   const deprecated = new Set(view.operations.filter((operation) => operation.deprecated || markers.get(operation.key)?.deprecated).map((operation) => operation.key));
-  return { view, lines, markers, deprecated };
+  return { view, lines, paths, markers, deprecated };
 }
 
 /** A typed spec: a local path as given, or a URL fetched once through the workspace. */
@@ -337,7 +350,7 @@ export async function chooseReference(
   const operations = referenceOperations(model).length;
   if (model.kind === "spec" && spec) {
     const deprecated = new Set([...spec.loaded.deprecated, ...docsDeprecatedIn(model, inputs.docs)]);
-    return { reference: { family: family.id, model, from: spec.from, operations, coverage: 1, deprecated, markers: spec.loaded.markers, lines: spec.loaded.lines }, tried };
+    return { reference: { family: family.id, model, from: spec.from, operations, coverage: 1, deprecated, markers: spec.loaded.markers, lines: spec.loaded.lines, paths: spec.loaded.paths }, tried };
   }
   if (inputs.docs) {
     if (model.kind === "docs-derived") {

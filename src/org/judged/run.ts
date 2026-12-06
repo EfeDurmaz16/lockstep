@@ -36,7 +36,7 @@ import { chooseReference, loadUserSpec, preloadEmbeddedSpecs, referenceKeyOf, ty
 import { loadDocsReference, type DocsReference } from "./sources/docs.js";
 import { staleArtifactOfFact } from "./sources/facts.js";
 import { withProbeEvidence } from "./sources/probe.js";
-import { claimSetFor, referenceSide, type SurfaceRead } from "./sources/reader.js";
+import { claimSetFor, memberFile, referenceSide, type SurfaceRead } from "./sources/reader.js";
 import {
   JUDGE_VERSION,
   NOT_JUDGED_SIDE,
@@ -168,9 +168,21 @@ function notJudgedRow(family: string, probe: string, code: NotJudged["code"], de
 /* ------------------------------------------------------------------------------------------------ dispositions */
 
 /** The text of the line an evidence item points at, read from the source it names: a surface's folder, the spec, the docs. */
-function lineReader(reads: ReadonlyMap<string, SurfaceRead>, runtime: RuntimeContext, docsRoots: ReadonlyMap<string, string>): (item: Evidence) => string | undefined {
+function lineReader(
+  families: ReadonlyMap<string, { reads: ReadonlyMap<string, SurfaceRead>; reference?: FamilyReference }>,
+  runtime: RuntimeContext,
+  docsRoots: ReadonlyMap<string, string>,
+): (item: Evidence, family: string) => string | undefined {
   const byView = new Map<string, (at: { file: string; line: number }) => string | undefined>();
-  for (const read of reads.values()) byView.set(read.viewId, sourceLines(read.root));
+  // A consensus row names "<label>:<file>": the file is read in that member's folder, in the finding's own family.
+  const byMember = new Map<string, (at: { file: string; line: number }) => string | undefined>();
+  for (const [family, scope] of families) {
+    for (const read of scope.reads.values()) {
+      const lines = byView.get(read.viewId) ?? sourceLines(read.root);
+      byView.set(read.viewId, lines);
+      byMember.set(`${family}\0${read.model.label}`, lines);
+    }
+  }
   const files = new Map<string, string[] | undefined>();
   const fileLine = (path: string, line: number): string | undefined => {
     if (!files.has(path)) {
@@ -182,10 +194,18 @@ function lineReader(reads: ReadonlyMap<string, SurfaceRead>, runtime: RuntimeCon
     }
     return files.get(path)?.[line - 1];
   };
-  return (item) => {
+  return (item, family) => {
     if (!item.file || !item.line || item.line <= 0 || /^https?:\/\//i.test(item.file)) return undefined;
     const view = byView.get(item.source);
     if (view) return view({ file: item.file, line: item.line });
+    if (item.source === "consensus") {
+      const place = memberFile(item.file, item.line);
+      return place ? byMember.get(`${family}\0${place.label}`)?.(place.at) : undefined;
+    }
+    if (item.source === "spec") {
+      const path = families.get(family)?.reference?.paths?.get(item.file);
+      if (path) return fileLine(path, item.line);
+    }
     if (item.source === "docs") {
       for (const root of docsRoots.values()) {
         const text = fileLine(join(root, item.file), item.line);
@@ -196,14 +216,14 @@ function lineReader(reads: ReadonlyMap<string, SurfaceRead>, runtime: RuntimeCon
   };
 }
 
-function decide(finding: JudgedFinding, input: { ledger: Ledger; operations: readonly string[]; lineText: (item: Evidence) => string | undefined }): JudgedFinding {
+function decide(finding: JudgedFinding, input: { ledger: Ledger; operations: readonly string[]; lineText: (item: Evidence, family: string) => string | undefined }): JudgedFinding {
   const row = kindRow(finding.kind);
   const { hiddenBecause: _hidden, shownSeverity: _shown, precision: _precision, ...rest } = finding;
   void _hidden;
   void _shown;
   void _precision;
   if (row.basis === "fact") return { ...rest, disposition: "fact" };
-  const verdict = checkEvidence(finding.finding, { operations: input.operations, lineText: input.lineText });
+  const verdict = checkEvidence(finding.finding, { operations: input.operations, lineText: (item) => input.lineText(item, finding.family) });
   if (!verdict.ok) return { ...rest, disposition: "hidden", hiddenBecause: "evidence-incomplete" };
   const asked = severityRank(finding.finding.severity) > severityRank(row.maxSeverity) ? finding.finding.severity : row.maxSeverity;
   const ruling = input.ledger.rule(finding.kind, finding.finding.evidenceClass, asked);
@@ -510,7 +530,7 @@ export async function judgeInventory(inputs: JudgedInputs, runtime: RuntimeConte
   };
   const before = new Map(findings.map((finding) => [finding.finding.fingerprint, finding]));
   const grouped = groupByCause(findings, inputs.facts.facts, { absence, regionRequests });
-  const lineText = lineReader(allReads, runtime, docsRoots);
+  const lineText = lineReader(familyOf, runtime, docsRoots);
   const operationsOf = (finding: JudgedFinding): string[] => {
     if (finding.finding.operationKey) return [finding.finding.operationKey];
     return (finding.members ?? []).map((print) => grouped.find((member) => member.finding.fingerprint === print)?.finding.operationKey).filter((key): key is string => key !== undefined);

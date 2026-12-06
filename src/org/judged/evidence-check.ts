@@ -34,11 +34,17 @@ export function firstSegment(operationKey: string): string | undefined {
 
 const HTTPS = /^https:\/\//i;
 
-/** Whether one item lets a person see the route: a file, a line above 0, and a line text (or, when the file cannot be
- *  read here, the excerpt) that holds one of the segments. */
+const URL_FILE = /^https?:\/\//i;
+
+/**
+ * Whether one item lets a person see the route: a file, a line above 0, and the text of that line, read from the file,
+ * that holds one of the segments. Only a page fetched by URL, which this check cannot open, is taken at its excerpt
+ * (the line as the page was read). A local file that cannot be opened fails: an excerpt the adapter wrote is not the
+ * line a person would see.
+ */
 function carriesRoute(item: Evidence, segments: readonly string[], lineText: EvidenceCheckContext["lineText"]): boolean {
   if (!item.file || !item.line || item.line <= 0) return false;
-  const text = lineText(item) ?? item.excerpt ?? "";
+  const text = lineText(item) ?? (URL_FILE.test(item.file) ? item.excerpt : undefined) ?? "";
   return segments.some((segment) => text.includes(segment));
 }
 
