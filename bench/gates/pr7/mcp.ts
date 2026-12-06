@@ -171,6 +171,8 @@ export function argumentPath(field: SpecField, op: SpecOperation, table: TableVi
   const first = field.path[0]!;
   const input = row?.inputs?.find((entry) => (field.where === "param" ? entry.in !== "body" : entry.in === "body") && entry.wire === first);
   const top = input?.arg ?? first;
+  // A table input whose argument is the whole body carries the field under body at its full path.
+  if (field.where === "body" && top === "body") return ["body", ...field.path];
   const props = isRecord(advertised.properties) ? advertised.properties : {};
   if (field.where === "body" && !(top in props) && "body" in props) return ["body", ...field.path];
   return [top, ...field.path.slice(1)];

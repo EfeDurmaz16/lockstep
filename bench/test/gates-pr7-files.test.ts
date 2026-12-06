@@ -9,6 +9,7 @@ import { fencesOf } from "../gates/pr7/docs.js";
 import { shellWords, snippetOf } from "../gates/pr7/kit.js";
 import { exclusionProblem, readExclusions } from "../gates/pr7/parity.js";
 import { isPathActionVerb } from "../gates/pr7/surface.js";
+import { argumentPath } from "../gates/pr7/mcp.js";
 import { cleanup, dataRoot, FIXTURES, inputs, kitCopy, readJson, REPO, SPEC, status, temp, writeJson } from "./fixtures/gates-pr7/support.js";
 
 afterAll(cleanup);
@@ -267,4 +268,15 @@ it("keeps the fixture kit's example files in step with its catalog", () => {
   const copy = join(temp("fixture"), "kit");
   cpSync(join(FIXTURES, "kit"), copy, { recursive: true });
   expect(readFileSync(join(copy, "examples", "cli", "widgets.sh"), "utf8")).toContain("snippet-start:[widgets.refund#minimal]");
+});
+
+describe("scorer helpers", () => {
+  it("G7-12.probe: a body field under a whole-body argument keeps its full path", () => {
+    const op = { key: "POST /donations", method: "POST", path: "/donations", params: [] } as never;
+    const table = { identity: {}, context: [], operations: [{ key: "POST /donations", inputs: [{ id: "body", in: "body", wire: "accountInfo", arg: "body" }] }] } as never;
+    const field = { path: ["accountInfo", "accountAgeIndicator"], where: "body" as const, schema: {} };
+    expect(argumentPath(field, op, table, { properties: { body: {} } })).toEqual(["body", "accountInfo", "accountAgeIndicator"]);
+    const flat = { identity: {}, context: [], operations: [{ key: "POST /donations", inputs: [{ id: "a", in: "body", wire: "accountInfo", arg: "account_info" }] }] } as never;
+    expect(argumentPath(field, op, flat, { properties: { account_info: {} } })).toEqual(["account_info", "accountAgeIndicator"]);
+  });
 });
