@@ -1,4 +1,6 @@
+import { DASHBOARD_FLAGS, FIX_FLAGS, FLEET_FLAGS } from "./commands/index.js";
 import { ORG_FLAGS } from "./commands/org.js";
+import type { FlagSpec } from "./commands/registry.js";
 import { DOCS_CHECK_HELP } from "./docs/help-text.js";
 
 const PRODUCT = `lockstep <command>
@@ -33,7 +35,9 @@ Provider loop
 
 No spec yet
   routes <path|npm:pkg|pypi:pkg|github:org/repo>   every HTTP call site in an SDK's source
-  fleet <sdk>... [--docs url|dir] [--spec file]    SDK by SDK by docs drift matrix
+  fleet <label=sdk>... [--spec f] [--docs d]      typed SDKs, CLIs and MCP servers judged against a spec or docs
+  fix <report.json> [--repo o/r] [--write]       a failing test or repro per shown finding; pull requests with --write
+  dashboard <report.json> --repo o/r [--write]   one GitHub issue that lists the findings and acts on ticked boxes
   org <name|domain|npm:pkg|docs-url> [--out dir]   facts about a company's SDKs, CLIs and MCP servers
   audit-surface cli|mcp=<path|github:org/repo|cmd|url> [--spec f]  a hand-built CLI or MCP server against the spec
   recover [--sdk src] [--har f] [--postman f] [--docs d]  draft OpenAPI with provenance
@@ -89,6 +93,72 @@ Infra (CI and scripts call these)
 
 Lab instruments moved to the private bench package: pnpm build:bench, then pnpm bench lab help.
 `;
+
+/** Flag lines from a command's FlagSpec list, the list the command itself parses. */
+function flagLines(specs: readonly FlagSpec[]): string {
+  const width = Math.max(...specs.map((flag) => `${flag.name}${flag.kind === "value" ? " <value>" : ""}`.length));
+  return specs.map((flag) => `  ${`${flag.name}${flag.kind === "value" ? " <value>" : ""}`.padEnd(width)}  ${flag.summary ?? ""}`.trimEnd()).join("\n");
+}
+
+function fleetHelp(): string {
+  return `lockstep fleet <label=source>... [flags]
+
+Judge the SDKs, CLIs and MCP servers you name against a spec or the docs, with
+the same judged pipeline as lockstep org --depth judged. Each source is a
+local folder, github:org/repo, npm:pkg or pypi:pkg, optionally written
+label=source. Nothing is installed or run: each source is read as text. With no
+spec and no docs that name 20 operations or more, the reference is what at least
+two judged SDKs agree on. A finding is shown only when its kind cleared the
+measured precision bar; the rest stay in report.json with the reason. A source
+the reader cannot read well enough is listed as not judged and gives no finding.
+
+Flags:
+${flagLines(FLEET_FLAGS)}
+
+--json prints the lockstep.fleet/v1 view. --out writes fleet.json (the view),
+report.json (lockstep.org-report/v2) and report.html; lockstep fix and
+lockstep dashboard read that report.json.
+Exit 0 when no shown finding is high or above, 1 when one is, 2 when a source
+could not be read, nothing could be judged, or a flag is wrong. See docs/fleet.md.
+`;
+}
+
+function fixHelp(): string {
+  return `lockstep fix <report.json> [flags]
+
+Turn the shown findings of a judged report (lockstep fleet --out or lockstep org
+--depth judged --out) into fix plans: a failing test in the SDK's own test
+style, a curl repro that exits 1 while the finding stands, a docs edit, or the
+regeneration a train owns. Writes fix-report.json, fix-report.html and one
+fix/<fingerprint>/ folder per finding to --out. --prove runs each failing test
+against the published package in a container with no network. With --repo the
+GitHub writes are planned; only --write sends them: one pull request per test or
+edit, one issue per repro. No model call makes a plan.
+
+Flags:
+${flagLines(FIX_FLAGS)}
+
+Exit 0, or 2 when the file is not a lockstep.org-report/v2 report, a
+--finding names no shown finding, or GitHub refused a write. See docs/fix.md.
+`;
+}
+
+function dashboardHelp(): string {
+  return `lockstep dashboard <report.json> --repo owner/name [flags]
+
+Keep one GitHub issue that lists a judged report's shown findings, each with
+three boxes: approve the fix, run again, ignore. A run reads the boxes a person
+ticked, acts on them (approve opens the fix through the same path as lockstep
+fix --write), and rewrites the issue. Without --write nothing is written: the
+command prints what it would do.
+
+Flags:
+${flagLines(DASHBOARD_FLAGS)}
+
+Exit 0, or 2 when the file is not a lockstep.org-report/v2 report or GitHub
+refused a write. See docs/fix.md.
+`;
+}
 
 /** The org page: the flag lines come from ORG_FLAGS, the list the command itself parses. */
 function orgHelp(): string {
@@ -599,21 +669,9 @@ call-style-unread, timeout, ...), which says nothing about what it sends.
 Exit 0 when call sites were found, 2 when none were (cannot judge).
 See https://github.com/EfeDurmaz16/lockstep/blob/main/docs/fleet.md
 `,
-  fleet: `lockstep fleet <sdk>... [--docs url|dir|file] [--spec openapi] [--out dir] [--title text] [--stale-days N] [--no-registry] [--json]
-
-Compare N SDKs with each other, and with docs or a spec when given. Each
-<sdk> is a path, npm:pkg, pypi:pkg or github:org/repo, optionally written
-label=source. Writes fleet.json, fleet.md and fleet.html (one self-contained
-file) to --out, default lockstep-fleet: the operation by surface matrix,
-package version, release date and release lag per SDK from the public
-registries (read only), and ranked drift findings with file:line evidence.
-A source the reader does not judge stays a column, marked "not judged: <reason>",
-and gives no drift. An SDK lacks an operation only when the absence is proven;
-the rest are counted as not confirmed absent. With docs too thin to cover what
-the SDKs send, no route is called undocumented.
-No spec is needed. Exit 0 no drift, 1 drift, 2 cannot judge.
-See https://github.com/EfeDurmaz16/lockstep/blob/main/docs/fleet.md
-`,
+  fleet: fleetHelp(),
+  fix: fixHelp(),
+  dashboard: dashboardHelp(),
   org: orgHelp(),
   recover: `lockstep recover [--sdk <path|npm:pkg|pypi:pkg|github:org/repo>]... [--har traffic.har]... [--postman collection.json]... [--docs url|dir|file]... [--out dir] [--title text] [--base-url url] [--redact name]... [--force] [--json]
 
