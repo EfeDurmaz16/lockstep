@@ -186,6 +186,17 @@ describe("caseScript", () => {
     expect(server.exchanges().filter((exchange) => exchange.stepId === "page-1").length).toBe(2);
   });
 
+  it("a numbered page names the next page number, and null on the last page, so a pager that reads it stops", () => {
+    const numbered = openContract("test/fixtures/cases/numbered-pages.yaml");
+    const operation = numbered.operation("GET /actions" as never)!;
+    expect(operation.node.pagination?.value.scheme).toMatchObject({ kind: "page", nextPath: ["meta", "pagination", "next_page"] });
+    const made = caseScript(operation, input({}), 1, { kind: "pages", pages: 2, perPage: 2 });
+    if (!made.ok) throw new Error(made.reason);
+    const byId = new Map(made.value.steps.map((step) => [step.id, jsonOf(step.respond[0]!) as { meta: { pagination: { next_page: number | null; last_page: number | null } } }]));
+    expect(byId.get("page-1")!.meta.pagination).toMatchObject({ next_page: 2, last_page: 2 });
+    expect(byId.get("page-2")!.meta.pagination.next_page).toBeNull();
+  });
+
   it("pages on an operation without a pagination fact is refused with the operation's pointer", () => {
     const made = caseScript(op("GET /orders/{id}"), input({ path: { id: "ord_abc123" } }), 1, { kind: "pages", pages: 3, perPage: 2 }, "/v1");
     expect(made).toMatchObject({ ok: false, pointer: "#/paths/~1orders~1{id}/get" });

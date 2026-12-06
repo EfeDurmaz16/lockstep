@@ -505,6 +505,8 @@ function pagesFor(operation: ContractOperation, input: CaseInput, seed: number, 
         if ("currentPath" in scheme.terminal) body = settle(body, scheme.terminal.currentPath, [number]);
         if (body !== undefined) body = settle(body, scheme.terminal.totalPagesPath, [pages, String(pages)]);
       }
+      // The next page number a pager reads first: the following page, and on the last page null (or absent).
+      if (body !== undefined && scheme.nextPath) body = last ? settle(body, scheme.nextPath, [null, undefined, number]) : settle(body, scheme.nextPath, [number + 1, String(number + 1)]);
       if (page > 0) match = slotMatch(scheme.in, `^${number}$`, String(number));
     } else if (scheme.kind === "offset") {
       if (scheme.totalPath) body = settle(body, scheme.totalPath, [total]);
