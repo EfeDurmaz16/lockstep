@@ -228,6 +228,17 @@ describe("validateInput, validateOutput and stripUndocumented on Harbor", () => 
     expect(dots.ok).toBe(false);
   });
 
+  // Hetzner's load balancer targets: an untagged union of target kinds that each allow more fields. The first
+  // kind that held kept only its own fields, so the MCP result lost targets[0].ip and the nested targets.
+  it("keeps the fields of every union member a value holds as, when the union names no tag", () => {
+    const rows: TypeRow[] = [
+      { id: "c:Target", name: "Target", shape: { k: "union", mode: "anyOf", variants: [{ ref: "c:ServerTarget" }, { ref: "c:IpTarget" }] } },
+      { id: "c:ServerTarget", name: "ServerTarget", shape: { k: "object", fields: [{ wire: "type", type: { scalar: { k: "string" } }, required: true }, { wire: "server", type: { scalar: { k: "integer" } } }], extra: "open" } },
+      { id: "c:IpTarget", name: "IpTarget", shape: { k: "object", fields: [{ wire: "type", type: { scalar: { k: "string" } }, required: true }, { wire: "ip", type: { scalar: { k: "string" } } }], extra: "open" } },
+    ];
+    expect(stripUndocumented({ type: "ip", ip: "203.0.113.1", secret: 1 }, { ref: "c:Target" }, lookup(rows))).toEqual({ type: "ip", ip: "203.0.113.1" });
+  });
+
   it("reports drift as notes without values and strips undocumented fields only from a value that holds", () => {
     const row = rowOf(table, "GET /v1/customers/{id}");
     const good = { id: "cus_1", email: "a@b.c", name: "Ada", phone: null, created_at: "2026-11-18T00:00:00Z", internal_score: 9 };

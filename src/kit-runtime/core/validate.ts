@@ -233,8 +233,18 @@ export function stripUndocumented(value: unknown, use: UseRow, types: TypeLookup
           const target = typeof name === "string" && Object.hasOwn(tag.mapping, name) ? tag.mapping[name] : undefined;
           return target !== undefined ? strip(item, { ref: target }, depth + 1) : item;
         }
-        const variant = shape.variants.find((candidate) => validateValue(item, candidate, types, { direction: "response", maxViolations: 1 }).length === 0);
-        return variant ? strip(item, variant, depth + 1) : item;
+        const fitting = shape.variants.filter((candidate) => validateValue(item, candidate, types, { direction: "response", maxViolations: 1 }).length === 0);
+        if (!fitting.length) return item;
+        if (fitting.length === 1 || !isPlainObject(item)) return strip(item, fitting[0]!, depth + 1);
+        // With no tag the member the API meant is not known: a field any member that holds declares is kept, as
+        // that member strips it (the first one that declares it).
+        const kept = fitting.map((variant) => strip(item, variant, depth + 1)).filter(isPlainObject);
+        const out: Record<string, unknown> = {};
+        for (const key of Object.keys(item)) {
+          const from = kept.find((candidate) => Object.hasOwn(candidate, key));
+          if (from) out[key] = from[key];
+        }
+        return out;
       }
       case "alias":
         return strip(item, shape.target, depth + 1);
