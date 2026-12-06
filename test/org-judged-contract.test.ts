@@ -78,4 +78,27 @@ describe("judged report contract between src and bench", () => {
       }
     }
   });
+
+  it("points every founder sample row at a label row that exists", () => {
+    // The founder signs these rows against the files they name (design 7.4); a row that names no label cannot be signed.
+    const sample = JSON.parse(readFileSync(join(JUDGED_DIR, FOUNDER_SAMPLE), "utf8")) as { rows: SampleRow[]; flagged: SampleRow[] };
+    const ids = new Map<string, Set<string>>();
+    const idsOf = (file: string): Set<string> => {
+      if (!ids.has(file)) {
+        const doc = JSON.parse(readFileSync(join(JUDGED_DIR, file), "utf8")) as { cases?: Array<{ id: string }>; items?: Array<{ id: string }>; orgs?: Array<{ org: string }> };
+        ids.set(file, new Set([...(doc.cases ?? []).map((row) => row.id), ...(doc.items ?? []).map((row) => row.id), ...(doc.orgs ?? []).map((row) => row.org)]));
+      }
+      return ids.get(file)!;
+    };
+    expect(sample.rows.length).toBeGreaterThan(0);
+    for (const row of [...sample.rows, ...sample.flagged]) {
+      expect(row.file === FOUNDER_SAMPLE, row.id).toBe(false);
+      expect(idsOf(row.file).has(row.id), `${row.file}: ${row.id}`).toBe(true);
+    }
+  });
 });
+
+interface SampleRow {
+  file: string;
+  id: string;
+}
