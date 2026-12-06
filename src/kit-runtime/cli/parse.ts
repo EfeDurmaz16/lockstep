@@ -453,6 +453,7 @@ export function parseLeaf(row: OperationRow, rest: readonly string[], io: ParseI
     if (out.ok) values[id] = out.value;
     else problems.push(out.failure);
   }
+  const started = new Set<string>();
   for (const entry of nested) {
     const base = values[entry.input.id];
     const target: Record<string, unknown> = isPlainObject(base) ? base : {};
@@ -462,6 +463,20 @@ export function parseLeaf(row: OperationRow, rest: readonly string[], io: ParseI
     for (const [depth, part] of entry.path.entries()) {
       use = use ? childUse(use, part, types) : undefined;
       if (depth === entry.path.length - 1) {
+        // A nested array field takes values as a top-level array flag does: a plain word is one item and each repeat
+        // adds one; a JSON array is the whole value.
+        const item = use ? flagKind(use, types).array : undefined;
+        if (item && !entry.text.trim().startsWith("[")) {
+          const out = coerce(entry.text, item, `--${entry.flag}`, types);
+          // The first flag replaces an array the parent was given as a whole, as any field flag overrides it.
+          const key = [entry.input.id, ...entry.path].join("\u0000");
+          const list = at[part];
+          if (out.ok && started.has(key) && Array.isArray(list)) list.push(out.value);
+          else if (out.ok) at[part] = [out.value];
+          else problems.push(out.failure);
+          started.add(key);
+          continue;
+        }
         const out = coerce(entry.text, use, `--${entry.flag}`, types);
         if (out.ok) at[part] = out.value;
         else problems.push(out.failure);

@@ -1,7 +1,7 @@
 // The contract CLI of a kit (design-pr7 4.6, 5.5, 5.6), end to end: Harbor and a small fixture API (Vault: a delete,
 // a refund and a deprecated read) generated with renderers { cli: "contract", docs: "contract" }, each command run as
 // a child process against wirekit's recording server. HTTP is the oracle: the tests count the requests that arrived.
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -246,6 +246,60 @@ describe("errors", () => {
     expect((errorDoc(missing.stderr)!.next as string[]).length).toBeGreaterThan(0);
   });
 
+  it("names the field a 422 is about in the API's common error shapes, where the spec declares no path for it", async () => {
+    const refusal = (json: Record<string, unknown>): Script => ({ steps: [{ match: { method: "PATCH" }, respond: [{ status: 422, body: { json } }] }] });
+    const shapes: Array<[Record<string, unknown>, string | undefined]> = [
+      [{ error: { code: "invalid_input", message: "invalid input", details: { fields: [{ name: "nickname", messages: ["is too long"] }] } } }, "is too long"],
+      [{ message: "Validation Failed", errors: [{ resource: "Account", field: "nickname", code: "invalid" }] }, undefined],
+      [{ error: { type: "invalid_request_error", message: "Too long", param: "nickname" } }, undefined],
+      [{ message: "Too long", field: "nickname" }, undefined],
+    ];
+    for (const [json, message] of shapes) {
+      const run = await runCli(vault, server, ["accounts", "update", "acc_1", "--name", "Ada"], { script: refusal(json) });
+      expect(run.exit).toBe(1);
+      const fields = errorDoc(run.stderr)?.fields as Array<{ path: string; message: string }> | undefined;
+      expect(fields?.map((field) => field.path), JSON.stringify(json)).toEqual(["nickname"]);
+      if (message) expect(fields?.[0]?.message).toBe(message);
+    }
+    // A name that is the error's type, not a field, is not read as one.
+    const typed = await runCli(vault, server, ["accounts", "update", "acc_1", "--name", "Ada"], { script: refusal({ name: "validation_error", message: "bad" }) });
+    expect(errorDoc(typed.stderr)?.fields).toBeUndefined();
+  });
+
+  it("on a not-found item with no list, names the command its ids come from", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kit-cli-links-"));
+    const spec = join(dir, "links.yaml");
+    writeFileSync(spec, `openapi: 3.0.3
+info: { title: Linker, version: "1.0.0" }
+servers: [{ url: "https://api.linker.test" }]
+paths:
+  /v1/links:
+    post:
+      operationId: createLink
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { url: { type: string } } } } } }
+      responses: { "201": { description: made, content: { application/json: { schema: { $ref: "#/components/schemas/Link" } } } } }
+  /v1/links/{id}:
+    get:
+      operationId: getLink
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Link" } } } }
+        "404": { description: missing }
+components:
+  schemas:
+    Link: { type: object, properties: { id: { type: string }, url: { type: string } } }
+`);
+    const linker = writeContractKit(spec);
+    try {
+      const run = await runCli(linker, server, ["links", "get", "lnk_9"], { script: { steps: [{ match: { path: "/v1/links/lnk_9" }, respond: [{ status: 404, body: { json: { message: "no such link" } } }] }] } });
+      expect(run.exit).toBe(1);
+      expect(errorDoc(run.stderr)?.next).toEqual([`check the id: the ids links get takes come from ${linker.identity.bins.cli} links create`]);
+    } finally {
+      linker.cleanup();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("refuses a usage problem with exit 2 before any request, naming every bad value at once", async () => {
     const both = await runCli(harbor, server, ["orders", "list", "--page-size", "abc", "--status", "bogus"]);
     expect(both.exit).toBe(2);
@@ -298,6 +352,88 @@ describe("arguments", () => {
     expect(update.exit).toBe(0);
     const body = bodyJson(update.requests[0]!.request);
     expect(body.ok && body.value).toEqual({ name: "Ada", nickname: null });
+  });
+
+  // The GitHub kit's own example for repos rulesets create repeats --conditions.ref_name.include once per branch,
+  // as a top-level array flag takes it; the nested flag refused each plain word ("should be a JSON array").
+  it("builds a nested array field from repeated plain words, like a top-level array flag", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kit-cli-rules-"));
+    const spec = join(dir, "rules.yaml");
+    writeFileSync(spec, `openapi: 3.0.3
+info: { title: Ruler, version: "1.0.0" }
+servers: [{ url: "https://api.ruler.test" }]
+paths:
+  /v1/rules:
+    post:
+      operationId: createRule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                conditions:
+                  type: object
+                  properties:
+                    include: { type: array, items: { type: string } }
+                    exclude: { type: array, items: { type: string } }
+                    limits: { type: array, items: { type: integer } }
+      responses: { "201": { description: made, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }
+`);
+    const ruler = writeContractKit(spec);
+    const made = { steps: [{ match: { method: "POST", path: "/v1/rules" }, respond: [{ status: 201, body: { json: { id: "r_1" } } }] }] };
+    try {
+      const run = await runCli(ruler, server, ["rules", "create", "--name", "main", "--conditions.include", "refs/heads/main", "--conditions.include", "refs/heads/dev", "--conditions.exclude", "refs/heads/old", "--conditions.limits", "3"], { script: made });
+      expect(run.exit, run.stderr).toBe(0);
+      const body = bodyJson(run.requests[0]!.request);
+      expect(body.ok && body.value).toEqual({ name: "main", conditions: { include: ["refs/heads/main", "refs/heads/dev"], exclude: ["refs/heads/old"], limits: [3] } });
+      // A JSON array is still the whole value, and an item of the wrong type is still refused before any request.
+      const whole = await runCli(ruler, server, ["rules", "create", "--name", "main", "--conditions.include", '["a","b"]'], { script: made });
+      expect(whole.exit, whole.stderr).toBe(0);
+      const wholeBody = bodyJson(whole.requests[0]!.request);
+      expect(wholeBody.ok && wholeBody.value).toEqual({ name: "main", conditions: { include: ["a", "b"] } });
+      // The flag overrides the array the parent was given as a whole; its repeats then add to it.
+      const over = await runCli(ruler, server, ["rules", "create", "--name", "main", "--conditions", '{"include":["x"],"exclude":["y"]}', "--conditions.include", "a", "--conditions.include", "b"], { script: made });
+      expect(over.exit, over.stderr).toBe(0);
+      const overBody = bodyJson(over.requests[0]!.request);
+      expect(overBody.ok && overBody.value).toEqual({ name: "main", conditions: { include: ["a", "b"], exclude: ["y"] } });
+      const bad = await runCli(ruler, server, ["rules", "create", "--name", "main", "--conditions.limits", "three"], { script: made });
+      expect(bad.exit).toBe(2);
+      expect(bad.requests).toHaveLength(0);
+      expect(errorDoc(bad.stderr)?.message).toContain("--conditions.limits");
+    } finally {
+      ruler.cleanup();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("gives a one-letter query field its own long flag: --q is the field, -q is --quiet", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kit-cli-search-"));
+    const spec = join(dir, "search.yaml");
+    writeFileSync(spec, `openapi: 3.0.3
+info: { title: Finder, version: "1.0.0" }
+servers: [{ url: "https://api.finder.test" }]
+paths:
+  /v1/widgets:
+    get:
+      operationId: listWidgets
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }
+`);
+    const finder = writeContractKit(spec);
+    try {
+      const answer: Script = { steps: [{ match: { method: "GET", path: "/v1/widgets" }, respond: [{ status: 200, body: { json: { id: "w_1" } } }] }] };
+      const run = await runCli(finder, server, ["widgets", "list", "--q", "blue", "-q"], { script: answer });
+      expect(run.exit, run.stderr).toBe(0);
+      expect(run.requests.map((exchange) => exchange.request.query)).toEqual(["q=blue"]);
+    } finally {
+      finder.cleanup();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("takes an old command line that gave the context path parameters as words, in path order, and a null body the spec allows", async () => {
@@ -467,6 +603,61 @@ describe("auth", () => {
     expect(rejected.requests.length).toBeGreaterThan(0);
     const valid = await runCli(vault, server, ["auth", "status"], { script: { steps: [{ match: {}, respond: [{ status: 200, body: { json: { data: [], next_cursor: null } } }] }] } });
     expect(valid.exit).toBe(0);
+  });
+
+  it("reads the project file after the flag and the variable: it picks the profile, and its base URL must be a spec server", async () => {
+    const home = mkdtempSync(join(tmpdir(), "kit-cli-project-"));
+    const project = join(home, "repo");
+    const nested = join(project, "src", "deep");
+    const bin = vault.identity.bins.cli;
+    const write = (body: Record<string, unknown>) => writeFileSync(join(project, `.${bin}`, "config.json"), JSON.stringify({ schema: "lockstep.config/1", ...body }));
+    try {
+      mkdirSync(nested, { recursive: true });
+      mkdirSync(join(project, `.${bin}`));
+      expect((await runCli(vault, server, ["auth", "login", "--token-stdin", "--profile", "work"], { home, credential: null, stdin: "sk_test_work_5\n" })).exit).toBe(0);
+      write({ profile: "work" });
+      // Found walking up from a folder inside the project; the stored profile it names carries the credential.
+      const picked = await runCli(vault, server, ["accounts", "get", "acc_1", "--debug"], { home, credential: null, cwd: nested, script: getAccount });
+      expect(picked.exit, picked.stderr).toBe(0);
+      expect(header(picked.requests[0]!.request, "authorization")).toBe("Bearer sk_test_work_5");
+      // Outside the project the default profile holds nothing: no credential, nothing sent.
+      const outside = await runCli(vault, server, ["accounts", "get", "acc_1"], { home, credential: null, cwd: home, script: getAccount });
+      expect([outside.exit, outside.requests.length]).toEqual([4, 0]);
+      // The variable wins over the project file.
+      const env = await runCli(vault, server, ["accounts", "get", "acc_1"], { home, credential: null, cwd: nested, env: { [vault.identity.cliEnv.profile]: "nope" }, script: getAccount });
+      expect([env.exit, env.requests.length]).toEqual([2, 0]);
+      // A base URL that is not one of the spec's servers is refused before anything is sent, even with the variable unset.
+      write({ baseUrl: server.url });
+      const elsewhere = await runCli(vault, server, ["accounts", "get", "acc_1"], { home, cwd: nested, baseUrl: null, script: getAccount });
+      expect(elsewhere.requests).toHaveLength(0);
+      expect(errorDoc(elsewhere.stderr)?.message).toMatch(/not one of the API's servers/);
+      // A credential never sits in a project file; an unknown key fails instead of being ignored.
+      write({ token: "sk_test_file_6" });
+      const secret = await runCli(vault, server, ["accounts", "get", "acc_1"], { home, cwd: nested, script: getAccount });
+      expect([secret.exit, secret.requests.length]).toEqual([2, 0]);
+      expect(`${secret.stdout}${secret.stderr}`).not.toContain("sk_test_file_6");
+      const help = await runCli(vault, server, ["help", "environment"], { home });
+      expect(help.stdout).toContain(`.${bin}/config.json`);
+      expect(help.stdout).toMatch(/project file/);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("sends through HTTP_PROXY when it is set, and help environment names the proxy variables", async () => {
+    const proxy = await startRecordingServer();
+    try {
+      // The proxy answers every request; the host of the base URL does not resolve, so only the proxy can reach it.
+      proxy.load({ steps: [], fallback: { status: 200, headers: { "content-type": "application/json" }, body: { json: account("acc_1") } } });
+      const run = await runCli(vault, server, ["accounts", "get", "acc_1", "--max-retries", "0", "--timeout", "5"], { baseUrl: "http://vault-proxied.invalid", env: { HTTP_PROXY: proxy.url, HTTPS_PROXY: proxy.url } });
+      expect(run.exit, run.stderr).toBe(0);
+      expect(proxy.exchanges()).toHaveLength(1);
+      expect(run.requests).toHaveLength(0);
+      const help = await runCli(vault, server, ["help", "environment"]);
+      expect(help.stdout).toContain("HTTPS_PROXY");
+    } finally {
+      await proxy.close();
+    }
   });
 
   it("never takes the credential as a flag value", async () => {

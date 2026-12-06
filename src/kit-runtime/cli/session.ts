@@ -5,13 +5,14 @@
  * Runs inside the customer's process: no import from the rest of src.
  */
 import { readFileSync } from "node:fs";
-import { configDirOf, resolveTarget, type ResolvedTarget } from "../core/credentials.js";
+import { configDirOf, resolveTarget, type ProjectSettings, type ResolvedTarget } from "../core/credentials.js";
 import { FailureError, makeFailure } from "../core/errors.js";
 import type { Failure, Warning } from "../core/result.js";
 import type { IdentityRow, OperationRow, TableSource } from "../core/row.js";
 import type { Consent } from "../core/safety.js";
 import type { SdkBridge } from "../core/sdk-bridge.js";
 import type { WarningLog } from "../core/warnings.js";
+import { readProjectConfig } from "./context.js";
 import type { GlobalFlags } from "./parse.js";
 import { renderFailure, renderWarning } from "./render.js";
 import type { CommandSource, GroupNode } from "./tree.js";
@@ -117,14 +118,27 @@ export function readStdinText(s: Session): string {
   return s.io.readStdin ? s.io.readStdin() : readFileSync(0, "utf8");
 }
 
+/** The project's settings file (.<bin>/config.json, walking up from the working directory), when there is one. */
+export function projectOf(s: Session): ProjectSettings | undefined {
+  return readProjectConfig(s.io.cwd, s.bin);
+}
+
+/** The profile a command uses: --profile, then the profile variable, then the project file, then "default". */
+export function profileNameOf(s: Session, globals: Pick<GlobalFlags, "profile">): string {
+  return globals.profile ?? s.io.env[s.identity.cliEnv.profile] ?? projectOf(s)?.profile ?? "default";
+}
+
 /** `noProfile`: the target without any stored profile (auth login, which may be creating the profile it names). */
 export async function targetOf(s: Session, globals: GlobalFlags, options: { noProfile?: boolean } = {}): Promise<ResolvedTarget> {
+  const project = projectOf(s);
   const stdinToken = globals.tokenStdin ? readStdinText(s).split(/\r?\n/)[0] ?? "" : undefined;
+  const projectLayer = project && options.noProfile ? { file: project.file, ...(project.baseUrl !== undefined ? { baseUrl: project.baseUrl } : {}) } : project;
   return resolveTarget(s.identity, {
     flags: { ...(globals.baseUrl !== undefined ? { baseUrl: globals.baseUrl } : {}), ...(globals.profile !== undefined && !options.noProfile ? { profile: globals.profile } : {}) },
     env: options.noProfile ? { ...s.io.env, [s.identity.cliEnv.profile]: undefined } : s.io.env,
     ...(stdinToken !== undefined ? { stdinToken } : {}),
     configDir: configDirOf(s.identity, s.io.env),
+    ...(projectLayer ? { project: projectLayer } : {}),
   });
 }
 

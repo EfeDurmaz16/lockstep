@@ -102,20 +102,90 @@ function valueAt(value: unknown, path: PathRow): unknown {
   return at;
 }
 
-/** Field errors the API's own error body names, through the row's declared error paths. */
+/** At most this many field errors are read from one body. */
+const MAX_FIELDS = 20;
+/** Keys that name the one field an error is about, on the body or its `error` object (Stripe's `param`). */
+const FIELD_KEYS = ["field", "param", "parameter", "pointer"] as const;
+/** Arrays of per-field errors: each item names its field (GitHub `errors`, Adyen `invalidFields`, RFC 9457 `invalid-params`, Hetzner `details.fields`). */
+const FIELD_LISTS = ["errors", "invalidFields", "invalid_fields", "invalid-params", "invalid_params", "fields", "details", "violations", "fieldViolations"] as const;
+/** Lists whose items name their field with `name` (in a generic `errors` list a `name` is the error's type, not a field). */
+const NAMED_LISTS = new Set<string>(["invalidFields", "invalid_fields", "invalid-params", "invalid_params", "fields"]);
+
+function textOf(value: unknown): string | undefined {
+  if (typeof value === "string" && value) return value;
+  if (Array.isArray(value) && value.length && value.every((part) => typeof part === "string" || typeof part === "number")) return value.join(".");
+  return undefined;
+}
+
+function itemField(item: Record<string, unknown>, list: string): string | undefined {
+  const source = isPlainObject(item.source) ? item.source : undefined;
+  return textOf(item.field) ?? textOf(item.param) ?? textOf(item.parameter) ?? textOf(item.path) ?? textOf(item.pointer) ?? textOf(item.loc)
+    ?? (source ? textOf(source.pointer) ?? textOf(source.parameter) : undefined)
+    ?? (NAMED_LISTS.has(list) ? textOf(item.name) : undefined);
+}
+
+function itemMessage(item: Record<string, unknown>): string | undefined {
+  return textOf(item.message) ?? textOf(item.msg) ?? textOf(item.reason) ?? textOf(item.detail) ?? textOf(item.description)
+    ?? (Array.isArray(item.messages) ? textOf(item.messages[0]) : undefined);
+}
+
+/**
+ * The fields an error body names where the spec declares no path for them: the common shapes, read in the body, its
+ * `error` object and their `details`. Each name is the API's own text; nothing is guessed from the request.
+ */
+function conventionalFields(body: unknown, message: string | undefined): Array<{ path: string; message?: string; code?: string }> {
+  const out: Array<{ path: string; message?: string; code?: string }> = [];
+  const places: Record<string, unknown>[] = [];
+  const add = (value: unknown): void => {
+    if (isPlainObject(value) && !places.includes(value)) places.push(value);
+  };
+  add(body);
+  if (isPlainObject(body)) {
+    add(body.error);
+    add(body.details);
+    if (isPlainObject(body.error)) add(body.error.details);
+  }
+  for (const place of places) {
+    for (const list of FIELD_LISTS) {
+      const items = place[list];
+      if (!Array.isArray(items)) continue;
+      for (const item of items) {
+        if (!isPlainObject(item) || out.length >= MAX_FIELDS) continue;
+        const path = itemField(item, list);
+        if (!path) continue;
+        const said = itemMessage(item);
+        const code = textOf(item.code) ?? textOf(item.type);
+        out.push({ path, ...(said !== undefined ? { message: said } : {}), ...(code !== undefined ? { code } : {}) });
+      }
+    }
+    if (out.length) return out;
+    for (const key of FIELD_KEYS) {
+      const path = textOf(place[key]);
+      if (path) return [{ path, ...(message !== undefined ? { message } : {}) }];
+    }
+  }
+  return out;
+}
+
+/**
+ * Field errors the API's own error body names: through the row's declared error paths, else the common shapes of
+ * field errors (conventionalFields), so a 422 names its field even when the spec does not say where it sits.
+ */
 function apiFields(row: OperationRow, status: number | undefined, body: unknown, secrets: readonly string[]): FieldError[] {
   if (status === undefined || body === undefined) return [];
   const entry = row.errors.find((error) => error.status === status) ?? row.errors.find((error) => error.status === `${String(status)[0]}XX` || error.status === "default");
-  if (!entry?.param) return [];
-  const param = valueAt(body, entry.param);
-  if (typeof param !== "string" || !param) return [];
-  const message = entry.message ? valueAt(body, entry.message) : undefined;
-  const code = entry.code ? valueAt(body, entry.code) : undefined;
-  return [{
-    path: untrusted(redact(param, secrets), "model", { maxChars: 200 }),
-    message: untrusted(redact(typeof message === "string" ? message : "the API refused this value", secrets), "model", { maxChars: 300 }),
-    ...(typeof code === "string" ? { code: untrusted(code, "model", { maxChars: 120 }) } : {}),
-  }];
+  const said = entry?.message ? valueAt(body, entry.message) : undefined;
+  const message = typeof said === "string" ? said : undefined;
+  const code = entry?.code ? valueAt(body, entry.code) : undefined;
+  const declared = entry?.param ? valueAt(body, entry.param) : undefined;
+  const found = typeof declared === "string" && declared
+    ? [{ path: declared, ...(message !== undefined ? { message } : {}), ...(typeof code === "string" ? { code } : {}) }]
+    : status >= 400 && status < 500 ? conventionalFields(body, message) : [];
+  return found.map((field) => ({
+    path: untrusted(redact(field.path, secrets), "model", { maxChars: 200 }),
+    message: untrusted(redact(field.message ?? "the API refused this value", secrets), "model", { maxChars: 300 }),
+    ...(field.code !== undefined ? { code: untrusted(field.code, "model", { maxChars: 120 }) } : {}),
+  }));
 }
 
 export interface FailureContext { identity: IdentityRow; target: ResolvedTarget; input: SdkCallInput; idempotencyKey?: string }

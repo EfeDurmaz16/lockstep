@@ -45,13 +45,15 @@ export interface CliRun {
 
 export interface RunOptions {
   script?: Script;
-  /** Replaces the base URL variable (default: the recording server). */
-  baseUrl?: string;
+  /** Replaces the base URL variable (default: the recording server); null leaves it unset. */
+  baseUrl?: string | null;
   /** The credential variable; null leaves it unset (default "sk_test_cli_0001"). */
   credential?: string | null;
   env?: Record<string, string>;
   home?: string;
   stdin?: string;
+  /** The working directory of the CLI (default: this process's). */
+  cwd?: string;
   /** Called on each stdout chunk. */
   onStdout?(text: string): void;
   timeoutMs?: number;
@@ -65,12 +67,12 @@ export async function runCli(kit: ContractKit, server: RecordingServer, argv: re
   const env: Record<string, string> = {
     PATH: process.env.PATH ?? "",
     HOME: home,
-    [kit.identity.baseUrlEnv]: options.baseUrl ?? server.url,
+    ...(options.baseUrl === null ? {} : { [kit.identity.baseUrlEnv]: options.baseUrl ?? server.url }),
     ...(options.credential === null ? {} : { [kit.identity.credentialEnv]: options.credential ?? "sk_test_cli_0001" }),
     ...options.env,
   };
   const started = performance.now();
-  const child = spawn(process.execPath, [kit.bin, ...argv], { env, stdio: ["pipe", "pipe", "pipe"] });
+  const child = spawn(process.execPath, [kit.bin, ...argv], { env, stdio: ["pipe", "pipe", "pipe"], ...(options.cwd ? { cwd: options.cwd } : {}) });
   const chunks: CliRun["chunks"] = [];
   let stdout = "";
   let stderr = "";

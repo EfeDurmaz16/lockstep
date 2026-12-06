@@ -23,14 +23,20 @@ export { redact } from "./sanitize.js";
 export type CredentialSource = "stdin" | "env" | "profile" | "none";
 export interface ResolvedTarget {
   baseUrl: string;
-  baseUrlSource: "flag" | "env" | "profile" | "spec";
+  baseUrlSource: "flag" | "env" | "project" | "profile" | "spec";
   credential?: { env: string; value: string; source: Exclude<CredentialSource, "none"> };
   /** Credentials of the other schemes, keyed by scheme id (IdentityRow.extraCredentialEnv). */
   extra: Record<string, string>;
   profile?: string;
   production: boolean;
 }
-export interface TargetInputs { flags: { baseUrl?: string; profile?: string }; env: Record<string, string | undefined>; stdinToken?: string; configDir: string }
+/**
+ * A project's settings (a front reads them from a file in the working tree, the CLI's .<bin>/config.json): they come
+ * after the flag and the variable and before the stored profile. Never a credential. A base URL here must be one of
+ * the spec's servers, so a cloned project cannot send a credential from the environment to a host of its choosing.
+ */
+export interface ProjectSettings { file: string; baseUrl?: string; profile?: string }
+export interface TargetInputs { flags: { baseUrl?: string; profile?: string }; env: Record<string, string | undefined>; stdinToken?: string; configDir: string; project?: ProjectSettings }
 
 export interface StoredProfile { baseUrl?: string; credential?: string; origin?: string; context?: Record<string, string> }
 export const PROFILES_FILE = "profiles.json";
@@ -149,8 +155,11 @@ export function removeProfile(configDir: string, name: string): boolean {
 /** Throws a Failure("config_invalid") when a value is set and not usable. Never falls back from an explicit value. */
 export function resolveTarget(identity: IdentityRow, inputs: TargetInputs): ResolvedTarget {
   const env = inputs.env;
-  const explicitProfile = inputs.flags.profile ?? env[identity.cliEnv.profile];
-  if (explicitProfile !== undefined && explicitProfile.trim() === "") throw invalid(`${inputs.flags.profile !== undefined ? "--profile" : identity.cliEnv.profile} is set and empty`);
+  const project = inputs.project;
+  const explicitProfile = inputs.flags.profile ?? env[identity.cliEnv.profile] ?? project?.profile;
+  if (explicitProfile !== undefined && explicitProfile.trim() === "") {
+    throw invalid(`${inputs.flags.profile !== undefined ? "--profile" : env[identity.cliEnv.profile] !== undefined ? identity.cliEnv.profile : `the profile in ${project!.file}`} is set and empty`);
+  }
   const profiles = readProfiles(inputs.configDir);
   const profileName = explicitProfile?.trim() ?? (Object.hasOwn(profiles, DEFAULT_PROFILE) ? DEFAULT_PROFILE : undefined);
   if (explicitProfile !== undefined && !Object.hasOwn(profiles, profileName!)) {
@@ -167,6 +176,13 @@ export function resolveTarget(identity: IdentityRow, inputs: TargetInputs): Reso
   } else if (envBase !== undefined) {
     baseUrl = checkUrl(envBase, identity.baseUrlEnv);
     baseUrlSource = "env";
+  } else if (project?.baseUrl !== undefined) {
+    baseUrl = checkUrl(project.baseUrl, `the base URL in ${project.file}`);
+    const servers = identity.servers.map((server) => originOf(server.url)).filter((origin): origin is string => origin !== undefined);
+    if (!servers.includes(originOf(baseUrl)!)) {
+      throw invalid(`the base URL in ${project.file} is not one of the API's servers (${servers.join(", ") || identity.baseUrl}); a project file may only pick among them. Use --base-url or ${identity.baseUrlEnv} for another host`);
+    }
+    baseUrlSource = "project";
   } else if (profile?.baseUrl !== undefined) {
     baseUrl = checkUrl(profile.baseUrl, `the base URL of profile ${profileName}`);
     baseUrlSource = "profile";

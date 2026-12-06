@@ -274,6 +274,55 @@ describe("output modes", () => {
     }
   });
 
+  // gh's tables keep a time column (UPDATED). A list whose items match none of the chosen column names used to show
+  // its first six scalar fields and drop the time; the fallback now keeps the first time field as its last column.
+  it("keeps a time column, relative on a terminal, when the list falls back to its first fields", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kit-cli-times-"));
+    const home = mkdtempSync(join(tmpdir(), "kit-cli-tty-"));
+    const spec = join(dir, "notices.yaml");
+    writeFileSync(spec, `openapi: 3.0.3
+info: { title: Notices, version: "1.0.0" }
+servers: [{ url: "https://api.notices.test" }]
+paths:
+  /v1/advisories:
+    get:
+      operationId: listAdvisories
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Advisory" } } } } }
+components:
+  schemas:
+    Advisory:
+      type: object
+      properties:
+        ghsa_id: { type: string }
+        cve_id: { type: string }
+        url: { type: string }
+        html_url: { type: string }
+        summary: { type: string }
+        severity: { type: string }
+        source: { type: string }
+        published_at: { type: string, format: date-time }
+`);
+    const notices = writeContractKit(spec);
+    const advisory = { ghsa_id: "GHSA-1", cve_id: "CVE-1", url: "u1", html_url: "h1", summary: "s1", severity: "low", source: "x1", published_at: "2020-01-02T03:04:05Z" };
+    const listed = respond("/v1/advisories", 200, [advisory]);
+    try {
+      server.reset();
+      server.load(listed);
+      const tty = await runTty(notices, ["advisories", "list"], kitEnv(notices, home));
+      expect(tty.exit, tty.stderr).toBe(0);
+      expect(tty.stdout).toMatch(/^GHSA_ID\s.*\sPUBLISHED_AT\s*$/m);
+      expect(tty.stdout).toMatch(/GHSA-1\s.*\d+ years? ago/);
+      const piped = await runCli(notices, server, ["advisories", "list"], { script: listed });
+      expect(piped.stdout.split("\n")[0]!.split("\t")).toEqual(["ghsa_id", "cve_id", "url", "html_url", "summary", "published_at"]);
+      expect(piped.stdout).toContain("\t2020-01-02T03:04:05Z");
+    } finally {
+      notices.cleanup();
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   it("drops color for NO_COLOR and --no-color, and never colors piped output", async () => {
     const home = mkdtempSync(join(tmpdir(), "kit-cli-tty-"));
     try {
