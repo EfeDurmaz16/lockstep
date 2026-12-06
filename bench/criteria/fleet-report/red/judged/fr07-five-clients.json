@@ -1,0 +1,334 @@
+{
+ "describe": "11 labeled clients call a deprecated operation; the judged report names 5 of them",
+ "files": {
+  "labels/corpus-fleets.json": {
+   "orgs": [
+    {
+     "org": "harbor",
+     "stratum": "buyer",
+     "heldOut": false,
+     "sources": [
+      {
+       "label": "python",
+       "repo": "harbor-labs/harbor-api-python",
+       "sha": "0000000000000000000000000000000000000000"
+      },
+      {
+       "label": "php",
+       "repo": "harbor-labs/harbor-api-php",
+       "sha": "0000000000000000000000000000000000000000"
+      },
+      {
+       "label": "csharp",
+       "repo": "harbor-labs/harbor-api-csharp",
+       "sha": "0000000000000000000000000000000000000000"
+      },
+      {
+       "label": "java",
+       "repo": "harbor-labs/harbor-api-java",
+       "sha": "0000000000000000000000000000000000000000"
+      },
+      {
+       "label": "scala",
+       "repo": "harbor-labs/harbor-api-scala",
+       "sha": "0000000000000000000000000000000000000000"
+      },
+      {
+       "label": "go",
+       "repo": "harbor-labs/harbor-api-go",
+       "sha": "0000000000000000000000000000000000000000"
+      },
+      {
+       "label": "node",
+       "repo": "harbor-labs/harbor-api-node",
+       "sha": "0000000000000000000000000000000000000000"
+      },
+      {
+       "label": "ruby",
+       "repo": "harbor-labs/harbor-api-ruby",
+       "sha": "0000000000000000000000000000000000000000"
+      },
+      {
+       "label": "android",
+       "repo": "harbor-labs/harbor-api-android",
+       "sha": "0000000000000000000000000000000000000000"
+      },
+      {
+       "label": "ios",
+       "repo": "harbor-labs/harbor-api-ios",
+       "sha": "0000000000000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  "labels/wire/fleet/jotform-matrix.json": {
+   "org": "harbor",
+   "deprecations": [
+    "GET /folder/{}"
+   ],
+   "deprecatedCalls": [
+    {
+     "operation": "GET /folder/{}",
+     "calledBy": [
+      "python",
+      "php",
+      "csharp",
+      "java",
+      "scala",
+      "go-v1",
+      "go-v2",
+      "nodejs",
+      "ruby",
+      "android",
+      "ios"
+     ],
+     "count": 11
+    }
+   ]
+  },
+  "corpus/docs-sites.lock.json": {
+   "sites": [
+    {
+     "id": "harbor",
+     "org": "harbor",
+     "snapshot": {
+      "state": "taken",
+      "path": "docs-snapshot"
+     }
+    }
+   ]
+  },
+  "docs-snapshot/folders.md": "# Folders\n\n## GET /folder/{id}\n\nDeprecated.\n",
+  "tool/fleet.json": {
+   "exit": 1,
+   "stdout": {
+    "schema": "lockstep.fleet/v1",
+    "surfaces": [
+     {
+      "id": "sdk:python",
+      "label": "python",
+      "source": "github:harbor-labs/harbor-api-python#0000000000000000000000000000000000000000",
+      "judged": true
+     },
+     {
+      "id": "sdk:php",
+      "label": "php",
+      "source": "github:harbor-labs/harbor-api-php#0000000000000000000000000000000000000000",
+      "judged": true
+     },
+     {
+      "id": "sdk:csharp",
+      "label": "csharp",
+      "source": "github:harbor-labs/harbor-api-csharp#0000000000000000000000000000000000000000",
+      "judged": true
+     },
+     {
+      "id": "sdk:java",
+      "label": "java",
+      "source": "github:harbor-labs/harbor-api-java#0000000000000000000000000000000000000000",
+      "judged": true
+     },
+     {
+      "id": "sdk:scala",
+      "label": "scala",
+      "source": "github:harbor-labs/harbor-api-scala#0000000000000000000000000000000000000000",
+      "judged": true
+     },
+     {
+      "id": "sdk:go",
+      "label": "go",
+      "source": "github:harbor-labs/harbor-api-go#0000000000000000000000000000000000000000",
+      "judged": true
+     },
+     {
+      "id": "sdk:node",
+      "label": "node",
+      "source": "github:harbor-labs/harbor-api-node#0000000000000000000000000000000000000000",
+      "judged": true
+     },
+     {
+      "id": "sdk:ruby",
+      "label": "ruby",
+      "source": "github:harbor-labs/harbor-api-ruby#0000000000000000000000000000000000000000",
+      "judged": true
+     },
+     {
+      "id": "sdk:android",
+      "label": "android",
+      "source": "github:harbor-labs/harbor-api-android#0000000000000000000000000000000000000000",
+      "judged": true
+     },
+     {
+      "id": "sdk:ios",
+      "label": "ios",
+      "source": "github:harbor-labs/harbor-api-ios#0000000000000000000000000000000000000000",
+      "judged": true
+     }
+    ],
+    "findings": [
+     {
+      "id": "F1",
+      "kind": "deprecated-still-shipped",
+      "severity": "medium",
+      "title": "GET /v1/orders/{id} is deprecated in the docs and still called",
+      "operations": [
+       "GET /v1/orders/{id}"
+      ],
+      "surfaces": [
+       "sdk:node",
+       "sdk:python"
+      ]
+     }
+    ]
+   },
+   "stderr": ""
+  },
+  "reports/harbor/report.json": {
+   "schema": "lockstep.org-report/v2",
+   "findings": [
+    {
+     "finding": {
+      "code": "LS-FLEET-DEPRECATED-STILL-SHIPPED",
+      "tool": "fleet",
+      "kind": "deprecated-still-shipped",
+      "claim": "sdk:python deprecated-still-shipped on GET /folder/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /folder/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "src/folder.python",
+        "line": 10
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-deprecated-still-shipped-python-0"
+     },
+     "kind": "deprecated-still-shipped",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-DEPRECATED-STILL-SHIPPED",
+      "tool": "fleet",
+      "kind": "deprecated-still-shipped",
+      "claim": "sdk:php deprecated-still-shipped on GET /folder/{id}",
+      "blame": "sdk",
+      "subject": "local/php",
+      "operationKey": "GET /folder/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:php",
+        "file": "src/folder.php",
+        "line": 11
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-deprecated-still-shipped-php-1"
+     },
+     "kind": "deprecated-still-shipped",
+     "surface": "sdk:php",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-DEPRECATED-STILL-SHIPPED",
+      "tool": "fleet",
+      "kind": "deprecated-still-shipped",
+      "claim": "sdk:csharp deprecated-still-shipped on GET /folder/{id}",
+      "blame": "sdk",
+      "subject": "local/csharp",
+      "operationKey": "GET /folder/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:csharp",
+        "file": "src/folder.csharp",
+        "line": 12
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-deprecated-still-shipped-csharp-2"
+     },
+     "kind": "deprecated-still-shipped",
+     "surface": "sdk:csharp",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-DEPRECATED-STILL-SHIPPED",
+      "tool": "fleet",
+      "kind": "deprecated-still-shipped",
+      "claim": "sdk:java deprecated-still-shipped on GET /folder/{id}",
+      "blame": "sdk",
+      "subject": "local/java",
+      "operationKey": "GET /folder/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:java",
+        "file": "src/folder.java",
+        "line": 13
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-deprecated-still-shipped-java-3"
+     },
+     "kind": "deprecated-still-shipped",
+     "surface": "sdk:java",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-DEPRECATED-STILL-SHIPPED",
+      "tool": "fleet",
+      "kind": "deprecated-still-shipped",
+      "claim": "sdk:scala deprecated-still-shipped on GET /folder/{id}",
+      "blame": "sdk",
+      "subject": "local/scala",
+      "operationKey": "GET /folder/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:scala",
+        "file": "src/folder.scala",
+        "line": 14
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-deprecated-still-shipped-scala-4"
+     },
+     "kind": "deprecated-still-shipped",
+     "surface": "sdk:scala",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    }
+   ],
+   "notJudged": []
+  }
+ }
+}

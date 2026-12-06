@@ -78,7 +78,7 @@ export function localFleet(ctx: RunContext, tag: string, sdks: Array<"ts" | "py"
 
 const DRIFT = (finding: FleetFinding): boolean => !/not-judged|info|release|not-published|unreleased|lag/i.test(`${finding.kind} ${finding.severity}`);
 
-interface FleetsLock {
+export interface FleetsLock {
   schema?: string;
   orgs: Array<{ org: string; stratum: "well-known" | "buyer"; heldOut?: boolean; sources: Array<{ label: string; repo: string; sha: string; kind?: string; dir?: string }>; docs?: string }>;
 }
@@ -88,7 +88,7 @@ interface FleetsLock {
  * once into the bench cache (core/sources.ts). A fixture replays canned output and keeps the github:
  * form. A source that cannot be fetched leaves the org unread, with the reason.
  */
-async function pinnedFleetArgs(ctx: RunContext, pinned: FleetsLock["orgs"][number]): Promise<{ args: string[] } | { unread: string }> {
+export async function pinnedFleetArgs(ctx: RunContext, pinned: FleetsLock["orgs"][number]): Promise<{ args: string[] } | { unread: string }> {
   if (ctx.subject.kind === "fixture") return { args: pinned.sources.map((source) => `${source.label}=github:${source.repo}#${source.sha}`) };
   const { args, missing } = await fleetSourceArgs(ctx.cacheDir, pinned.sources);
   if (missing.length) return { unread: `could not fetch ${missing.length} pinned source(s): ${missing.slice(0, 2).join("; ")}` };
@@ -109,7 +109,7 @@ function notRun(why: string): ToolResult {
   };
 }
 
-function fleetsLock(ctx: RunContext): FleetsLock | undefined {
+export function fleetsLock(ctx: RunContext): FleetsLock | undefined {
   const own = labelsOf<FleetsLock>(ctx, "corpus-fleets");
   if (own) return own;
   const path = dataPathOf(ctx, "corpus/fleets.lock.json");
@@ -310,7 +310,8 @@ export const fr11 = defineCriterion({
 });
 
 // ------------------------------------------------------------------------------------------------
-// FR-02, FR-03, FR-06, FR-07, FR-09, FR-12, FR-13: rows on the labeled fleets.
+// FR-02, FR-03, FR-06, FR-07, FR-09, FR-12, FR-13: rows on the labeled fleets. FR-02, FR-07, FR-12 and FR-13
+// below are the versions PR 10 replaced: index.ts registers their successors from judged.ts.
 // ------------------------------------------------------------------------------------------------
 
 interface FleetLabels {
@@ -375,7 +376,7 @@ function precisionCheck(ctx: RunContext, runs: NonNullable<Awaited<ReturnType<ty
   return ctx.pass(`precision on class defect at least 0.9 in every stratum (${scope})`, evidence);
 }
 
-function judgedShare(runs: NonNullable<Awaited<ReturnType<typeof labeledOrgs>>>): { judged: number; total: number } {
+export function judgedShare(runs: ReadonlyArray<{ doc?: FleetDoc }>): { judged: number; total: number } {
   let judged = 0;
   let total = 0;
   for (const { doc } of runs) {
@@ -584,7 +585,7 @@ export const fr06 = defineCriterion({
   ],
 });
 
-const DEPRECATED_DOCS = `# Orders\n\n## GET /v1/orders/{id}\n\nDeprecated: this endpoint answers 400 since 2026-01. Use GET /v1/orders?id= instead.\n\n\`\`\`bash\ncurl https://api.harbor.test/v1/orders/ord_1\n\`\`\`\n\n## GET /v1/orders\n\n\`\`\`bash\ncurl https://api.harbor.test/v1/orders\n\`\`\`\n`;
+export const DEPRECATED_DOCS = `# Orders\n\n## GET /v1/orders/{id}\n\nDeprecated: this endpoint answers 400 since 2026-01. Use GET /v1/orders?id= instead.\n\n\`\`\`bash\ncurl https://api.harbor.test/v1/orders/ord_1\n\`\`\`\n\n## GET /v1/orders\n\n\`\`\`bash\ncurl https://api.harbor.test/v1/orders\n\`\`\`\n`;
 
 export const fr07 = defineCriterion({
   id: "fleet-report/FR-07",

@@ -1,0 +1,1670 @@
+{
+ "describe": "on a held-out org the judged report shows 30 endpoint findings, 29 of them labeled false",
+ "files": {
+  "labels/corpus-fleets.json": {
+   "orgs": [
+    {
+     "org": "harbor",
+     "stratum": "buyer",
+     "heldOut": true,
+     "sources": [
+      {
+       "label": "python",
+       "repo": "harbor-labs/harbor-python",
+       "sha": "0000000000000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  "labels/wire/fleet/judged/endpoint-missing-in-sdk.json": {
+   "schema": "bench.labels/v1",
+   "id": "wire/fleet/judged/endpoint-missing-in-sdk",
+   "judgedKind": "endpoint-missing-in-sdk",
+   "cases": [
+    {
+     "id": "harbor/F1",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/0/{}"
+       },
+       "class": "defect",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F2",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/1/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F3",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/2/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F4",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/3/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F5",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/4/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F6",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/5/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F7",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/6/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F8",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/7/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F9",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/8/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F10",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/9/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F11",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/10/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F12",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/11/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F13",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/12/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F14",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/13/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F15",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/14/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F16",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/15/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F17",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/16/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F18",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/17/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F19",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/18/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F20",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/19/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F21",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/20/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F22",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/21/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F23",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/22/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F24",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/23/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F25",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/24/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F26",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/25/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F27",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/26/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F28",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/27/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F29",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/28/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    },
+    {
+     "id": "harbor/F30",
+     "org": "harbor",
+     "input": {
+      "kind": "org",
+      "ref": "bench/data/corpus/fleets.lock.json harbor"
+     },
+     "expect": [],
+     "judged": [
+      {
+       "match": {
+        "kind": "missing-in-sdk",
+        "subject": "harbor-labs/harbor-python",
+        "operationKey": "GET /loyalty/29/{}"
+       },
+       "class": "false",
+       "kind": "missing-in-sdk",
+       "evidenceClass": "static-lexical"
+      }
+     ],
+     "provenance": "planted",
+     "labeledBy": "red fixture",
+     "labeledAt": "2026-12-06",
+     "stratum": "buyer",
+     "heldOut": true
+    }
+   ]
+  },
+  "tool/fleet.json": {
+   "exit": 1,
+   "stdout": {
+    "schema": "lockstep.fleet/v1",
+    "surfaces": [
+     {
+      "id": "sdk:python",
+      "label": "python",
+      "source": "github:harbor-labs/harbor-python#0000000000000000000000000000000000000000",
+      "judged": true
+     }
+    ],
+    "findings": []
+   },
+   "stderr": ""
+  },
+  "reports/harbor/report.json": {
+   "schema": "lockstep.org-report/v2",
+   "findings": [
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/0/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/0/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 10
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-0"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/1/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/1/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 11
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-1"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/2/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/2/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 12
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-2"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/3/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/3/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 13
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-3"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/4/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/4/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 14
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-4"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/5/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/5/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 15
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-5"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/6/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/6/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 16
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-6"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/7/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/7/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 17
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-7"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/8/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/8/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 18
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-8"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/9/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/9/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 19
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-9"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/10/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/10/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 20
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-10"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/11/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/11/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 21
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-11"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/12/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/12/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 22
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-12"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/13/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/13/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 23
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-13"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/14/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/14/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 24
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-14"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/15/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/15/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 25
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-15"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/16/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/16/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 26
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-16"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/17/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/17/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 27
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-17"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/18/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/18/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 28
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-18"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/19/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/19/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 29
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-19"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/20/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/20/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 30
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-20"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/21/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/21/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 31
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-21"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/22/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/22/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 32
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-22"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/23/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/23/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 33
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-23"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/24/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/24/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 34
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-24"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/25/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/25/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 35
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-25"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/26/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/26/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 36
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-26"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/27/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/27/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 37
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-27"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/28/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/28/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 38
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-28"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    },
+    {
+     "finding": {
+      "code": "LS-FLEET-MISSING-IN-SDK",
+      "tool": "fleet",
+      "kind": "missing-in-sdk",
+      "claim": "sdk:python missing-in-sdk on GET /loyalty/29/{id}",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "GET /loyalty/29/{id}",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 39
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-missing-in-sdk-python-29"
+     },
+     "kind": "endpoint-missing-in-sdk",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "medium"
+    }
+   ],
+   "notJudged": []
+  }
+ }
+}
