@@ -286,8 +286,10 @@ export function exampleValues(node: OperationNode, index: GraphIndex): ExampleVa
     if (chosen.examples?.length) body = chosen.examples[0]!;
     else body = synth.value(chosen.type, "body", 0, new Set(), true);
     body = scrubbed(body, tracker);
-    // An optional body the example puts nothing in is left out: no surface sends an empty object the call does not need.
-    if (!node.body!.required && !chosen.examples?.length && isEmptyObject(body)) body = undefined;
+    // An optional body the example puts nothing in is left out: no surface sends an empty object the call does not need,
+    // and an optional body whose spec example is null (GitHub's re-run calls) is the call without one, which is what
+    // the SDKs send for it; the CLI and MCP refuse a null body where the schema is an object.
+    if (!node.body!.required && ((!chosen.examples?.length && isEmptyObject(body)) || body === null)) body = undefined;
   }
   let response: JsonValue | undefined;
   if (node.success && !node.success.empty) {

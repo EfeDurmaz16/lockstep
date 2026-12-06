@@ -54,6 +54,8 @@ function graph(): ApiGraph {
       { method: "get", path: "/scores", operationId: "listScores" },
       { method: "patch", path: "/inboxes/{id}", operationId: "updateInbox" },
       { method: "post", path: "/notes", operationId: "createNote" },
+      { method: "post", path: "/runs/{id}/rerun", operationId: "rerunRun" },
+      { method: "post", path: "/runs/{id}/cancel", operationId: "cancelRun" },
     ],
   });
   const types = new Map<TypeId, TypeDecl>([
@@ -102,6 +104,9 @@ function graph(): ApiGraph {
     }),
     "PATCH /inboxes/{id}": (node) => ({ ...node, params: [param("path", "id", str(), true)], body: { required: false, media: [json(ref("c:InboxPatch"))], chosen: 0 } }),
     "POST /notes": (node) => ({ ...node, body: { required: false, media: [json(ref("c:Note"))], chosen: 0 } }),
+    // GitHub's re-run calls: an optional body whose only example is null.
+    "POST /runs/{id}/rerun": (node) => ({ ...node, params: [param("path", "id", int(), true)], body: { required: false, media: [json(ref("c:Note"), [null])], chosen: 0 } }),
+    "POST /runs/{id}/cancel": (node) => ({ ...node, params: [param("path", "id", int(), true)], body: { required: true, media: [json(ref("c:Note"), [null])], chosen: 0 } }),
     "GET /scores": (node) => ({
       ...node,
       params: [param("query", "rank", num(0.5, "int32"), true), param("query", "ratio", num(0.5), true)],
@@ -132,6 +137,11 @@ describe("exampleValues", () => {
   it("fills the first set of fields an object needs one of, and leaves out an optional body with nothing in it", () => {
     expect(values("PATCH /inboxes/{id}").body).toEqual({ name: "example name" });
     expect(values("POST /notes").body).toBeUndefined();
+  });
+
+  it("leaves out an optional body whose spec example is null, and keeps a required one as the spec gives it", () => {
+    expect("body" in values("POST /runs/{id}/rerun")).toBe(false);
+    expect(values("POST /runs/{id}/cancel").body).toBeNull();
   });
 
   it("builds a body from field examples, defaults and the type, skipping read-only and optional fields", () => {
