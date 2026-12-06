@@ -60,9 +60,9 @@ interface ChildEnv {
   extra: Record<string, string | null>;
 }
 
-async function runChild(ctx: RuntimeContext, program: string, args: readonly string[], env: ChildEnv, options: { timeoutMs: number; stdin?: string; cwd: string }): Promise<SpawnResult | { error: string }> {
+async function runChild(ctx: RuntimeContext, program: string, args: readonly string[], env: ChildEnv, options: { timeoutMs: number; stdin?: string; stdinOpenUntil?: (stdout: string) => boolean; cwd: string }): Promise<SpawnResult | { error: string }> {
   try {
-    return await ctx.spawn.run(program, args, { cwd: options.cwd, envAllow: env.allow, env: env.extra, timeoutMs: options.timeoutMs, ...(options.stdin !== undefined ? { stdin: options.stdin } : {}), outputCapBytes: 8 * 1024 * 1024 });
+    return await ctx.spawn.run(program, args, { cwd: options.cwd, envAllow: env.allow, env: env.extra, timeoutMs: options.timeoutMs, ...(options.stdin !== undefined ? { stdin: options.stdin } : {}), ...(options.stdinOpenUntil ? { stdinOpenUntil: options.stdinOpenUntil } : {}), outputCapBytes: 8 * 1024 * 1024 });
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   }
@@ -129,7 +129,10 @@ async function stdioRequest(
   let last = "";
   for (const era of options.era ? [options.era] : (["modern", "legacy"] as const)) {
     const { text, id } = rpcLines(era, method, params);
-    const ran = await runChild(ctx, program, args, env, { timeoutMs: options.timeoutMs, stdin: text, cwd: options.cwd });
+    // Once the era is known the server answers it, so stdin stays open until the reply: a server on the official
+    // SDK drops a request still in flight when stdin ends (a tools/call that waits on the API). The era probe
+    // still closes stdin at once, so a server that ignores the wrong era's request exits instead of timing out.
+    const ran = await runChild(ctx, program, args, env, { timeoutMs: options.timeoutMs, stdin: text, ...(options.era ? { stdinOpenUntil: (stdout: string) => replyOf(stdout, id) !== undefined } : {}), cwd: options.cwd });
     if ("error" in ran) return { error: ran.error };
     const reply = replyOf(ran.stdout, id);
     if (reply && !reply.error) return { reply, era };

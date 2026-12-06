@@ -81,7 +81,8 @@ describe("Lockstep's own generated MCP server and CLI, as a black box", () => {
     const listed = await listMcp({ kind: "mcp-stdio", command: join(dir, "bin/harbor-mcp.mjs"), args: [] }, runtime);
     expect(listed.ok).toBe(true);
     if (!listed.ok) return;
-    expect(listed.listed.entries).toHaveLength(12);
+    // The 12 Harbor operations and the kit's own harbor_whoami.
+    expect(listed.listed.entries).toHaveLength(13);
     expect(listed.listed.era).toBe("modern");
     const list = listed.listed.entries.find((entry) => entry.name === "harbor_customers_list");
     expect(list).toMatchObject({ kind: "tool", source: "listed", hints: { readOnly: true, destructive: false } });
@@ -117,9 +118,10 @@ describe("Lockstep's own generated MCP server and CLI, as a black box", () => {
       runtime,
     );
     expect(report.inventory.mode.blackbox).toBe("call");
-    // Every tool whose readOnlyHint is true was called; each reached the GET its spec operation names.
+    // Every tool whose readOnlyHint is true was called; each reached the GET its spec operation names. The kit's own
+    // harbor_whoami is read-only too and names no operation: it is called and sends nothing.
     const observed = report.inventory.entries.filter((entry) => entry.requests.length > 0);
-    const readOnly = report.inventory.entries.filter((entry) => entry.hints?.readOnly === true);
+    const readOnly = report.inventory.entries.filter((entry) => entry.hints?.readOnly === true && entry.name !== "harbor_whoami");
     expect(observed.map((entry) => entry.name).sort()).toEqual(readOnly.map((entry) => entry.name).sort());
     const facts = report.inventory.model.requests.filter((fact) => fact.provenance.verb === "observed");
     expect(facts.every((fact) => fact.verb === "GET")).toBe(true);
