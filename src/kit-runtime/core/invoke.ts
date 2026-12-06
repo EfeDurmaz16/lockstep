@@ -20,7 +20,7 @@ import { gate, type Consent } from "./safety.js";
 import { redact } from "./sanitize.js";
 import type { AttemptInfo, SdkBridge, SdkCallInput, SdkCallOptions, SdkFailure } from "./sdk-bridge.js";
 import { isPlainObject, validateValue } from "./shapes.js";
-import { driftOf, stripUndocumented, typesOf, validateInput, validateOutput, type RawArgs } from "./validate.js";
+import { driftOf, envelopeDrift, stripUndocumented, typesOf, validateInput, validateOutput, type RawArgs } from "./validate.js";
 import { warningsFor, type WarningLog } from "./warnings.js";
 
 export interface InvokeContext {
@@ -226,7 +226,20 @@ export async function invoke(row: OperationRow, raw: RawArgs, ctx: InvokeContext
 
     if (ctx.mode === "collect" && row.page) {
       reached = true;
-      const outcome = await collect(row, input, ctx.paging ?? { maxAll: DEFAULT_MAX_ALL }, { sdk: ctx.sdk, options, deadline: ctx.deadline });
+      // The envelope of every page is checked too: a 200 whose items field is missing or not an array is drift, not an
+      // empty list. One note per path and expectation, at most ten, however many pages broke the same way.
+      const envelope: DriftNote[] = [];
+      const seen = new Set<string>();
+      const onPage = (body: unknown): void => {
+        for (const note of envelopeDrift(row, body, types)) {
+          const key = `${note.instancePath}\u0000${note.expected}`;
+          if (envelope.length < 10 && !seen.has(key)) {
+            seen.add(key);
+            envelope.push(note);
+          }
+        }
+      };
+      const outcome = await collect(row, input, ctx.paging ?? { maxAll: DEFAULT_MAX_ALL }, { sdk: ctx.sdk, options, deadline: ctx.deadline, onPage });
       meta.attempts += outcome.attempts;
       meta.waitedMs += outcome.waitedMs;
       if (!outcome.ok) {
@@ -238,7 +251,7 @@ export async function invoke(row: OperationRow, raw: RawArgs, ctx: InvokeContext
       }
       const { collected } = outcome;
       const item = row.response.item;
-      const drift: DriftNote[] = [];
+      const drift: DriftNote[] = [...envelope];
       if (item) collected.data.forEach((value, index) => drift.push(...driftOf(validateValue(value, item, types, { direction: "response", maxViolations: 10 }), `/${index}`)));
       const data = ctx.strip && item && !drift.length ? collected.data.map((value) => stripUndocumented(value, item, types)) : collected.data;
       if (outcome.meta) {

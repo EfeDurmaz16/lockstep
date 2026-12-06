@@ -5,7 +5,7 @@
  *
  * Runs inside the customer's process: no import from the rest of src.
  */
-import type { Warning } from "./result.js";
+import type { DriftNote, Warning } from "./result.js";
 import type { OperationRow } from "./row.js";
 import { untrusted } from "./sanitize.js";
 
@@ -63,4 +63,16 @@ export function warningsFor(row: OperationRow, facts: WarningFacts, log: Warning
   if (facts.truncated) out.push({ kind: "truncated", message: clean(`stopped after ${facts.truncated.kept} rows (the limit is ${facts.truncated.limit}); use the next token to continue`) });
   if (facts.production && row.safety.class !== "read") out.push({ kind: "production-target", message: clean(`${row.key} changes data on a production target`) });
   return out;
+}
+
+/**
+ * A result that does not match the spec, as one warning: how many places, and the first one's path and expected kind,
+ * never a value. Given every time, since it is a fact of one call. The CLI prints it; the MCP server already returns the
+ * notes beside an unvalidated result.
+ */
+export function driftWarning(row: OperationRow, drift: readonly DriftNote[]): Warning {
+  const first = drift[0];
+  const where = first ? `${first.where === "page" ? "a list page at " : ""}${first.instancePath || "the top"}, expected ${first.expected}, got ${first.got}` : "unknown";
+  const places = drift.length === 1 ? "1 place" : `${drift.length} places`;
+  return { kind: "drift", message: clean(`the API's answer to ${row.key} does not match the spec at ${places} (first: ${where}); what came back is shown as the API sent it`) };
 }

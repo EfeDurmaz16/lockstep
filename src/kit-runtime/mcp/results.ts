@@ -15,7 +15,7 @@ import { JSON_SCHEMA_DIALECT, toJsonSchema, type JsonSchema } from "../core/json
 import type { CommandResult, DriftNote, Failure, Warning } from "../core/result.js";
 import type { OperationRow, OutputContract, PathRow } from "../core/row.js";
 import { untrusted, untrustedDeep } from "../core/sanitize.js";
-import { isPlainObject, validateValue, type TypeLookup } from "../core/shapes.js";
+import { isPlainObject, validateValue, valueAt, withValueAt, type TypeLookup } from "../core/shapes.js";
 import type { RawArgs } from "../core/validate.js";
 import type { EraFeatures } from "./era.js";
 
@@ -100,30 +100,12 @@ function pick(value: unknown, paths: readonly string[][]): unknown {
   return out;
 }
 
-function getAt(value: unknown, path: PathRow): unknown {
-  let at = value;
-  for (const step of path) {
-    if (Array.isArray(at) && typeof step === "number") at = at[step];
-    else if (isPlainObject(at) && typeof step === "string") at = at[step];
-    else return undefined;
-  }
-  return at;
-}
-
-function setAt(value: unknown, path: PathRow, inner: unknown): unknown {
-  if (!path.length) return inner;
-  const [step, ...rest] = path;
-  if (Array.isArray(value) && typeof step === "number") return value.map((item, index) => (index === step ? setAt(item, rest, inner) : item));
-  if (isPlainObject(value) && typeof step === "string") return { ...value, [step]: setAt(value[step], rest, inner) };
-  return value;
-}
-
 /** Keep only `fields` (dotted paths): of each item when the response is a list with a known items path, else of the value. */
 export function applyFields(value: unknown, fields: readonly string[], itemsPath?: PathRow): unknown {
   const paths = fields.map((field) => field.split(".").filter((part) => part !== ""));
   if (itemsPath?.length) {
-    const items = getAt(value, itemsPath);
-    if (Array.isArray(items)) return setAt(value, itemsPath, pick(items, paths));
+    const items = valueAt(value, itemsPath);
+    if (Array.isArray(items)) return withValueAt(value, itemsPath, pick(items, paths));
   }
   return pick(value, paths);
 }
@@ -162,7 +144,7 @@ export function fitToBudget(value: unknown, maxChars: number, measure: (candidat
   for (let round = 0; round < 200 && measure(current) > maxChars; round += 1) {
     const target = largest(current);
     if (!target) break;
-    const inner = getAt(current, target.path);
+    const inner = valueAt(current, target.path);
     const excess = measure(current) - maxChars;
     if (target.kind === "array" && Array.isArray(inner)) {
       // Drop enough items from the end to cover the excess, judged by the average item size, at least one.
@@ -170,11 +152,11 @@ export function fitToBudget(value: unknown, maxChars: number, measure: (candidat
       const drop = Math.min(inner.length, Math.max(1, Math.ceil(excess / average)));
       const keep = inner.length - drop;
       cuts.push({ kept: keep, total: inner.length, kind: "array" });
-      current = setAt(current, target.path, inner.slice(0, keep));
+      current = withValueAt(current, target.path, inner.slice(0, keep));
     } else if (typeof inner === "string") {
       const keep = Math.max(0, inner.length - excess - 60);
       cuts.push({ kept: keep, total: inner.length, kind: "string" });
-      current = setAt(current, target.path, `${inner.slice(0, keep)}... (${inner.length - keep} more characters)`);
+      current = withValueAt(current, target.path, `${inner.slice(0, keep)}... (${inner.length - keep} more characters)`);
     } else break;
   }
   return { value: current, cuts };

@@ -118,6 +118,25 @@ describe("output", () => {
     expect(json.requests).toHaveLength(2);
   });
 
+  it("says so when a list answers 200 without its items, instead of printing an empty list in silence", async () => {
+    const malformed = (json: unknown): Script => ({ steps: [{ match: { path: "/v1/orders" }, respond: [{ status: 200, body: { json } }] }] });
+    // The required data field is missing; then data is there but is not an array.
+    for (const [body, where] of [[{ orders: [order("ord_1")], next_cursor: null }, /first: a list page at \/data, expected array of object Order, got nothing\)/], [{ data: "ord_1", next_cursor: null }, /first: a list page at \/data, expected array, got string\)/]] as const) {
+      const text = await runCli(harbor, server, ["orders", "list"], { script: malformed(body) });
+      expect(text.exit, text.stderr).toBe(0);
+      expect(text.requests).toHaveLength(1);
+      expect(text.stderr).toMatch(/^warning: the API's answer to GET \/v1\/orders does not match the spec at 1 place/m);
+      expect(text.stderr).toMatch(where);
+      const json = await runCli(harbor, server, ["orders", "list", "--json"], { script: malformed(body) });
+      const line = json.stderr.split("\n").find((entry) => entry.includes('"drift"'));
+      expect(JSON.parse(line ?? "{}"), json.stderr).toMatchObject({ warning: { kind: "drift" } });
+      expect(JSON.parse(json.stdout)).toEqual({ data: [], next: null });
+    }
+    // A page that holds its envelope gives no drift warning.
+    const good = await runCli(harbor, server, ["orders", "list", "--all"], { script: twoPages });
+    expect(good.stderr).not.toContain("does not match the spec");
+  });
+
   it("streams --jsonl rows as each page arrives", async () => {
     let firstLine!: () => void;
     const seen = new Promise<void>((done) => (firstLine = done));

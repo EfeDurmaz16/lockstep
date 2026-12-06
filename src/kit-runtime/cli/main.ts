@@ -19,7 +19,7 @@ import { shownUrl, untrusted } from "../core/sanitize.js";
 import { isPlainObject } from "../core/shapes.js";
 import type { SdkBridge } from "../core/sdk-bridge.js";
 import { typesOf, type RawArgs } from "../core/validate.js";
-import { PROCESS_WARNINGS, warningsFor, type WarningLog } from "../core/warnings.js";
+import { driftWarning, PROCESS_WARNINGS, warningsFor, type WarningLog } from "../core/warnings.js";
 import { detectAgent, schemaCommand, searchCommands } from "./agent.js";
 import { authStatus, forgetCredential, readHidden, storeCredential } from "./auth.js";
 import { completeWords, completionScript, SHELLS, type Shell } from "./complete.js";
@@ -436,6 +436,8 @@ async function runOperation(s: Session, row: OperationRow, rest: readonly string
       const code = await fail(s, result.failure, globals, row, { warnings, ...(subject ? { subject } : {}) });
       return signals.code ?? code;
     }
+    // An answer that breaks the spec is said out loud: a malformed 200 must not read as an empty list.
+    if (result.meta.drift?.length) warnings.push(driftWarning(row, result.meta.drift));
     for (const warning of warnings) if (!globals.quiet || warning.kind === "alias") err(s, renderWarning(warning, json));
     if (globals.dryRun) {
       const planned = result.meta.planned;

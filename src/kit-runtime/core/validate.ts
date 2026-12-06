@@ -7,7 +7,7 @@
 import type { DriftNote, FieldError } from "./result.js";
 import type { FieldId, InputRow, OperationRow, TableSource, TypeRow, UseRow } from "./row.js";
 import type { SdkCallInput } from "./sdk-bridge.js";
-import { isPlainObject, kindOf, refsOfShape, resolveUse, rowRefs, typeLookup, validateValue, type TypeLookup, type Violation } from "./shapes.js";
+import { isPlainObject, kindOf, refsOfShape, resolveUse, rowRefs, typeLookup, validateValue, valueAt, withValueAt, type TypeLookup, type Violation } from "./shapes.js";
 
 export interface RawArgs { values: Record<FieldId, unknown>; body?: unknown }
 export type Surface = "cli" | "mcp";
@@ -147,6 +147,25 @@ export function validateOutput(row: OperationRow, value: unknown, types: TypeLoo
   const use = row.response.type;
   if (!use || (row.response.kind !== "json" && row.response.kind !== "jsonOrSse")) return [];
   return driftOf(validateValue(value, use, types, { direction: "response" }));
+}
+
+/**
+ * The ways one page of a collected list breaks its documented envelope, as notes on that page: the value at the items
+ * path is there but not an array, or the envelope around the items breaks the response type (a required items field
+ * missing included). The items are emptied first, so each row is checked once, as an item. A list with no items path
+ * answers with the array itself. Without this check a malformed 200 reads as an empty list.
+ */
+export function envelopeDrift(row: OperationRow, body: unknown, types: TypeLookup): DriftNote[] {
+  const path = row.response.itemsPath ?? [];
+  const items = valueAt(body, path);
+  if (items !== undefined && !Array.isArray(items)) {
+    const pointer = path.map((step) => `/${String(step).replace(/~/g, "~0").replace(/\//g, "~1")}`).join("");
+    return [{ where: "page", instancePath: pointer, schemaPath: "#", expected: "array", got: kindOf(items) }];
+  }
+  const use = row.response.type;
+  if (!use || !path.length) return [];
+  const shell = Array.isArray(items) ? withValueAt(body, path, []) : body;
+  return driftOf(validateValue(shell, use, types, { direction: "response", maxViolations: 10 })).map((note) => ({ ...note, where: "page" }));
 }
 
 /** Violations as drift notes. */

@@ -17,7 +17,7 @@
  *
  * Runs inside the customer's process: no import from the rest of src.
  */
-import type { OperationRow, ScalarRow, ShapeRow, TypeKey, TypeRow, UseRow } from "./row.js";
+import type { OperationRow, PathRow, ScalarRow, ShapeRow, TypeKey, TypeRow, UseRow } from "./row.js";
 
 export interface Violation { instancePath: string; schemaPath: string; message: string; expected: string; got: string }
 export interface TypeLookup { (id: TypeKey): TypeRow }
@@ -47,6 +47,26 @@ export function canonicalJson(value: unknown): string {
     return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
   }
   return JSON.stringify(value) ?? "null";
+}
+
+/** The value at `path` (object keys and array indexes), or undefined when a step is missing. */
+export function valueAt(value: unknown, path: PathRow): unknown {
+  let at = value;
+  for (const step of path) {
+    if (Array.isArray(at) && typeof step === "number") at = at[step];
+    else if (isPlainObject(at) && typeof step === "string") at = at[step];
+    else return undefined;
+  }
+  return at;
+}
+
+/** A copy of `value` with `inner` at `path`; the value itself when a step is missing. */
+export function withValueAt(value: unknown, path: PathRow, inner: unknown): unknown {
+  if (!path.length) return inner;
+  const [step, ...rest] = path;
+  if (Array.isArray(value) && typeof step === "number") return value.map((item, index) => (index === step ? withValueAt(item, rest, inner) : item));
+  if (isPlainObject(value) && typeof step === "string") return { ...value, [step]: withValueAt(value[step], rest, inner) };
+  return value;
 }
 
 /** What kind of value this is, for a message. Never the value itself. */

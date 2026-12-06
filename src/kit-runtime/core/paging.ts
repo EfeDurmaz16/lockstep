@@ -112,6 +112,8 @@ export interface CollectDeps {
   /** Options for one page, built per page so each page gets what is left of the budget. */
   options(): SdkCallOptions;
   deadline: Deadline;
+  /** Each page's body as the API sent it, before its rows are taken: the caller checks the envelope. */
+  onPage?(body: unknown): void;
 }
 
 export type CollectOutcome =
@@ -182,6 +184,7 @@ export async function collect(row: OperationRow, input: SdkCallInput, req: Pagin
       return { ok: false, error, fetched: data.length, pages, resume: data.length ? token(state, skip) : null, attempts, waitedMs };
     }
     pages += 1;
+    deps.onPage?.(page.body);
     attempts += page.meta.attempts;
     waitedMs += page.meta.waitedMs;
     meta = page.meta;

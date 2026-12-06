@@ -30,11 +30,12 @@ export interface Failure {
   detail?: Record<string, unknown>;
 }
 export interface Warning {
-  kind: "deprecated-operation" | "deprecation-header" | "sunset-header" | "alias" | "rate-limited" | "truncated" | "production-target";
+  kind: "deprecated-operation" | "deprecation-header" | "sunset-header" | "alias" | "rate-limited" | "truncated" | "production-target" | "drift";
   message: string;
 }
 /** Never a value. */
-export interface DriftNote { where: "response"; instancePath: string; schemaPath: string; expected: string; got: string }
+/** `page`: the envelope of a list page the rows of a collected list came from (instancePath is into that page). */
+export interface DriftNote { where: "response" | "page"; instancePath: string; schemaPath: string; expected: string; got: string }
 /** Secrets already redacted. */
 export interface PlannedRequest { method: string; url: string; headers: Record<string, string>; body?: unknown }
 export interface ResultMeta {
