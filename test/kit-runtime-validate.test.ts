@@ -1,10 +1,11 @@
 // The kit validator (src/kit-runtime/core/shapes.ts) and the JSON Schema it emits (core/json-schema.ts) say the same
 // thing: on 10,000 seeded values per gate table, validateValue and ajv on the full JSON Schema 2020-12 agree on every
 // value (design-pr7 stage R1). ajv is used here only. The advertised form is a relaxation of the full one, recursion is
-// a $ref to its own def, and the input checks of validateInput and the text coercion of coerceText hold.
+// a $ref to its own def, and the input checks of validateInput and the text coercion of coerceText (core/coerce.ts) hold.
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, it } from "vitest";
-import { canonicalJson, coerceText, validateValue, type TypeLookup } from "../src/kit-runtime/core/shapes.js";
+import { coerceText } from "../src/kit-runtime/core/coerce.js";
+import { canonicalJson, validateValue, type TypeLookup } from "../src/kit-runtime/core/shapes.js";
 import { toJsonSchema } from "../src/kit-runtime/core/json-schema.js";
 import { stripUndocumented, validateInput, validateOutput } from "../src/kit-runtime/core/validate.js";
 import type { KitTable, TypeRow, UseRow } from "../src/kit-runtime/core/row.js";

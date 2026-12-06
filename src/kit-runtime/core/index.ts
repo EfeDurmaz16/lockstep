@@ -8,8 +8,10 @@
 export * from "./row.js";
 export type * from "./sdk-bridge.js";
 export type * from "./result.js";
-export { canonicalJson, coerceText, describeUse, isPlainObject, kindOf, refsOfShape, refsOfUse, resolveUse, rowRefs, typeLookup, validateValue } from "./shapes.js";
-export type { Coerced, Direction, Resolved, TypeLookup, ValidateOptions, Violation } from "./shapes.js";
+export { canonicalJson, describeUse, isPlainObject, kindOf, refsOfShape, refsOfUse, resolveUse, rowRefs, typeLookup, validateValue } from "./shapes.js";
+export type { Direction, Resolved, TypeLookup, ValidateOptions, Violation } from "./shapes.js";
+export { coerceText } from "./coerce.js";
+export type { Coerced } from "./coerce.js";
 export { inputLabel, stripUndocumented, typesOf, validateInput, validateOutput } from "./validate.js";
 export type { RawArgs, Surface } from "./validate.js";
 export { schemaWriter, toJsonSchema, JSON_SCHEMA_DIALECT } from "./json-schema.js";

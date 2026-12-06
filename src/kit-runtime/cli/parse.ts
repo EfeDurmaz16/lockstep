@@ -14,7 +14,8 @@ import { makeFailure } from "../core/errors.js";
 import { DEFAULT_MAX_ALL } from "../core/paging.js";
 import type { Failure } from "../core/result.js";
 import type { FieldId, InputRow, OperationRow, UseRow } from "../core/row.js";
-import { coerceText, isPlainObject, resolveUse, validateValue, type TypeLookup } from "../core/shapes.js";
+import { coerceText } from "../core/coerce.js";
+import { isPlainObject, resolveUse, validateValue, type TypeLookup } from "../core/shapes.js";
 import type { RawArgs } from "../core/validate.js";
 import { closest } from "./tree.js";
 

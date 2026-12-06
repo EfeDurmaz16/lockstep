@@ -16,7 +16,7 @@ import { invoke, type InvokeContext } from "../src/kit-runtime/core/invoke.js";
 import type { IdentityRow, KitTable, UseRow } from "../src/kit-runtime/core/row.js";
 import { argsDigest } from "../src/kit-runtime/core/safety.js";
 import { untrusted, type UntrustedOptions } from "../src/kit-runtime/core/sanitize.js";
-import { coerceText } from "../src/kit-runtime/core/shapes.js";
+import { coerceText } from "../src/kit-runtime/core/coerce.js";
 import { createTsBridge } from "../src/kit-runtime/core/ts-bridge.js";
 import { validateInput, type RawArgs } from "../src/kit-runtime/core/validate.js";
 import { headers, startRecordingServer, type RecordingServer, type Script } from "../src/wirekit/index.js";
