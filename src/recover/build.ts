@@ -11,7 +11,7 @@
 //   - Every element carries x-lockstep-source. Nothing is invented silently.
 import { levenshtein } from "../docs/names.js";
 import { pathShape } from "../match/route.js";
-import { buildFleet, surfaceFromDocs, surfaceFromExtraction, type SurfaceInput } from "../routes/fleet.js";
+import { compareStaticSources, surfaceFromDocs, surfaceFromExtraction, type SurfaceInput } from "./compare.js";
 import type { DocsExtraction } from "../routes/docs.js";
 import type { HttpVerb, RouteExtraction } from "../routes/types.js";
 import { confidenceFor, emptyShape, mergeShapes, observe, observeWireValue, provenanceOf, schemaFor, signature, type Kind, type Shape } from "./infer.js";
@@ -563,19 +563,17 @@ export function recover(input: RecoverInput): RecoverReport {
     });
   }
 
-  // 5. Conflicts between static sources, from the fleet comparison (verb, prefix and parameter drift).
+  // 5. Conflicts between static sources (verb, prefix and parameter drift), from src/recover/compare.ts.
   const surfaces: SurfaceInput[] = [];
   for (const { id, extraction } of input.sdks) surfaces.push({ ...surfaceFromExtraction(id, extraction), label: labelOf(id) });
   for (const { id, docs } of input.docs) surfaces.push({ ...surfaceFromDocs(docs), id, label: labelOf(id) });
   if (surfaces.length >= 2) {
-    const fleet = buildFleet(surfaces, { now: new Date(0) });
-    const map: Record<string, ReviewItem["kind"] | undefined> = { "verb-drift": "verb-mismatch", "prefix-drift": "prefix-mismatch", "param-drift": "param-mismatch" };
-    for (const finding of fleet.findings) {
+    const map = { "verb-drift": "verb-mismatch", "prefix-drift": "prefix-mismatch", "param-drift": "param-mismatch" } as const satisfies Record<string, ReviewItem["kind"]>;
+    for (const finding of compareStaticSources(surfaces)) {
       const kind = map[finding.kind];
-      if (!kind) continue;
       review.push({
         kind,
-        severity: finding.severity === "info" ? "low" : finding.severity,
+        severity: finding.severity,
         title: finding.title,
         detail: finding.detail,
         operations: finding.operations,
