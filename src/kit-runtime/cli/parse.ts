@@ -374,6 +374,22 @@ export function parseLeaf(row: OperationRow, rest: readonly string[], io: ParseI
   if ((globals.json ? 1 : 0) + (globals.jsonl ? 1 : 0) + (globals.raw ? 1 : 0) > 1) return { ok: false, failure: usage("choose one of --json, --jsonl and --raw") };
 
   const values: Record<FieldId, unknown> = {};
+  // The CLI before PR 7 took every path parameter as a word, in path order: `repos get octo hello` for
+  // GET /repos/{owner}/{repo}, where owner and repo are now context flags. When the words are more than the
+  // positionals and exactly fill the path parameters not given as flags, that older grammar is the only reading,
+  // so the words fill those parameters in path order. Any other count is refused below, as before.
+  if (words.length > positionals.filter((input) => !positionalTexts.has(input.id)).length) {
+    const inPathOrder = row.inputs.filter((input) => input.in === "path" && row.path.includes(`{${input.wire}}`)).sort((a, b) => row.path.indexOf(`{${a.wire}}`) - row.path.indexOf(`{${b.wire}}`));
+    const free = inPathOrder.filter((input) => !positionalTexts.has(input.id) && !texts.has(input.id));
+    if (free.length === words.length && free.every((input) => input.position !== undefined || byFlag.get(flagNameOf(input)) === input)) {
+      for (const [at, text] of words.entries()) {
+        const input = free[at]!;
+        if (input.position !== undefined) positionalTexts.set(input.id, text);
+        else texts.set(input.id, [text]);
+      }
+      words.length = 0;
+    }
+  }
   // Words fill the positionals in order, past the ones given in their flag form.
   const open = positionals.filter((input) => !positionalTexts.has(input.id));
   if (words.length > open.length) {

@@ -122,6 +122,8 @@ export function cliDoc(ctx: Pick<SurfaceContext, "examples" | "catalog">, table:
     "",
     `Also: \`${bin} context show|set|clear\` for values that fill the same argument on every command, \`${bin} search <words>\`, \`${bin} schema <command>\` and \`${bin} completion bash|zsh|fish|powershell\`.`,
     "",
+    "Command lines written for the CLI before these command names still run: an old command name works and warns once, and a command still takes every path parameter as a word in path order, so a context parameter can come as a word instead of its flag.",
+    "",
     "## Commands",
     "",
   ];

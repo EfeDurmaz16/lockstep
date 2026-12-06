@@ -36,6 +36,26 @@ const twoPages: Script = {
     { match: { method: "GET", path: "/v1/orders" }, respond: [{ status: 200, body: { json: { data: [order("ord_1"), order("ord_2")], next_cursor: "c2" } } }] },
   ],
 };
+const FORGE_SPEC = `openapi: 3.0.3
+info: { title: Forge, version: "1.0.0" }
+servers: [{ url: "https://api.forge.test" }]
+paths:
+  /repos/{owner}/{repo}:
+    get:
+      operationId: getRepo
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /repos/{owner}/{repo}/issues/{number}:
+    get:
+      operationId: getIssue
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - { name: number, in: path, required: true, schema: { type: integer } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+`;
 const getAccount: Script = { steps: [{ match: { method: "GET", path: "/v1/accounts/acc_1" }, respond: [{ status: 200, body: { json: account("acc_1") } }] }] };
 
 describe("the command tree", () => {
@@ -240,6 +260,34 @@ describe("arguments", () => {
     expect(update.exit).toBe(0);
     const body = bodyJson(update.requests[0]!.request);
     expect(body.ok && body.value).toEqual({ name: "Ada", nickname: null });
+  });
+
+  it("takes an old command line that gave the context path parameters as words, in path order", async () => {
+    // Before PR 7 every path parameter was a positional in path order; owner and repo are context flags now.
+    const dir = mkdtempSync(join(tmpdir(), "kit-cli-forge-"));
+    const spec = join(dir, "forge.yaml");
+    writeFileSync(spec, FORGE_SPEC);
+    const forge = writeContractKit(spec, { context: { add: ["owner", "repo"] } });
+    try {
+      const surface = JSON.parse(readFileSync(join(forge.dir, "cli-surface.json"), "utf8")) as { commands: Array<{ key: string; path: string[] }> };
+      const issue = surface.commands.find((entry) => entry.key === "GET /repos/{owner}/{repo}/issues/{number}")!.path;
+      const answer: Script = { steps: [{ match: { path: "/repos/octo/hello/issues/7" }, respond: [{ status: 200, body: { json: { number: 7 } } }] }] };
+      const old = await runCli(forge, server, [...issue, "octo", "hello", "7"], { script: answer });
+      expect(old.exit, old.stderr).toBe(0);
+      expect(old.requests.map((exchange) => exchange.request.path)).toEqual(["/repos/octo/hello/issues/7"]);
+      // The new grammar, and a mix where one context parameter is a flag, reach the same route.
+      const flagged = await runCli(forge, server, [...issue, "7", "--owner", "octo", "--repo", "hello"], { script: answer });
+      const mixed = await runCli(forge, server, [...issue, "hello", "7", "--owner", "octo"], { script: answer });
+      expect([flagged, mixed].map((run) => run.requests.map((exchange) => exchange.request.path))).toEqual([["/repos/octo/hello/issues/7"], ["/repos/octo/hello/issues/7"]]);
+      // Words that fill neither grammar are refused before anything is sent.
+      const short = await runCli(forge, server, [...issue, "octo", "7"], { script: answer });
+      expect(short.exit).toBe(2);
+      expect(short.requests).toHaveLength(0);
+      expect(errorDoc(short.stderr)?.message).toMatch(/unexpected argument "7"|unexpected argument "octo"/);
+    } finally {
+      forge.cleanup();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("runs an old spelling that starts with a builtin's name, and keeps the builtin for other words", async () => {
