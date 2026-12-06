@@ -1,7 +1,7 @@
 // The PR 10 gate scorers (bench/gates/pr10.ts): every row of bench/data/gates/pr10.json has a scorer; on a build
 // that writes no report.json the judged rows cannot run and say so while the evidence row still measures the view;
 // on a build that writes one, precision, false headlines, determinism, evidence and the unjudged share are read
-// from it; the unlabeled rule of FR-02 version 2 holds; path holes are normalized without eating JSON braces.
+// from it; the spec side's evidence opens at the spec file's own path; the unlabeled rule of FR-02 version 2 holds; path holes are normalized without eating JSON braces.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dataPath, repoRoot } from "../core/paths.js";
 import { checkGates, SCORERS, type GateFile, type GateInputs, type GateRow } from "../gates/check.js";
 import { subjectMapper } from "../truth/tools/fleet-json.js";
-import { claimOf, mentions, precisionLines, precisionReading, type ShownClaim } from "../truth/tools/org-judged.js";
+import { claimOf, evidenceGaps, mentions, precisionLines, precisionReading, type ShownClaim } from "../truth/tools/org-judged.js";
 
 const root = mkdtempSync(join(tmpdir(), "gates-pr10-"));
 const savedCache = process.env.BENCH_CACHE;
@@ -142,6 +142,17 @@ describe("PR 10 gate scorers", () => {
     const three = precisionLines([...labeled, ...Array.from({ length: 3 }, () => claim(undefined))], () => "buyer", ["buyer"]);
     expect(three[0]).toMatchObject({ judged: 30, defect: 29, unlabeledCounted: false });
     expect(precisionReading(three, "s").status).toBe("pass");
+  });
+
+  it("opens the spec side's evidence at the spec file's own path and refuses a file outside a side's tree", () => {
+    const specFile = join(root, "evidence", "openapi.yaml");
+    write(specFile, "paths:\n  /loyalty/{id}:\n    get: {}\n");
+    write(join(root, "evidence", "elsewhere.yaml"), "paths:\n  /loyalty/{id}:\n");
+    const row = (specEvidence: string) => ({ id: "F1", disposition: "shown", operations: ["GET /loyalty/{}"], surfaces: ["sdk:python", "spec"], evidence: [{ surface: "sdk:python", file: "client.py", line: 1 }, { surface: "spec", file: specEvidence, line: 2 }], blame: "sdk", fingerprint: "fp" });
+    write(join(source, "client.py"), 'client.get("/loyalty/" + id)\n');
+    const rootOf = (side: string): string | undefined => (side === "spec" ? specFile : side === "sdk:python" ? source : undefined);
+    expect(evidenceGaps({ findings: [row(specFile)] }, rootOf).gaps).toEqual([]);
+    expect(evidenceGaps({ findings: [row(join(root, "evidence", "elsewhere.yaml"))] }, rootOf).gaps).toEqual([{ row: "F1", why: "spec: no evidence whose file and line carry the route" }]);
   });
 
   it("keys a local/<label> finding by its pinned repository and finds an operation inside a row's JSON", () => {
