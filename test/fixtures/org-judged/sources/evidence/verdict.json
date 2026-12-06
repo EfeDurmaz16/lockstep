@@ -1,0 +1,228 @@
+{
+  "schema": "lockstep.check/v3",
+  "tool": "check",
+  "result": "fail",
+  "ok": false,
+  "findings": [
+    {
+      "code": "LS-REQ-BODY-SCHEMA",
+      "tool": "check",
+      "kind": "body-schema",
+      "claim": "Request body breaks the declared schema on POST /orders (at /body/note): expected type string, observed null null [type at #/components/schemas/NewOrder/properties/note/type].",
+      "blame": "sdk",
+      "subject": "sdk:npm:harbor-node",
+      "operationKey": "POST /orders",
+      "evidence": [
+        {
+          "class": "executed-wire",
+          "source": "sdk:npm:harbor-node",
+          "exchange": 0,
+          "excerpt": "POST /v1/orders body {\"customer_id\":\"customer_id_4070\",\"note\":null}"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "harbor.yaml",
+          "anchor": "#/components/schemas/NewOrder/properties/note/type"
+        }
+      ],
+      "severity": "high",
+      "confidence": "high",
+      "fix": {
+        "summary": "SDK, CLI, MCP or docs: send the body in the declared types and with the required fields. Input: the value the caller gave is not valid for the spec. Spec: correct the schema if the API accepts what was sent."
+      },
+      "anchors": [
+        "keyword:type",
+        "schema:#/components/schemas/NewOrder/properties/note/type"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_48c2918a485b4098"
+    }
+  ],
+  "gating": [
+    "lsf_48c2918a485b4098"
+  ],
+  "quarantined": [],
+  "baselined": [],
+  "expired": [],
+  "operations": [
+    {
+      "operation": "POST /orders",
+      "status": "failed",
+      "provability": 0,
+      "subjects": [
+        {
+          "subject": "npm:harbor-node",
+          "status": "failed",
+          "judged": true,
+          "cases": 1,
+          "proven": 0
+        }
+      ],
+      "operationId": "createOrder"
+    },
+    {
+      "operation": "GET /orders/{order_id}",
+      "status": "proven",
+      "provability": 0.5,
+      "subjects": [
+        {
+          "subject": "npm:harbor-node",
+          "status": "proven",
+          "judged": true,
+          "cases": 1,
+          "proven": 1
+        }
+      ],
+      "operationId": "getOrder"
+    }
+  ],
+  "coverage": {
+    "operations": 2,
+    "proven": 1,
+    "partial": 0,
+    "failed": 1,
+    "notProvable": 0,
+    "omitted": 0,
+    "provabilityIndex": 0.25,
+    "bySubject": {
+      "npm:harbor-node": {
+        "proven": 1,
+        "judged": 2,
+        "notProvable": 0
+      }
+    }
+  },
+  "budget": {
+    "pairsJudged": 2,
+    "quarantined": 0,
+    "ambiguous": 0,
+    "ambiguousShare": 0,
+    "perThousandQuarantined": 0,
+    "degraded": false
+  },
+  "run": {
+    "schema": "lockstep.run/v1",
+    "runId": "20261206162459-eeeddb8f",
+    "lockstep": "0.2.0",
+    "startedAt": "2026-12-06T16:24:59.786Z",
+    "seed": 1,
+    "contract": "sha256:10fc68dcf8863c29fb777bb8cf03a60ccaee99d654ea4bd2076ea7dd61c07756",
+    "subjects": [
+      {
+        "id": "control",
+        "source": "engine",
+        "findingSubject": "control",
+        "version": "0.2.0"
+      },
+      {
+        "id": "npm:harbor-node",
+        "source": "published",
+        "findingSubject": "sdk:npm:harbor-node",
+        "version": "1.0.0"
+      }
+    ],
+    "target": {
+      "kind": "live",
+      "host": "127.0.0.1:8788",
+      "policy": {
+        "mode": "sandbox-writes",
+        "hostAllow": [
+          "127.0.0.1:8788"
+        ],
+        "allowOps": [],
+        "denyOps": [],
+        "deletes": "own-resources",
+        "budget": {
+          "maxRequests": 500,
+          "maxRps": 100,
+          "maxWallMs": 600000
+        },
+        "runTag": "lockstep-20261206162459-eeeddb8f",
+        "tagRequests": true,
+        "keepValues": false
+      }
+    },
+    "requests": {
+      "sent": 4,
+      "refused": 0,
+      "byMethod": {
+        "POST": 2,
+        "GET": 2
+      }
+    },
+    "files": {
+      "cases.json": "6c1a718b5798206ec8384783c2c40625049f1b21aa868763b5141e591cae78d7",
+      "exchanges.ndjson": "6a6776a966b115d258a762d8cd370863c245eecdf5b0e912f3ba0ae29b16e352",
+      "ledger.ndjson": "a2dc0b00ad548f2e695f18df50d3f242230c001bfcbe23b99180c1effeba2a79",
+      "outcomes.ndjson": "2b463b36f456498e8a80cfec5c749fc3d5c45a578b9576d6d6fa4ac11fb4b418"
+    },
+    "checks": {
+      "typecheck": "not-applicable"
+    },
+    "judge": {
+      "tool": "check",
+      "subjects": [
+        {
+          "id": "control",
+          "target": "control",
+          "source": "engine",
+          "root": "",
+          "findingSubject": "control",
+          "blame": "lockstep",
+          "version": "0.2.0",
+          "capabilities": {
+            "pager": "first-page",
+            "responseMap": "identity",
+            "bodyComplete": true,
+            "modes": [
+              "call"
+            ]
+          },
+          "idempotency": "never"
+        },
+        {
+          "id": "npm:harbor-node",
+          "target": "ts",
+          "source": "published",
+          "root": "published-npm_harbor-node/pkg",
+          "findingSubject": "sdk:npm:harbor-node",
+          "blame": "sdk",
+          "version": "1.0.0",
+          "capabilities": {
+            "pager": "walks",
+            "responseMap": "unknown",
+            "bodyComplete": false,
+            "modes": [
+              "call",
+              "iterate",
+              "stream",
+              "raw"
+            ]
+          },
+          "idempotency": "never"
+        }
+      ],
+      "counted": [
+        "npm:harbor-node"
+      ],
+      "target": {
+        "kind": "live",
+        "deterministic": false,
+        "responseBlame": "api"
+      },
+      "unplanned": [],
+      "today": "2026-12-06",
+      "baseline": {
+        "schema": "lockstep.baseline/v1",
+        "entries": []
+      },
+      "valuesKept": false
+    }
+  },
+  "notes": [
+    "1 operation and subject pair not proven (failed): npm:harbor-node 1",
+    "3 cases are not sent to this target: they write, they name a path value the engine made up, or they count pages only a script serves; flows reach those operations with values the target returned",
+    "2 created resources have no delete operation in the spec and stay on the target"
+  ]
+}

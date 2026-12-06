@@ -1,0 +1,48 @@
+{
+  "baseUrl": "https://api.harbor.test",
+  "baseUrlFrom": "spec servers[0].url",
+  "sent": 4,
+  "skipped": 0,
+  "observations": [
+    {
+      "operationKey": "GET /v1/legacy/orders",
+      "url": "https://api.harbor.test/v1/legacy/orders",
+      "status": 401,
+      "calledBy": ["harbor/harbor-node"],
+      "listedAt": "https://github.com/harbor/harbor-node/blob/main/src/legacy.ts#L12",
+      "outcome": "deprecated",
+      "signal": "deprecation-header",
+      "text": "Deprecation: true",
+      "replacement": "https://api.harbor.test/v1/orders",
+      "exchange": { "requestHeaders": { "accept": "application/json" }, "responseHeaders": { "deprecation": "true" }, "bodyExcerpt": "" }
+    },
+    {
+      "operationKey": "GET /v1/archive/orders",
+      "url": "https://api.harbor.test/v1/archive/orders",
+      "status": 401,
+      "calledBy": [],
+      "listedAt": "https://docs.harbor.test/orders#archive",
+      "outcome": "deprecated",
+      "signal": "sunset-header",
+      "text": "Sunset: Wed, 01 Jul 2026 00:00:00 GMT",
+      "exchange": { "requestHeaders": { "accept": "application/json" }, "responseHeaders": { "sunset": "Wed, 01 Jul 2026 00:00:00 GMT" }, "bodyExcerpt": "" }
+    },
+    {
+      "operationKey": "GET /v1/orders/{order_id}/notes",
+      "url": "https://api.harbor.test/v1/orders/1/notes",
+      "status": 404,
+      "calledBy": ["harbor/harbor-node"],
+      "listedAt": "https://github.com/harbor/harbor-node/blob/main/src/notes.ts#L8",
+      "outcome": "not-found",
+      "exchange": { "requestHeaders": { "accept": "application/json" }, "responseHeaders": {}, "bodyExcerpt": "{\"error\":\"not found\"}" }
+    },
+    {
+      "operationKey": "GET /v1/orders",
+      "url": "https://api.harbor.test/v1/orders",
+      "status": 401,
+      "calledBy": ["harbor/harbor-node", "harbor/harbor-python"],
+      "outcome": "auth-required",
+      "exchange": { "requestHeaders": { "accept": "application/json" }, "responseHeaders": {}, "bodyExcerpt": "" }
+    }
+  ]
+}

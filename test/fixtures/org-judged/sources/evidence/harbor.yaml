@@ -1,0 +1,60 @@
+# Synthetic spec for test/org-judged-sources-evidence.test.ts. Not a customer.
+openapi: 3.0.3
+info:
+  title: Harbor
+  version: "2026-11"
+servers:
+  - url: https://api.harbor.test/v1
+components:
+  schemas:
+    Order:
+      type: object
+      required: [id, customer_id]
+      properties:
+        id:
+          type: string
+        customer_id:
+          type: string
+        note:
+          type: string
+    NewOrder:
+      type: object
+      required: [customer_id]
+      properties:
+        customer_id:
+          type: string
+        note:
+          type: string
+paths:
+  /orders:
+    post:
+      operationId: createOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewOrder"
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+  /orders/{order_id}:
+    get:
+      operationId: getOrder
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: the order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
