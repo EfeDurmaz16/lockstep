@@ -146,8 +146,9 @@ Exit 0, or 2 when the file is not a lockstep.org-report/v2 report, a
 function dashboardHelp(): string {
   return `lockstep dashboard <report.json> --repo owner/name [flags]
 
-Keep one GitHub issue that lists a judged report's shown findings, each with
-three boxes: approve the fix, run again, ignore. A run reads the boxes a person
+Keep one GitHub issue that lists a judged report's shown findings. A finding
+with a fix plan gets an approve box, a drifting finding an ignore box, and a
+source that could not be judged a run-again box. A run reads the boxes a person
 ticked, acts on them (approve opens the fix through the same path as lockstep
 fix --write), and rewrites the issue. Without --write nothing is written: the
 command prints what it would do.
