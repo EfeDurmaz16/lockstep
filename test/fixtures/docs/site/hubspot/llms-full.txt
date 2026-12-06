@@ -1,0 +1,64 @@
+%% site: hubspot
+%% url: https://developers.hubspot.com/docs/llms-full.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+# HubSpot docs
+
+> This file is very large and may be truncated. For an index of this content, please refer to https://developers.hubspot.com/docs/llms.txt instead.
+
+# Create an app card
+Source: https://developers.hubspot.com/docs/apps/developer-platform/add-features/ui-extensions/extension-points/app-cards/create-an-app-card
+
+Learn how to create an app card on the latest version of the developer platform.
+
+You can create a React-based app card for projects on the latest versions (`2025.2` and `2026.03`) of the developer platform. App cards work similarly to existing cards you may have [built for legacy apps](/docs/apps/developer-platform/add-features/ui-extensions/extension-points/app-cards/reference), with some minor modifications to your configuration files.
+
+This guide walks you through how to create a boilerplate app card in an existing app, along with how to upload and preview your card in HubSpot. You'll then upload all these files to your project, where you can preview the card in a developer test account where you've installed your app.
+
+## Prerequisites
+
+* If you haven't done so yet, [create an app](/docs/getting-started/quickstart).
+* It's recommended to [create a configurable test account](/docs/developer-tooling/local-development/configurable-test-accounts) so that you can build and test in an isolated environment.
+* Ensure you've installed the latest version of the [HubSpot CLI](/docs/developer-tooling/local-development/hubspot-cli/install-the-cli).
+
+> [!WARNING]
+>
+> The latest version of the HubSpot CLI, which is recommended, is `8.19.0`. You can check which version of the CLI you have installed by running `hs --version`.
+
+## Create an app card
+
+**1. Add a card component to your project**
+
+To add a new app card component to your project, use the terminal to navigate into your local project directory, then run the following command:
+
+```shell theme={null}
+hs project add
+```
+
+Then, when prompted to select a component to add, select **Card**.
+
+![Screenshot of the terminal prompt for selecting the type of component to add](https://developers.hubspot.com/hubfs/Knowledge_Base_2023-24-25/developer-local/terminal-prompt-select-an-app-component.png)
+
+If your project doesn't contain any app cards yet, a `cards/` directory will be created for you in the `app/` directory. The `cards/` directory will contain:
+
+* A JSON card configuration file (`*-hsmeta.json`)
+* A React component file (`.jsx`)
+* A `package.json` file
+
+If your project already includes app cards, the above files will be added to the existing `cards/` directory (excluding `package.json` if it already exists).
+
+```shell theme={null}
+myProject
+└── src/
+    └── app/
+        └── cards/
+            ├── NewCard-hsmeta.json
+            ├── NewCard.jsx
+            └── package.json
+```
+
+Learn more about these files in the [app cards reference documentation](/docs/apps/developer-platform/add-features/ui-extensions/extension-points/app-cards/reference).
+
+**2. Upload to HubSpot**
+
+To upload the new card to your HubSpot account:

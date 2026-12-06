@@ -1,0 +1,16 @@
+{
+  "mode": "predicted",
+  "breaking": 0,
+  "warning": 0,
+  "safe": 1,
+  "changes": [
+    {
+      "id": "C01",
+      "kind": "safe",
+      "category": "enum-added",
+      "operationId": "createWidget",
+      "path": "schema.NewWidget.color",
+      "after": "yellow"
+    }
+  ]
+}

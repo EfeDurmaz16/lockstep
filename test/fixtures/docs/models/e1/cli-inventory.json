@@ -1,0 +1,18 @@
+{
+  "schema": "lockstep.surface-inventory/v1",
+  "surface": "cli:parcel",
+  "kind": "cli",
+  "label": "parcel",
+  "entries": [
+    { "kind": "command", "name": "", "inputs": [{ "name": "api-key", "flag": "--api-key", "required": false, "type": "string" }, { "name": "json", "flag": "--json", "required": false, "type": "boolean" }], "requests": [], "source": "declared", "unlinked": "local-only" },
+    { "kind": "command", "name": "messages list", "inputs": [{ "name": "limit", "flag": "--limit", "required": false }, { "name": "status", "flag": "--status", "required": false }], "requests": [], "source": "declared" },
+    { "kind": "command", "name": "messages send", "inputs": [{ "name": "to", "flag": "--to", "required": true }, { "name": "subject", "flag": "--subject", "required": true }, { "name": "body", "flag": "--body", "required": false }, { "name": "priority", "flag": "--priority", "required": false }], "requests": [], "source": "declared" },
+    { "kind": "command", "name": "messages get", "inputs": [{ "name": "id", "required": true }], "requests": [], "source": "declared" }
+  ],
+  "defaultHosts": [],
+  "model": {
+    "schema": "lockstep.sdk-model/v1", "source": "cli", "label": "parcel", "kind": "cli", "languages": ["js"], "requests": [], "methods": [], "unread": [], "skipped": [], "regions": [],
+    "graphShare": 0, "sites": { "graph": 0, "package": 0, "witnessedUnread": 0 }, "producers": [], "stats": { "files": 1, "bytes": 1, "ms": 1 }, "notes": []
+  },
+  "mode": { "static": true, "blackbox": "none" }
+}

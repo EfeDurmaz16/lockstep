@@ -375,7 +375,7 @@ class Walk {
     const node: MethodNode = {
       callPath,
       impl,
-      params: fn.params.map((param) => ({ name: param.name, optional: param.default !== undefined || param.variadic, variadic: param.variadic, ...(param.type ? { type: param.type } : {}) })),
+      params: fn.params.map((param) => ({ name: param.name, optional: param.default !== undefined || param.optional === true || param.variadic, variadic: param.variadic, ...(param.type ? { type: param.type } : {}) })),
       ...(fn.isStatic ? { isStatic: true } : {}),
       ...(fn.isAsync ? { isAsync: true } : {}),
       ...(aliasOf ? { aliasOf } : {}),

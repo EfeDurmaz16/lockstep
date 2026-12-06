@@ -1,10 +1,12 @@
-import { existsSync, mkdtempSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ArtifactCommandRunner } from "../src/artifact-proof.js";
 import { viewKit } from "./helpers/kit-gen.js";
+import { run as publishCommand } from "../src/commands/publish.js";
 import { runPublish } from "../src/publish.js";
+import { createRuntimeContext } from "../src/runtime/context.js";
 import { writeGenerated } from "../src/write.js";
 import { API, materializationRunner } from "./helpers/artifact-proof-fixture.js";
 
@@ -79,21 +81,40 @@ describe("publish on the documented runtime", () => {
     expect(calls.some((call) => call.startsWith("npm pack") || call.includes("-m build"))).toBe(false);
   });
 
-  it("names a missing build module and twine in one refusal before building", () => {
-    const { runner, calls } = without(["build", "twine"]);
-    const report = runPublish(kit(), { npm: true, pypi: true, live: false, initialRelease: true, proofRunner: runner, nodeVersion: "v22.23.2" }, () => ({ ok: true, detail: "" }));
-    expect(report.ok).toBe(false);
-    const text = report.lines.join("\n");
-    expect(report.lines[0]).toBe("publish refused:");
-    expect(text).toContain("the Python build module; found nothing. Fix: python3 -m pip install build==1.3.0");
-    expect(text).toContain("twine for the PyPI check; found nothing. Fix: python3 -m pip install twine");
-    expect(calls.some((call) => call.includes("-m build"))).toBe(false);
+  it("names a missing build module and twine one line each, exits 2, and builds nothing (lockstep publish)", async () => {
+    // A real python3 that runs but has neither module, first on a real PATH: the command asks through runtime.spawn.
+    const bin = mkdtempSync(join(tmpdir(), "lockstep-publish-bin-"));
+    const real = ["/usr/bin/python3", "/usr/local/bin/python3", "/opt/homebrew/bin/python3"].find((path) => existsSync(path));
+    expect(real).toBeDefined();
+    writeFileSync(join(bin, "python3"), `#!/bin/sh\nfor arg in "$@"; do case "$arg" in *build*|*twine*) echo "No module named build" >&2; exit 1;; esac; done\nexec ${real} "$@"\n`);
+    chmodSync(join(bin, "python3"), 0o755);
+    symlinkSync(join(dirname(process.execPath), "npm"), join(bin, "npm"));
+    const dir = kit();
+    let out = "";
+    const sink = { write: (text: string) => ((out += text), true) } as unknown as NodeJS.WriteStream;
+    const runtime = createRuntimeContext({ cwd: dir, processEnv: { PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`, HOME: dir }, cacheDir: join(dir, ".cache") });
+    const code = await publishCommand({ command: "publish", argv: [dir, "--npm", "--pypi", "--initial-release"], stdout: sink, stderr: sink, runtime });
+    expect(code).toBe(2);
+    expect(out).toContain("publish refused: 2 tools are missing");
+    expect(out).toContain("the Python build module is needed to build the Python wheel and sdist. Install it with: python3 -m pip install build==1.3.0");
+    expect(out).toContain("twine is needed to check the Python package for PyPI. Install it with: python3 -m pip install twine");
+    expect(existsSync(join(dir, "release"))).toBe(false);
   });
 
   it("does not ask for twine when only npm is a target", () => {
     const { runner } = without(["twine"]);
     const report = runPublish(kit(), { npm: true, pypi: false, live: false, initialRelease: true, proofRunner: runner, nodeVersion: "v22.23.2" }, () => ({ ok: true, detail: "" }));
     expect(report.ok, report.lines.join("\n")).toBe(true);
+  });
+
+  it("passes a dry run whose only npm refusal is a higher version already on the registry, and says what a live upload needs", () => {
+    const { runner } = without([]);
+    const taken = 'npm error Cannot implicitly apply the "latest" tag because previously published version 6.41.0 is higher than the new version 1.2.3. You must specify a tag using --tag.';
+    const report = runPublish(kit(), { npm: true, pypi: false, live: false, initialRelease: true, proofRunner: runner, nodeVersion: "v22.23.2" }, () => ({ ok: false, detail: taken }));
+    expect(report.ok, report.lines.join("\n")).toBe(true);
+    expect(report.lines.join("\n")).toContain("WARN the registry already has proof-fixture@6.41.0, higher than 1.2.3: a live upload needs publish.version above 6.41.0, or an explicit dist tag.");
+    const live = runPublish(kit(), { npm: true, pypi: false, live: true, initialRelease: true, proofRunner: runner, nodeVersion: "v22.23.2" }, () => ({ ok: false, detail: taken }));
+    expect(live.ok).toBe(false);
   });
 
   it("keeps the pinned toolchain's evidence and release folder unchanged", () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { FAKE_BOT, FAKE_HUMAN, type FakeGitHub } from "../src/github/fake.js";
+import { FAKE_BOT, FAKE_HUMAN, type FakeGitHub } from "./helpers/github-fake.js";
 import { marker, upsertCheckRun, upsertComment, upsertIssue, fitBody, BODY_LIMIT } from "../src/github/upsert.js";
 import { clientFor, startFake } from "./helpers/github-fixture.js";
 

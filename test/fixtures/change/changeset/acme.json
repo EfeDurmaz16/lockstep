@@ -1,0 +1,3784 @@
+{
+  "format": "lockstep.changeset/1",
+  "base": {
+    "label": "specs/acme-v1.yaml",
+    "digest": "sha256:000940f39ef7164c8e5c1c4395785ff57e022200bcdacfab5f04ded451e91bab",
+    "graph": "sha256:cfffdafeeb69987b9124697ed96608b5386352aecaf8afe94e7e8dc92702ca02"
+  },
+  "head": {
+    "label": "specs/acme-v2.yaml",
+    "digest": "sha256:27a7f379afa4d301a0b566bcdb1b97f875df32889ee59b0fa730cb1a577eef73",
+    "graph": "sha256:cd77919c47f7c5cf06e83b91ae1566ef1d8450e2bfcb55861ef6fe772cae3de1",
+    "commit": "6f9db3e4c2a1b0d9e8f7a6b5c4d3e2f1a0b9c8d7"
+  },
+  "engine": {
+    "name": "oasdiff",
+    "version": "1.38.0",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "from": "cache",
+    "table": "1.38.0"
+  },
+  "wire": [
+    {
+      "rule": "api-path-removed-without-deprecation",
+      "level": "error",
+      "direction": "none",
+      "effect": "unknown",
+      "operationKey": "GET /v1/reports",
+      "operationId": {
+        "before": "getReport",
+        "after": "getReport"
+      },
+      "location": {
+        "in": "operation"
+      },
+      "args": [],
+      "argsRecovered": true,
+      "text": "API path removed without deprecation",
+      "at": {
+        "side": "base",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 151
+      },
+      "fingerprint": "cba58fdb7549",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "endpoint-added",
+      "level": "info",
+      "direction": "none",
+      "effect": "unknown",
+      "operationKey": "GET /v1/analytics/reports",
+      "operationId": {
+        "before": "getReport",
+        "after": "getReport"
+      },
+      "location": {
+        "in": "operation"
+      },
+      "args": [],
+      "argsRecovered": true,
+      "text": "endpoint added",
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 166
+      },
+      "fingerprint": "b2892c097dd3",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "lockstep/path-parameter-renamed",
+      "level": "info",
+      "direction": "none",
+      "effect": "unknown",
+      "operationKey": "GET /v1/users/{id}",
+      "operationId": {
+        "before": "getUser",
+        "after": "getUser"
+      },
+      "location": {
+        "in": "param",
+        "where": "path",
+        "name": "id"
+      },
+      "args": [
+        "path",
+        "user_id",
+        "id"
+      ],
+      "argsRecovered": true,
+      "text": "renamed the `path` request parameter `user_id` to `id`",
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 146
+      },
+      "fingerprint": "b513d2ac9e17",
+      "source": "native"
+    },
+    {
+      "rule": "api-path-removed-without-deprecation",
+      "level": "error",
+      "direction": "none",
+      "effect": "unknown",
+      "operationKey": "POST /v1/legacy/export",
+      "operationId": {
+        "before": "exportLegacy",
+        "after": "exportLegacy"
+      },
+      "location": {
+        "in": "operation"
+      },
+      "args": [],
+      "argsRecovered": true,
+      "text": "API path removed without deprecation",
+      "at": {
+        "side": "base",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 178
+      },
+      "fingerprint": "d2d98007624f",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "request-property-enum-value-removed",
+      "level": "error",
+      "direction": "request",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "body",
+        "path": [
+          "color"
+        ]
+      },
+      "args": [
+        "green",
+        "color"
+      ],
+      "argsRecovered": true,
+      "text": "removed the enum value `green` of the request property `color`",
+      "owner": {
+        "type": "c:NewWidget",
+        "path": [
+          "color"
+        ]
+      },
+      "fingerprint": "1ca6ed7f5425",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "new-required-request-property",
+      "level": "error",
+      "direction": "request",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "body",
+        "path": [
+          "owner_id"
+        ]
+      },
+      "args": [
+        "owner_id"
+      ],
+      "argsRecovered": true,
+      "text": "added the new required request property `owner_id`",
+      "owner": {
+        "type": "c:NewWidget",
+        "path": [
+          "owner_id"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 252
+      },
+      "fingerprint": "2d89e28bfae3",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "request-property-removed",
+      "level": "warning",
+      "direction": "request",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "body",
+        "path": [
+          "size"
+        ]
+      },
+      "args": [
+        "size"
+      ],
+      "argsRecovered": true,
+      "text": "removed the request property `size`",
+      "owner": {
+        "type": "c:NewWidget",
+        "path": [
+          "size"
+        ]
+      },
+      "at": {
+        "side": "base",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 225,
+        "headLine": 11
+      },
+      "fingerprint": "0b2c7cc36528",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "request-property-type-changed",
+      "level": "error",
+      "direction": "request",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "body",
+        "path": [
+          "tags",
+          "items"
+        ]
+      },
+      "args": [
+        "tags/items",
+        "type",
+        "string",
+        "integer"
+      ],
+      "argsRecovered": true,
+      "text": "the `tags/items` request property `type` changed from `string` to `integer`",
+      "owner": {
+        "type": "c:NewWidget",
+        "path": [
+          "tags"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 259
+      },
+      "fingerprint": "6e8af20bc1c2",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-became-required",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets",
+      "operationId": {
+        "before": "listWidgets",
+        "after": "listWidgets"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "color"
+        ]
+      },
+      "args": [
+        "data/items/color",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "the response property `data/items/color` became required for the status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "color"
+        ]
+      },
+      "fingerprint": "efb1459ab95e",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-became-required",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "color"
+        ]
+      },
+      "args": [
+        "color",
+        "201"
+      ],
+      "argsRecovered": true,
+      "text": "the response property `color` became required for the status `201`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "color"
+        ]
+      },
+      "fingerprint": "47ecb006a0fc",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-became-required",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets/{id}",
+      "operationId": {
+        "before": "getWidget",
+        "after": "getWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "color"
+        ]
+      },
+      "args": [
+        "color",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "the response property `color` became required for the status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "color"
+        ]
+      },
+      "fingerprint": "150cd44c9ef7",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-became-required",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "PATCH /v1/widgets/{id}",
+      "operationId": {
+        "before": "updateWidget",
+        "after": "updateWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "color"
+        ]
+      },
+      "args": [
+        "color",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "the response property `color` became required for the status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "color"
+        ]
+      },
+      "fingerprint": "f913b787b7c1",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-became-nullable",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets",
+      "operationId": {
+        "before": "listWidgets",
+        "after": "listWidgets"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "description"
+        ]
+      },
+      "args": [
+        "data/items/description",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "the response property `data/items/description` became nullable for the status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "description"
+        ]
+      },
+      "fingerprint": "d9858978a3ad",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-became-nullable",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "description"
+        ]
+      },
+      "args": [
+        "description",
+        "201"
+      ],
+      "argsRecovered": true,
+      "text": "the response property `description` became nullable for the status `201`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "description"
+        ]
+      },
+      "fingerprint": "be0230a520a1",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-became-nullable",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets/{id}",
+      "operationId": {
+        "before": "getWidget",
+        "after": "getWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "description"
+        ]
+      },
+      "args": [
+        "description",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "the response property `description` became nullable for the status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "description"
+        ]
+      },
+      "fingerprint": "3572d55c66fc",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-became-nullable",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "PATCH /v1/widgets/{id}",
+      "operationId": {
+        "before": "updateWidget",
+        "after": "updateWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "description"
+        ]
+      },
+      "args": [
+        "description",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "the response property `description` became nullable for the status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "description"
+        ]
+      },
+      "fingerprint": "1db2286740ae",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-optional-property-removed",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets",
+      "operationId": {
+        "before": "listWidgets",
+        "after": "listWidgets"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "legacy_code"
+        ]
+      },
+      "args": [
+        "data/items/legacy_code",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "removed the optional property `data/items/legacy_code` from the response with the `200` status",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "legacy_code"
+        ]
+      },
+      "at": {
+        "side": "base",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 217,
+        "headLine": 11
+      },
+      "fingerprint": "db36bc928285",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-optional-property-removed",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "legacy_code"
+        ]
+      },
+      "args": [
+        "legacy_code",
+        "201"
+      ],
+      "argsRecovered": true,
+      "text": "removed the optional property `legacy_code` from the response with the `201` status",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "legacy_code"
+        ]
+      },
+      "at": {
+        "side": "base",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 217,
+        "headLine": 11
+      },
+      "fingerprint": "bddbf06b0610",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-optional-property-removed",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets/{id}",
+      "operationId": {
+        "before": "getWidget",
+        "after": "getWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "legacy_code"
+        ]
+      },
+      "args": [
+        "legacy_code",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "removed the optional property `legacy_code` from the response with the `200` status",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "legacy_code"
+        ]
+      },
+      "at": {
+        "side": "base",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 217,
+        "headLine": 63
+      },
+      "fingerprint": "d72122d009c2",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-optional-property-removed",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "PATCH /v1/widgets/{id}",
+      "operationId": {
+        "before": "updateWidget",
+        "after": "updateWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "legacy_code"
+        ]
+      },
+      "args": [
+        "legacy_code",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "removed the optional property `legacy_code` from the response with the `200` status",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "legacy_code"
+        ]
+      },
+      "at": {
+        "side": "base",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 217,
+        "headLine": 63
+      },
+      "fingerprint": "d1e26d94b1f6",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-type-changed",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets",
+      "operationId": {
+        "before": "listWidgets",
+        "after": "listWidgets"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "price"
+        ]
+      },
+      "args": [
+        "data/items/price",
+        "type",
+        "integer",
+        "string",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "the `data/items/price` response's property `type` changed from `integer` to `string` for status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "price"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 238
+      },
+      "fingerprint": "d9718d68e568",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-type-changed",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "price"
+        ]
+      },
+      "args": [
+        "price",
+        "type",
+        "integer",
+        "string",
+        "201"
+      ],
+      "argsRecovered": true,
+      "text": "the `price` response's property `type` changed from `integer` to `string` for status `201`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "price"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 238
+      },
+      "fingerprint": "603f2442b9c9",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-type-changed",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets/{id}",
+      "operationId": {
+        "before": "getWidget",
+        "after": "getWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "price"
+        ]
+      },
+      "args": [
+        "price",
+        "type",
+        "integer",
+        "string",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "the `price` response's property `type` changed from `integer` to `string` for status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "price"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 238
+      },
+      "fingerprint": "fd037a7e8e42",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-type-changed",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "PATCH /v1/widgets/{id}",
+      "operationId": {
+        "before": "updateWidget",
+        "after": "updateWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "price"
+        ]
+      },
+      "args": [
+        "price",
+        "type",
+        "integer",
+        "string",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "the `price` response's property `type` changed from `integer` to `string` for status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "price"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 238
+      },
+      "fingerprint": "8db6227c499d",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-enum-value-removed",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets",
+      "operationId": {
+        "before": "listWidgets",
+        "after": "listWidgets"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "state"
+        ]
+      },
+      "args": [
+        "deleted",
+        "data/items/state",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "removed the `deleted` enum value from the `data/items/state` response property for the response status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "state"
+        ]
+      },
+      "fingerprint": "b1ea3cf27315",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-enum-value-removed",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "state"
+        ]
+      },
+      "args": [
+        "deleted",
+        "state",
+        "201"
+      ],
+      "argsRecovered": true,
+      "text": "removed the `deleted` enum value from the `state` response property for the response status `201`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "state"
+        ]
+      },
+      "fingerprint": "d816949d4284",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-enum-value-removed",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets/{id}",
+      "operationId": {
+        "before": "getWidget",
+        "after": "getWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "state"
+        ]
+      },
+      "args": [
+        "deleted",
+        "state",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "removed the `deleted` enum value from the `state` response property for the response status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "state"
+        ]
+      },
+      "fingerprint": "c5163e7b0077",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-enum-value-removed",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "PATCH /v1/widgets/{id}",
+      "operationId": {
+        "before": "updateWidget",
+        "after": "updateWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "state"
+        ]
+      },
+      "args": [
+        "deleted",
+        "state",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "removed the `deleted` enum value from the `state` response property for the response status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "state"
+        ]
+      },
+      "fingerprint": "459483d12dc0",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-optional-property-removed",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets",
+      "operationId": {
+        "before": "listWidgets",
+        "after": "listWidgets"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "next_cursor"
+        ]
+      },
+      "args": [
+        "next_cursor",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "removed the optional property `next_cursor` from the response with the `200` status",
+      "owner": {
+        "type": "c:WidgetPage",
+        "path": [
+          "next_cursor"
+        ]
+      },
+      "at": {
+        "side": "base",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 206,
+        "headLine": 11
+      },
+      "fingerprint": "2885b19103bc",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-success-status-removed",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "201",
+        "path": []
+      },
+      "args": [
+        "201"
+      ],
+      "argsRecovered": true,
+      "text": "removed the success response with the status `201`",
+      "fingerprint": "fac8bca50372",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-success-status-added",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": []
+      },
+      "args": [
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "added the success response with the status `200`",
+      "fingerprint": "15b8ab1ff95b",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "endpoint-deprecated",
+      "level": "info",
+      "direction": "none",
+      "effect": "unknown",
+      "operationKey": "DELETE /v1/widgets/{id}",
+      "operationId": {
+        "before": "deleteWidget",
+        "after": "deleteWidget"
+      },
+      "location": {
+        "in": "operation"
+      },
+      "args": [],
+      "argsRecovered": true,
+      "text": "endpoint deprecated",
+      "fingerprint": "00fefac22ad8",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-non-success-status-removed",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets/{id}",
+      "operationId": {
+        "before": "getWidget",
+        "after": "getWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "404",
+        "path": []
+      },
+      "args": [
+        "404"
+      ],
+      "argsRecovered": true,
+      "text": "removed the non-success response with the status `404`",
+      "fingerprint": "192411d9defd",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "request-property-became-optional",
+      "level": "info",
+      "direction": "request",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "body",
+        "path": [
+          "name"
+        ]
+      },
+      "args": [
+        "name"
+      ],
+      "argsRecovered": true,
+      "text": "the request property `name` became optional",
+      "owner": {
+        "type": "c:NewWidget",
+        "path": [
+          "name"
+        ]
+      },
+      "fingerprint": "98f5c504b568",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-became-optional",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets",
+      "operationId": {
+        "before": "listWidgets",
+        "after": "listWidgets"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "created_at"
+        ]
+      },
+      "args": [
+        "data/items/created_at",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "the response property `data/items/created_at` became optional for the status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "created_at"
+        ]
+      },
+      "fingerprint": "7f7185218b74",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-became-optional",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "created_at"
+        ]
+      },
+      "args": [
+        "created_at",
+        "201"
+      ],
+      "argsRecovered": true,
+      "text": "the response property `created_at` became optional for the status `201`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "created_at"
+        ]
+      },
+      "fingerprint": "080e83b8e469",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-became-optional",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets/{id}",
+      "operationId": {
+        "before": "getWidget",
+        "after": "getWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "created_at"
+        ]
+      },
+      "args": [
+        "created_at",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "the response property `created_at` became optional for the status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "created_at"
+        ]
+      },
+      "fingerprint": "3205dc542566",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-became-optional",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "PATCH /v1/widgets/{id}",
+      "operationId": {
+        "before": "updateWidget",
+        "after": "updateWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "created_at"
+        ]
+      },
+      "args": [
+        "created_at",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "the response property `created_at` became optional for the status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "created_at"
+        ]
+      },
+      "fingerprint": "cfcbff5d5e9c",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "endpoint-added",
+      "level": "info",
+      "direction": "none",
+      "effect": "unknown",
+      "operationKey": "GET /v1/teams",
+      "operationId": {
+        "before": "listTeams",
+        "after": "listTeams"
+      },
+      "location": {
+        "in": "operation"
+      },
+      "args": [],
+      "argsRecovered": true,
+      "text": "endpoint added",
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 196
+      },
+      "fingerprint": "74b6611b86df",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "request-property-enum-value-added",
+      "level": "info",
+      "direction": "request",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "body",
+        "path": [
+          "color"
+        ]
+      },
+      "args": [
+        "yellow",
+        "color"
+      ],
+      "argsRecovered": true,
+      "text": "added the new `yellow` enum value to the request property `color`",
+      "owner": {
+        "type": "c:NewWidget",
+        "path": [
+          "color"
+        ]
+      },
+      "fingerprint": "4c0d79d3d626",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-enum-value-added",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets",
+      "operationId": {
+        "before": "listWidgets",
+        "after": "listWidgets"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "state"
+        ]
+      },
+      "args": [
+        "paused",
+        "data/items/state",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "added the new `paused` enum value to the `data/items/state` response property for the response status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "state"
+        ]
+      },
+      "fingerprint": "f7679cf57818",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-enum-value-added",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "state"
+        ]
+      },
+      "args": [
+        "paused",
+        "state",
+        "201"
+      ],
+      "argsRecovered": true,
+      "text": "added the new `paused` enum value to the `state` response property for the response status `201`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "state"
+        ]
+      },
+      "fingerprint": "6696988914df",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-enum-value-added",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets/{id}",
+      "operationId": {
+        "before": "getWidget",
+        "after": "getWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "state"
+        ]
+      },
+      "args": [
+        "paused",
+        "state",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "added the new `paused` enum value to the `state` response property for the response status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "state"
+        ]
+      },
+      "fingerprint": "b249c8d8c3cc",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-property-enum-value-added",
+      "level": "error",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "PATCH /v1/widgets/{id}",
+      "operationId": {
+        "before": "updateWidget",
+        "after": "updateWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "state"
+        ]
+      },
+      "args": [
+        "paused",
+        "state",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "added the new `paused` enum value to the `state` response property for the response status `200`",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "state"
+        ]
+      },
+      "fingerprint": "6f2d35199bf3",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-optional-property-added",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets",
+      "operationId": {
+        "before": "listWidgets",
+        "after": "listWidgets"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "args": [
+        "data/items/updated_at",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "added the optional property `data/items/updated_at` to the response with the `200` status",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 245
+      },
+      "fingerprint": "41dc38062271",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-optional-property-added",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "args": [
+        "updated_at",
+        "201"
+      ],
+      "argsRecovered": true,
+      "text": "added the optional property `updated_at` to the response with the `201` status",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 245
+      },
+      "fingerprint": "b736f385d76d",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-optional-property-added",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets/{id}",
+      "operationId": {
+        "before": "getWidget",
+        "after": "getWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "args": [
+        "updated_at",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "added the optional property `updated_at` to the response with the `200` status",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 245
+      },
+      "fingerprint": "e44977a6e5e4",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-optional-property-added",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "PATCH /v1/widgets/{id}",
+      "operationId": {
+        "before": "updateWidget",
+        "after": "updateWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "args": [
+        "updated_at",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "added the optional property `updated_at` to the response with the `200` status",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 245
+      },
+      "fingerprint": "0f65edc41e46",
+      "source": "oasdiff"
+    },
+    {
+      "rule": "response-optional-property-added",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets",
+      "operationId": {
+        "before": "listWidgets",
+        "after": "listWidgets"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "next_page_token"
+        ]
+      },
+      "args": [
+        "next_page_token",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "added the optional property `next_page_token` to the response with the `200` status",
+      "owner": {
+        "type": "c:WidgetPage",
+        "path": [
+          "next_page_token"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 227
+      },
+      "fingerprint": "ea0e9d86cf1a",
+      "source": "oasdiff"
+    }
+  ],
+  "causes": [
+    {
+      "id": "wc_ad02df130e7f",
+      "rule": "api-path-removed-without-deprecation",
+      "level": "error",
+      "direction": "none",
+      "severity": "high",
+      "args": [],
+      "rows": [
+        0
+      ],
+      "operations": [
+        "GET /v1/reports"
+      ],
+      "finding": "lsf_6bd6724a7dab865f"
+    },
+    {
+      "id": "wc_313d67f5385a",
+      "rule": "endpoint-added",
+      "level": "info",
+      "direction": "none",
+      "severity": "info",
+      "args": [],
+      "rows": [
+        1
+      ],
+      "operations": [
+        "GET /v1/analytics/reports"
+      ],
+      "finding": "lsf_e644ebd5feadcc7b"
+    },
+    {
+      "id": "wc_1da1a54eca98",
+      "rule": "lockstep/path-parameter-renamed",
+      "level": "info",
+      "direction": "none",
+      "severity": "info",
+      "args": [
+        "path",
+        "user_id",
+        "id"
+      ],
+      "rows": [
+        2
+      ],
+      "operations": [
+        "GET /v1/users/{id}"
+      ],
+      "finding": "lsf_7825c29c39a939aa"
+    },
+    {
+      "id": "wc_1ee325a71c77",
+      "rule": "api-path-removed-without-deprecation",
+      "level": "error",
+      "direction": "none",
+      "severity": "high",
+      "args": [],
+      "rows": [
+        3
+      ],
+      "operations": [
+        "POST /v1/legacy/export"
+      ],
+      "finding": "lsf_f5a673ae4ea00473"
+    },
+    {
+      "id": "wc_463b3af1efcb",
+      "rule": "request-property-enum-value-removed",
+      "level": "error",
+      "direction": "request",
+      "severity": "high",
+      "owner": {
+        "type": "c:NewWidget",
+        "path": [
+          "color"
+        ]
+      },
+      "args": [
+        "green",
+        "color"
+      ],
+      "rows": [
+        4
+      ],
+      "operations": [
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_eb44be54def78a4d"
+    },
+    {
+      "id": "wc_0d427dabd51e",
+      "rule": "new-required-request-property",
+      "level": "error",
+      "direction": "request",
+      "severity": "high",
+      "owner": {
+        "type": "c:NewWidget",
+        "path": [
+          "owner_id"
+        ]
+      },
+      "args": [
+        "owner_id"
+      ],
+      "rows": [
+        5
+      ],
+      "operations": [
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_3ad6337e4ef5da89"
+    },
+    {
+      "id": "wc_566e5b539ce0",
+      "rule": "request-property-removed",
+      "level": "warning",
+      "direction": "request",
+      "severity": "medium",
+      "owner": {
+        "type": "c:NewWidget",
+        "path": [
+          "size"
+        ]
+      },
+      "args": [
+        "size"
+      ],
+      "rows": [
+        6
+      ],
+      "operations": [
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_a1ca3f4c3db69311"
+    },
+    {
+      "id": "wc_9cc4274094bb",
+      "rule": "request-property-type-changed",
+      "level": "error",
+      "direction": "request",
+      "severity": "high",
+      "owner": {
+        "type": "c:NewWidget",
+        "path": [
+          "tags"
+        ]
+      },
+      "args": [
+        "type",
+        "string",
+        "integer"
+      ],
+      "rows": [
+        7
+      ],
+      "operations": [
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_934ed1f33c91799a"
+    },
+    {
+      "id": "wc_ab6eb7c712cf",
+      "rule": "response-property-became-required",
+      "level": "info",
+      "direction": "response",
+      "severity": "info",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "color"
+        ]
+      },
+      "args": [
+        "200"
+      ],
+      "rows": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "operations": [
+        "GET /v1/widgets",
+        "GET /v1/widgets/{id}",
+        "PATCH /v1/widgets/{id}",
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_126beb30aeab6175"
+    },
+    {
+      "id": "wc_95144b38c715",
+      "rule": "response-property-became-nullable",
+      "level": "error",
+      "direction": "response",
+      "severity": "high",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "description"
+        ]
+      },
+      "args": [
+        "200"
+      ],
+      "rows": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "operations": [
+        "GET /v1/widgets",
+        "GET /v1/widgets/{id}",
+        "PATCH /v1/widgets/{id}",
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_cf0b1c98c44d2458"
+    },
+    {
+      "id": "wc_b5908545a086",
+      "rule": "response-optional-property-removed",
+      "level": "info",
+      "direction": "response",
+      "severity": "info",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "legacy_code"
+        ]
+      },
+      "args": [
+        "200"
+      ],
+      "rows": [
+        16,
+        17,
+        18,
+        19
+      ],
+      "operations": [
+        "GET /v1/widgets",
+        "GET /v1/widgets/{id}",
+        "PATCH /v1/widgets/{id}",
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_a2fc1b7d2a8a0815"
+    },
+    {
+      "id": "wc_ef54868c0f5f",
+      "rule": "response-property-type-changed",
+      "level": "error",
+      "direction": "response",
+      "severity": "high",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "price"
+        ]
+      },
+      "args": [
+        "type",
+        "integer",
+        "string",
+        "200"
+      ],
+      "rows": [
+        20,
+        21,
+        22,
+        23
+      ],
+      "operations": [
+        "GET /v1/widgets",
+        "GET /v1/widgets/{id}",
+        "PATCH /v1/widgets/{id}",
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_e08ee2e5332c469c"
+    },
+    {
+      "id": "wc_901f361be86d",
+      "rule": "response-property-enum-value-removed",
+      "level": "info",
+      "direction": "response",
+      "severity": "info",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "state"
+        ]
+      },
+      "args": [
+        "deleted",
+        "200"
+      ],
+      "rows": [
+        24,
+        25,
+        26,
+        27
+      ],
+      "operations": [
+        "GET /v1/widgets",
+        "GET /v1/widgets/{id}",
+        "PATCH /v1/widgets/{id}",
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_91c988d44dc73448"
+    },
+    {
+      "id": "wc_7288e6e08d54",
+      "rule": "response-optional-property-removed",
+      "level": "info",
+      "direction": "response",
+      "severity": "info",
+      "owner": {
+        "type": "c:WidgetPage",
+        "path": [
+          "next_cursor"
+        ]
+      },
+      "args": [
+        "next_cursor",
+        "200"
+      ],
+      "rows": [
+        28
+      ],
+      "operations": [
+        "GET /v1/widgets"
+      ],
+      "finding": "lsf_2967c69499c5332c"
+    },
+    {
+      "id": "wc_59d663c94d87",
+      "rule": "response-success-status-removed",
+      "level": "error",
+      "direction": "response",
+      "severity": "high",
+      "args": [
+        "201"
+      ],
+      "rows": [
+        29
+      ],
+      "operations": [
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_aaac399276a4e569"
+    },
+    {
+      "id": "wc_f01364a6b6ae",
+      "rule": "response-success-status-added",
+      "level": "info",
+      "direction": "response",
+      "severity": "info",
+      "args": [
+        "200"
+      ],
+      "rows": [
+        30
+      ],
+      "operations": [
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_5eb909d057a0c6d6"
+    },
+    {
+      "id": "wc_54d173a6657d",
+      "rule": "endpoint-deprecated",
+      "level": "info",
+      "direction": "none",
+      "severity": "info",
+      "args": [],
+      "rows": [
+        31
+      ],
+      "operations": [
+        "DELETE /v1/widgets/{id}"
+      ],
+      "finding": "lsf_8f6b5db6b4117e1f"
+    },
+    {
+      "id": "wc_5b71741e312c",
+      "rule": "response-non-success-status-removed",
+      "level": "info",
+      "direction": "response",
+      "severity": "info",
+      "args": [
+        "404"
+      ],
+      "rows": [
+        32
+      ],
+      "operations": [
+        "GET /v1/widgets/{id}"
+      ],
+      "finding": "lsf_07ce4776b2159fbc"
+    },
+    {
+      "id": "wc_bb3ac343951a",
+      "rule": "request-property-became-optional",
+      "level": "info",
+      "direction": "request",
+      "severity": "info",
+      "owner": {
+        "type": "c:NewWidget",
+        "path": [
+          "name"
+        ]
+      },
+      "args": [
+        "name"
+      ],
+      "rows": [
+        33
+      ],
+      "operations": [
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_2a816cfa6b7d5dae"
+    },
+    {
+      "id": "wc_3d42312a2aec",
+      "rule": "response-property-became-optional",
+      "level": "error",
+      "direction": "response",
+      "severity": "high",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "created_at"
+        ]
+      },
+      "args": [
+        "200"
+      ],
+      "rows": [
+        34,
+        35,
+        36,
+        37
+      ],
+      "operations": [
+        "GET /v1/widgets",
+        "GET /v1/widgets/{id}",
+        "PATCH /v1/widgets/{id}",
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_5c1ebb8f3b1ccc1f"
+    },
+    {
+      "id": "wc_0cbe4b253ff5",
+      "rule": "endpoint-added",
+      "level": "info",
+      "direction": "none",
+      "severity": "info",
+      "args": [],
+      "rows": [
+        38
+      ],
+      "operations": [
+        "GET /v1/teams"
+      ],
+      "finding": "lsf_3f68d40b7f00ee48"
+    },
+    {
+      "id": "wc_d62002b623b7",
+      "rule": "request-property-enum-value-added",
+      "level": "info",
+      "direction": "request",
+      "severity": "info",
+      "owner": {
+        "type": "c:NewWidget",
+        "path": [
+          "color"
+        ]
+      },
+      "args": [
+        "yellow",
+        "color"
+      ],
+      "rows": [
+        39
+      ],
+      "operations": [
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_d5ed0c65dbb85941"
+    },
+    {
+      "id": "wc_14743ef25936",
+      "rule": "response-property-enum-value-added",
+      "level": "error",
+      "direction": "response",
+      "severity": "medium",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "state"
+        ]
+      },
+      "args": [
+        "paused",
+        "200"
+      ],
+      "rows": [
+        40,
+        41,
+        42,
+        43
+      ],
+      "operations": [
+        "GET /v1/widgets",
+        "GET /v1/widgets/{id}",
+        "PATCH /v1/widgets/{id}",
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_b1965f198e466aeb"
+    },
+    {
+      "id": "wc_6ecb500ea19a",
+      "rule": "response-optional-property-added",
+      "level": "info",
+      "direction": "response",
+      "severity": "info",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "args": [
+        "200"
+      ],
+      "rows": [
+        44,
+        45,
+        46,
+        47
+      ],
+      "operations": [
+        "GET /v1/widgets",
+        "GET /v1/widgets/{id}",
+        "PATCH /v1/widgets/{id}",
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_6c1d0863fc391083"
+    },
+    {
+      "id": "wc_4ea2f2042669",
+      "rule": "response-optional-property-added",
+      "level": "info",
+      "direction": "response",
+      "severity": "info",
+      "owner": {
+        "type": "c:WidgetPage",
+        "path": [
+          "next_page_token"
+        ]
+      },
+      "args": [
+        "next_page_token",
+        "200"
+      ],
+      "rows": [
+        48
+      ],
+      "operations": [
+        "GET /v1/widgets"
+      ],
+      "finding": "lsf_ec6d5221cad9ecd0"
+    }
+  ],
+  "surface": {},
+  "decisions": {
+    "ts:@acme/sdk": {
+      "package": {
+        "key": "ts:@acme/sdk",
+        "target": "ts",
+        "name": "@acme/sdk",
+        "version": "1.4.2"
+      },
+      "required": "major",
+      "level": "major",
+      "from": "1.4.2",
+      "to": "2.0.0",
+      "reasons": [
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_ad02df130e7f"
+          ],
+          "note": "api-path-removed-without-deprecation (high), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_313d67f5385a"
+          ],
+          "note": "endpoint-added (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_1da1a54eca98"
+          ],
+          "note": "lockstep/path-parameter-renamed (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_1ee325a71c77"
+          ],
+          "note": "api-path-removed-without-deprecation (high), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_463b3af1efcb"
+          ],
+          "note": "request-property-enum-value-removed (high), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_0d427dabd51e"
+          ],
+          "note": "new-required-request-property (high), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_566e5b539ce0"
+          ],
+          "note": "request-property-removed (medium), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_9cc4274094bb"
+          ],
+          "note": "request-property-type-changed (high), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_ab6eb7c712cf"
+          ],
+          "note": "response-property-became-required (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_95144b38c715"
+          ],
+          "note": "response-property-became-nullable (high), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_b5908545a086"
+          ],
+          "note": "response-optional-property-removed (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_ef54868c0f5f"
+          ],
+          "note": "response-property-type-changed (high), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_901f361be86d"
+          ],
+          "note": "response-property-enum-value-removed (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_7288e6e08d54"
+          ],
+          "note": "response-optional-property-removed (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_59d663c94d87"
+          ],
+          "note": "response-success-status-removed (high), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_f01364a6b6ae"
+          ],
+          "note": "response-success-status-added (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_54d173a6657d"
+          ],
+          "note": "endpoint-deprecated (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_5b71741e312c"
+          ],
+          "note": "response-non-success-status-removed (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_bb3ac343951a"
+          ],
+          "note": "request-property-became-optional (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_3d42312a2aec"
+          ],
+          "note": "response-property-became-optional (high), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_0cbe4b253ff5"
+          ],
+          "note": "endpoint-added (info), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_d62002b623b7"
+          ],
+          "note": "request-property-enum-value-added (info), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_14743ef25936"
+          ],
+          "note": "response-property-enum-value-added (medium), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_6ecb500ea19a"
+          ],
+          "note": "response-optional-property-added (info), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_4ea2f2042669"
+          ],
+          "note": "response-optional-property-added (info), rule only"
+        }
+      ],
+      "gate": "needs-approval",
+      "unproven": "surface ledger not built yet"
+    },
+    "python:acme": {
+      "package": {
+        "key": "python:acme",
+        "target": "python",
+        "name": "acme",
+        "version": "1.4.2"
+      },
+      "required": "major",
+      "level": "major",
+      "from": "1.4.2",
+      "to": "2.0.0",
+      "reasons": [
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_ad02df130e7f"
+          ],
+          "note": "api-path-removed-without-deprecation (high), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_313d67f5385a"
+          ],
+          "note": "endpoint-added (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_1da1a54eca98"
+          ],
+          "note": "lockstep/path-parameter-renamed (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_1ee325a71c77"
+          ],
+          "note": "api-path-removed-without-deprecation (high), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_463b3af1efcb"
+          ],
+          "note": "request-property-enum-value-removed (high), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_0d427dabd51e"
+          ],
+          "note": "new-required-request-property (high), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_566e5b539ce0"
+          ],
+          "note": "request-property-removed (medium), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_9cc4274094bb"
+          ],
+          "note": "request-property-type-changed (high), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_ab6eb7c712cf"
+          ],
+          "note": "response-property-became-required (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_95144b38c715"
+          ],
+          "note": "response-property-became-nullable (high), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_b5908545a086"
+          ],
+          "note": "response-optional-property-removed (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_ef54868c0f5f"
+          ],
+          "note": "response-property-type-changed (high), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_901f361be86d"
+          ],
+          "note": "response-property-enum-value-removed (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_7288e6e08d54"
+          ],
+          "note": "response-optional-property-removed (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_59d663c94d87"
+          ],
+          "note": "response-success-status-removed (high), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_f01364a6b6ae"
+          ],
+          "note": "response-success-status-added (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_54d173a6657d"
+          ],
+          "note": "endpoint-deprecated (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_5b71741e312c"
+          ],
+          "note": "response-non-success-status-removed (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_bb3ac343951a"
+          ],
+          "note": "request-property-became-optional (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_3d42312a2aec"
+          ],
+          "note": "response-property-became-optional (high), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_0cbe4b253ff5"
+          ],
+          "note": "endpoint-added (info), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_d62002b623b7"
+          ],
+          "note": "request-property-enum-value-added (info), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_14743ef25936"
+          ],
+          "note": "response-property-enum-value-added (medium), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_6ecb500ea19a"
+          ],
+          "note": "response-optional-property-added (info), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_4ea2f2042669"
+          ],
+          "note": "response-optional-property-added (info), rule only"
+        }
+      ],
+      "gate": "needs-approval",
+      "unproven": "surface ledger not built yet"
+    },
+    "go:github.com/acme/acme-go": {
+      "package": {
+        "key": "go:github.com/acme/acme-go",
+        "target": "go",
+        "name": "github.com/acme/acme-go",
+        "version": "1.4.2"
+      },
+      "required": "major",
+      "level": "major",
+      "from": "1.4.2",
+      "to": "2.0.0",
+      "reasons": [
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_ad02df130e7f"
+          ],
+          "note": "api-path-removed-without-deprecation (high), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_313d67f5385a"
+          ],
+          "note": "endpoint-added (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_1da1a54eca98"
+          ],
+          "note": "lockstep/path-parameter-renamed (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_1ee325a71c77"
+          ],
+          "note": "api-path-removed-without-deprecation (high), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_463b3af1efcb"
+          ],
+          "note": "request-property-enum-value-removed (high), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_0d427dabd51e"
+          ],
+          "note": "new-required-request-property (high), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_566e5b539ce0"
+          ],
+          "note": "request-property-removed (medium), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_9cc4274094bb"
+          ],
+          "note": "request-property-type-changed (high), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_ab6eb7c712cf"
+          ],
+          "note": "response-property-became-required (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_95144b38c715"
+          ],
+          "note": "response-property-became-nullable (high), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_b5908545a086"
+          ],
+          "note": "response-optional-property-removed (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_ef54868c0f5f"
+          ],
+          "note": "response-property-type-changed (high), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_901f361be86d"
+          ],
+          "note": "response-property-enum-value-removed (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_7288e6e08d54"
+          ],
+          "note": "response-optional-property-removed (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_59d663c94d87"
+          ],
+          "note": "response-success-status-removed (high), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_f01364a6b6ae"
+          ],
+          "note": "response-success-status-added (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_54d173a6657d"
+          ],
+          "note": "endpoint-deprecated (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_5b71741e312c"
+          ],
+          "note": "response-non-success-status-removed (info), rule only"
+        },
+        {
+          "level": "patch",
+          "source": "wire",
+          "refs": [
+            "wc_bb3ac343951a"
+          ],
+          "note": "request-property-became-optional (info), rule only"
+        },
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_3d42312a2aec"
+          ],
+          "note": "response-property-became-optional (high), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_0cbe4b253ff5"
+          ],
+          "note": "endpoint-added (info), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_d62002b623b7"
+          ],
+          "note": "request-property-enum-value-added (info), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_14743ef25936"
+          ],
+          "note": "response-property-enum-value-added (medium), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_6ecb500ea19a"
+          ],
+          "note": "response-optional-property-added (info), rule only"
+        },
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_4ea2f2042669"
+          ],
+          "note": "response-optional-property-added (info), rule only"
+        }
+      ],
+      "gate": "needs-approval",
+      "unproven": "surface ledger not built yet"
+    }
+  },
+  "silentWire": {
+    "ts:@acme/sdk": [],
+    "python:acme": [],
+    "go:github.com/acme/acme-go": []
+  },
+  "unexplained": {
+    "ts:@acme/sdk": [],
+    "python:acme": [],
+    "go:github.com/acme/acme-go": []
+  },
+  "files": {
+    "ts:@acme/sdk": [
+      {
+        "path": "sdk/resources/widgets.ts",
+        "status": "changed",
+        "added": 40,
+        "removed": 22
+      },
+      {
+        "path": "sdk/types.ts",
+        "status": "changed",
+        "added": 18,
+        "removed": 9
+      },
+      {
+        "path": "sdk/resources/teams.ts",
+        "status": "added",
+        "added": 30,
+        "removed": 0
+      }
+    ],
+    "python:acme": [
+      {
+        "path": "python/acme/resources/widgets.py",
+        "status": "changed",
+        "added": 35,
+        "removed": 20
+      },
+      {
+        "path": "python/acme/types.py",
+        "status": "changed",
+        "added": 12,
+        "removed": 8
+      }
+    ],
+    "go:github.com/acme/acme-go": [
+      {
+        "path": "go/widgets.go",
+        "status": "changed",
+        "added": 28,
+        "removed": 17
+      },
+      {
+        "path": "go/types.go",
+        "status": "changed",
+        "added": 15,
+        "removed": 6
+      }
+    ],
+    "docs": [
+      {
+        "path": "docs/reference.md",
+        "status": "changed",
+        "added": 50,
+        "removed": 31
+      }
+    ],
+    "release": []
+  },
+  "snapshots": {},
+  "witness": {},
+  "api": {
+    "breaking": [
+      "wc_ad02df130e7f",
+      "wc_1ee325a71c77",
+      "wc_463b3af1efcb",
+      "wc_0d427dabd51e",
+      "wc_9cc4274094bb",
+      "wc_95144b38c715",
+      "wc_ef54868c0f5f",
+      "wc_59d663c94d87",
+      "wc_3d42312a2aec"
+    ],
+    "approved": [],
+    "warnings": [
+      "wc_566e5b539ce0",
+      "wc_14743ef25936"
+    ],
+    "affected": [
+      {
+        "package": "go:github.com/acme/acme-go",
+        "versions": "<= 1.4.2",
+        "operations": [
+          "GET /v1/reports",
+          "GET /v1/widgets",
+          "GET /v1/widgets/{id}",
+          "PATCH /v1/widgets/{id}",
+          "POST /v1/legacy/export",
+          "POST /v1/widgets"
+        ],
+        "causes": [
+          "wc_ad02df130e7f",
+          "wc_1ee325a71c77",
+          "wc_463b3af1efcb",
+          "wc_0d427dabd51e",
+          "wc_9cc4274094bb",
+          "wc_95144b38c715",
+          "wc_ef54868c0f5f",
+          "wc_59d663c94d87",
+          "wc_3d42312a2aec"
+        ]
+      },
+      {
+        "package": "python:acme",
+        "versions": "<= 1.4.2",
+        "operations": [
+          "GET /v1/reports",
+          "GET /v1/widgets",
+          "GET /v1/widgets/{id}",
+          "PATCH /v1/widgets/{id}",
+          "POST /v1/legacy/export",
+          "POST /v1/widgets"
+        ],
+        "causes": [
+          "wc_ad02df130e7f",
+          "wc_1ee325a71c77",
+          "wc_463b3af1efcb",
+          "wc_0d427dabd51e",
+          "wc_9cc4274094bb",
+          "wc_95144b38c715",
+          "wc_ef54868c0f5f",
+          "wc_59d663c94d87",
+          "wc_3d42312a2aec"
+        ]
+      },
+      {
+        "package": "ts:@acme/sdk",
+        "versions": "<= 1.4.2",
+        "operations": [
+          "GET /v1/reports",
+          "GET /v1/widgets",
+          "GET /v1/widgets/{id}",
+          "PATCH /v1/widgets/{id}",
+          "POST /v1/legacy/export",
+          "POST /v1/widgets"
+        ],
+        "causes": [
+          "wc_ad02df130e7f",
+          "wc_1ee325a71c77",
+          "wc_463b3af1efcb",
+          "wc_0d427dabd51e",
+          "wc_9cc4274094bb",
+          "wc_95144b38c715",
+          "wc_ef54868c0f5f",
+          "wc_59d663c94d87",
+          "wc_3d42312a2aec"
+        ]
+      }
+    ]
+  },
+  "kit": {
+    "from": "1.4.2",
+    "required": "major",
+    "level": "major",
+    "to": "2.0.0",
+    "satisfied": true
+  },
+  "verdict": {
+    "conclusion": "failure",
+    "title": "9 breaking for existing clients, 3 packages need a major",
+    "noChange": false,
+    "reducedCoverage": false
+  },
+  "findings": [
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "api-path-removed-without-deprecation",
+      "claim": "GET /v1/reports: API path removed without deprecation.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "GET /v1/reports",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 151
+        }
+      ],
+      "severity": "high",
+      "confidence": "certain",
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_6bd6724a7dab865f"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "endpoint-added",
+      "claim": "GET /v1/analytics/reports: endpoint added.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "GET /v1/analytics/reports",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 166
+        }
+      ],
+      "severity": "info",
+      "confidence": "certain",
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_e644ebd5feadcc7b"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "lockstep/path-parameter-renamed",
+      "claim": "GET /v1/users/{id}: renamed the `path` request parameter `user_id` to `id`.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "GET /v1/users/{id}",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 146
+        }
+      ],
+      "severity": "info",
+      "confidence": "high",
+      "anchors": [
+        "path",
+        "user_id",
+        "id"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_7825c29c39a939aa"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "api-path-removed-without-deprecation",
+      "claim": "POST /v1/legacy/export: API path removed without deprecation.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "POST /v1/legacy/export",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 178
+        }
+      ],
+      "severity": "high",
+      "confidence": "certain",
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_f5a673ae4ea00473"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "request-property-enum-value-removed",
+      "claim": "POST /v1/widgets: removed the enum value `green` of the request property `color`.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "POST /v1/widgets",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        }
+      ],
+      "severity": "high",
+      "confidence": "certain",
+      "anchors": [
+        "c:NewWidget",
+        "color",
+        "green",
+        "color"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_eb44be54def78a4d"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "new-required-request-property",
+      "claim": "POST /v1/widgets: added the new required request property `owner_id`.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "POST /v1/widgets",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 252
+        }
+      ],
+      "severity": "high",
+      "confidence": "certain",
+      "anchors": [
+        "c:NewWidget",
+        "owner_id",
+        "owner_id"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_3ad6337e4ef5da89"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "request-property-removed",
+      "claim": "POST /v1/widgets: removed the request property `size`.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "POST /v1/widgets",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 225
+        }
+      ],
+      "severity": "medium",
+      "confidence": "certain",
+      "anchors": [
+        "c:NewWidget",
+        "size",
+        "size"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_a1ca3f4c3db69311"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "request-property-type-changed",
+      "claim": "POST /v1/widgets: the `tags/items` request property `type` changed from `string` to `integer`.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "POST /v1/widgets",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 259
+        }
+      ],
+      "severity": "high",
+      "confidence": "certain",
+      "anchors": [
+        "c:NewWidget",
+        "tags",
+        "type",
+        "string",
+        "integer"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_934ed1f33c91799a"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "response-property-became-required",
+      "claim": "The response property `data/items/color` became required for the status `200`, in 4 operations: GET /v1/widgets, POST /v1/widgets, GET /v1/widgets/{id} and PATCH /v1/widgets/{id}.",
+      "blame": "spec",
+      "subject": "spec",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        }
+      ],
+      "severity": "info",
+      "confidence": "certain",
+      "anchors": [
+        "c:Widget",
+        "color",
+        "200"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_126beb30aeab6175"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "response-property-became-nullable",
+      "claim": "The response property `data/items/description` became nullable for the status `200`, in 4 operations: GET /v1/widgets, POST /v1/widgets, GET /v1/widgets/{id} and PATCH /v1/widgets/{id}.",
+      "blame": "spec",
+      "subject": "spec",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        }
+      ],
+      "severity": "high",
+      "confidence": "certain",
+      "anchors": [
+        "c:Widget",
+        "description",
+        "200"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_cf0b1c98c44d2458"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "response-optional-property-removed",
+      "claim": "Removed the optional property `data/items/legacy_code` from the response with the `200` status, in 4 operations: GET /v1/widgets, POST /v1/widgets, GET /v1/widgets/{id} and PATCH /v1/widgets/{id}.",
+      "blame": "spec",
+      "subject": "spec",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 217
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 217
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 217
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 217
+        }
+      ],
+      "severity": "info",
+      "confidence": "certain",
+      "anchors": [
+        "c:Widget",
+        "legacy_code",
+        "200"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_a2fc1b7d2a8a0815"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "response-property-type-changed",
+      "claim": "The `data/items/price` response's property `type` changed from `integer` to `string` for status `200`, in 4 operations: GET /v1/widgets, POST /v1/widgets, GET /v1/widgets/{id} and PATCH /v1/widgets/{id}.",
+      "blame": "spec",
+      "subject": "spec",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 238
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 238
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 238
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 238
+        }
+      ],
+      "severity": "high",
+      "confidence": "certain",
+      "anchors": [
+        "c:Widget",
+        "price",
+        "type",
+        "integer",
+        "string",
+        "200"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_e08ee2e5332c469c"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "response-property-enum-value-removed",
+      "claim": "Removed the `deleted` enum value from the `data/items/state` response property for the response status `200`, in 4 operations: GET /v1/widgets, POST /v1/widgets, GET /v1/widgets/{id} and PATCH /v1/widgets/{id}.",
+      "blame": "spec",
+      "subject": "spec",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        }
+      ],
+      "severity": "info",
+      "confidence": "certain",
+      "anchors": [
+        "c:Widget",
+        "state",
+        "deleted",
+        "200"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_91c988d44dc73448"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "response-optional-property-removed",
+      "claim": "GET /v1/widgets: removed the optional property `next_cursor` from the response with the `200` status.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "GET /v1/widgets",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 206
+        }
+      ],
+      "severity": "info",
+      "confidence": "certain",
+      "anchors": [
+        "c:WidgetPage",
+        "next_cursor",
+        "next_cursor",
+        "200"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_2967c69499c5332c"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "response-success-status-removed",
+      "claim": "POST /v1/widgets: removed the success response with the status `201`.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "POST /v1/widgets",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        }
+      ],
+      "severity": "high",
+      "confidence": "certain",
+      "anchors": [
+        "201"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_aaac399276a4e569"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "response-success-status-added",
+      "claim": "POST /v1/widgets: added the success response with the status `200`.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "POST /v1/widgets",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        }
+      ],
+      "severity": "info",
+      "confidence": "certain",
+      "anchors": [
+        "200"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_5eb909d057a0c6d6"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "endpoint-deprecated",
+      "claim": "DELETE /v1/widgets/{id}: endpoint deprecated.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "DELETE /v1/widgets/{id}",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        }
+      ],
+      "severity": "info",
+      "confidence": "certain",
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_8f6b5db6b4117e1f"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "response-non-success-status-removed",
+      "claim": "GET /v1/widgets/{id}: removed the non-success response with the status `404`.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "GET /v1/widgets/{id}",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        }
+      ],
+      "severity": "info",
+      "confidence": "certain",
+      "anchors": [
+        "404"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_07ce4776b2159fbc"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "request-property-became-optional",
+      "claim": "POST /v1/widgets: the request property `name` became optional.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "POST /v1/widgets",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        }
+      ],
+      "severity": "info",
+      "confidence": "certain",
+      "anchors": [
+        "c:NewWidget",
+        "name",
+        "name"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_2a816cfa6b7d5dae"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "response-property-became-optional",
+      "claim": "The response property `data/items/created_at` became optional for the status `200`, in 4 operations: GET /v1/widgets, POST /v1/widgets, GET /v1/widgets/{id} and PATCH /v1/widgets/{id}.",
+      "blame": "spec",
+      "subject": "spec",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        }
+      ],
+      "severity": "high",
+      "confidence": "certain",
+      "anchors": [
+        "c:Widget",
+        "created_at",
+        "200"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_5c1ebb8f3b1ccc1f"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "endpoint-added",
+      "claim": "GET /v1/teams: endpoint added.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "GET /v1/teams",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 196
+        }
+      ],
+      "severity": "info",
+      "confidence": "certain",
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_3f68d40b7f00ee48"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "request-property-enum-value-added",
+      "claim": "POST /v1/widgets: added the new `yellow` enum value to the request property `color`.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "POST /v1/widgets",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        }
+      ],
+      "severity": "info",
+      "confidence": "certain",
+      "anchors": [
+        "c:NewWidget",
+        "color",
+        "yellow",
+        "color"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_d5ed0c65dbb85941"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "response-property-enum-value-added",
+      "claim": "Added the new `paused` enum value to the `data/items/state` response property for the response status `200`, in 4 operations: GET /v1/widgets, POST /v1/widgets, GET /v1/widgets/{id} and PATCH /v1/widgets/{id}.",
+      "blame": "spec",
+      "subject": "spec",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml"
+        }
+      ],
+      "severity": "medium",
+      "confidence": "certain",
+      "anchors": [
+        "c:Widget",
+        "state",
+        "paused",
+        "200"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_b1965f198e466aeb"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "response-optional-property-added",
+      "claim": "Added the optional property `data/items/updated_at` to the response with the `200` status, in 4 operations: GET /v1/widgets, POST /v1/widgets, GET /v1/widgets/{id} and PATCH /v1/widgets/{id}.",
+      "blame": "spec",
+      "subject": "spec",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 245
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 245
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 245
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 245
+        }
+      ],
+      "severity": "info",
+      "confidence": "certain",
+      "anchors": [
+        "c:Widget",
+        "updated_at",
+        "200"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_6c1d0863fc391083"
+    },
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "response-optional-property-added",
+      "claim": "GET /v1/widgets: added the optional property `next_page_token` to the response with the `200` status.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "GET /v1/widgets",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 227
+        }
+      ],
+      "severity": "info",
+      "confidence": "certain",
+      "anchors": [
+        "c:WidgetPage",
+        "next_page_token",
+        "next_page_token",
+        "200"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_ec6d5221cad9ecd0"
+    }
+  ],
+  "notes": []
+}

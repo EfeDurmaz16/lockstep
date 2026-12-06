@@ -1,0 +1,23 @@
+{
+  "site": "docusaurus",
+  "base": "https://docusaurus.io",
+  "recorded": "2026-12-01",
+  "files": {
+    "/robots.txt": {
+      "file": "robots.txt",
+      "status": 200,
+      "contentType": "text/plain; charset=utf-8"
+    },
+    "/llms.txt": {
+      "status": 404
+    },
+    "/llms-full.txt": {
+      "status": 404
+    },
+    "/sitemap.xml": {
+      "file": "sitemap.xml",
+      "status": 200,
+      "contentType": "application/xml"
+    }
+  }
+}

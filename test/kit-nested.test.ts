@@ -22,7 +22,7 @@ import { createRuntimeContext } from "../src/runtime/index.js";
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
 import { generateKit, writeKit, type GeneratedKit } from "../src/kit/generate.js";
 import { resolveInputs } from "../src/kit/inputs.js";
-import { verifyKit } from "../src/verify.js";
+import { verifyKit } from "../src/kit/verify.js";
 import { listAll, MODERN, startKit } from "./fixtures/kit-mcp/client.js";
 
 const FIXTURES = [
@@ -95,8 +95,8 @@ describe("a nested kit from the product inputs", () => {
       const second = generateInto(kit, spec);
       expect(second.written).toEqual([]);
       expect(tree(kit)).toEqual(before);
-      const report = verifyKit({ spec, out: kit, cwd: kit });
-      expect(report.drift).toEqual([]);
+      const report = verifyKit({ kitDir: kit, cwd: kit, specOverride: spec });
+      expect(report.rows).toEqual([]);
       expect(report.ok).toBe(true);
     });
   }

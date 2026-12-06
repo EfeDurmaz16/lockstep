@@ -1,0 +1,12 @@
+[
+ {
+  "id": "request-property-removed",
+  "text": "removed the request property `size`",
+  "level": 2,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "b4aa2f1348bf"
+ }
+]

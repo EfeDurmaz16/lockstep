@@ -1,0 +1,7 @@
+{
+  "blocks": [
+    { "id": "two-values", "code": "curl 'https://api.mail.test/emails/metrics?dimensions=period,domain'", "lowered": [{ "wire": "GET /emails/metrics?dimensions=period,domain" }] },
+    { "id": "one-value", "code": "curl 'https://api.mail.test/emails/metrics?dimensions=period'", "lowered": [{ "wire": "GET /emails/metrics?dimensions=period" }] },
+    { "id": "bad-value", "code": "curl 'https://api.mail.test/emails/metrics?dimensions=period,country'", "lowered": [{ "wire": "GET /emails/metrics?dimensions=period,country" }] }
+  ]
+}

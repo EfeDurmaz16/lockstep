@@ -1,0 +1,14 @@
+Manage notes
+
+VERSION
+  notes/1.0.0 darwin-arm64 node-v22.0.0
+
+USAGE
+  $ notes [COMMAND]
+
+TOPICS
+  notes  Work with notes
+
+COMMANDS
+  help     Display help for notes.
+  notes:create  Create a note

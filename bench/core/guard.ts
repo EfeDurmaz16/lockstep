@@ -26,6 +26,7 @@ export const STICK_EXCLUDE = ["bench/lab/**", "bench/test/**", "bench/ledger/**"
 export const STICK = ["bench/**", "src/data/precision.json"];
 const PRODUCT = ["src/**", "examples/**", "scripts/**", "action/**"];
 const LEDGER = "bench/ledger/ledger.jsonl";
+const DEBT = "bench/data/kernel-debt.json";
 /** The grade policy: after the freeze it changes only alone, with a new policy-freeze entry. */
 const POLICY_FILES = ["bench/data/policy.json", "bench/core/policy.ts", "bench/core/scorecard.ts"];
 
@@ -50,6 +51,24 @@ function changes(repoRoot: string, from: string, to: string): Change[] {
       const kind = status!.startsWith("A") ? "A" : status!.startsWith("D") ? "D" : "M";
       return { status: kind, path: path! };
     });
+}
+
+/** A commit's parents (none for a root commit). */
+function parentsOf(repoRoot: string, commit: string): string[] {
+  const result = git(["rev-list", "--parents", "-n", "1", commit], repoRoot);
+  if (!result.ok) throw new Error(`git rev-list --parents ${commit} failed: ${result.stderr.trim()}`);
+  return result.stdout.trim().split(/\s+/).slice(1);
+}
+
+/**
+ * What one commit itself changed. A plain commit: its diff against its parent. A merge: only its resolution,
+ * the paths whose merged content differs from every parent (`git diff-tree --cc` semantics), so content a
+ * merge merely brings in from one side is judged where that side wrote it, not again in the merge.
+ */
+function ownChanges(repoRoot: string, commit: string, parents: readonly string[]): Change[] {
+  if (parents.length < 2) return changes(repoRoot, `${commit}^`, commit);
+  const perParent = parents.map((parent) => new Map(changes(repoRoot, parent, commit).map((change) => [change.path, change] as const)));
+  return [...perParent[0]!.values()].filter((change) => perParent.every((table) => table.has(change.path)));
 }
 
 function show(repoRoot: string, ref: string, path: string): string | undefined {
@@ -186,6 +205,34 @@ function debtEntries(text: string | undefined): DebtEntry[] {
 }
 const debtKey = (entry: DebtEntry): string => `${entry.symbol}\0${entry.file}`;
 
+/**
+ * The kernel-debt file changed only by removing entries: every key other than `entries` is unchanged, and the
+ * head entries are the base entries with some left out, in the same order and each unchanged.
+ */
+export function debtRemovalOnly(before: string | undefined, after: string | undefined): boolean {
+  if (before === undefined || after === undefined) return false;
+  let was: Record<string, unknown>;
+  let now: Record<string, unknown>;
+  try {
+    was = JSON.parse(before) as Record<string, unknown>;
+    now = JSON.parse(after) as Record<string, unknown>;
+  } catch {
+    return false;
+  }
+  if (!Array.isArray(was.entries) || !Array.isArray(now.entries)) return false;
+  for (const key of new Set([...Object.keys(was), ...Object.keys(now)])) if (key !== "entries" && JSON.stringify(was[key]) !== JSON.stringify(now[key])) return false;
+  const old = was.entries.map((entry) => JSON.stringify(entry));
+  const next = now.entries.map((entry) => JSON.stringify(entry));
+  if (next.length >= old.length) return false;
+  let at = 0;
+  for (const entry of next) {
+    while (at < old.length && old[at] !== entry) at += 1;
+    if (at === old.length) return false;
+    at += 1;
+  }
+  return true;
+}
+
 export function guardDiff(input: GuardInput): GuardResult {
   const { repoRoot, base, head } = input;
   const reasons: string[] = [];
@@ -217,9 +264,11 @@ export function guardDiff(input: GuardInput): GuardResult {
     else reasons.push(`G7: ${change.path} changed with no relabel ledger entry (procedure surface-v1) carrying its before and after sha256`);
   }
 
-  // G1: product and an existing stick file in one diff.
+  // G1: product and an existing stick file in one diff. One exception (founder decision 2026-12-01): a
+  // kernel-debt.json change that only removes entries, because G8 requires an entry to leave in the same diff
+  // as the product change that removes its symbol. An added or edited entry, or any other changed key, is G1.
   const product = diff.filter((change) => isProduct(change.path));
-  const stickTouched = diff.filter((change) => change.status !== "A" && isStick(change.path) && !relabelled.has(change.path));
+  const stickTouched = diff.filter((change) => change.status !== "A" && isStick(change.path) && !relabelled.has(change.path) && !(change.path === DEBT && change.status === "M" && debtRemovalOnly(show(repoRoot, base, DEBT), show(repoRoot, head, DEBT))));
   if (product.length && stickTouched.length) {
     reasons.push(`G1: the diff changes product files (${product.slice(0, 3).map((change) => change.path).join(", ")}${product.length > 3 ? ", ..." : ""}) and existing stick files (${stickTouched.slice(0, 3).map((change) => change.path).join(", ")}${stickTouched.length > 3 ? ", ..." : ""})`);
   }
@@ -286,14 +335,19 @@ export function guardDiff(input: GuardInput): GuardResult {
     }
   }
 
-  // G4: with --pr N, a commit that adds a criterion for a row PR N owns and also touches a product file.
+  // G4: with --pr N, a commit that adds a criterion for a row PR N owns and also touches a product file. A merge
+  // commit is judged by its resolution only (ownChanges).
   if (input.pr !== undefined) {
     const commits = git(["rev-list", "--reverse", `${base}..${head}`], repoRoot).stdout.split("\n").filter(Boolean);
     for (const commit of commits) {
-      const touched = changes(repoRoot, `${commit}^`, commit);
+      // Founder decision 2026-12-02 ("Check only resolutions"): a merge is judged by its resolution alone.
+      const parents = parentsOf(repoRoot, commit);
+      const touched = ownChanges(repoRoot, commit, parents);
       if (!touched.some((change) => isProduct(change.path))) continue;
       for (const change of touched.filter((entry) => entry.status !== "D" && isCriterionFile(entry.path))) {
-        const added = criterionIds(show(repoRoot, commit, change.path)).filter((id) => !criterionIds(show(repoRoot, `${commit}^`, change.path)).includes(id));
+        // A criterion counts as added only when no parent had it.
+        const before = new Set((parents.length ? parents : [`${commit}^`]).flatMap((parent) => criterionIds(show(repoRoot, parent, change.path))));
+        const added = criterionIds(show(repoRoot, commit, change.path)).filter((id) => !before.has(id));
         for (const id of added) {
           const area = id.split("/")[0]!;
           const row = rubricRows(show(repoRoot, commit, `bench/data/rubrics/${area}.json`)).get(id);

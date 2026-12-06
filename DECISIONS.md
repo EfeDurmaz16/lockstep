@@ -2240,6 +2240,88 @@ Not done, on purpose: request and result lies of the self-test are still applied
 What would flip it: a founder decision that a spelling some servers refuse (`True`) should fail a run; an emitter that writes one spelling everywhere (then the advisory can become a test of the emitter).
 
 
+## parse5 is the one HTML reader of the docs adapters (2026-12-01)
+
+PR 9 reads docs sites rendered by Mintlify, Fern, ReadMe, Docusaurus and Redoc, and their code samples sit in HTML: `pre` and `code` elements, tab containers, and JSON inside `script` elements that the old reader deleted (`src/docs-check/extract.ts`). A tolerant reader of real HTML (unclosed elements, entities, scripts kept) is a second product to write; `parse5` is the accepted dependency (design-pr9 decision D11), pinned to the exact version 8.1.1 with no caret.
+
+Rules:
+- `src/docs/adapters/html.ts` is the only file that imports `parse5`. Every adapter asks that file for elements, text and offsets. A second importer is a review failure.
+- It reads HTML Lockstep fetched or was given. It never fetches, never runs a script, and its output is never written into a kit: the generated kit imports nothing new.
+
+What was checked before pinning (2026-12-01, `npm view parse5 license dependencies version`): license MIT, version 8.1.1, an ES module with one `exports` entry, one runtime dependency, `entities` 9.0.0 (BSD-2-Clause, no dependencies of its own). Unpacked sizes about 390 kB and 330 kB.
+
+The alternative was an own tolerant tokenizer of about 400 lines in `adapters/html.ts`: no dependency, and a higher risk on malformed pages, which docs platforms serve often.
+
+What would flip it: a page the count check (design-pr9 4.3) shows parse5 losing blocks on, which a narrow tokenizer reads, would put that tokenizer behind the same file; a second runtime dependency in a later parse5 release would be read again before the pin moves.
+
+## The routes view reads HTML through parse5; there is one HTML reader (2026-12-01)
+
+The routes view (`src/docs/legacy/routes-view.ts`, `extractDocs` and `extractDocsText`, re-exported by the `src/routes/docs.ts` shim for fleet, routes, recover, read and the org probe) reads HTML through `src/docs/adapters/html.ts`, the only file that imports parse5. The v1 regex reader `src/docs/legacy/text-reader.ts` is deleted. Markdown, MDX and the plain-text formats (`.txt`, `.rst`, `.adoc`) are still read as text with the v1 rules.
+
+What the routes view reads in HTML: verb-and-path mentions in text outside scripts, with their context (code, heading, table, list, block, prose) taken from the elements around them and their anchor from the nearest preceding heading or id; curl samples in text, in script and noscript text parsed again as HTML (a sample in `<script type="text/template">`), and in attribute values (island props). Inside one code or pre element highlighter spans join with nothing and a line break with a newline, so a highlighted curl sample keeps its whole URL. Lines are page lines (offsets mapped back through entity decoding).
+
+Why: one HTML reader, so entity decoding and malformed markup are handled one way. The routes view still does not read the docs model: the model does not hold endpoint mentions in tables and lists, which `test/fleet.test.ts` and the org probe's one-GET contract depend on.
+
+Measured against the deleted reader on 4,070 local pages (test fixtures, apps/web, experiments HTML and Markdown): 4,243 endpoints before, 4,245 after, three rows differ, all on recorded docs pages: two highlighted or Markdoc curl samples the regex reader missed (Sentry `GET /api/0/projects/{}/{}/events`, Stripe `POST /v1/customers`) and one curl sample whose body keys it missed (ElevenLabs).
+
+Rules:
+- Nothing but `src/docs/adapters/html.ts` imports parse5.
+- The one converter from a DocsModel to endpoint rows is `triangulate/consensus.ts` `referenceFromDocsModel`.
+
+What would flip it: the docs model gaining table and list endpoint mentions; then the routes view moves onto `referenceFromDocsModel`.
+
+## The command line keeps Node's compile cache (2026-12-01)
+
+`src/cli.ts` calls `module.enableCompileCache()` before it loads a command, as `tsc` and the reader's worker (`src/read/isolate.ts`) already do. A warm start then reads compiled code for the TypeScript compiler (9 MB) and the command's modules instead of compiling them again: on docs-check over the v1 fixture, 438 to 365 ms with two SDKs and 251 to 188 ms with the spec alone (medians of 10 paired runs, 2026-12-01).
+
+The cache lives under the Lockstep cache root, `~/.cache/lockstep/node-compile-cache`, not the OS temp folder: commands promise to leave nothing in TMPDIR, and the engine tests check that. Node checks every entry against its source, so an upgrade or an edited module recompiles. It holds compiled JavaScript of Lockstep and its dependencies, never a spec, a token or user data. A folder that cannot be written, or a Node without the API, only means no cache.
+
+## oasdiff 1.38.0 as a pinned, downloaded wire engine (2026-12-01)
+
+Lockstep rents its wire rules from oasdiff (Apache-2.0) instead of keeping its own list. The binary is never bundled and never looked up on PATH. `resolveEngine` takes `LOCKSTEP_OASDIFF` when it reports 1.38.0, else the cached binary under `<cache>/tools/oasdiff/1.38.0/<platform>/` (its sha256 rechecked on every start against the unpacked binary's sha256 in `pin.ts`, not against a record beside it), else downloads the release archive from github.com and checks its sha256 against `src/change/wire/pin.ts` before unpacking. A wrong checksum or a wrong version is a refusal, never a miss.
+
+`src/change/wire/model-table.ts` is generated by `scripts/oasdiff-model.mjs` from the OpenAPI Changes Model of the same version (oasdiff/openapi-changes-model@93f31125), because oasdiff's JSON has no argument list and the arguments are parsed back from the message text with that version's templates: 1,235 of 1,235 pinned rows parse and reproduce oasdiff's own fingerprint. Pin and table change together, and a test fails when they differ.
+
+Without the binary the native graph differ runs and prints REDUCED WIRE COVERAGE (exit 3 unless `--engine native`). v1.38.0 does not read Swagger 2.0 (it parses it as OpenAPI 3 and misses schema changes), so Swagger 2.0 and GraphQL always run native, and that is reduced coverage too (banner, neutral, exit 3 unless `--engine native`): the native differ models a fraction of the rules whatever the dialect.
+
+oasdiff follows `$ref` itself, over HTTP and from absolute local paths, outside Lockstep's network policy, and a pull request's head spec is written by whoever opened it. So oasdiff only ever reads a document whose refs stay inside it: the entry text when every `$ref` in it is a quoted `#` pointer, else the tree Lockstep's loader bundled, and a ref still leaving the document sends the pair to the native differ (why `external-refs`).
+
+Why 1.38.0 and not 1.41.0: it produced the recorded fixtures and the bench labels' oasdiff source, so nothing is relabeled. What would flip it: a rule the bench needs that only a later version has; then pin, table and fixtures move in one commit.
+
+## The kit record names the build that wrote it; the generator contract is bumped by hand (2026-12-01)
+
+`artifact-manifest.json` format 2 records a `GeneratorRef`: name, version, `GENERATOR_CONTRACT`, the build's git commit when known, and the sha256 tree digest of the installed package. This reverses the older rule that a kit never records a git commit (founder decision F10): `verify` must say which two builds disagree when a kit was written by another one, and a tree digest is the only thing that proves two installs are the same build. A checkout build reads the commit from `.git` files without running git; a packed build reads `dist/src/build-info.json`, which `release/pack.mjs` writes, and the pack step prints the tree digest and writes `SHA256SUMS`.
+
+`GENERATOR_CONTRACT` (founder decision F12) moves by hand whenever generated bytes for the same inputs change. `scripts/contract-guard.mjs` (`pnpm contract:guard`) fails when `test/fixtures/quality/golden.json` changed and the contract did not. It starts at 1 for manifest format 2; contract 0 means a record written before the contract existed. `verify` compares records by contract and major.minor (`sameOutput`): another build with the same output is checked by the fixed point; another contract is `generator-upgrade` (exit 0, exit 1 under `--strict`).
+
+The quality golden and the publish proof regenerate with the generator the record names (`fixedGeneratorRef()` for the golden), so golden.json moves only with kit bytes or the contract, not with every build.
+
+What would flip it: reproducible builds across machines, where the tree digest alone identifies a build and the commit is noise.
+
+## Hand edits in a generated kit are merged and sealed; generate is the act that accepts one (2026-12-01)
+
+A kit is generated code that users edit. `lockstep generate` now writes through `src/kit/apply.ts`: for each file it plans a three-way merge (`git merge-file --diff3`) of the user's bytes, the new output and the pristine base the record names, and it records what it kept in `.lockstep/custom.json` (the seal) with a pristine copy of the base for each sealed edit (founder decision F4, cut X2: copies only for sealed edits). A file the user deleted stays deleted. `custom/**` and `src/lib/**` (or `ownership.user` in `lockstep.yaml`) and the globs in `.lockstepignore` (one per line, `#` comments, a bare name matches in any folder, a leading `/` anchors to the kit root, a trailing `/` means the folder) are never written or removed.
+
+`verify` fails on an edit the seal does not name (F7): an unsealed edit is drift, and the next `generate` is the act that accepts it (design risk 7). A sealed edit or delete is `custom`, which exits 0. A conflict (markers in the file, or a `<file>.lockstep-new` beside it) is `conflict` until the user resolves it; `generate` exits 1 while one is left. The base is found, each by hash: the committed bytes, the saved copy, unchanged output, then the newest 20 commits that touched `artifact-manifest.json`.
+
+Three rules the design did not state. The input files (`lockstep.lock`, the stored spec, `ci/lockstep.yml`) are never sealed: generation reads them, and a sealed workflow could carry an untrusted action pin. A path-taken conflict writes the new bytes to `<file>.lockstep-new`, so a second run stays a conflict instead of sealing the user's file. With no previous record, an existing file whose bytes differ is path-taken, not overwritten.
+
+What would flip it: a user who wants generate to refuse rather than merge; then `--pristine` becomes the default and merging an opt-in.
+
+## The action installs exactly the build the kit records (2026-12-01)
+
+`action/install.sh` and `action/run.sh` are replaced by `action/resolve.mjs` and `action/run.mjs` (Node built-ins only). The action reads the generator version and tree digest from the kit's `artifact-manifest.json`, fetches that version's tarball from the registry (sha512 integrity checked), recomputes the tree digest and refuses with one line naming both digests when they differ, then installs it with install scripts off. A kit written by Lockstep A keeps installing A after B ships, so an old kit's CI stays green without edits. `lockstep doctor` and `publish` share one tool check (`src/doctor/toolchain.ts`) that prints one install command per missing tool. Generated kits gain `SECURITY.md`, a CycloneDX SBOM, a dev lockfile and hashed build requirements; every rendered job has `timeout-minutes` and the build checkout keeps no credentials.
+
+What would flip it: a registry that cannot serve old versions; then the action needs a tarball input pinned by sha256, which it already accepts.
+
+Trust, added in review: the kit under check now picks its own checker, and on a pull request that kit is the head, which its author controls. So the action has a floor, `MIN_CONTRACT` in `action/resolve.mjs`, read from the installed package's own `GENERATOR_CONTRACT`, never from the record: a pull request cannot name an older release with weaker gates. A record whose contract is not the one its named build declares is refused as edited, by the action and by `verify` (a record naming this build's tree with another contract is checked as this build's output). The floor rises with every release that tightens a gate.
+
+## A breaking release keeps the spec-diff migration guide until witness notes exist (2026-12-01)
+
+Design 3.11 writes migration notes only from witness programs, and those arrive with PR 6. Until then `bump --write` would record a breaking release with no migration text, so the kit would lose the MIGRATION.md that `generate --previous` wrote on main. Founder rule: do not invent migration text, but do not lose what main produced. So when the change set requires a major (`kit.required`, before the pre-1.0 shift), `bump --write` fills the entry's `migration` with main's guide for the same spec pair (`src/kit/migration-guide.ts`: the breaking half of main's legacy spec comparison, each change named the way the SDK calls it, with the documented call before and after). Two changes from main's text, from where it now sits: its "# Migrating from A to B" title is dropped, since the entry heading names the version and the text must not depend on the version for a rerun on the same pair to write nothing; each change is a `###` heading. A major the legacy comparison does not see (a required query parameter, a surface-only break) gets no migration text, as before.
+
+What would flip it: witness-based notes (`src/change/render/migration.ts`) landing; then they replace this module.
+
 ## PR 6 on PR 5's evidence engine: what the deleted harness carried, and one open pager question (2026-12-01)
 
 Decided when main (PR 4a's one reader, PR 5's evidence engine) was merged into the PR 6 branch. PR 5 deleted the engine before it, and with it `src/harness.ts` and `src/go/harness.ts`, where PR 6 had taught check to call the native kits. There is one check path: the engine calls each kit surface through the wirekit hosts, where PR 6's native call paths already live (the params rule of `src/wirekit/params.ts`, the native credential rule, keyword Python, TypeScript bindings, Go descriptors). What the harness did that the hosts did not, each found by a test that went red on the merged tree:
@@ -2372,6 +2454,28 @@ Then a product commit removes the skip and flips `precisionOf(finding)` in test/
 
 What would flip it: that labeled set existing.
 
+## A docs snippet's boundary is the OS sandbox, not the Node preload (2026-12-01)
+
+Review proved the Node run tier could be bypassed: the preload patches JS functions, and a snippet routed around
+them (a custom `lookup` sent "localhost" to a public address, c-ares DNS never passed the patched dgram), reached any
+loopback port, and read any file. Node snippets now run only inside the same `sandbox-exec` mechanism as Python and
+Go, with a per-run profile: connections only to the recording proxy's loopback port (for all three languages),
+and for Node writes only in the run folder, reads only of the system, Node, the preload and the SDK, no child
+process. The preload stays only to redirect API hosts to the proxy. Without an OS sandbox no snippet runs, and the
+block is reported not judged with the reason. Tested in `test/docs-judge-run-sandbox.test.ts`.
+
+What would flip it: a Linux sandbox (bubblewrap or landlock) behind the same SandboxPolicy, so snippets run on CI.
+
+## The guard lets a kernel-debt entry leave with the product change that pays it (2026-12-01)
+
+Founder decision, 2026-12-01, in Efe's words: "Allow removal-only exemption".
+
+G8 says a kernel-debt entry whose symbol is gone must be removed in the same diff that removes the symbol. G1 says a diff may not change the product and an existing stick file together, and `bench/data/kernel-debt.json` is a stick file. A PR that deletes the code a debt entry names (PR 9 deletes `src/docs-check`, whose `Finding` is listed) could pass neither: keeping the entry fails G8, removing it fails G1.
+
+Rule (`bench/core/guard.ts`, `debtRemovalOnly`): G1 does not count a kernel-debt.json change in which every other key is unchanged and the head entries are the base entries with some left out, each unchanged and in order. An added entry, an edited entry, a removal mixed with an addition, or any other changed key in that file is still a G1 violation. G8 is unchanged.
+
+What would flip it: a debt entry removed by a product diff that did not pay it; G8's stale check would not catch that, and the exemption would then need the removed symbol to be gone at head.
+
 ## Only a founder accept accepts a regression (2026-12-01)
 
 The ratchet (`ratchet` in `bench/core/ledger.ts`) counted any `accept` ledger entry as accepted, whatever its `by` said. In PR 6 an agent wrote seven accept entries (seq 546 to 552 on `feat/c2-06-native-runtimes`) whose `by` read "agent draft ... awaits founder review, not a founder approval", and the ratchet counted all seven; they were withdrawn in 0f9f8e18. A draft must not move the baseline before the founder reads it.
@@ -2381,6 +2485,23 @@ Decided: an accept entry accepts a regression, or a changed kit set, only when i
 This is a convention gate, not authentication: anyone who can run the CLI can type `founder-default`. The rule that agents never write accept entries (the PR 6 brief) still carries the weight; what changes is that an agent draft labelled as a draft no longer passes silently.
 
 What would flip it: a signed or otherwise authenticated founder entry (then `by` stops being the check); a founder decision that named delegates may accept.
+
+## Guard rule G4 judges a merge commit by its resolution (2026-12-02)
+
+G4 (with `--pr N`, a commit may not add a criterion for a row PR N owns together with a product change) walked
+`base..head` and diffed every commit against its first parent. A merge of the base branch into a PR branch was
+then charged with everything the base branch carried. On PR 6, merges 92ecae43 and 0a8325c7 drew 22 G4 lines for
+criteria and product changes the PR did not write, while every plain commit passed.
+
+The founder decided it on 2026-12-02, in his words: "Check only resolutions". A merge commit is now judged only by
+what its resolution changed: the paths whose merged content differs from every parent (`git diff-tree --cc`
+semantics), and a criterion counts as added only when no parent held it. Plain commits are judged as before. G1
+and G8 compare the base with the head as one diff and walk no commits, so they did not change. The stick-change
+ledger entry carries `by: founder`.
+
+What it gives up: a mixed change that rides in through the other parent is judged where that parent wrote it, not
+in the merge; a guard run over that parent's branch is the place that catches it. What would flip it: a PR that
+smuggles an owned criterion and a product change through a merged side branch that no guard run covered.
 
 ## DRAFT for founder review: the decisions PR 7 rests on, D1 to D11 (2026-12-05)
 
@@ -2628,6 +2749,11 @@ founder default (D1 to D11 above).
   because some files are written only on some runs (`MIGRATION.md` with `--previous`), and those must not go.
   `verify` reports a retired file that is still there as orphaned by an earlier release, whatever the record says,
   and prints the `git rm` line; before, it called the dist files hand-added and did not see the root files.
+  Since the merge of main after PR 8 and PR 9, generate writes through `applyKit`, which removes every file the
+  old record lists with its bytes that this generation does not write, retired or not. The fixed list now serves
+  `writeKit` (the bench and vector subjects), generate's notice of a retired file `applyKit` kept, and verify
+  (`src/kit/verify.ts`). The GitHub release's file rule for `agent/` and `mcp/` moved with PR 8 from
+  `src/github/kit.ts` to `ownerOfFile` in `src/change/changeset.ts`.
 - `lockstep parity` counts the http column apart. That column is PR 5's control sending the spec's own request,
   judged against the same contract, so it matches by construction; counted in the totals it made one cell in seven
   of every match count the oracle compared with itself. `totals` and the excluded share now cover the kit's

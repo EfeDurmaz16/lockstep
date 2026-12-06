@@ -1,0 +1,384 @@
+{
+  "format": "lockstep.changeset/1",
+  "base": {
+    "label": "specs/acme-v1.yaml",
+    "digest": "sha256:000940f39ef7164c8e5c1c4395785ff57e022200bcdacfab5f04ded451e91bab",
+    "graph": "sha256:cfffdafeeb69987b9124697ed96608b5386352aecaf8afe94e7e8dc92702ca02"
+  },
+  "head": {
+    "label": "specs/T18.yaml",
+    "digest": "sha256:993d9b05e49469c2fea8950ddd3c105d90a7b6a7bec491b32907208ea8aa3009",
+    "graph": "sha256:17ed11f7a91bd1c9848e1068f24f11555a2ad7b69d04bc275b0f3b596944fa3f"
+  },
+  "engine": {
+    "name": "native",
+    "why": "no-binary",
+    "coverage": "reduced",
+    "detail": "oasdiff 1.38.0 is not in the cache and --offline was passed"
+  },
+  "wire": [
+    {
+      "rule": "response-optional-property-added",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets",
+      "operationId": {
+        "before": "listWidgets",
+        "after": "listWidgets"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "args": [
+        "data/items/updated_at",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "added the optional property `data/items/updated_at` to the response with the `200` status",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 219
+      },
+      "fingerprint": "41dc38062271",
+      "source": "native"
+    },
+    {
+      "rule": "response-optional-property-added",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "args": [
+        "updated_at",
+        "201"
+      ],
+      "argsRecovered": true,
+      "text": "added the optional property `updated_at` to the response with the `201` status",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 219
+      },
+      "fingerprint": "b736f385d76d",
+      "source": "native"
+    },
+    {
+      "rule": "response-optional-property-added",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets/{id}",
+      "operationId": {
+        "before": "getWidget",
+        "after": "getWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "args": [
+        "updated_at",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "added the optional property `updated_at` to the response with the `200` status",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 219
+      },
+      "fingerprint": "e44977a6e5e4",
+      "source": "native"
+    },
+    {
+      "rule": "response-optional-property-added",
+      "level": "info",
+      "direction": "response",
+      "effect": "unknown",
+      "operationKey": "PATCH /v1/widgets/{id}",
+      "operationId": {
+        "before": "updateWidget",
+        "after": "updateWidget"
+      },
+      "location": {
+        "in": "response",
+        "status": "200",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "args": [
+        "updated_at",
+        "200"
+      ],
+      "argsRecovered": true,
+      "text": "added the optional property `updated_at` to the response with the `200` status",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 219
+      },
+      "fingerprint": "0f65edc41e46",
+      "source": "native"
+    }
+  ],
+  "causes": [
+    {
+      "id": "wc_6ecb500ea19a",
+      "rule": "response-optional-property-added",
+      "level": "info",
+      "direction": "response",
+      "severity": "info",
+      "owner": {
+        "type": "c:Widget",
+        "path": [
+          "updated_at"
+        ]
+      },
+      "args": [
+        "200"
+      ],
+      "rows": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "operations": [
+        "GET /v1/widgets",
+        "GET /v1/widgets/{id}",
+        "PATCH /v1/widgets/{id}",
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_6c1d0863fc391083"
+    }
+  ],
+  "surface": {},
+  "decisions": {
+    "ts:@acme/sdk": {
+      "package": {
+        "key": "ts:@acme/sdk",
+        "target": "ts",
+        "name": "@acme/sdk",
+        "version": "1.4.2"
+      },
+      "required": "minor",
+      "level": "minor",
+      "from": "1.4.2",
+      "to": "1.5.0",
+      "reasons": [
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_6ecb500ea19a"
+          ],
+          "note": "response-optional-property-added (info), rule only"
+        }
+      ],
+      "gate": "pass",
+      "unproven": "surface ledger not built yet"
+    },
+    "python:acme": {
+      "package": {
+        "key": "python:acme",
+        "target": "python",
+        "name": "acme",
+        "version": "1.4.2"
+      },
+      "required": "minor",
+      "level": "minor",
+      "from": "1.4.2",
+      "to": "1.5.0",
+      "reasons": [
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_6ecb500ea19a"
+          ],
+          "note": "response-optional-property-added (info), rule only"
+        }
+      ],
+      "gate": "pass",
+      "unproven": "surface ledger not built yet"
+    },
+    "go:github.com/acme/acme-go": {
+      "package": {
+        "key": "go:github.com/acme/acme-go",
+        "target": "go",
+        "name": "github.com/acme/acme-go",
+        "version": "1.4.2"
+      },
+      "required": "minor",
+      "level": "minor",
+      "from": "1.4.2",
+      "to": "1.5.0",
+      "reasons": [
+        {
+          "level": "minor",
+          "source": "wire",
+          "refs": [
+            "wc_6ecb500ea19a"
+          ],
+          "note": "response-optional-property-added (info), rule only"
+        }
+      ],
+      "gate": "pass",
+      "unproven": "surface ledger not built yet"
+    }
+  },
+  "silentWire": {
+    "ts:@acme/sdk": [],
+    "python:acme": [],
+    "go:github.com/acme/acme-go": []
+  },
+  "unexplained": {
+    "ts:@acme/sdk": [],
+    "python:acme": [],
+    "go:github.com/acme/acme-go": []
+  },
+  "files": {
+    "ts:@acme/sdk": [
+      {
+        "path": "sdk/types.ts",
+        "status": "changed",
+        "added": 2,
+        "removed": 0
+      }
+    ],
+    "python:acme": [
+      {
+        "path": "python/acme/types.py",
+        "status": "changed",
+        "added": 2,
+        "removed": 0
+      }
+    ],
+    "go:github.com/acme/acme-go": [
+      {
+        "path": "go/types.go",
+        "status": "changed",
+        "added": 2,
+        "removed": 0
+      }
+    ],
+    "docs": [],
+    "release": []
+  },
+  "snapshots": {},
+  "witness": {},
+  "api": {
+    "breaking": [],
+    "approved": [],
+    "warnings": [],
+    "affected": []
+  },
+  "kit": {
+    "from": "1.4.2",
+    "required": "minor",
+    "level": "minor",
+    "to": "1.5.0",
+    "satisfied": true
+  },
+  "verdict": {
+    "conclusion": "neutral",
+    "title": "1 API change, none breaking",
+    "noChange": false,
+    "reducedCoverage": true
+  },
+  "findings": [
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "response-optional-property-added",
+      "claim": "Added the optional property `data/items/updated_at` to the response with the `200` status, in 4 operations: GET /v1/widgets, POST /v1/widgets, GET /v1/widgets/{id} and PATCH /v1/widgets/{id}.",
+      "blame": "spec",
+      "subject": "spec",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 219
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 219
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 219
+        },
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 219
+        }
+      ],
+      "severity": "info",
+      "confidence": "high",
+      "anchors": [
+        "c:Widget",
+        "updated_at",
+        "200"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_6c1d0863fc391083"
+    }
+  ],
+  "notes": []
+}

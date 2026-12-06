@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
-import { customerTemplatePath, findProject, isCompilerTree, loadProjectFile, packageRoot, resolveInvocationOut, resolveProject, resolveUserPath } from "../src/project.js";
+import { afterEach, describe, expect, it } from "vitest";
+import { customerTemplatePath, findProject, isCompilerTree, loadProjectFile, packageRoot, parseOwnershipSettings, parseReleaseSettings, resolveInvocationOut, resolveProject, resolveUserPath } from "../src/project.js";
 
 describe("project config", () => {
   it("loads api.spec, generate.out, and evolve paths from lockstep.yaml", () => {
@@ -101,5 +101,86 @@ describe("project config", () => {
     expect(resolveInvocationOut("./scenarios/proposed.yaml", compiler, invoked)).toBe(join(invoked, "scenarios/proposed.yaml"));
     expect(resolveInvocationOut("./adapters/typescript.ts", compiler, invoked)).toBe(join(invoked, "adapters/typescript.ts"));
     expect(resolveUserPath("./scenarios/proposed.yaml", compiler, invoked)).toBe(resolve(compiler, "scenarios/proposed.yaml"));
+  });
+});
+
+describe("the project file's release and ownership blocks", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+  const project = (yaml: string) => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-project-release-"));
+    dirs.push(dir);
+    const path = join(dir, "lockstep.yaml");
+    writeFileSync(path, yaml);
+    return loadProjectFile(path);
+  };
+
+  it("reads every release field and the user globs", () => {
+    const loaded = project([
+      "api:",
+      "  spec: openapi.yaml",
+      "release:",
+      "  mode: pragmatic",
+      "  wireOnlyBreak: major",
+      "  behavioral: major",
+      "  preOneShift: false",
+      "  failOn: observed",
+      "  rules:",
+      "    ts.param.added-optional:",
+      "      requires: patch",
+      "      reason: options bag members are never positional here",
+      "    response-property-removed:",
+      "      severity: medium",
+      "      reason: clients ignore this field, ticket API-12",
+      "ownership:",
+      "  user:",
+      "    - sdk/helpers/**",
+      "    - docs/guides/*.md",
+      "",
+    ].join("\n"));
+    expect(loaded.release).toEqual({
+      mode: "pragmatic",
+      wireOnlyBreak: "major",
+      behavioral: "major",
+      preOneShift: false,
+      failOn: "observed",
+      rules: {
+        "ts.param.added-optional": { requires: "patch", reason: "options bag members are never positional here" },
+        "response-property-removed": { severity: "medium", reason: "clients ignore this field, ticket API-12" },
+      },
+    });
+    expect(loaded.ownership).toEqual({ user: ["sdk/helpers/**", "docs/guides/*.md"] });
+  });
+
+  it("leaves both absent when the file has neither", () => {
+    const loaded = project("api:\n  spec: openapi.yaml\n");
+    expect(loaded).not.toHaveProperty("release");
+    expect(loaded).not.toHaveProperty("ownership");
+  });
+
+  it("refuses a rule override without a reason at load", () => {
+    expect(() => project("release:\n  rules:\n    go.field.removed:\n      requires: minor\n")).toThrow(/release\.rules\.go\.field\.removed has no reason/);
+    expect(() => parseReleaseSettings({ rules: { x: { severity: "info", reason: "   " } } })).toThrow(/has no reason/);
+    expect(() => parseReleaseSettings({ rules: { x: { reason: "why" } } })).toThrow(/sets neither requires nor severity/);
+  });
+
+  it("refuses unknown keys and values outside each field's set", () => {
+    expect(() => parseReleaseSettings({ mode: "loose" })).toThrow(/release\.mode must be compile or pragmatic/);
+    expect(() => parseReleaseSettings({ failOn: "always" })).toThrow(/release\.failOn must be breaking, observed or never/);
+    expect(() => parseReleaseSettings({ preOneShift: "yes" })).toThrow(/release\.preOneShift must be true or false/);
+    expect(() => parseReleaseSettings({ bump: "major" })).toThrow(/release has unknown key: bump/);
+    expect(() => parseReleaseSettings({ rules: { x: { requires: "huge", reason: "r" } } })).toThrow(/release\.rules\.x\.requires must be major, minor, patch or none/);
+    expect(() => parseReleaseSettings({ rules: { x: { severity: "fatal", reason: "r" } } })).toThrow(/severity must be critical, high, medium, low or info/);
+    expect(() => parseReleaseSettings({ rules: { x: { requires: "patch", reason: "r", note: "n" } } })).toThrow(/unknown key: note/);
+  });
+
+  it("refuses ownership globs that leave the kit folder", () => {
+    expect(() => parseOwnershipSettings({ user: ["../outside/**"] })).toThrow(/must be relative to the kit folder/);
+    expect(() => parseOwnershipSettings({ user: ["/etc/*"] })).toThrow(/must be relative to the kit folder/);
+    expect(() => parseOwnershipSettings({ user: "sdk/**" })).toThrow(/must be a list of globs/);
+    expect(() => parseOwnershipSettings({ team: ["x"] })).toThrow(/unknown key: team/);
+    expect(parseOwnershipSettings({ user: [] })).toBeUndefined();
   });
 });

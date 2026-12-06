@@ -1,0 +1,51 @@
+# Trimmed from the shape of Resend's public spec (github.com/resend/resend-openapi), for the triangulation
+# tests: GET /emails/{email_id} answers an Email object without scheduled_at, as the public spec did when
+# exemplar-docs-gold.md 4.1 was measured. Field list shortened; not vendor text.
+openapi: 3.1.0
+info: { title: Resend (trimmed), version: 1.1.0 }
+servers: [{ url: https://api.resend.com }]
+paths:
+  /emails/{email_id}:
+    get:
+      operationId: getEmail
+      parameters:
+        - { name: email_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Email" }
+  /emails:
+    post:
+      operationId: sendEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from, to, subject]
+              properties:
+                from: { type: string }
+                to: { type: array, items: { type: string } }
+                subject: { type: string }
+                scheduled_at: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, properties: { id: { type: string } } }
+components:
+  schemas:
+    Email:
+      type: object
+      properties:
+        object: { type: string }
+        id: { type: string }
+        to: { type: array, items: { type: string } }
+        from: { type: string }
+        created_at: { type: string }
+        subject: { type: string }
+        last_event: { type: string, enum: [delivered, bounced, opened] }

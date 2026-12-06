@@ -1,0 +1,229 @@
+{
+ "findings": [
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/send-transac-email|-|Send a transactional email|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/get-transac-emails-list|-|Get the list of transactional emails on the basis of allowed filters|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/get-transac-email-content|-|Get the personalized content of a sent transactional email|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/delete-scheduled-email-by-id|-|Delete scheduled emails by batchId or messageId|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/get-scheduled-email-by-id|-|Fetch scheduled emails by batchId or messageId|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/delete-hardbounces|-|Delete hardbounces|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/get-smtp-report|-|Get your transactional email activity aggregated per day|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/get-email-event-report|-|Get all your transactional email activity (unaggregated events)|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/get-aggregated-smtp-report|-|Get your transactional email activity aggregated over a period of time|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/delete-an-smtp-transactional-log|-|Delete an SMTP transactional log|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/get-smtp-templates|-|Get the list of email templates|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/delete-smtp-template|-|Delete an inactive email template|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/send-test-template|-|Send a template to your test list|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/post-preview-smtp-email-templates|-|Generate the rendered preview of transactional template|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/update-smtp-template|-|Update an email template|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/get-smtp-template|-|Returns the template information|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/reference/create-smtp-template|POST /smtp/templates|Create an email template|java: no body field sender|curl: body field sender",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, curl sends \"sender\": {}: the tabs disagree and both miss a usable sender"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/reference/create-smtp-template|POST /smtp/templates|Create an email template|swift: no body field sender|curl: body field sender",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, curl sends \"sender\": {}: the tabs disagree and both miss a usable sender"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/reference/create-smtp-template|POST /smtp/templates|Create an email template|go: no body field sender|curl: body field sender",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, curl sends \"sender\": {}: the tabs disagree and both miss a usable sender"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/reference/create-smtp-template|POST /smtp/templates|Create an email template|-|sender",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, which the spec requires to create a template"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/reference/create-smtp-template|POST /smtp/templates|Create an email template|-|sender#2",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, which the spec requires to create a template"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/reference/create-smtp-template|POST /smtp/templates|Create an email template|ruby: no body field sender|curl: body field sender",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, curl sends \"sender\": {}: the tabs disagree and both miss a usable sender"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/reference/create-smtp-template|POST /smtp/templates|Create an email template|-|sender#3",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, which the spec requires to create a template"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/reference/create-smtp-template|POST /smtp/templates|Create an email template|-|sender#4",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, which the spec requires to create a template"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/reference/create-smtp-template|POST /smtp/templates|Create an email template|csharp: no body field sender|curl: body field sender",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, curl sends \"sender\": {}: the tabs disagree and both miss a usable sender"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/reference/create-smtp-template|POST /smtp/templates|Create an email template|-|sender#5",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, which the spec requires to create a template"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/reference/create-smtp-template|POST /smtp/templates|Create an email template|ruby: no body field sender|curl: body field sender#2",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, curl sends \"sender\": {}: the tabs disagree and both miss a usable sender"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/reference/create-smtp-template|POST /smtp/templates|Create an email template|csharp: no body field sender|curl: body field sender#2",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, curl sends \"sender\": {}: the tabs disagree and both miss a usable sender"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/reference/create-smtp-template|POST /smtp/templates|Create an email template|go: no body field sender|curl: body field sender#2",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, curl sends \"sender\": {}: the tabs disagree and both miss a usable sender"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/create-smtp-template|-|Create an email template|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/reference/create-smtp-template|POST /smtp/templates|Create an email template|-|sender#6",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, which the spec requires to create a template"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/reference/create-smtp-template|POST /smtp/templates|Create an email template|-|sender#7",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, which the spec requires to create a template"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/reference/create-smtp-template|POST /smtp/templates|Create an email template|-|sender#8",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, which the spec requires to create a template"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/reference/create-smtp-template|POST /smtp/templates|Create an email template|java: no body field sender|curl: body field sender#2",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, curl sends \"sender\": {}: the tabs disagree and both miss a usable sender"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/reference/create-smtp-template|POST /smtp/templates|Create an email template|-|sender#9",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, which the spec requires to create a template"
+  },
+  {
+   "key": "LS-DOCS-MISSING-REQUIRED|/reference/create-smtp-template|POST /smtp/templates|Create an email template|-|sender#10",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, which the spec requires to create a template"
+  },
+  {
+   "key": "LS-DOCS-TAB-MISMATCH|/reference/create-smtp-template|POST /smtp/templates|Create an email template|swift: no body field sender|curl: body field sender#2",
+   "verdict": "true",
+   "why": "the generated tabs omit sender, curl sends \"sender\": {}: the tabs disagree and both miss a usable sender"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/get-transac-blocked-contacts|-|Get the list of blocked or unsubscribed transactional contacts|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/unblock-or-resubscribe-a-transactional-contact|-|Unblock or resubscribe a transactional contact|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/block-new-domain|-|Add a new domain to the list of blocked domains|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/delete-blocked-domain|-|Unblock an existing domain from the list of blocked domains|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/get-blocked-domains|-|Get the list of blocked domains|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/get-inbound-email-events|-|Get the list of all the events for the received emails.|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-TWIN-LOSSY|/reference/get-inbound-email-events-by-uuid|-|Fetch all events history for one particular received email.|the markdown twin has no shell, typescript sample|shell, typescript, python, go, ruby, java, csharp, swift as on the HTML page",
+   "verdict": "true",
+   "why": "the .md twin's samples are raw HTTP without the request body (requests, fetch); the page's curl and TypeScript SDK samples are not in it"
+  },
+  {
+   "key": "LS-DOCS-SPEC-SCHEMA-UNSATISFIABLE|/reference/post-preview-smtp-email-templates|POST /smtp/template/preview|Generate the rendered preview of transactional template|#/components/schemas/Transactional_emails_postPreviewSmtpEmailTemplates_Request|oneOf",
+   "verdict": "true",
+   "why": "the spec declares the request body as oneOf two empty schemas, which no value satisfies; the spec is the stale side"
+  }
+ ]
+}

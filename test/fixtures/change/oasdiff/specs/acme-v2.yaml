@@ -1,0 +1,348 @@
+openapi: 3.0.3
+info:
+  title: Acme
+  version: 2.0.0
+  description: Synthetic ground-truth pair for change-impact scoring. v2. Each change is labeled Txx in labels.json.
+servers:
+  - url: https://api.acme.test
+security:
+  - bearer: []
+paths:
+  /v1/widgets:
+    get:
+      operationId: listWidgets
+      tags: [widgets]
+      summary: List widgets
+      parameters:
+        # T33 default 20 -> 50
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50 }
+        # T08 enum value archived removed
+        - name: status
+          in: query
+          schema: { type: string, enum: [active] }
+        # T06 optional q removed
+        - name: cursor
+          in: query
+          schema: { type: string }
+        # T07 offset integer -> string
+        - name: offset
+          in: query
+          schema: { type: string }
+        # T05 new required query param
+        - name: region
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          # T32 response header removed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WidgetPage" }
+        "401": { description: unauthorized }
+    post:
+      operationId: createWidget
+      tags: [widgets]
+      summary: Create a widget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewWidget" }
+      responses:
+        # T20 201 -> 200
+        "200":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Widget" }
+        "422": { description: invalid }
+  /v1/widgets/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getWidget
+      tags: [widgets]
+      summary: Get a widget
+      parameters:
+        # T09 header becomes required
+        - name: X-Request-Id
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Widget" }
+        # T30 404 removed
+    patch:
+      operationId: updateWidget
+      tags: [widgets]
+      summary: Update a widget
+      # T31 body optional -> required
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WidgetUpdate" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Widget" }
+    delete:
+      operationId: deleteWidget
+      tags: [widgets]
+      summary: Delete a widget
+      # T28 deprecated
+      deprecated: true
+      responses:
+        "204": { description: deleted }
+  /v1/widgets/{id}/events:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      # T29 operationId renamed
+      operationId: listEventsForWidget
+      tags: [widgets]
+      summary: List widget events
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Event" }
+  /v1/payments:
+    post:
+      operationId: createPayment
+      tags: [payments]
+      summary: Create a payment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewPayment" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+  # T03 path param user_id renamed to id
+  /v1/users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get a user
+      # T27 security bearer -> apiKey only
+      security:
+        - apiKey: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+  # T04 path moved, same operationId
+  /v1/analytics/reports:
+    get:
+      operationId: getReport
+      tags: [reports]
+      summary: Get the report
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+  /v1/notes:
+    post:
+      operationId: createNote
+      tags: [notes]
+      summary: Create a note
+      requestBody:
+        required: true
+        content:
+          # T40 json -> form
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/NewNote" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+  # T01 POST /v1/legacy/export removed
+  # T02 new operation
+  /v1/teams:
+    get:
+      operationId: listTeams
+      tags: [teams]
+      summary: List teams
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Team" }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+  schemas:
+    WidgetPage:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Widget" }
+        # T35 next_cursor renamed
+        next_page_token: { type: string }
+    Widget:
+      type: object
+      # T19 created_at no longer required; T38 color now required
+      required: [id, name, state, color]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        # T16 response nullable
+        description: { type: string, nullable: true }
+        # T15 integer -> string
+        price: { type: string }
+        color: { type: string }
+        # T17 adds paused, T21 removes deleted
+        state: { type: string, enum: [live, draft, paused] }
+        # T14a legacy_code removed
+        created_at: { type: string, format: date-time }
+        # T18 optional field added
+        updated_at: { type: string, format: date-time }
+    NewWidget:
+      type: object
+      # T10 owner_id required; T37 name no longer required
+      required: [owner_id]
+      properties:
+        name: { type: string }
+        owner_id: { type: string }
+        # T12 green removed, T13 yellow added
+        color: { type: string, enum: [red, blue, yellow] }
+        # T11 size removed
+        # T26 maxLength 500 -> 100
+        description: { type: string, maxLength: 100 }
+        # T34 items string -> integer
+        tags:
+          type: array
+          items: { type: integer }
+    WidgetUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        # T36 request nullable
+        description: { type: string, nullable: true }
+    Event:
+      # T23 variant added
+      oneOf:
+        - $ref: "#/components/schemas/CreatedEvent"
+        - $ref: "#/components/schemas/DeletedEvent"
+        - $ref: "#/components/schemas/UpdatedEvent"
+      discriminator:
+        propertyName: type
+    CreatedEvent:
+      type: object
+      required: [type, at]
+      properties:
+        type: { type: string, enum: [created] }
+        at: { type: string, format: date-time }
+    DeletedEvent:
+      type: object
+      required: [type, at]
+      properties:
+        type: { type: string, enum: [deleted] }
+        at: { type: string, format: date-time }
+    UpdatedEvent:
+      type: object
+      required: [type, at]
+      properties:
+        type: { type: string, enum: [updated] }
+        at: { type: string, format: date-time }
+    NewPayment:
+      type: object
+      required: [amount, currency, method]
+      properties:
+        # T25 maximum lowered
+        amount: { type: integer, format: int32, maximum: 10000 }
+        currency: { type: string }
+        # T22 Bank variant removed
+        method:
+          oneOf:
+            - $ref: "#/components/schemas/Card"
+    Card:
+      type: object
+      required: [card_number]
+      properties:
+        card_number: { type: string }
+    Bank:
+      type: object
+      required: [iban]
+      properties:
+        iban: { type: string }
+    Payment:
+      type: object
+      required: [id, amount]
+      properties:
+        id: { type: string }
+        # T24 int32 -> int64
+        amount: { type: integer, format: int64 }
+    User:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        # T14b legacy_code removed
+    Team:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+    NewNote:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string }
+    Note:
+      type: object
+      required: [id, text]
+      properties:
+        id: { type: string }
+        text: { type: string }
+    Report:
+      type: object
+      properties:
+        rows: { type: integer }

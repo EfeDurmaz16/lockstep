@@ -1,0 +1,98 @@
+[
+ {
+  "id": "response-property-became-nullable",
+  "text": "the response property `data/items/description` became nullable for the status `200`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 12,
+   "column": 5,
+   "endLine": 41,
+   "endColumn": 45
+  },
+  "revisionSource": {
+   "file": "T16.yaml",
+   "line": 12,
+   "column": 5,
+   "endLine": 41,
+   "endColumn": 45
+  },
+  "fingerprint": "e06cbd1f87aa"
+ },
+ {
+  "id": "response-property-became-nullable",
+  "text": "the response property `description` became nullable for the status `201`",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 42,
+   "column": 5,
+   "endLine": 57,
+   "endColumn": 40
+  },
+  "revisionSource": {
+   "file": "T16.yaml",
+   "line": 42,
+   "column": 5,
+   "endLine": 57,
+   "endColumn": 40
+  },
+  "fingerprint": "c0bcbd580445"
+ },
+ {
+  "id": "response-property-became-nullable",
+  "text": "the response property `description` became nullable for the status `200`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 64,
+   "column": 5,
+   "endLine": 79,
+   "endColumn": 42
+  },
+  "revisionSource": {
+   "file": "T16.yaml",
+   "line": 64,
+   "column": 5,
+   "endLine": 79,
+   "endColumn": 42
+  },
+  "fingerprint": "76d3e78d053f"
+ },
+ {
+  "id": "response-property-became-nullable",
+  "text": "the response property `description` became nullable for the status `200`",
+  "level": 3,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 80,
+   "column": 5,
+   "endLine": 94,
+   "endColumn": 62
+  },
+  "revisionSource": {
+   "file": "T16.yaml",
+   "line": 80,
+   "column": 5,
+   "endLine": 94,
+   "endColumn": 62
+  },
+  "fingerprint": "acfac3211c11"
+ }
+]

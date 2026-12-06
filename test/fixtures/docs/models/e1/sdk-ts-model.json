@@ -1,0 +1,19 @@
+{
+  "schema": "lockstep.sdk-model/v1", "source": "mail-node", "label": "mail-node", "kind": "sdk",
+  "package": { "registry": "npm", "name": "mail-node", "manifest": "package.json" },
+  "languages": ["ts"],
+  "entry": { "kind": "class", "exportName": "Mail" },
+  "requests": [
+    { "id": "rq_send", "verb": "POST", "pathTemplate": "/emails", "shape": "POST /emails", "segments": [{ "lit": "emails" }], "prefixUnknown": false, "query": [], "body": ["from", "to", "subject", "scheduled_at"], "paramsOpen": false, "encoding": "json", "impl": "Emails.send", "site": { "file": "src/emails.ts", "line": 10 }, "via": [{ "at": { "file": "src/emails.ts", "line": 10 }, "rule": "sink" }], "provenance": { "verb": "literal", "path": "literal" }, "alternatives": 1, "language": "ts", "region": "emails" },
+    { "id": "rq_list", "verb": "GET", "pathTemplate": "/emails", "shape": "GET /emails", "segments": [{ "lit": "emails" }], "prefixUnknown": false, "query": ["limit"], "body": [], "paramsOpen": false, "impl": "Emails.list", "site": { "file": "src/emails.ts", "line": 20 }, "via": [{ "at": { "file": "src/emails.ts", "line": 20 }, "rule": "sink" }], "provenance": { "verb": "literal", "path": "literal" }, "alternatives": 1, "language": "ts", "region": "emails" }
+  ],
+  "methods": [
+    { "callPath": "emails.send", "impl": "Emails.send", "params": [{ "name": "params", "optional": false, "variadic": false, "type": "SendParams" }], "requests": ["rq_send"], "unread": 0,
+      "routes": [{ "request": "rq_send", "site": { "file": "src/emails.ts", "line": 10 }, "shape": "POST /emails", "path": "/emails", "holes": [], "via": [],
+        "body": { "kind": "fields", "ref": { "index": 0, "name": "params" }, "rest": false, "fields": [{ "wire": "from", "from": "from" }, { "wire": "to", "from": "to" }, { "wire": "subject", "from": "subject" }, { "wire": "scheduled_at", "from": "scheduledAt" }] } }] },
+    { "callPath": "emails.list", "impl": "Emails.list", "params": [{ "name": "options", "optional": true, "variadic": false }], "requests": ["rq_list"], "unread": 0,
+      "routes": [{ "request": "rq_list", "site": { "file": "src/emails.ts", "line": 20 }, "shape": "GET /emails", "path": "/emails", "holes": [], "via": [], "query": { "index": 0, "name": "options" } }] }
+  ],
+  "unread": [], "skipped": [], "regions": [], "graphShare": 1, "sites": { "graph": 2, "package": 2, "witnessedUnread": 0 },
+  "producers": ["evaluator"], "stats": { "files": 1, "bytes": 1, "ms": 1 }, "notes": []
+}

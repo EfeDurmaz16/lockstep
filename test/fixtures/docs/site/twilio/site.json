@@ -1,0 +1,25 @@
+{
+  "site": "twilio",
+  "base": "https://www.twilio.com/docs",
+  "recorded": "2026-12-01",
+  "files": {
+    "/robots.txt": {
+      "file": "robots.txt",
+      "status": 200,
+      "contentType": "text/plain; charset=ISO-8859-1"
+    },
+    "/docs/llms.txt": {
+      "file": "llms.txt",
+      "status": 200,
+      "contentType": "text/plain; charset=UTF-8"
+    },
+    "/docs/llms-full.txt": {
+      "status": 404
+    },
+    "/sitemap.xml": {
+      "file": "sitemap.xml",
+      "status": 200,
+      "contentType": "application/xml"
+    }
+  }
+}

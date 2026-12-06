@@ -76,10 +76,16 @@ jobs:
           test "$(printf '%s\n' "$tarball" | wc -l)" -eq 1
           echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
           echo "sha256=$(sha256sum "$RUNNER_TEMP/release/$tarball" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: SBOM of the proved tarball (CycloneDX)
+        env:
+          TARBALL: ${{ steps.proved.outputs.tarball }}
+        run: node release/sbom.mjs "$RUNNER_TEMP/release/$TARBALL" --out "$RUNNER_TEMP/release/sbom.cdx.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: npm-tarball
-          path: ${{ runner.temp }}/release/*.tgz
+          path: |
+            ${{ runner.temp }}/release/*.tgz
+            ${{ runner.temp }}/release/sbom.cdx.json
           if-no-files-found: error
           retention-days: 7
 

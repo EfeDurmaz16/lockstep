@@ -1,0 +1,135 @@
+{
+  "blocks": [
+    {
+      "id": "curl-form",
+      "code": "curl -X POST https://api.audio.test/v2/audio/transcriptions -H \"Content-Type: multipart/form-data\" -F model=\"string\" -F file=@<filename1>",
+      "lowered": [
+        {
+          "wire": "POST /v2/audio/transcriptions",
+          "form": {
+            "model": "string",
+            "file": "@<filename1>"
+          },
+          "headers": {
+            "Content-Type": "multipart/form-data"
+          }
+        }
+      ]
+    },
+    {
+      "id": "go-raw",
+      "code": "payload := strings.NewReader(\"...\")",
+      "lowered": [
+        {
+          "kind": "wire",
+          "method": "POST",
+          "host": "api.audio.test",
+          "path": "/v2/audio/transcriptions",
+          "query": [],
+          "headers": [
+            [
+              "Content-Type",
+              {
+                "t": "lit",
+                "v": "multipart/form-data; boundary=---0110"
+              }
+            ]
+          ],
+          "body": {
+            "encoding": "text",
+            "value": {
+              "t": "lit",
+              "v": "-----0110\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nstring\r\n-----0110--\r\n"
+            },
+            "fields": []
+          },
+          "via": "reader:go-net-http",
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "curl-typo",
+      "code": "curl -X POST https://api.audio.test/v2/audio/transcriptions -F modle=\"x\" -F file=@a.wav",
+      "lowered": [
+        {
+          "wire": "POST /v2/audio/transcriptions",
+          "form": {
+            "modle": "x",
+            "file": "@a.wav"
+          },
+          "headers": {
+            "Content-Type": "multipart/form-data"
+          }
+        }
+      ]
+    },
+    {
+      "id": "go-split",
+      "code": "payload := strings.NewReader(\"...\")",
+      "lowered": [
+        {
+          "kind": "wire",
+          "method": "POST",
+          "host": "api.audio.test",
+          "path": "/v2/audio/transcriptions",
+          "query": [],
+          "headers": [
+            [
+              "Content-Type",
+              {
+                "t": "lit",
+                "v": "multipart/form-data; boundary=---0110"
+              }
+            ]
+          ],
+          "body": {
+            "encoding": "form",
+            "value": {
+              "t": "obj",
+              "fields": [
+                [
+                  "-----0110\r\nContent-Disposition: form-data; name",
+                  {
+                    "t": "lit",
+                    "v": "x"
+                  }
+                ]
+              ]
+            },
+            "fields": [
+              "-----0110\r\nContent-Disposition: form-data; name"
+            ]
+          },
+          "via": "reader:go-net-http",
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "image-first",
+      "code": "resp, _ := http.Get(\"https://other.example.org/favicon.png\")",
+      "lowered": [
+        {
+          "kind": "wire",
+          "method": "GET",
+          "host": "other.example.org",
+          "path": "/favicon.png",
+          "query": [],
+          "headers": [],
+          "via": "reader:go-net-http",
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    }
+  ]
+}

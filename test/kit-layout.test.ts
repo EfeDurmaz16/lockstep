@@ -83,8 +83,9 @@ describe("the native Harbor kit", () => {
     expect(gatesFailed(outcomes)).toBe(true);
     expect(formatGates(outcomes)).toMatch(/^strict typecheck FAILED: tsc-strict/m);
     expect(formatGates(outcomes)).toContain("sdk/resources/orders.ts");
-    // The CLI rewrites the generated file, so the next generate is clean again and exits 0.
-    const again = await generate("--skip-gates=python,go");
+    // generate keeps and seals a hand edit (design-pr8 3.10), so the planted error survives a plain generate;
+    // --pristine drops it and writes what the generator writes, and the gates are clean again.
+    const again = await generate("--pristine", "--skip-gates=python,go");
     expect(again.status, again.stderr).toBe(0);
   }, 300_000);
 });

@@ -52,6 +52,8 @@ describe("wirekit ts host on the Harbor kit", () => {
     expect(worker.ready.language).toBe("ts");
     expect(worker.ready.host).toBe("wirekit-ts/1");
     expect(worker.ready.modes).toEqual(["call", "iterate", "stream", "raw"]);
+    // The runner hands a reply over only after the stderr the call wrote (test/wirekit-stderr-marks.test.ts).
+    expect(worker.ready.stderrMarks).toBe(true);
   });
 
   it("makes a value call and records the request it caused", async () => {

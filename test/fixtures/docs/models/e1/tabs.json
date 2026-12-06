@@ -1,0 +1,18 @@
+{
+  "blocks": [
+    { "id": "send-curl", "tab": { "group": "send", "label": "cURL" }, "code": "curl -X POST https://api.mail.test/emails -d '{\"from\":\"a@b.c\",\"to\":\"x@y.z\",\"subject\":\"hi\"}'", "lowered": [{ "wire": "POST /emails", "json": { "from": "a@b.c", "to": "x@y.z", "subject": "hi" } }] },
+    { "id": "send-node", "tab": { "group": "send", "label": "Node.js" }, "lang": "ts", "language": "ts", "syntax": "code", "code": "await mail.emails.send({ from: 'a@b.c', to: 'x@y.z', subject: 'hi' })", "lowered": [{ "kind": "sdk", "language": "ts", "package": "mail", "chain": ["emails", "send"], "args": [], "named": { "from": { "t": "lit", "v": "a@b.c" }, "to": { "t": "lit", "v": "x@y.z" }, "subject": { "t": "lit", "v": "hi" } }, "span": { "start": 0, "end": 10 } }] },
+    { "id": "send-python", "tab": { "group": "send", "label": "Python" }, "lang": "python", "language": "python", "syntax": "code", "code": "mail.Emails.send({\"from\": \"a@b.c\", \"to\": \"x@y.z\", \"subjct\": \"hi\"})", "lowered": [{ "kind": "sdk", "language": "python", "package": "mail", "chain": ["Emails", "send"], "args": [], "named": { "from": { "t": "lit", "v": "a@b.c" }, "to": { "t": "lit", "v": "x@y.z" }, "subjct": { "t": "lit", "v": "hi" } }, "span": { "start": 0, "end": 10 } }] },
+    { "id": "send-go", "tab": { "group": "send", "label": "Go" }, "lang": "go", "language": "go", "syntax": "code", "code": "http.Post(...)", "lowered": [{ "wire": "PUT /emails", "via": "reader:go-net-http", "json": { "from": "a@b.c", "to": "someone@else.z", "subject": "hi", "html": "<p/>" } }] },
+    { "id": "send-rust", "tab": { "group": "send", "label": "Rust" }, "lang": "rust", "syntax": "code", "code": "let body = json!({ \"from\": \"a@b.c\", \"to\": \"x@y.z\", \"subjekt\": \"hi\" });", "lowered": [{ "kind": "none", "reason": "language-out-of-scope", "detail": "rust" }] },
+    { "id": "send-elixir-clean", "tab": { "group": "send", "label": "Elixir" }, "lang": "elixir", "syntax": "code", "code": "%{\"from\" => \"a@b.c\", \"to\" => \"x@y.z\", \"subject\" => \"hi\"}", "lowered": [{ "kind": "none", "reason": "language-out-of-scope", "detail": "elixir" }] },
+
+    { "id": "get-curl", "tab": { "group": "get", "label": "cURL" }, "code": "curl https://api.mail.test/emails/{email_id}", "lowered": [{ "wire": "GET /emails/{email_id}" }] },
+    { "id": "get-node", "tab": { "group": "get", "label": "Node.js" }, "lang": "ts", "language": "ts", "syntax": "code", "code": "await mail.emails.get(emailId)", "lowered": [{ "kind": "sdk", "language": "ts", "package": "mail", "chain": ["emails", "get"], "args": [{ "t": "hole", "hole": 0 }], "named": { "emailId": { "t": "hole", "hole": 0 } }, "span": { "start": 0, "end": 10 } }] },
+    { "id": "get-http", "tab": { "group": "get", "label": "HTTP" }, "lang": "http", "syntax": "http", "code": "GET /emails/<EMAIL_ID>", "lowered": [{ "wire": "GET /emails/<EMAIL_ID>", "via": "http" }] }
+  ],
+  "groups": [
+    { "id": "g-send", "operation": "POST /emails", "requests": ["send-curl", "send-node", "send-python", "send-go", "send-rust", "send-elixir-clean"] },
+    { "id": "g-get", "operation": "GET /emails/{email_id}", "requests": ["get-curl", "get-node", "get-http"] }
+  ]
+}

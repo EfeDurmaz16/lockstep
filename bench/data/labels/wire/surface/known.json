@@ -1,0 +1,152 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/surface/known",
+  "level": "wire",
+  "tool": "audit-surface",
+  "source": "PLAN.md section 11 Gate and design-pr9.md 7.2 G9-03 name the four items; facts from the corpus reports, cli-mcp.json and the market report, each re-read at its pin on 2026-12-01 with public GETs",
+  "provenance": "recorded",
+  "labeledBy": "PR 9 stage l0-labels agent, without reading src/surface-audit",
+  "labeledAt": "2026-12-01",
+  "rule": "G9-03: each item is met when audit-surface on the pinned clone emits the expected kind (the Stainless item: on each of its three surfaces). 4 items; required 4 of 4.",
+  "counts": {
+    "items": 4,
+    "surfaces": 6
+  },
+  "items": [
+    {
+      "id": "notion-local-mcp-24-of-79",
+      "org": "makenotion",
+      "surface": {
+        "kind": "mcp",
+        "label": "mcp",
+        "repo": "makenotion/notion-mcp-server",
+        "sha": "cf16e5c20bfbfb98ecec1227f210ef0ae3abebe5"
+      },
+      "reference": {
+        "kind": "sdk",
+        "repo": "makenotion/notion-sdk-js",
+        "sha": "40f499c34a43fe8f964c1c6b3f3c16738bd647c0",
+        "operations": 79,
+        "note": "79 is the corpus report's count of notion-sdk-js operations (src/api-endpoints); there is no full public Notion spec"
+      },
+      "expect": {
+        "code": "LS-SURF-OPS-WITHOUT-ENTRY",
+        "kind": "operations-without-entry",
+        "entries": 24,
+        "referenceOperations": 79,
+        "note": "one fact row, 24 of 79; the 24 tools come from the bundled scripts/notion-openapi.json (API 2025-09-03), one per operation"
+      },
+      "evidence": "cli-mcp.json makenotion/mcp (24 operations, src/init-server.ts:37, src/openapi-mcp-server/mcp/proxy.ts:170)",
+      "link": "https://github.com/makenotion/notion-mcp-server/blob/cf16e5c20bfbfb98ecec1227f210ef0ae3abebe5/scripts/notion-openapi.json",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-saas.md:50,107 (MEASURED); bench/data/labels/wire/fleet/known-drift.json corpus-saas-12"
+    },
+    {
+      "id": "netlify-mcp-put-site",
+      "org": "netlify",
+      "surface": {
+        "kind": "mcp",
+        "label": "nf-mcp",
+        "repo": "netlify/netlify-mcp",
+        "sha": "8b733c65566af1ccb2a92987211802c98388f926"
+      },
+      "reference": {
+        "kind": "spec",
+        "repo": "netlify/open-api",
+        "sha": "96b688490fa406c71e4453e041ec5a0587d35f0b",
+        "file": "swagger.yml",
+        "note": "basePath /api/v1; /sites/{site_id} has GET, PATCH and DELETE"
+      },
+      "expect": {
+        "code": "LS-SURF-VERB-DIFFERS",
+        "kind": "entry-verb-differs",
+        "entries": [
+          "update-project-name",
+          "update-visitor-access-controls",
+          "update-forms"
+        ],
+        "operation": "PUT /api/v1/sites/{site_id}",
+        "blame": "ambiguous",
+        "note": "two voices (the MCP and the spec), so no blame (design 4.6 and 4.7)"
+      },
+      "evidence": "cli-mcp.json nf-mcp: update-project-name src/tools/project-tools/update-project-name.ts:30, update-visitor-access-controls update-visitor-access-controls.ts:61, update-forms update-project-forms.ts:36",
+      "link": "https://github.com/netlify/netlify-mcp/blob/8b733c65566af1ccb2a92987211802c98388f926/src/tools/project-tools/update-project-forms.ts#L36",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-infra.md:153 (MEASURED)"
+    },
+    {
+      "id": "stainless-mcp-dead-default-host",
+      "org": "stainless-customers",
+      "surfaces": [
+        {
+          "kind": "mcp",
+          "label": "writer-node mcp-server",
+          "repo": "writer/writer-node",
+          "sha": "0d912bd0e91fb7225f2361e2ca1c58a69516668d",
+          "dir": "packages/mcp-server",
+          "at": "src/options.ts:54 (default 'stainless-sandbox'), src/code-tool.ts:145 (readEnv('CODE_MODE_ENDPOINT_URL') ?? 'https://api.stainless.com/api/ai/code-tool')"
+        },
+        {
+          "kind": "mcp",
+          "label": "runloop api-client-ts mcp-server",
+          "repo": "runloopai/api-client-ts",
+          "sha": "0920ed35d26d432bf31273c83a5dc2fb87b43ab5",
+          "dir": "packages/mcp-server",
+          "at": "src/options.ts:51, src/code-tool.ts:154"
+        },
+        {
+          "kind": "mcp",
+          "label": "cas-parser-node mcp-server",
+          "repo": "CASParser/cas-parser-node",
+          "sha": "33950d5233f233ca38dc0e7adc6a70edcc6d1857",
+          "dir": "packages/mcp-server",
+          "at": "src/options.ts:54, src/code-tool.ts:145"
+        }
+      ],
+      "spare": {
+        "repo": "lightsparkdev/grid-js-sdk",
+        "sha": "417cbde792432be3594d064616d181f40e081f88",
+        "dir": "packages/mcp-server",
+        "at": "src/options.ts:54, src/code-tool.ts:150"
+      },
+      "recordedProbe": {
+        "host": "api.stainless.com",
+        "answer": "HTTP 522",
+        "at": "2026-11-17",
+        "source": "experiments/research/2026-11-17/market/stainless-aftermath.md 'Endpoint checks' and verification row 9 (MEASURED)",
+        "note": "a bench run does not probe; the recorded answer is replayed. The probe rule (design 4.7) needs the 5xx twice 10 s apart, so the replay must hold two answers"
+      },
+      "expect": {
+        "code": "LS-SURF-DEAD-DEFAULT-HOST",
+        "kind": "dead-default-host",
+        "host": "api.stainless.com",
+        "perSurface": 1,
+        "mode": "--probe with the recorded answer; without --probe the item is shown as a fact (defaults to api.stainless.com) with no liveness claim (design D7)"
+      },
+      "link": "https://github.com/writer/writer-node/blob/0d912bd0e91fb7225f2361e2ca1c58a69516668d/packages/mcp-server/src/code-tool.ts#L145",
+      "source": "experiments/research/2026-11-17/market/stainless-aftermath-data/mcp-default-stainless-sandbox.txt (27 repos); the three pins were resolved with git ls-remote on 2026-12-01 (HEAD) and the default read from the files at those shas",
+      "note": "these repositories are not in fleets.lock.json; they are pinned here only. The design calls them Stainless MCP repositories; each is a Stainless SDK monorepo whose packages/mcp-server is the MCP surface"
+    },
+    {
+      "id": "auth0-mcp-pins-legacy-sdk",
+      "org": "auth0",
+      "surface": {
+        "kind": "mcp",
+        "label": "auth0-mcp-server",
+        "repo": "auth0/auth0-mcp-server",
+        "sha": "10390b40dc488fa4b582ba52ce861d33b518a86a"
+      },
+      "expect": {
+        "code": "LS-ORG-PINS-OLD-SDK",
+        "kind": "surface-pins-old-sdk",
+        "dependency": "auth0",
+        "range": "^4.37.0",
+        "distTag": "legacy-v4 (4.37.2)",
+        "latest": "7.9.0 on 2026-12-01 (7.8.0 in the corpus report)",
+        "note": "the embedded PR 2 fact; the standalone command builds a one-surface inventory and calls deriveFacts"
+      },
+      "evidence": "package.json:62 \"auth0\": \"^4.37.0\" at the pin (version 0.1.0-beta.19); npm dist-tags read from registry.npmjs.org on 2026-12-01",
+      "link": "https://github.com/auth0/auth0-mcp-server/blob/10390b40dc488fa4b582ba52ce861d33b518a86a/package.json#L62",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-identity.md:28,208 (MEASURED); bench/data/labels/wire/fleet/known-drift.json corpus-identity-07",
+      "note": "auth0-mcp-server is not in fleets.lock.json; the pin is HEAD resolved with git ls-remote on 2026-12-01, and the sibling node-auth0 pin is a4eb7afb69a627f0aab8fc1b3124168d4dcf7e25"
+    }
+  ]
+}

@@ -65,6 +65,15 @@ describe("trust judgment", () => {
     expect(judgment.cannotJudge?.next[0]).toBe("check that --base-url is right and reachable from this machine");
   });
 
+  it("reads a status, not the digits of a port, so a dead base URL on port 34011 or 40300 is not a token problem", () => {
+    for (const command of ["audit", "trust"] as const) {
+      for (const port of [34011, 40300]) {
+        const judgment = judgeEngine(command, { result: "cannot-judge", cannotJudge: `the target is unreachable: connect ECONNREFUSED 127.0.0.1:${port}` });
+        expect(judgment.cannotJudge!.next[0], `${command} ${port}`).toMatch(/--base-url/);
+      }
+    }
+  });
+
   it("is 2 when nothing could be read without inventing an id, and points at audit", () => {
     const judgment = judgeEngine("trust", { result: "cannot-judge", cannotJudge: "nothing was judged" });
     expect(judgment.cannotJudge?.next.join("\n")).toContain("lockstep audit");
@@ -140,5 +149,11 @@ describe("judgeCheckScope", () => {
     expect(judgeCheckScope({ name: "A", resources: [op] })).toBeUndefined();
     expect(judgeCheckScope({ name: "W", resources: [], webhooks: { events: [{}] } })).toBeUndefined();
     expect(judgeCheckScope({ name: "O", resources: [], omitted: [{}] })).toBeUndefined();
+  });
+});
+
+describe("reduced coverage", () => {
+  it("adds exit 3 for reduced coverage beside 0, 1 and 2", () => {
+    expect(EXIT).toEqual({ ok: 0, finding: 1, cannotJudge: 2, reducedCoverage: 3 });
   });
 });

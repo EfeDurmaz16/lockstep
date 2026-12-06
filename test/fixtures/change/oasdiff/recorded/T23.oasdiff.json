@@ -1,0 +1,11 @@
+[
+  {
+    "id": "response-property-one-of-added",
+    "text": "added `#/components/schemas/UpdatedEvent` to the `items` response property `oneOf` list for the response status `200`",
+    "level": 3,
+    "operation": "GET",
+    "operationId": "listWidgetEvents",
+    "path": "/v1/widgets/{id}/events",
+    "section": "paths"
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "spec": "test/fixtures/docs/precision/cohere-correct/cohere-api.json",
+  "counts": {
+    "diagnostic-now-carried": 4
+  },
+  "normalized": {
+    "inlinedV1": 20,
+    "inlinedGraph": 20,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 5,
+    "graph": 5
+  }
+}

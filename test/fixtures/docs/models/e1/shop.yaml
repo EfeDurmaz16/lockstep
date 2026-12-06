@@ -1,0 +1,48 @@
+openapi: 3.1.0
+info: { title: Shop, version: 1.0.0 }
+servers: [{ url: https://api.shop.test/v2 }]
+components:
+  schemas:
+    Order:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [open, paid, shipped] }
+        total: { type: integer }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [sku]
+            properties:
+              sku: { type: string }
+              qty: { type: integer }
+    Metrics:
+      type: object
+      properties:
+        period: { type: string }
+      additionalProperties: { type: number }
+paths:
+  /orders:
+    get:
+      operationId: listOrders
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [open, paid, shipped] } }
+        - { name: store_id, in: query, required: true, schema: { type: string } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Order' } } } } } }
+    post:
+      operationId: createOrder
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } }
+      responses: { '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } } }
+  /orders/{order_id}:
+    get:
+      operationId: getOrder
+      parameters: [{ name: order_id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } } }
+  /metrics:
+    get:
+      operationId: getMetrics
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Metrics' } } } } }

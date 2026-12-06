@@ -1,0 +1,17 @@
+openapi: 3.1.0
+info: { title: Mail, version: 1.0.0 }
+servers: [{ url: https://api.mail.test }]
+paths:
+  /emails:
+    post: { operationId: sendEmail, responses: { '200': { description: OK } } }
+  /emails/batch:
+    post: { operationId: sendBatch, responses: { '200': { description: OK } } }
+  /emails/{email_id}:
+    parameters: [{ name: email_id, in: path, required: true, schema: { type: string } }]
+    get: { operationId: getEmail, responses: { '200': { description: OK } } }
+    patch: { operationId: updateEmail, responses: { '200': { description: OK } } }
+  /segments/{id}:
+    get:
+      operationId: getSegment
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: OK } }

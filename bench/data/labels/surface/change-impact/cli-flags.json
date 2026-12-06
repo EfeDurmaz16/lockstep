@@ -1,0 +1,22 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "surface/change-impact/cli-flags",
+  "level": "surface",
+  "tool": "pr-check",
+  "source": "regrade/change-impact.md 4.4 (the generated CLI.md of the Acme kits at 9338690 changes one flag on each of T05 to T11), checked against the spec edits of wire/change-impact/specs/T05.yaml to T11.yaml",
+  "provenance": "labeled-diff",
+  "labeledBy": "PR 8 stage L0 (criteria author, agent), from the regrade grader's reading of CLI.md",
+  "labeledAt": "2026-12-01",
+  "relabel": "surface-v1",
+  "base": "wire/change-impact/specs/acme-v1.yaml",
+  "rule": "A case is met when pr-check on the single pair (base, wire/change-impact/<spec>) names the flag exactly as written here (its CLI spelling, with the two dashes), on the command given, with a change of the kind given. change uses the ChangeKind words of design-pr8.md 2.3. command is the CLI command of the operation in the Acme kits at 9338690; when a later CLI renames the command, the operation key is the join and the command is relabeled through surface-v1.",
+  "cases": [
+    { "id": "T05", "spec": "specs/T05.yaml", "operation": "GET /v1/widgets", "command": "widgets list", "flag": "--region", "change": "added", "required": true, "breaking": true, "note": "a new required query parameter region: the flag is added and required" },
+    { "id": "T06", "spec": "specs/T06.yaml", "operation": "GET /v1/widgets", "command": "widgets list", "flag": "--q", "change": "removed", "required": false, "breaking": true, "note": "the optional query parameter q is removed: a script that passes --q fails" },
+    { "id": "T07", "spec": "specs/T07.yaml", "operation": "GET /v1/widgets", "command": "widgets list", "flag": "--offset", "change": "type-changed", "required": false, "breaking": false, "note": "offset changes from integer to string; a flag value is text, so a script that passes a number keeps working" },
+    { "id": "T08", "spec": "specs/T08.yaml", "operation": "GET /v1/widgets", "command": "widgets list", "flag": "--status", "change": "member-removed", "member": "archived", "required": false, "breaking": true, "note": "the enum value archived is removed from the status query parameter" },
+    { "id": "T09", "spec": "specs/T09.yaml", "operation": "GET /v1/widgets/{id}", "command": "widgets get", "flag": "--x-request-id", "change": "now-required", "required": true, "breaking": true, "note": "the header X-Request-Id becomes required" },
+    { "id": "T10", "spec": "specs/T10.yaml", "operation": "POST /v1/widgets", "command": "widgets create", "flag": "--owner-id", "change": "added", "required": true, "breaking": true, "note": "the request body gains the required property owner_id" },
+    { "id": "T11", "spec": "specs/T11.yaml", "operation": "POST /v1/widgets", "command": "widgets create", "flag": "--size", "change": "removed", "required": false, "breaking": true, "note": "the request property size is removed" }
+  ]
+}

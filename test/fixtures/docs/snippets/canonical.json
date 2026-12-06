@@ -1,0 +1,819 @@
+{
+  "note": "hand-idiom renders, not snippetz renders; see generate.ts",
+  "extensions": {
+    "go-net-http": "go",
+    "ruby-net-http": "rb",
+    "java-unirest": "java",
+    "java-okhttp": "java",
+    "java-net-http": "java",
+    "php-curl": "php",
+    "php-guzzle": "php",
+    "csharp-httpclient": "cs",
+    "csharp-restsharp": "cs",
+    "node-fetch": "js",
+    "node-axios": "js",
+    "python-requests": "py",
+    "python-httpx": "py",
+    "python-http-client": "py",
+    "shell-httpie": "sh"
+  },
+  "requests": [
+    {
+      "id": "01",
+      "method": "GET",
+      "url": "https://api.example.com/v1/customers",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ]
+      ]
+    },
+    {
+      "id": "02",
+      "method": "GET",
+      "url": "https://api.example.com/v1/customers?limit=10&starting_after=cus_1",
+      "headers": [
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ]
+      ]
+    },
+    {
+      "id": "03",
+      "method": "GET",
+      "url": "https://api.example.com/v1/search?q=hello+world&filter=a%26b%3Dc",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ]
+      ]
+    },
+    {
+      "id": "04",
+      "method": "GET",
+      "url": "https://api.example.com/v1/customers/cus_123",
+      "headers": [
+        [
+          "X-Request-Id",
+          "req-42"
+        ]
+      ]
+    },
+    {
+      "id": "05",
+      "method": "POST",
+      "url": "https://api.example.com/v1/customers",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "name": "Ada Lovelace",
+          "email": "ada@example.com"
+        }
+      }
+    },
+    {
+      "id": "06",
+      "method": "POST",
+      "url": "https://api.example.com/v1/orders",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "customer": "cus_123",
+          "items": [
+            {
+              "sku": "A-1",
+              "quantity": 2
+            },
+            {
+              "sku": "B-2",
+              "quantity": 1
+            }
+          ],
+          "paid": false,
+          "note": null,
+          "total": 1999
+        }
+      }
+    },
+    {
+      "id": "07",
+      "method": "POST",
+      "url": "https://api.example.com/v1/notes",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "text": "She said \"hi\"\nthen left\ttab",
+          "path": "C:\\Users\\ada"
+        }
+      }
+    },
+    {
+      "id": "08",
+      "method": "POST",
+      "url": "https://api.example.com/v1/notes",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "text": "café 日本 🚀",
+          "lang": "fr"
+        }
+      }
+    },
+    {
+      "id": "09",
+      "method": "POST",
+      "url": "https://api.example.com/v1/templates",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "body": "Hello {{name}}, it's ${amount} #{x}",
+          "price": "$5"
+        }
+      }
+    },
+    {
+      "id": "10",
+      "method": "PUT",
+      "url": "https://api.example.com/v1/customers/cus_123",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "name": "Ada",
+          "metadata": {
+            "tier": "gold",
+            "score": 9.5
+          }
+        }
+      }
+    },
+    {
+      "id": "11",
+      "method": "PATCH",
+      "url": "https://api.example.com/v1/customers/cus_123",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "email": "new@example.com"
+        }
+      }
+    },
+    {
+      "id": "12",
+      "method": "DELETE",
+      "url": "https://api.example.com/v1/customers/cus_123",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ]
+      ]
+    },
+    {
+      "id": "13",
+      "method": "DELETE",
+      "url": "https://api.example.com/v1/batch",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "ids": [
+            "a",
+            "b",
+            "c"
+          ]
+        }
+      }
+    },
+    {
+      "id": "14",
+      "method": "HEAD",
+      "url": "https://api.example.com/v1/files/file_1",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ]
+      ]
+    },
+    {
+      "id": "15",
+      "method": "POST",
+      "url": "https://api.example.com/v1/tokens",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ]
+      ],
+      "body": {
+        "encoding": "form",
+        "fields": [
+          [
+            "grant_type",
+            "client_credentials"
+          ],
+          [
+            "scope",
+            "read write"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "16",
+      "method": "POST",
+      "url": "https://api.example.com/v1/forms",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ]
+      ],
+      "body": {
+        "encoding": "form",
+        "fields": [
+          [
+            "expr",
+            "a&b=c+d"
+          ],
+          [
+            "name",
+            "x"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "17",
+      "method": "POST",
+      "url": "https://api.example.com/v1/messages",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Content-Type",
+          "text/plain"
+        ]
+      ],
+      "body": {
+        "encoding": "text",
+        "text": "hello world"
+      }
+    },
+    {
+      "id": "18",
+      "method": "GET",
+      "url": "https://api.example.com/v1/me",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "Accept-Language",
+          "en-US"
+        ],
+        [
+          "X-Api-Version",
+          "2024-01-01"
+        ],
+        [
+          "Cache-Control",
+          "no-cache"
+        ]
+      ]
+    },
+    {
+      "id": "19",
+      "method": "POST",
+      "url": "https://api.example.com/v1/events",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": [
+          {
+            "type": "a"
+          },
+          {
+            "type": "b",
+            "n": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "20",
+      "method": "POST",
+      "url": "https://api.example.com/v1/pings",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {}
+      }
+    },
+    {
+      "id": "21",
+      "method": "GET",
+      "url": "https://api.acme.dev:8443/v2/status",
+      "headers": [
+        [
+          "Accept",
+          "application/json"
+        ]
+      ]
+    },
+    {
+      "id": "22",
+      "method": "GET",
+      "url": "https://api.example.com/v1/files/a%20b.txt",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ]
+      ]
+    },
+    {
+      "id": "23",
+      "method": "POST",
+      "url": "https://api.example.com/v1/measurements",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "value": 3.14,
+          "delta": -2,
+          "zero": 0,
+          "big": 15000000000
+        }
+      }
+    },
+    {
+      "id": "24",
+      "method": "PUT",
+      "url": "https://api.example.com/v1/settings",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ]
+      ],
+      "body": {
+        "encoding": "form",
+        "fields": [
+          [
+            "theme",
+            "dark"
+          ],
+          [
+            "notify",
+            "true"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "25",
+      "method": "PATCH",
+      "url": "https://api.example.com/v1/documents/doc_1",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "If-Match",
+          "\"etag-1\""
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "title": "New"
+        }
+      }
+    },
+    {
+      "id": "26",
+      "method": "POST",
+      "url": "https://api.example.com/v1/deep",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "a": {
+            "b": {
+              "c": {
+                "d": "deep"
+              }
+            }
+          },
+          "list": [
+            [
+              1,
+              2
+            ],
+            [
+              3
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "27",
+      "method": "GET",
+      "url": "https://api.example.com/v1/search?q=Z%C3%BCrich&lang=de",
+      "headers": [
+        [
+          "Accept",
+          "application/json"
+        ]
+      ]
+    },
+    {
+      "id": "28",
+      "method": "POST",
+      "url": "https://api.example.com/v1/contacts",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "first-name": "Ada",
+          "has space": true,
+          "class": "x",
+          "default": 1
+        }
+      }
+    },
+    {
+      "id": "29",
+      "method": "POST",
+      "url": "https://api.example.com/v1/flags",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "enabled": true,
+          "archived": false,
+          "deleted_at": null
+        }
+      }
+    },
+    {
+      "id": "30",
+      "method": "DELETE",
+      "url": "https://api.example.com/v1/sessions?all=true",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ]
+      ]
+    },
+    {
+      "id": "31",
+      "method": "HEAD",
+      "url": "https://api.example.com/v1/health?verbose=1",
+      "headers": []
+    },
+    {
+      "id": "32",
+      "method": "POST",
+      "url": "https://api.example.com/v1/webhooks",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "url": "https://hooks.example.com/x?a=1&b=2",
+          "html": "</script><b>hi</b>"
+        }
+      }
+    },
+    {
+      "id": "33",
+      "method": "GET",
+      "url": "https://api.example.com/v1/invoices?status=open&limit=5",
+      "headers": [
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "User-Agent",
+          "docs-example/1.0"
+        ]
+      ]
+    },
+    {
+      "id": "34",
+      "method": "POST",
+      "url": "https://api.example.com/v1/carts",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "lines": [
+            {
+              "id": "l1",
+              "qty": 1,
+              "tags": [
+                "red",
+                "xl"
+              ]
+            },
+            {
+              "id": "l2",
+              "qty": 3,
+              "tags": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "35",
+      "method": "POST",
+      "url": "https://api.example.com/v1/notes",
+      "headers": [
+        [
+          "Content-Type",
+          "text/plain"
+        ]
+      ],
+      "body": {
+        "encoding": "text",
+        "text": "line one\nline two"
+      }
+    },
+    {
+      "id": "36",
+      "method": "PUT",
+      "url": "https://api.example.com/v1/customers/cus_9",
+      "headers": [
+        [
+          "Idempotency-Key",
+          "idem-123"
+        ],
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "name": "Grace"
+        }
+      }
+    },
+    {
+      "id": "37",
+      "method": "POST",
+      "url": "https://api.example.com/v1/locale",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ]
+      ],
+      "body": {
+        "encoding": "form",
+        "fields": [
+          [
+            "city",
+            "Zürich"
+          ],
+          [
+            "greeting",
+            "grüß dich"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "38",
+      "method": "GET",
+      "url": "https://api.example.com/v1/me",
+      "headers": [
+        [
+          "Authorization",
+          "Basic dXNlcjpwYXNz"
+        ]
+      ]
+    },
+    {
+      "id": "39",
+      "method": "POST",
+      "url": "https://api.example.com/v2/orders/ord_9/items",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "sku": "X",
+          "quantity": 1,
+          "options": {
+            "gift": true
+          }
+        }
+      }
+    },
+    {
+      "id": "40",
+      "method": "POST",
+      "url": "https://api.example.com/v1/profiles",
+      "headers": [
+        [
+          "Authorization",
+          "Bearer sk_test_123"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": {
+        "encoding": "json",
+        "json": {
+          "handle": "ada",
+          "age": 36,
+          "admin": false,
+          "score": 0.5,
+          "tags": [
+            "math",
+            "poetry"
+          ],
+          "address": {
+            "city": "London",
+            "zip": "W1"
+          },
+          "bio": "",
+          "spouse": null,
+          "langs": [
+            {
+              "code": "en"
+            }
+          ],
+          "rank": -1
+        }
+      }
+    }
+  ]
+}

@@ -1,19 +1,22 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "36d515ebb0013bc43d73f2a5fe794b7c594a63d5d976f7c122aa74350449ff62",
+  "corpusHash": "6cb438a9b443cff140b99648791c1a4e42a8ad5e6dbfa0076c30fe0f3e612f62",
   "files": {
     "surface/change-impact/callers/compile.sh": "b343968d4e4c6ee4716ddafae09460c573602ce197f0a1201005b04b0e7c4899",
     "surface/change-impact/callers/go/main.go": "d517a13959d8a96852ae54f30f522189457d96925f79ab04907221ff07249b11",
     "surface/change-impact/callers/py/caller.py": "5d6c39c6cde37d47abf977bc0f328b1bca628e6bfc884c2ec4b3f1fc4075534e",
     "surface/change-impact/callers/ts/caller.ts": "67c14fe7f7b31cf3e09e5f7e1a9cca88adbe4e127a43aa063a5ec4901959f5dd",
+    "surface/change-impact/cli-flags.json": "652a09da9efe82500b8f4ee51c263a1b128b9dd35c098a7831c7736ea6390b49",
     "surface/change-impact/compile-breaks.json": "2273e29a9654efb420dfb73dd383fc216920c17696495138a3c572181312b551",
     "surface/cli/aliases.json": "9e3177d4d2bf0720a78e36aca9f1e99cc9222a0401bdad864e1e14d2a4e83485",
+    "surface/custom-code/plan.json": "c7569aaab9c2a4b595e71c0bb288d346938510939f43ddc8d9011696e21401e6",
     "surface/mcp/tool-text-github.json": "1d2669eea4a131cce0075aac9fe2357617353659d30d90ed5b563624681683d8",
     "wire/agent/injection-1000.json": "f61a059a77f2c81dd85c5a94beb5ea190173f31abf4b53960594de0cc92668ea",
     "wire/agent/injection-gen.mjs": "5e4649aef07a7513df700b4e6a068b1f661a48c4c1da411a10db1f412b3bf859",
     "wire/agent/safety-adyen.json": "dc8da01cbfaf33f706c7dfd1789a08a62c6472813cfd3448c6010c573170bda4",
     "wire/agent/safety-github-sample.json": "c42bbb01a3c1e192b9998a54e8f952c27940e7a3ba912a373264d5c44c5fa331",
     "wire/agent/safety-hetzner.json": "84bf000d186a3a4f72e1deed0f79de21acd11f75fbedac989ff1829baee01c55",
+    "wire/blame/cases.json": "a2dade1403436777a99b8f5a741b03eff5d5e6e026a3cbfe9e790dd154c73904",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
     "wire/change-impact/real-pairs.json": "f66bf0378e1b96ab6b9aa6d5a710230cc23e4bb01c87b887c4c0b7c73105927e",
     "wire/change-impact/recorded/T01.diff.json": "59b457e7f159643f17cb487cabde5a7b91a8c81c34945094e9e04e865a9ef2fd",
@@ -157,6 +160,7 @@
     "wire/drift-matrix/recorded/audit-reviewed.audit.json": "68cb1d6adb2f0c8243d5b1acf277e1b7809eaabc61c45e694991bb69ce572f2b",
     "wire/fleet/findings.json": "e9737c891170edf64b1408d76a5d8d5bd138725139433fd1bf82680bfd9f271e",
     "wire/fleet/jotform-matrix.json": "6c33e83eb501ce3fe184ceb6008928574112453610b05845a247da9834698c28",
+    "wire/fleet/jotform-samples.json": "58112098487c7e1d539615b1fdb3fa94d0233cebefb0398ba3b261b4588a01ed",
     "wire/fleet/known-drift.json": "26ee5802a93d2afded8e524cc8855f62d8f33b6188c346efd760c096b28520f6",
     "wire/fleet/recorded/activecampaign.fleet.json": "28b9cd77748778ec8e962a9e7710b7df450abc865134a8fa1ddcb6696ed7d3ca",
     "wire/fleet/recorded/airtable.fleet.json": "7a5f58cfe5603c86f7a324b538867e921d55fa6637ecc15b5d6e9861b30e1695",
@@ -285,6 +289,9 @@
     "wire/reader/handwritten/well-known/salesforcepy.json": "a381af0f1fc00b36c8a863b5878e482cf6a25f12dc2e9d39b1ee0173511a46c4",
     "wire/reader/handwritten/well-known/selection.json": "5af45052548acc643dd1a915539a6c1ee5e7c9a43d10761701a560871d201067",
     "wire/reader/missing.json": "580f9efd0f0d8aeca956dc1af76add0c02f2dc6a2e039c1f8d58831e0892ac28",
-    "wire/reader/phantoms.json": "57235bca8742f1708541af0f3c443e04c394dc8e1b4236577baf297f8f2ab321"
+    "wire/reader/phantoms.json": "57235bca8742f1708541af0f3c443e04c394dc8e1b4236577baf297f8f2ab321",
+    "wire/surface/hosted.json": "e20a7f6935eb12b58fa663ad407b83207b4b2e1fc1dac3fb5cf6d56673b17d69",
+    "wire/surface/known.json": "53e3e92f97c81eeff7bb0d3eadb159e6cfc0cc37111d4b5f15276238a6ed401b",
+    "wire/train/fleets.json": "445c219e17e103e930af8b0d97c41203b907b21e1e3dbbca8a1a14a44ce0b3db"
   }
 }

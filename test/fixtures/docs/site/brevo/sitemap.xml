@@ -1,0 +1,64 @@
+%% site: brevo
+%% url: https://developers.brevo.com/sitemap.xml
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://developers.brevo.com/docs/getting-started</loc>
+    <lastmod>2026-10-07T09:21:07.504Z</lastmod>
+  </url>
+  <url>
+    <loc>https://developers.brevo.com/docs/quickstart</loc>
+    <lastmod>2026-10-07T09:21:07.504Z</lastmod>
+  </url>
+  <url>
+    <loc>https://developers.brevo.com/docs/how-it-works</loc>
+    <lastmod>2026-07-02T23:01:20.912Z</lastmod>
+  </url>
+  <url>
+    <loc>https://developers.brevo.com/docs/postman</loc>
+    <lastmod>2026-07-02T23:01:20.912Z</lastmod>
+  </url>
+  <url>
+    <loc>https://developers.brevo.com/docs/authentication-schemes</loc>
+    <lastmod>2026-10-16T11:32:55.510Z</lastmod>
+  </url>
+  <url>
+    <loc>https://developers.brevo.com/docs/api-key-authentication</loc>
+    <lastmod>2026-09-18T15:59:07.481Z</lastmod>
+  </url>
+  <url>
+    <loc>https://developers.brevo.com/docs/oauth</loc>
+    <lastmod>2026-10-16T11:32:55.510Z</lastmod>
+  </url>
+  <url>
+    <loc>https://developers.brevo.com/docs/oauth-m2m-authentication</loc>
+    <lastmod>2026-10-13T15:16:59.498Z</lastmod>
+  </url>
+  <url>
+    <loc>https://developers.brevo.com/docs/ip-security</loc>
+    <lastmod>2026-07-02T23:01:20.912Z</lastmod>
+  </url>
+  <url>
+    <loc>https://developers.brevo.com/docs/api-limits</loc>
+    <lastmod>2026-09-16T14:38:20.943Z</lastmod>
+  </url>
+  <url>
+    <loc>https://developers.brevo.com/docs/limit-headers</loc>
+    <lastmod>2026-07-02T23:01:20.912Z</lastmod>
+  </url>
+  <url>
+    <loc>https://developers.brevo.com/docs/platform-quotas</loc>
+    <lastmod>2026-09-16T14:38:20.943Z</lastmod>
+  </url>
+  <url>
+    <loc>https://developers.brevo.com/docs/mcp-protocol</loc>
+    <lastmod>2026-11-23T12:43:37.468Z</lastmod>
+  </url>
+  <url>
+    <loc>https://developers.brevo.com/docs/integration-guide</loc>
+    <lastmod>2026-11-23T12:43:37.468Z</lastmod>
+  </url>
+  <url>
+    <loc>https://developers.brevo.com/docs/agent-setup</loc>

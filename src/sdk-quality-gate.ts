@@ -19,6 +19,7 @@ import {
 import type { GenerateResult } from "./legacy-emit/plan.js";
 import { generateKit, kitFiles } from "./kit/generate.js";
 import { inputsOf, projectLoadOptions, type GenerationInputs } from "./kit/inputs.js";
+import { fixedGeneratorRef } from "./generator-identity.js";
 import type { ApiIR } from "./ir.js";
 import { lockOfText, type LockV2 } from "./lock/v2.js";
 import type { LockfileV1 } from "./lock/v1-types.js";
@@ -581,6 +582,8 @@ function generationInputs(project: ProjectConfig | undefined, input: string, spe
     specOverride: input,
     specText,
     sanitizeIds: true,
+    // The golden binds kit bytes, so the record names no build: golden.json moves only with the kit bytes or the contract.
+    generator: fixedGeneratorRef(),
   });
   return { ...inputs, client: { defaultNesting: "flat", ...inputs.client } };
 }

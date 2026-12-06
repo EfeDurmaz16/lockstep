@@ -1,0 +1,397 @@
+{
+ "site": "cohere",
+ "recordedAt": "2026-12-01",
+ "sourceUrls": [
+  "https://docs.cohere.com/v2/reference"
+ ],
+ "spec": [
+  "cohere-api.json"
+ ],
+ "args": [
+  "--max-pages",
+  "25"
+ ],
+ "license": "Pages and spec are excerpts of Cohere's public API reference and OpenAPI document, copyright Cohere, trimmed for Lockstep's docs-check precision test (page headers say how); the spec keeps the operations the crawled pages name and the components they reach. Not for redistribution.",
+ "pages": [
+  {
+   "url": "https://docs.cohere.com/v2/reference",
+   "file": "pages/v2__reference.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/about",
+   "file": "pages/v2__reference__about.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/about.md",
+   "file": "pages/v2__reference__about.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/teams-and-roles",
+   "file": "pages/v2__reference__teams-and-roles.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/teams-and-roles.md",
+   "file": "pages/v2__reference__teams-and-roles.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/errors",
+   "file": "pages/v2__reference__errors.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/errors.md",
+   "file": "pages/v2__reference__errors.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/chat",
+   "file": "pages/v2__reference__chat.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/chat.md",
+   "file": "pages/v2__reference__chat.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/chat-stream",
+   "file": "pages/v2__reference__chat-stream.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/chat-stream.md",
+   "file": "pages/v2__reference__chat-stream.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/rerank",
+   "file": "pages/v2__reference__rerank.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/rerank.md",
+   "file": "pages/v2__reference__rerank.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/embed",
+   "file": "pages/v2__reference__embed.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/embed.md",
+   "file": "pages/v2__reference__embed.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/create-embed-job",
+   "file": "pages/v2__reference__create-embed-job.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/create-embed-job.md",
+   "file": "pages/v2__reference__create-embed-job.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/list-embed-jobs",
+   "file": "pages/v2__reference__list-embed-jobs.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/list-embed-jobs.md",
+   "file": "pages/v2__reference__list-embed-jobs.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/get-embed-job",
+   "file": "pages/v2__reference__get-embed-job.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/get-embed-job.md",
+   "file": "pages/v2__reference__get-embed-job.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/cancel-embed-job",
+   "file": "pages/v2__reference__cancel-embed-job.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/cancel-embed-job.md",
+   "file": "pages/v2__reference__cancel-embed-job.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/parse",
+   "file": "pages/v2__reference__parse.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/parse.md",
+   "file": "pages/v2__reference__parse.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/create-audio-transcription",
+   "file": "pages/v2__reference__create-audio-transcription.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/create-audio-transcription.md",
+   "file": "pages/v2__reference__create-audio-transcription.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/create-batch",
+   "file": "pages/v2__reference__create-batch.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/create-batch.md",
+   "file": "pages/v2__reference__create-batch.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/list-batches",
+   "file": "pages/v2__reference__list-batches.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/list-batches.md",
+   "file": "pages/v2__reference__list-batches.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/get-batch",
+   "file": "pages/v2__reference__get-batch.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/get-batch.md",
+   "file": "pages/v2__reference__get-batch.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/cancel-batch",
+   "file": "pages/v2__reference__cancel-batch.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/cancel-batch.md",
+   "file": "pages/v2__reference__cancel-batch.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/chat-v1",
+   "file": "pages/v2__reference__chat-v1.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/chat-v1.md",
+   "file": "pages/v2__reference__chat-v1.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/chat-stream-v1",
+   "file": "pages/v2__reference__chat-stream-v1.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/chat-stream-v1.md",
+   "file": "pages/v2__reference__chat-stream-v1.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/tokenize",
+   "file": "pages/v2__reference__tokenize.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/tokenize.md",
+   "file": "pages/v2__reference__tokenize.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/detokenize",
+   "file": "pages/v2__reference__detokenize.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/detokenize.md",
+   "file": "pages/v2__reference__detokenize.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/create-dataset",
+   "file": "pages/v2__reference__create-dataset.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/create-dataset.md",
+   "file": "pages/v2__reference__create-dataset.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/list-datasets",
+   "file": "pages/v2__reference__list-datasets.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/list-datasets.md",
+   "file": "pages/v2__reference__list-datasets.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/get-dataset-usage",
+   "file": "pages/v2__reference__get-dataset-usage.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/get-dataset-usage.md",
+   "file": "pages/v2__reference__get-dataset-usage.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/get-dataset",
+   "file": "pages/v2__reference__get-dataset.html",
+   "contentType": "text/html; charset=utf-8",
+   "headers": {
+    "x-fern-renderer": "fixture"
+   }
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/get-dataset.md",
+   "file": "pages/v2__reference__get-dataset.md",
+   "contentType": "text/markdown; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/openapi.json",
+   "file": "pages/openapi.json.html",
+   "contentType": "text/html; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/openapi.yaml",
+   "file": "pages/openapi.yaml.html",
+   "contentType": "text/html; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/robots.txt",
+   "file": "pages/robots.txt",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/llms-full.txt",
+   "file": "pages/v2__reference__llms-full.txt",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/v2/reference/llms.txt",
+   "file": "pages/v2__reference__llms.txt",
+   "contentType": "text/plain; charset=utf-8"
+  },
+  {
+   "url": "https://docs.cohere.com/openapi/cohere-api.json",
+   "file": "cohere-api.json",
+   "contentType": "application/json; charset=utf-8"
+  }
+ ],
+ "d8Exceptions": [
+  {
+   "file": "pages/v2__reference__chat.html",
+   "vendorLines": 325,
+   "why": "Over the about-60-line D8 rule on purpose: every tab of the Fern example repeats the same large request body, and cutting any one tab creates a new tab mismatch, so these pages keep every tab. Measured as lines of vendor text in the trimmed page."
+  },
+  {
+   "file": "pages/v2__reference__chat-v1.html",
+   "vendorLines": 158,
+   "why": "Over the about-60-line D8 rule on purpose: every tab of the Fern example repeats the same large request body, and cutting any one tab creates a new tab mismatch, so these pages keep every tab. Measured as lines of vendor text in the trimmed page."
+  },
+  {
+   "file": "pages/v2__reference__create-audio-transcription.html",
+   "vendorLines": 85,
+   "why": "Over the about-60-line D8 rule on purpose: every tab of the Fern example repeats the same large request body, and cutting any one tab creates a new tab mismatch, so these pages keep every tab. Measured as lines of vendor text in the trimmed page."
+  }
+ ]
+}

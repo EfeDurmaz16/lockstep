@@ -1,0 +1,133 @@
+{
+  "site": "resend-wide",
+  "recordedAt": "2026-12-01",
+  "sourceUrls": [
+    "https://resend.com/docs"
+  ],
+  "spec": "resend.openapi.yaml",
+  "args": [
+    "--max-pages",
+    "200"
+  ],
+  "pages": [
+    {
+      "url": "https://resend.com/docs/llms.txt",
+      "file": "pages/llms.txt",
+      "contentType": "text/plain; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/pagination.md",
+      "file": "pages/api-reference__pagination.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/segments/get-segment-metrics.md",
+      "file": "pages/api-reference__segments__get-segment-metrics.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/segments/get-segment.md",
+      "file": "pages/api-reference__segments__get-segment.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/segments/create-segment.md",
+      "file": "pages/api-reference__segments__create-segment.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/oauth/authorize.md",
+      "file": "pages/api-reference__oauth__authorize.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/oauth/token.md",
+      "file": "pages/api-reference__oauth__token.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/oauth/revoke.md",
+      "file": "pages/api-reference__oauth__revoke.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/oauth/register.md",
+      "file": "pages/api-reference__oauth__register.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/oauth/list-grants.md",
+      "file": "pages/api-reference__oauth__list-grants.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/emails/retrieve-received-email.md",
+      "file": "pages/api-reference__emails__retrieve-received-email.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/emails/update-email.md",
+      "file": "pages/api-reference__emails__update-email.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/emails/get-metrics.md",
+      "file": "pages/api-reference__emails__get-metrics.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/automations/create-automation.md",
+      "file": "pages/api-reference__automations__create-automation.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/topics/create-topic.md",
+      "file": "pages/api-reference__topics__create-topic.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/inboxes/update-thread.md",
+      "file": "pages/api-reference__inboxes__update-thread.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/inboxes/create-draft.md",
+      "file": "pages/api-reference__inboxes__create-draft.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/webhooks/create-webhook.md",
+      "file": "pages/api-reference__webhooks__create-webhook.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/emails/send-batch-emails.md",
+      "file": "pages/api-reference__emails__send-batch-emails.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/topics/update-topic.md",
+      "file": "pages/api-reference__topics__update-topic.md",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    {
+      "url": "https://resend.com/docs/api-reference/emails/share-email.md",
+      "file": "pages/api-reference__emails__share-email.md",
+      "contentType": "text/markdown; charset=utf-8"
+    }
+  ],
+  "sdks": [
+    {
+      "arg": "ts:resend__resend-node@2f0034e112598676a099f34e7ce28533b41ca526",
+      "repo": "resend/resend-node",
+      "sha": "2f0034e112598676a099f34e7ce28533b41ca526",
+      "optional": true
+    },
+    {
+      "arg": "py:resend__resend-python@e3ac05833f6abe875eeacc3c1f4312c449a27252",
+      "repo": "resend/resend-python",
+      "sha": "e3ac05833f6abe875eeacc3c1f4312c449a27252",
+      "optional": true
+    }
+  ]
+}

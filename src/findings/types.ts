@@ -14,6 +14,9 @@ export type Tool =
   | "trust"
   | "sync"
   | "org"
+  | "migrate"
+  | "audit-surface"
+  | "triangulate"
   | "parity";
 
 /** Which artifact is wrong. "input" means we were given too little to judge; "standin" is our own reference server. */
@@ -103,6 +106,9 @@ export const TOOLS: readonly Tool[] = [
   "trust",
   "sync",
   "org",
+  "migrate",
+  "audit-surface",
+  "triangulate",
   "parity",
 ];
 export const BLAMES: readonly Blame[] = ["spec", "sdk", "docs", "api", "cli", "mcp", "input", "standin", "lockstep", "ambiguous"];

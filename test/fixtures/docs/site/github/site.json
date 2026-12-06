@@ -1,0 +1,23 @@
+{
+  "site": "github",
+  "base": "https://docs.github.com",
+  "recorded": "2026-12-01",
+  "files": {
+    "/robots.txt": {
+      "file": "robots.txt",
+      "status": 200,
+      "contentType": "text/plain; charset=utf-8"
+    },
+    "/llms.txt": {
+      "file": "llms.txt",
+      "status": 200,
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    "/llms-full.txt": {
+      "status": 404
+    },
+    "/sitemap.xml": {
+      "status": 404
+    }
+  }
+}

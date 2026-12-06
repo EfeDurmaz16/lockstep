@@ -1,0 +1,24 @@
+# lockstep fixture: site resend, url https://resend.com/docs/llms.txt, recorded 2026-12-01
+# lockstep fixture: an index written for this fixture that lists only the recorded pages (the live index lists 425)
+# Resend
+
+> Resend is the email API for developers.
+
+- [create-api-key](https://resend.com/docs/api-reference/api-keys/create-api-key.md)
+- [delete-api-key](https://resend.com/docs/api-reference/api-keys/delete-api-key.md)
+- [cancel-automation-run](https://resend.com/docs/api-reference/automations/cancel-automation-run.md)
+- [update-automation](https://resend.com/docs/api-reference/automations/update-automation.md)
+- [get-broadcast](https://resend.com/docs/api-reference/broadcasts/get-broadcast.md)
+- [send-broadcast](https://resend.com/docs/api-reference/broadcasts/send-broadcast.md)
+- [update-broadcast](https://resend.com/docs/api-reference/broadcasts/update-broadcast.md)
+- [add-contact-to-segment](https://resend.com/docs/api-reference/contacts/add-contact-to-segment.md)
+- [delete-contact](https://resend.com/docs/api-reference/contacts/delete-contact.md)
+- [delete-contact-segment](https://resend.com/docs/api-reference/contacts/delete-contact-segment.md)
+- [update-contact-topics](https://resend.com/docs/api-reference/contacts/update-contact-topics.md)
+- [create-contact-import](https://resend.com/docs/api-reference/contacts/create-contact-import.md)
+- [enable-forge](https://resend.com/docs/api-reference/domains/enable-forge.md)
+- [verify-domain](https://resend.com/docs/api-reference/domains/verify-domain.md)
+- [list-emails](https://resend.com/docs/api-reference/emails/list-emails.md)
+- [list-received-emails](https://resend.com/docs/api-reference/emails/list-received-emails.md)
+- [retrieve-email](https://resend.com/docs/api-reference/emails/retrieve-email.md)
+- [cancel-email](https://resend.com/docs/api-reference/emails/cancel-email.md)

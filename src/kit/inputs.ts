@@ -15,7 +15,8 @@ import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isTrustedLockstepActionPin, parseLockstepActionPin } from "../ci-workflow.js";
 import { clientConfigOf, type ClientConfig } from "../client/plan.js";
-import { generatorIdentity, type GeneratorIdentity } from "../generator-identity.js";
+import { canonicalJson } from "../corpus-registry.js";
+import { generatorRef, type GeneratorRef } from "../generator-identity.js";
 import { openApi } from "../graph/lower.js";
 import type { ApiGraph } from "../graph/types.js";
 import { LOCKFILE_NAME, lockedClientConfig, lockOfText, migrateLockV1, type LockV2 } from "../lock/v2.js";
@@ -27,7 +28,7 @@ export { projectLoadOptions };
 import { DEFAULT_PYTHON_FLOOR } from "../python-floor.js";
 import { contentDigest, specInfoVersion, type Digest } from "../source/document.js";
 import { resolveStyle, type GenerateStyle, type McpMode } from "./options.js";
-import { CHANGELOG_FILE, RELEASE_FILE, releaseOfTexts, type ReleaseState } from "./release.js";
+import { CHANGELOG_FILE, formatRelease, RELEASE_FILE, releaseOfTexts, type ReleaseState } from "./release.js";
 import { loadRuntimePacks, type RuntimePacks } from "../emit/vendor.js";
 import { packageRoot } from "../package-root.js";
 import { loadKitRuntimeBundle, type KitRuntimeBundle } from "./agent-runtime.js";
@@ -59,6 +60,8 @@ export interface Invocation {
    * check, audit and the other harnesses). Absent: resolveProject from `cwd`.
    */
   project?: ProjectConfig | null;
+  /** The generator the record names. Default: the running one (generatorRef). */
+  generator?: GeneratorRef;
 }
 
 export interface GenerationInputs {
@@ -91,7 +94,9 @@ export interface GenerationInputs {
     /** The project's `naming.errors`: error class renames the SDKs apply. */
     readonly errorNames?: Readonly<Record<string, string>>;
   };
-  readonly generator: GeneratorIdentity;
+  readonly generator: GeneratorRef;
+  /** Where the release state came from: release.json, or the legacy sources (CHANGELOG.md and the version rules). Absent: legacy. */
+  readonly releaseFrom?: "release.json" | "legacy";
   /** The runtime contract and the three runtime packs (runtime/**), read once here so generateKit stays pure (design-pr6 A5). */
   readonly runtimes: RuntimePacks;
   /**
@@ -303,9 +308,7 @@ export function inputsOf(sources: KitSources, invocation: Invocation): Generatio
   const client: ClientConfig = { ...held.client, cliTree: "standard" };
   lockNotes.push(...notes);
 
-  const committedPin = sources.workflow !== undefined ? parseLockstepActionPin(sources.workflow) : undefined;
-  // Only a pin to the Lockstep action repository is kept; regeneration writes the default over any other.
-  const lockstepAction = committedPin && isTrustedLockstepActionPin(committedPin) ? committedPin : undefined;
+  const lockstepAction = trustedPinOf(sources.workflow);
   const errorNames = project?.naming?.errors;
   return {
     spec,
@@ -329,10 +332,66 @@ export function inputsOf(sources: KitSources, invocation: Invocation): Generatio
       ...(sources.projectFile !== undefined ? { projectFileText: sources.projectFile } : {}),
       ...(errorNames && Object.keys(errorNames).length ? { errorNames: { ...errorNames } } : {}),
     },
-    generator: generatorIdentity(lockstepAction),
+    generator: invocation.generator ?? generatorRef(),
+    releaseFrom: read.from,
     runtimes: loadRuntimePacks(packageRoot()),
     agentRuntime: warmed(packageKitRuntime),
     ...(sources.recordings !== undefined ? { recordings: parseRecordings(sources.recordings) } : {}),
     ...(sources.contracts !== undefined ? { contracts: readContractsText(sources.contracts) } : {}),
   };
+}
+
+/** The Lockstep action pin a workflow runs. Only a pin to the Lockstep action repository is kept; regeneration writes the default over any other. */
+function trustedPinOf(workflow: string | undefined): string | undefined {
+  const pin = workflow !== undefined ? parseLockstepActionPin(workflow) : undefined;
+  return pin && isTrustedLockstepActionPin(pin) ? pin : undefined;
+}
+
+/* ------------------------------------------------------------------------
+ * The record's input digests (design-pr8 2.8 ArtifactManifestV2.inputs).
+ * --------------------------------------------------------------------- */
+
+/**
+ * The digests artifact-manifest.json records, and that verify recomputes. Each is the input as the kit holds
+ * it, so a regeneration from the kit folder alone (the publish proof) records the same digests as the run
+ * that wrote it from the project around the kit.
+ */
+export interface InputDigests {
+  /** The spec text, with the final newline the kit's stored copy gets. */
+  readonly spec: Digest;
+  /** The kit's own lockstep.yaml (null when the kit holds none). An outer project file reaches the kit through its bytes. */
+  readonly project: Digest | null;
+  /** lockstep.lock as the kit holds it. */
+  readonly lock: Digest | null;
+  /** release.json as parsed, or, without one, the kit's CHANGELOG.md. */
+  readonly release: Digest;
+  /** The trusted Lockstep action pin in ci/lockstep.yml. */
+  readonly pins: Digest;
+}
+
+/**
+ * The input digests of a generation. `kitText` reads a file of the kit: the files a generation wrote (for the
+ * record) or the committed files (verify). The lock, the action pin, the kit's lockstep.yaml and a legacy
+ * CHANGELOG.md are both output and the next run's input, so they are digested as the next run reads them.
+ */
+export function inputDigests(inputs: GenerationInputs, kitText: (path: string) => string | undefined): InputDigests {
+  const spec = inputs.spec.text.endsWith("\n") ? inputs.spec.text : `${inputs.spec.text}\n`;
+  const projectText = kitText(PROJECT_FILE);
+  const lockText = kitText(LOCKFILE_NAME);
+  const pin = trustedPinOf(kitText("ci/lockstep.yml"));
+  const release = inputs.releaseFrom === "release.json"
+    ? contentDigest(formatRelease(inputs.release))
+    : contentDigest(`legacy\n${kitText(CHANGELOG_FILE) ?? ""}`);
+  return {
+    spec: contentDigest(spec),
+    project: projectText !== undefined ? contentDigest(projectText) : null,
+    lock: lockText !== undefined ? contentDigest(lockText) : null,
+    release,
+    pins: contentDigest(canonicalJson(pin ? { lockstepAction: pin } : {})),
+  };
+}
+
+/** One digest over the five input digests: equal fingerprints, equal inputs as the kit holds them. */
+export function inputsFingerprint(digests: InputDigests): Digest {
+  return contentDigest(canonicalJson({ spec: digests.spec, project: digests.project, lock: digests.lock, release: digests.release, pins: digests.pins }));
 }

@@ -1,15 +1,11 @@
-import { type ApiIR, type AuthScheme, type Operation, type Resource, IDEMPOTENCY_HEADER, operationForRef } from "../ir.js";
+import { type ApiIR, type AuthScheme, type Operation, type Resource, IDEMPOTENCY_HEADER } from "../ir.js";
 import { asObject, declaredArg } from "../schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedRecord } from "./reference-values.js";
 import { packageNamesOf } from "../package-artifacts.js";
-import type { ExampleHints } from "../example-synth.js";
-import { viewExampleHints } from "../graph/legacy.js";
-import { buildDocCall, nativeTsCall } from "../doc-calls.js";
+import { renderChangelog, renderMigration, type ReleaseState } from "../kit/release.js";
+import { nativeTsCall } from "../doc-calls.js";
 import type { ExampleArgs } from "../example-synth.js";
 import { tsBindingOf } from "../emit/ts/calls.js";
-import { renderChangelogEntry, renderInitialChangelogEntry, renderMigrationGuide, type ChangeSide } from "../kit-changelog.js";
-import { parseChangelog, renderChangelog, withEntry, type ReleaseState } from "../kit/release.js";
-import { diffIr } from "../impact.js";
 import type { PublishConfig } from "../project.js";
 import { seedArg, pyLiteral } from "./shared.js";
 import type { GenerateOptions, SurfacePlan } from "./plan.js";
@@ -441,37 +437,19 @@ asyncio.run(main())
 /** CHANGELOG.md and MIGRATION.md alone: the release notes the contract docs group keeps from their writer (design-pr7 stage d1). */
 export function kitReleaseNoteFiles(
   api: ApiIR,
-  ctx: { planned: LegacyNames; version: string; release: ReleaseState; previous?: PreviousKit; options?: GenerateOptions },
+  ctx: {
+    planned: LegacyNames;
+    version: string;
+    /** The kit's release state: CHANGELOG.md is rendered from it (src/kit/generate.ts puts the first-release entry on a fresh kit). */
+    release: ReleaseState;
+    /** Not read: the `--previous` changelog path is retired (design-pr8 4.3); `lockstep bump --write` records a release. */
+    previous?: PreviousKit;
+    options?: GenerateOptions;
+  },
 ): Record<string, string> {
-  const hints = ctx.options?.exampleHints ?? viewExampleHints(api, ctx.options?.specText);
-  const notes = releaseNotesFor(api, ctx.version, ctx.planned.surface, hints, ctx.release, ctx.previous);
-  return { "CHANGELOG.md": notes.changelog, ...(notes.migration ? { "MIGRATION.md": notes.migration } : {}) };
-}
-
-function changeSide(api: ApiIR, version: string, plan: SurfacePlan, hints: ExampleHints | undefined): ChangeSide {
-  const rowFor = (ref: string) => {
-    let op: Operation | undefined;
-    try {
-      op = operationForRef(api, ref);
-    } catch {
-      return undefined;
-    }
-    const resource = api.resources.find((item) => item.operations.includes(op!));
-    const row = plan.operations.find((item) => item.operationId === op!.id && item.method === op!.method.toUpperCase() && item.path === op!.path);
-    return resource && row ? { op, resource, row } : undefined;
-  };
-  return {
-    api,
-    version,
-    nameOf: (ref) => {
-      const found = rowFor(ref);
-      return found ? `${found.row.semantic.ts.resource}.${found.row.semantic.ts.method}` : undefined;
-    },
-    callOf: (ref) => {
-      const found = rowFor(ref);
-      return found ? buildDocCall(api, found.resource, found.op, { ts: found.row.semantic.ts, py: found.row.semantic.py, cli: found.row.cli }, { hints }) : undefined;
-    },
-  };
+  // MIGRATION.md is the release state's migration sections (empty, and no file, when no entry carries any).
+  const migration = renderMigration(ctx.release, api.name);
+  return { "CHANGELOG.md": renderChangelog(ctx.release, api.name), ...(migration ? { "MIGRATION.md": migration } : {}) };
 }
 
 /** The kit `--previous` names: its view, its spec text, the version it shipped under, and its names. */
@@ -480,35 +458,4 @@ export interface PreviousKit {
   readonly specText?: string;
   readonly version?: string;
   readonly planned: LegacyNames;
-}
-
-/**
- * CHANGELOG.md and MIGRATION.md. CHANGELOG.md is the release state rendered (src/kit/release.ts renderChangelog,
- * the only writer): a kit that had a changelog keeps it, a kit with none gets the first-release entry, and a
- * `--previous` spec puts its entry on top, replacing an earlier entry of the same version.
- */
-function releaseNotesFor(
-  api: ApiIR,
-  version: string,
-  plan: SurfacePlan,
-  hints: ExampleHints | undefined,
-  release: ReleaseState,
-  previous: PreviousKit | undefined,
-): { changelog: string; migration?: string } {
-  const top = (entryText: string): ReleaseState => {
-    const entry = parseChangelog(entryText).entries[0];
-    return entry ? withEntry(release, entry) : release;
-  };
-  if (!previous) {
-    const fresh = !release.entries.length && release.preamble === undefined;
-    return { changelog: renderChangelog(fresh ? top(renderInitialChangelogEntry(api, version)) : release, api.name) };
-  }
-  const previousVersion = previous.version ?? release.entries[0]?.version ?? previous.planned.model.identity.version;
-  const input = {
-    before: changeSide(previous.api, previousVersion, previous.planned.surface, viewExampleHints(previous.api, previous.specText)),
-    after: changeSide(api, version, plan, hints),
-    report: diffIr(previous.api, api),
-  };
-  const migration = renderMigrationGuide(input);
-  return { changelog: renderChangelog(top(renderChangelogEntry(input)), api.name), ...(migration ? { migration } : {}) };
 }

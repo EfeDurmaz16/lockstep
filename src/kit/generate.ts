@@ -9,13 +9,15 @@
  * generateKit is pure: no file read or write, no environment, no clock, no
  * module state. Everything it reads is in its arguments, which is why the
  * caller hands it the legacy view it already loaded (the view keeps the
- * loaded document the loss pass and the example projections read) and, for
- * `--previous`, the previous spec's view. writeKit is the only writer.
+ * loaded document the loss pass and the example projections read). writeKit and applyKit are the writers.
  *
  * The kit-root lockstep.yaml is the user's file once it exists: it is output
  * only when the inputs say the kit dir has none, and writeKit never writes over
- * one. A file with ownership "user" (a hooks stub) is handled the same way. CHANGELOG.md is rendered from the release state the inputs carry
- * (src/kit/release.ts); generateKit never reads the file.
+ * one. A file with ownership "user" (a hooks stub) is handled the same way. CHANGELOG.md and MIGRATION.md are rendered from the release state the
+ * inputs carry (src/kit/release.ts renderChangelog and renderMigration, called
+ * by the docs group); a fresh kit's state gets its first-release entry here
+ * (docsRelease). generateKit never reads either file. `--previous` is retired (design-pr8 4.3):
+ * `lockstep bump --write` records a release, and this renders it.
  */
 import { createHash } from "node:crypto";
 import { readdirSync, unlinkSync } from "node:fs";
@@ -30,13 +32,15 @@ import type { ApiGraph } from "../graph/types.js";
 import type { ApiIR } from "../ir.js";
 import type { Digest } from "../source/document.js";
 import { atomicWriteGenerated, ensureSafeDirectory, readRegularFileWithin } from "../safe-write.js";
-import { parseArtifactManifest, type ArtifactManifest } from "../release-artifacts.js";
 import { legacyNamesOf } from "../legacy-emit/adapter.js";
-import type { PreviousKit } from "../legacy-emit/docs.js";
 import { kitGroups } from "../legacy-emit/kit.js";
 import type { GenerateOptions } from "../legacy-emit/plan.js";
+import { hygieneFiles } from "./hygiene.js";
 import { PROJECT_FILE, viewInputs, type GenerationInputs } from "./inputs.js";
+import { parseChangelog, withEntry, type ReleaseEntry, type ReleaseState } from "./release.js";
+import { ARTIFACT_MANIFEST_FILE, readArtifactManifest, renderArtifactManifest } from "./manifest.js";
 import { MCP_CLASSIC_MAX } from "./options.js";
+import { treeOfFiles } from "./tree.js";
 import { LAYOUT } from "../surfaces/layout.js";
 
 export interface KitFile {
@@ -88,8 +92,13 @@ export interface LoadedViews {
    * toLegacyIr(graph) with no document.
    */
   readonly view?: ApiIR;
-  /** The view of inputs.previousSpec. Required when inputs.previousSpec is set. */
+  /** Not read: the `--previous` changelog path is retired (design-pr8 4.3). */
   readonly previous?: ApiIR;
+  /**
+   * planClient(graph, inputs.client, inputs.lock), when the caller already planned it (the ChangeSet plans each side
+   * for its CLI and MCP ledgers). planClient is pure, so the kit is the same; absent: planned here.
+   */
+  readonly model?: ClientModel;
 }
 
 /** The emitters' settings, from the generation inputs. */
@@ -122,7 +131,7 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
   const view = loaded.view ?? toLegacyIr(graph);
   const origin = loaded.view ? legacyOrigin(loaded.view) : undefined;
   if (origin && origin.graph !== graph) throw new Error("generateKit: the view was built from another graph");
-  const model = planClient(graph, inputs.client, inputs.lock);
+  const model = loaded.model ?? planClient(graph, inputs.client, inputs.lock);
   if (inputs.options.strict) {
     const omitted = strictFailures(model.ledger);
     if (omitted.length) throw new StrictError(omitted);
@@ -131,8 +140,7 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
   const lock = lockFrom(model, index, inputs.lock);
   const sanitize = inputs.options.sanitizeIds;
   const planned = legacyNamesOf(view, graph, model, sanitize);
-  if (inputs.previousSpec && !loaded.previous) throw new Error("generateKit: inputs.previousSpec needs its loaded view");
-  const previous = loaded.previous ? previousKit(loaded.previous, inputs) : undefined;
+  const release = docsRelease(view, inputs.release, model.identity.version);
   const { groups, notices } = kitGroups({
     view,
     graph,
@@ -140,8 +148,7 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
     lock,
     options: emitterOptions(inputs),
     mcpMode: inputs.client.mcpMode,
-    release: inputs.release,
-    ...(previous ? { previous } : {}),
+    release,
     writeProjectFile: inputs.options.writeProjectFile,
     ...(inputs.options.projectFileText !== undefined ? { projectFileText: inputs.options.projectFileText } : {}),
     generator: inputs.generator,
@@ -157,12 +164,31 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
     },
     ledger: model.ledger,
     files: function* (rendered?: (group: string) => void): Iterable<KitFile> {
-      const seen = new Set<string>();
+      const seen = new Map<string, string>();
+      // A user-owned file (a hooks stub, design-pr6) is the user's once it exists, so the record does not list it.
+      const unrecorded = new Set<string>();
+      let recorded = false;
       for (const emitter of groups) {
         const owned = new Set(emitter.userOwned?.() ?? []);
         for (const [path, text] of Object.entries(emitter.files())) {
           if (seen.has(path)) throw new Error(`generateKit: ${path} is written by two emitter groups (${emitter.name} is the second)`);
-          seen.add(path);
+          if (recorded) throw new Error(`generateKit: ${path} comes after ${ARTIFACT_MANIFEST_FILE}, which records every file before it`);
+          if (path === ARTIFACT_MANIFEST_FILE) {
+            // The hygiene files (design-pr8 2.12) read what the emitters declared, so they come last, before the record.
+            for (const [extra, body] of Object.entries(hygieneFiles(model, inputs, Object.fromEntries(seen)))) {
+              if (seen.has(extra)) continue;
+              seen.set(extra, body);
+              yield { path: extra, text: () => body };
+            }
+            // The record (design-pr8 2.8): rendered here over every file before it. The emitter group only names its place.
+            const record = renderArtifactManifest({ files: [...seen].filter(([file]) => !unrecorded.has(file)).map(([file, body]) => ({ path: file, text: body })), graph: model.graph }, inputs);
+            recorded = true;
+            seen.set(path, record);
+            yield { path, text: () => record };
+            continue;
+          }
+          seen.set(path, text);
+          if (owned.has(path)) unrecorded.add(path);
           yield owned.has(path) ? { path, text: () => text, ownership: "user" } : { path, text: () => text };
         }
         rendered?.(emitter.name);
@@ -171,22 +197,16 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
   };
 }
 
-/**
- * The kit `--previous` names, planned with this generation's settings and the kit's lock, so an operation
- * both specs hold has the name the kit shipped. Explicit per-operation names are left out: a key may name an
- * operation only the new spec has.
- */
-function previousKit(previousView: ApiIR, inputs: GenerationInputs): PreviousKit {
-  const graph = graphOfView(previousView);
-  const { names, naming: _naming, ...rest } = inputs.client;
-  const config = { ...rest, ...(names ? { names: { ...names, operations: undefined } } : {}) };
-  const model = planClient(graph, config, inputs.lock);
-  return {
-    api: previousView,
-    ...(inputs.previousSpec?.text ? { specText: inputs.previousSpec.text } : {}),
-    ...(inputs.previousSpec?.version ? { version: inputs.previousSpec.version } : {}),
-    planned: legacyNamesOf(previousView, graph, model, inputs.options.sanitizeIds),
-  };
+/** The first-release entry a fresh kit's CHANGELOG.md gets (it was renderInitialChangelogEntry in the retired src/kit-changelog.ts). */
+export function initialReleaseEntry(api: ApiIR, version: string): ReleaseEntry {
+  const operations = api.resources.flatMap((resource) => resource.operations).length;
+  return parseChangelog(`## [${version}]\n\nFirst release of the ${api.name} SDKs, built from ${api.name} ${api.version}: ${operations} operations across ${api.resources.length} resources.\n`).entries[0]!;
+}
+
+/** The release state the docs render: a kit with no history at all (no entry, no changelog title) gets its first-release entry. */
+export function docsRelease(api: ApiIR, release: ReleaseState, version: string): ReleaseState {
+  const fresh = !release.entries.length && release.preamble === undefined;
+  return fresh ? withEntry(release, initialReleaseEntry(api, version)) : release;
 }
 
 /**
@@ -319,12 +339,15 @@ export function textAfterWrite(outDir: string, path: string, file: RenderedKitFi
 /** The `paths` the folder's own artifact-manifest.json lists with the bytes they still have. */
 function unchangedSinceGenerated(outDir: string, paths: readonly string[]): string[] {
   if (!paths.length) return [];
-  let manifest: ArtifactManifest;
+  let text: string;
   try {
-    manifest = parseArtifactManifest(JSON.parse(readRegularFileWithin(outDir, "artifact-manifest.json", "artifact manifest").toString("utf8")));
+    text = readRegularFileWithin(outDir, ARTIFACT_MANIFEST_FILE, "artifact manifest").toString("utf8");
   } catch {
     return [];
   }
+  const read = readArtifactManifest(treeOfFiles({ [ARTIFACT_MANIFEST_FILE]: text }));
+  if (!read.ok) return [];
+  const manifest = read.manifest;
   return paths.filter((path) => {
     const entry = manifest.files.find((row) => row.path === path);
     if (!entry) return false;

@@ -1,0 +1,16 @@
+{
+  "mode": "predicted",
+  "breaking": 0,
+  "warning": 0,
+  "safe": 1,
+  "changes": [
+    {
+      "id": "C01",
+      "kind": "safe",
+      "category": "added-operation",
+      "operationId": "listTeams",
+      "path": "GET /v1/teams",
+      "after": "listTeams"
+    }
+  ]
+}

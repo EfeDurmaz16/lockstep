@@ -1,4 +1,4 @@
-// The Python SDK index docs-check reads (src/docs-check/py-sdk.ts PySdkIndex), built from the
+// The Python SDK index docs-check reads (src/docs/judge/py-legacy/py-sdk.ts PySdkIndex), built from the
 // ProgramFacts of the Python frontend: the one tree-sitter walker, no python3 and no second tokenizer.
 // docs-check follows `client.emails.send(...)` or `resend.Emails.send(params)` through it to a def and
 // checks the arguments, the TypedDict keys and the result fields.
@@ -23,10 +23,13 @@
 //   (FnIR.receiverName, else self), because the frontend leaves it out of params and docs-check drops it
 //   by name. A stub (x.pyi) next to x.py is the module read.
 // - Imports are { module, name } with relative specifiers resolved against the importing module.
-import { join } from "node:path";
-import type { PyClass, PyFunction, PyModule, PyParam, PySdkIndex } from "../../docs-check/py-sdk.js";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import type { PyClass, PyFunction, PyModule, PyParam, PySdkIndex } from "../../docs/judge/py-legacy/py-sdk.js";
 import { dottedText } from "../eval/program.js";
 import type { ClassIR, Expr, FnIR, ImportIR, ProgramFacts } from "../facts.js";
+import { listSourceFiles } from "../files.js";
+import { lowerTree } from "../frontends/treesitter.js";
 
 export interface PyIndexWhere {
   /** Absolute folder (or file, with `single`) the facts were lowered from; PyFunction.file and PyClass.file join it. */
@@ -38,14 +41,14 @@ export interface PyIndexWhere {
 }
 
 /** `NotRequired[...]` and `Required[...]` decide a TypedDict field; otherwise the class's `total` does. */
-export function fieldRequired(annotation: string, total: boolean): boolean {
+function fieldRequired(annotation: string, total: boolean): boolean {
   if (/^(typing\.|typing_extensions\.)?NotRequired\[/.test(annotation)) return false;
   if (/^(typing\.|typing_extensions\.)?Required\[/.test(annotation)) return true;
   return total;
 }
 
 /** The absolute module a relative import specifier names, from module `current` (a package when it is an __init__). */
-export function resolveRelative(current: string, spec: string, isPackage: boolean): string {
+function resolveRelative(current: string, spec: string, isPackage: boolean): string {
   if (!spec.startsWith(".")) return spec;
   const dots = /^\.+/.exec(spec)![0].length;
   const rest = spec.slice(dots);
@@ -98,7 +101,7 @@ function annotationText(expr: Expr): string {
 }
 
 /** A class with no members yet (docs-check/py-sdk.ts uses it too). */
-export function emptyClass(name: string, module: string, file: string, line: number): PyClass {
+function emptyClass(name: string, module: string, file: string, line: number): PyClass {
   return { name, module, bases: [], fields: new Map(), methods: new Map(), attrs: new Map(), classes: new Map(), aliases: new Map(), total: true, dynamic: false, file, line };
 }
 
@@ -250,4 +253,41 @@ export function pySdkIndexFrom(facts: ProgramFacts, where: PyIndexWhere = {}): P
   }
 
   return { packageName, root, modules };
+}
+
+const SKIP_PY_DIRS = new Set(["tests", "test", "examples", "docs", "__pycache__", ".venv", "venv", "node_modules", "build", "dist"]);
+
+function isPackageDir(dir: string): boolean {
+  return existsSync(join(dir, "__init__.py")) || existsSync(join(dir, "__init__.pyi"));
+}
+
+/**
+ * The importable package under an SDK folder, as docs-check indexes it: the folder itself when it holds an
+ * __init__.py, else the package folder in it (under src/ too, `packageOverride` first), else its one module
+ * file, else its sdk.py. A file path is a one-file module.
+ */
+export function pythonPackageRoot(path: string, packageOverride?: string): { root: string; packageName: string; single: boolean } {
+  const dir = resolve(path);
+  if (existsSync(dir) && statSync(dir).isFile()) return { root: dir, packageName: packageOverride ?? basename(dir).replace(/\.pyi?$/, ""), single: true };
+  if (isPackageDir(dir)) return { root: dir, packageName: packageOverride ?? basename(dir), single: false };
+  const candidates = readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !SKIP_PY_DIRS.has(entry.name) && !entry.name.startsWith(".") && isPackageDir(join(dir, entry.name)))
+    .map((entry) => entry.name);
+  const src = join(dir, "src");
+  if (!candidates.length && existsSync(src)) return pythonPackageRoot(src, packageOverride);
+  const singleFiles = readdirSync(dir).filter((file) => /\.pyi?$/.test(file) && file !== "setup.py");
+  if (!candidates.length && singleFiles.length === 1) return pythonPackageRoot(join(dir, singleFiles[0]!), packageOverride);
+  if (!candidates.length && singleFiles.includes("sdk.py")) return { root: join(dir, "sdk.py"), packageName: packageOverride ?? "sdk", single: true };
+  const chosen = packageOverride && candidates.includes(packageOverride) ? packageOverride : candidates[0];
+  if (!chosen) throw new Error(`no Python package (a folder with __init__.py) found in ${path}`);
+  return { root: join(dir, chosen), packageName: packageOverride ?? chosen, single: false };
+}
+
+/** The docs-check index of a Python SDK folder: its package lowered by the Python frontend, then pySdkIndexFrom. */
+export async function pySdkIndexOf(path: string, packageOverride?: string): Promise<PySdkIndex> {
+  const where = pythonPackageRoot(path, packageOverride);
+  const listed = listSourceFiles(where.root, { languages: ["python"] }).files.filter((file) => !file.rel.split("/").slice(0, -1).some((part) => SKIP_PY_DIRS.has(part) || part.startsWith(".")));
+  const lowered = await lowerTree("python", listed);
+  if (lowered.grammarMissing) throw new Error(`the Python grammar is not available: ${lowered.grammarMissing}`);
+  return pySdkIndexFrom(lowered.facts, where);
 }

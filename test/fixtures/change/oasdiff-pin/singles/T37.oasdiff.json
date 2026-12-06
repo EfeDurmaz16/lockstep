@@ -1,0 +1,12 @@
+[
+ {
+  "id": "request-property-became-optional",
+  "text": "the request property `name` became optional",
+  "level": 1,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "20a84a63cab1"
+ }
+]

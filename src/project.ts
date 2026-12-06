@@ -11,6 +11,7 @@ import { DEFAULT_PYTHON_FLOOR, parsePythonFloor } from "./python-floor.js";
 import type { GenerateStyle, McpMode } from "./kit/options.js";
 import { parseMcpServerConfig, type McpServerConfig } from "./mcp-server-config.js";
 import type { PaginationFact, PaginationScheme, ParamSlot, ValuePath } from "./graph/types.js";
+import type { Severity } from "./findings/types.js";
 import { parseSdkConfig, type SdkConfig } from "./emit/config.js";
 import type { CliConfig } from "./client/plan.js";
 
@@ -49,11 +50,35 @@ export interface ProjectConfig {
   idempotency?: IdempotencySettings;
   /** `auth:` what a client sends when the spec declares no security scheme. Default: `Authorization: Bearer` when the credential is set. */
   auth?: AuthSettings;
+  /** `release:` how a spec change becomes a version (design-pr8 2.5). Absent fields take the change engine's defaults. */
+  release?: ReleaseSettings;
+  /** `ownership:` files in the kit folder that belong to the user, never to the generator (design-pr8 2.9). */
+  ownership?: OwnershipSettings;
   /** `sdk:` transport and emitter settings of the generated SDKs (src/emit/config.ts). */
   sdk?: SdkConfig;
   /** `cli:` the generated CLI's context parameters, flag renames and verb style (design-pr7 4.2). */
   cli?: CliConfig;
 }
+
+/** A semver level. The change engine (src/change/model.ts) names this type `Level`. */
+export type ReleaseLevel = "major" | "minor" | "patch" | "none";
+/** One rule override: a surface rule id or an oasdiff rule id, the level or severity it gets instead, and why. */
+export interface ReleaseRuleOverride { requires?: ReleaseLevel; severity?: Severity; reason: string }
+/**
+ * The `release:` block. Each field is the ReleasePolicy field of the same name; the change engine fills
+ * what is absent from DEFAULT_POLICY. A rule override always carries a reason: the load cannot know the
+ * level a rule has today, so an override that may lower it is refused without one.
+ */
+export interface ReleaseSettings {
+  mode?: "compile" | "pragmatic";
+  wireOnlyBreak?: "none" | "major";
+  behavioral?: "minor" | "major";
+  preOneShift?: boolean;
+  rules?: Record<string, ReleaseRuleOverride>;
+  failOn?: "breaking" | "observed" | "never";
+}
+/** The `ownership:` block. `user`: globs, relative to the kit folder, of files the generator never writes or deletes. */
+export interface OwnershipSettings { user: string[] }
 
 export type SafetyClass = "read" | "write" | "destructive" | "money";
 export interface IdempotencySettings { mint?: "never" | "when-declared"; header?: string }
@@ -104,6 +129,8 @@ type RawProject = {
   pagination?: unknown;
   idempotency?: unknown;
   auth?: unknown;
+  release?: unknown;
+  ownership?: unknown;
   sdk?: unknown;
   cli?: unknown;
 };
@@ -195,6 +222,7 @@ export function loadProjectFile(path: string): ProjectConfig {
     naming: namingFrom(raw.naming, parseNamesConfig(raw.names)),
     publish: parsePublishConfig(raw.publish),
     ...clientSettingsFrom(raw),
+    ...releaseSettingsFrom(raw),
     ...sdkSettingsFrom(raw),
     ...cliSettingsFrom(raw),
     style: {
@@ -533,6 +561,88 @@ export function parseAuthSettings(value: unknown): AuthSettings | undefined {
     return { fallback: { header } };
   }
   throw new Error(`auth.fallback must be bearer, none or { header: <name> }, got ${JSON.stringify(fallback)}`);
+}
+
+/* ------------------------------------------------------------------------
+ * The change engine's settings: release, ownership.
+ * --------------------------------------------------------------------- */
+
+const RELEASE_LEVELS: readonly ReleaseLevel[] = ["major", "minor", "patch", "none"];
+const SEVERITIES: readonly Severity[] = ["critical", "high", "medium", "low", "info"];
+
+function oneOf<T extends string>(rec: Record<string, unknown>, key: string, allowed: readonly T[], label: string): T | undefined {
+  const value = rec[key];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string" || !(allowed as readonly string[]).includes(value)) {
+    throw new Error(`${label}.${key} must be ${allowed.slice(0, -1).join(", ")} or ${allowed[allowed.length - 1]}, got ${JSON.stringify(value)}`);
+  }
+  return value as T;
+}
+
+function releaseRule(id: string, value: unknown): ReleaseRuleOverride {
+  const label = `release.rules.${id}`;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`${label} must be an object with requires or severity, and reason`);
+  const rec = value as Record<string, unknown>;
+  rejectUnknown(rec, ["requires", "severity", "reason"], label);
+  const requires = oneOf(rec, "requires", RELEASE_LEVELS, label);
+  const severity = oneOf(rec, "severity", SEVERITIES, label);
+  if (requires === undefined && severity === undefined) throw new Error(`${label} sets neither requires nor severity`);
+  const reason = typeof rec.reason === "string" ? rec.reason.trim() : "";
+  if (!reason) throw new Error(`${label} has no reason: an override that can lower a level or a severity must say why`);
+  return { ...(requires ? { requires } : {}), ...(severity ? { severity } : {}), reason };
+}
+
+export function parseReleaseSettings(value: unknown): ReleaseSettings | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error("release must be an object");
+  const rec = value as Record<string, unknown>;
+  rejectUnknown(rec, ["mode", "wireOnlyBreak", "behavioral", "preOneShift", "rules", "failOn"], "release");
+  const mode = oneOf(rec, "mode", ["compile", "pragmatic"] as const, "release");
+  const wireOnlyBreak = oneOf(rec, "wireOnlyBreak", ["none", "major"] as const, "release");
+  const behavioral = oneOf(rec, "behavioral", ["minor", "major"] as const, "release");
+  const failOn = oneOf(rec, "failOn", ["breaking", "observed", "never"] as const, "release");
+  const shift = rec.preOneShift;
+  if (shift !== undefined && shift !== null && typeof shift !== "boolean") throw new Error(`release.preOneShift must be true or false, got ${JSON.stringify(shift)}`);
+  const rulesRaw = objectField(rec, "rules", "release.rules");
+  const rules = rulesRaw ? Object.fromEntries(Object.entries(rulesRaw).map(([id, rule]) => {
+    if (!id.trim()) throw new Error("release.rules has an empty rule id");
+    return [id, releaseRule(id, rule)] as const;
+  })) : undefined;
+  const out: ReleaseSettings = {
+    ...(mode ? { mode } : {}),
+    ...(wireOnlyBreak ? { wireOnlyBreak } : {}),
+    ...(behavioral ? { behavioral } : {}),
+    ...(typeof shift === "boolean" ? { preOneShift: shift } : {}),
+    ...(rules && Object.keys(rules).length ? { rules } : {}),
+    ...(failOn ? { failOn } : {}),
+  };
+  return Object.keys(out).length ? out : undefined;
+}
+
+export function parseOwnershipSettings(value: unknown): OwnershipSettings | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error("ownership must be an object");
+  const rec = value as Record<string, unknown>;
+  rejectUnknown(rec, ["user"], "ownership");
+  const user = rec.user;
+  if (user === undefined || user === null) return undefined;
+  if (!Array.isArray(user)) throw new Error("ownership.user must be a list of globs");
+  const globs = user.map((glob, position) => {
+    if (typeof glob !== "string" || !glob.trim()) throw new Error(`ownership.user[${position}] must be a non-empty glob`);
+    const trimmed = glob.trim();
+    // A glob is relative to the kit folder: an absolute one or one that climbs out names files the kit does not hold.
+    if (trimmed.startsWith("/") || /^[A-Za-z]:/.test(trimmed) || trimmed.split(/[\\/]/).includes("..")) {
+      throw new Error(`ownership.user[${position}] must be relative to the kit folder, got ${JSON.stringify(glob)}`);
+    }
+    return trimmed;
+  });
+  return globs.length ? { user: globs } : undefined;
+}
+
+function releaseSettingsFrom(raw: RawProject): Pick<ProjectConfig, "release" | "ownership"> {
+  const release = parseReleaseSettings(raw.release);
+  const ownership = parseOwnershipSettings(raw.ownership);
+  return { ...(release ? { release } : {}), ...(ownership ? { ownership } : {}) };
 }
 
 /** Live publication cannot rely on a name or version derived from the spec.

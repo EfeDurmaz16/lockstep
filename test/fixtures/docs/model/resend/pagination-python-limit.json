@@ -1,0 +1,67 @@
+{
+  "header": {
+    "source": "https://resend.com/docs/api-reference/pagination",
+    "excerpt": "https://resend.com/docs/llms-full.txt lines 21531-21686, read 2026-12-01; trimmed to the blocks below",
+    "finding": "api-reference/pagination.md:170 resend.Contacts.list has no parameter limit",
+    "verdict": "True, docs wrong: the Python SDK list() takes audience_id, params, segment_id"
+  },
+  "page": {
+    "url": "https://resend.com/docs/api-reference/pagination",
+    "kind": "reference-hand",
+    "foundBy": [
+      "llms-full"
+    ]
+  },
+  "extraction": {
+    "groups": [
+      {
+        "source": "adjacent-fences",
+        "blocks": [
+          {
+            "lang": "ts",
+            "code": "const resend = new Resend('re_xxxxxxxxx');\n\n// First page\nconst { data: firstPage } = await resend.contacts.list({ limit: 50 });\n\n// Second page (if has_more is true)\nif (firstPage.has_more) {\n  const lastId = firstPage.data[firstPage.data.length - 1].id;\n  const { data: secondPage } = await resend.contacts.list({\n    limit: 50,\n    after: lastId,\n  });\n}",
+            "line": 133,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Strategies",
+              "Forward Pagination"
+            ],
+            "info": "ts Node.js theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "Node.js",
+            "proseBefore": "To paginate forward through results (newer to older items), use the `after` parameter with the ID of the **last item** from the current page:"
+          },
+          {
+            "lang": "python",
+            "code": "import resend\n\nresend.api_key = \"re_xxxxxxxxx\"\n\n# First page\nfirst_page = resend.Contacts.list(limit=50)\n\n# Second page (if has_more is true)\nif first_page['has_more']:\n    last_id = first_page['data'][-1]['id']\n    second_page = resend.Contacts.list(limit=50, after=last_id)",
+            "line": 165,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Strategies",
+              "Forward Pagination"
+            ],
+            "info": "python Python theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "Python"
+          },
+          {
+            "lang": "bash",
+            "code": "# First page\ncurl -X GET 'https://api.resend.com/contacts?limit=50' \\\n     -H 'Authorization: Bearer re_xxxxxxxxx'\n\n# Second page\ncurl -X GET 'https://api.resend.com/contacts?limit=50&after=LAST_ID_FROM_PREVIOUS_PAGE' \\\n     -H 'Authorization: Bearer re_xxxxxxxxx'",
+            "line": 281,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Strategies",
+              "Forward Pagination"
+            ],
+            "info": "bash cURL theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "title": "cURL"
+          }
+        ]
+      }
+    ],
+    "params": [],
+    "endpoints": [],
+    "generatedFromSpec": false,
+    "notes": [],
+    "adapter": "mintlify",
+    "ok": true
+  }
+}

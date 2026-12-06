@@ -6,13 +6,15 @@
  *   1  finding      the command judged and found a disagreement
  *   2  cannot judge usage error, unreadable or placeholder input, unreachable server,
  *                   or nothing to compare
+ *   3  reduced coverage  the change engine judged on its native fallback, not the pinned
+ *                   differ (design-pr8 3.2): diff, pr-check, bump and demo-evolve.
  *
  * Exit 2 used to mean only "usage error". A run that compared nothing (an audit whose
  * clients did not load, a trust run the API never answered, a check on the init stub)
  * exited 0, so CI went green on no evidence. Each such run now exits 2 and prints the
  * next command to run. A bot or a CI step can tell "drift found" (1) from "fix the setup" (2).
  */
-export const EXIT = { ok: 0, finding: 1, cannotJudge: 2 } as const;
+export const EXIT = { ok: 0, finding: 1, cannotJudge: 2, reducedCoverage: 3 } as const;
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
 export interface CannotJudge {
@@ -69,16 +71,20 @@ export interface EngineResult {
 
 /** The commands to run next when audit could not judge, read from the reason the engine gave. */
 function auditNext(reason: string): string[] {
-  if (/token|credential|401|403/i.test(reason)) return ["export LOCKSTEP_TOKEN=<a token for this API>   (or the variable api.tokenEnv names)", "lockstep audit --base-url <sandbox url>"];
+  // Reachability first, and the status as a whole number: the reason quotes the base URL, and a port such as
+  // 34011 holds "401".
   if (/unreachable|cannot answer|not a URL/i.test(reason)) return ["check that --base-url is right and reachable from this machine", "lockstep audit --base-url <sandbox url>"];
+  if (/token|credential|\b(401|403)\b/i.test(reason)) return ["export LOCKSTEP_TOKEN=<a token for this API>   (or the variable api.tokenEnv names)", "lockstep audit --base-url <sandbox url>"];
   if (/client/i.test(reason)) return ["lockstep adapt <npm-or-pypi-package> --language ts|py   (drafts the client an audit loads)", "open the file each client's path names and check that it imports, then: lockstep audit"];
   if (/scenario/i.test(reason)) return ["lockstep propose   (writes scenarios/proposed.yaml; set scenarios: to it)", "lockstep audit"];
   return ["lockstep audit --base-url <sandbox url>", "lockstep help audit"];
 }
 
 function trustNext(reason: string): string[] {
-  if (/token|credential|401|403/i.test(reason)) return ["export LOCKSTEP_TOKEN=<a token for this API>", "lockstep trust --base-url <url>"];
+  // Reachability first, and the status as a whole number: the reason quotes the base URL, and a port such as
+  // 34011 holds "401".
   if (/unreachable|cannot answer|not a URL/i.test(reason)) return ["check that --base-url is right and reachable from this machine", "lockstep trust --base-url <url>"];
+  if (/token|credential|\b(401|403)\b/i.test(reason)) return ["export LOCKSTEP_TOKEN=<a token for this API>", "lockstep trust --base-url <url>"];
   return ["lockstep trust --base-url <url>   (default limit)", "lockstep audit   (scenarios create the ids that trust cannot invent)"];
 }
 
@@ -172,6 +178,11 @@ export const EXIT_TABLE: readonly ExitRow[] = [
     code: 2,
     name: "cannot judge",
     meaning: "The command could not judge: a usage error, an unreadable or unsupported input, the init stub, an unreachable server, or nothing to compare. The output names the next command to run.",
+  },
+  {
+    code: 3,
+    name: "reduced coverage",
+    meaning: "The change engine judged on its native fallback because the pinned oasdiff could not be had, and found nothing it could fail on. `diff`, `pr-check`, `bump` and `demo-evolve` return it; the first line of their output says REDUCED WIRE COVERAGE. `--engine native` makes the fallback a choice and returns 0.",
   },
 ];
 

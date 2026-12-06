@@ -1,0 +1,12 @@
+Create a note
+
+Usage:
+  notes notes create [flags]
+
+Flags:
+  -h, --help           help for create
+      --title string   the title (required)
+      --pinned         pin the note
+
+Global Flags:
+      --profile string  profile to use

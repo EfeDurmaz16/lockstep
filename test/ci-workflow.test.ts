@@ -15,7 +15,7 @@ import { specView, viewKit } from "./helpers/kit-gen.js";
 const HARBOR = resolve("examples/harbor/openapi.yaml");
 
 type Step = { uses?: string; run?: string; env?: Record<string, string>; if?: string; shell?: string };
-type Job = { permissions?: Record<string, string>; steps: Step[]; if?: string };
+type Job = { permissions?: Record<string, string>; steps: Step[]; if?: string; "timeout-minutes"?: number };
 type Workflow = { on: Record<string, unknown>; permissions: Record<string, string>; jobs: Record<string, Job> };
 
 function rendered(): Record<string, string> {
@@ -111,4 +111,33 @@ describe("one workflow renderer", () => {
     expect(doc.jobs.nightly?.steps.at(-1)?.run).toContain("lockstep trust");
   });
 
+  it("gives every rendered job a timeout-minutes, so a hung step cannot hold a runner for 6 hours (CG-06)", () => {
+    for (const [name, text] of Object.entries(workflows)) {
+      const doc = parse(text) as Workflow;
+      for (const [id, job] of Object.entries(doc.jobs)) {
+        expect(job["timeout-minutes"], `${name} job ${id}`).toBeGreaterThan(0);
+        expect(job["timeout-minutes"], `${name} job ${id}`).toBeLessThanOrEqual(60);
+      }
+    }
+  });
+
+  it("checks out without persisting credentials in every job", () => {
+    for (const [name, text] of Object.entries(workflows)) {
+      const doc = parse(text) as Workflow & { jobs: Record<string, Job & { steps: Array<Step & { with?: Record<string, unknown> }> }> };
+      for (const [id, job] of Object.entries(doc.jobs)) {
+        for (const step of job.steps) if (step.uses?.startsWith("actions/checkout@")) expect(String(step.with?.["persist-credentials"]), `${name} job ${id}`).toBe("false");
+      }
+    }
+  });
+
+  it("runs the thin action: Node built-ins only, no install script, inputs passed through env", () => {
+    const action = parse(ACTION_YML) as { inputs: Record<string, unknown>; runs: { steps: Step[] } };
+    for (const input of ["working-directory", "config", "verify", "check", "node-version", "tarball", "tarball-sha256", "source", "registry", "package", "version"]) expect(action.inputs, input).toHaveProperty(input);
+    const runs = action.runs.steps.filter((step) => step.run).map((step) => step.run ?? "");
+    expect(runs).toEqual(['node "$GITHUB_ACTION_PATH/action/resolve.mjs"', 'node "$GITHUB_ACTION_PATH/action/run.mjs" verify', 'node "$GITHUB_ACTION_PATH/action/run.mjs" check']);
+    for (const file of ["action/resolve.mjs", "action/run.mjs"]) {
+      const imports = [...readFileSync(resolve(file), "utf8").matchAll(/^import .* from "([^"]+)";$/gm)].map((match) => match[1]);
+      expect(imports.every((name) => name?.startsWith("node:")), file).toBe(true);
+    }
+  });
 });

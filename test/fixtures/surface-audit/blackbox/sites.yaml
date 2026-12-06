@@ -1,0 +1,13 @@
+# Synthetic spec for the foreign-host fixture (fix-review), after the shape of netlify open-api swagger.yml.
+openapi: 3.1.0
+info: { title: sites, version: "1" }
+servers: [{ url: "https://api.sites.example.test/api/v1" }]
+paths:
+  /sites/{site_id}:
+    parameters: [{ name: site_id, in: path, required: true, schema: { type: string } }]
+    get: { operationId: getSite, responses: { "200": { description: ok } } }
+    patch: { operationId: updateSite, responses: { "200": { description: ok } } }
+    delete: { operationId: deleteSite, responses: { "204": { description: gone } } }
+  /sites/{site_id}/observability/query/counts:
+    parameters: [{ name: site_id, in: path, required: true, schema: { type: string } }]
+    post: { operationId: queryCounts, responses: { "200": { description: ok } } }

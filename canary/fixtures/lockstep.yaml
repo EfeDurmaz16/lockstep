@@ -1,0 +1,6 @@
+name: Harbor
+api:
+  spec: ./openapi.yaml
+  tokenEnv: HARBOR_API_KEY
+generate:
+  out: ./generated

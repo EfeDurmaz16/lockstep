@@ -1,0 +1,57 @@
+{
+  "header": {
+    "source": "https://resend.com/docs/send-with-encore-go",
+    "excerpt": "https://resend.com/docs/llms-full.txt lines 66082-66091, read 2026-12-01; trimmed to the blocks below",
+    "finding": "send-with-encore-go.md:333 POST /email/send is not in the spec",
+    "verdict": "False: the curl calls the reader own app on localhost:4000"
+  },
+  "page": {
+    "url": "https://resend.com/docs/send-with-encore-go",
+    "kind": "guide",
+    "foundBy": [
+      "llms-full"
+    ]
+  },
+  "extraction": {
+    "groups": [
+      {
+        "source": "single",
+        "blocks": [
+          {
+            "lang": "bash",
+            "code": "encore run",
+            "line": 327,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Guide"
+            ],
+            "info": "bash theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "proseBefore": "**4. Run the app**"
+          }
+        ]
+      },
+      {
+        "source": "single",
+        "blocks": [
+          {
+            "lang": "bash",
+            "code": "curl -X POST http://localhost:4000/email/send \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"to\":\"delivered@resend.dev\",\"subject\":\"Hello World\",\"html\":\"<strong>It works!</strong>\"}'",
+            "line": 333,
+            "rendition": "llms-full",
+            "headingPath": [
+              "Guide"
+            ],
+            "info": "bash theme={\"theme\":{\"light\":\"github-light\",\"dark\":\"vesper\"}}",
+            "proseBefore": "Your API is running at `http://localhost:4000`. Send a test email:"
+          }
+        ]
+      }
+    ],
+    "params": [],
+    "endpoints": [],
+    "generatedFromSpec": false,
+    "notes": [],
+    "adapter": "mintlify",
+    "ok": true
+  }
+}

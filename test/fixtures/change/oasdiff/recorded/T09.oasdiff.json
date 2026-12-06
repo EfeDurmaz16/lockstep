@@ -1,0 +1,11 @@
+[
+  {
+    "id": "request-parameter-became-required",
+    "text": "the `header` request parameter `x-request-id` became required",
+    "level": 3,
+    "operation": "GET",
+    "operationId": "getWidget",
+    "path": "/v1/widgets/{id}",
+    "section": "paths"
+  }
+]

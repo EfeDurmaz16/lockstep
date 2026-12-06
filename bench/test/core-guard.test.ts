@@ -109,6 +109,35 @@ describe("bench guard", () => {
     expect(guard(base, 6).reasons.some((reason) => reason.startsWith("G4:"))).toBe(false);
   });
 
+  // Founder decision 2026-12-02 ("Check only resolutions"): a merge is judged by what its resolution changed.
+  it("G4: passes a merge that only brings in an owned criterion its other parent already holds", () => {
+    const start = setup();
+    git("checkout", "-q", "-b", "side");
+    write("bench/criteria/ts-sdk/z9.ts", criterion(1, "ts-sdk/Z9"));
+    write("src/routes/fleet.ts", "export interface Finding { a: 2 }\n");
+    const main = commit("the base branch adds the criterion and a product change");
+    git("checkout", "-q", "-b", "feature", start);
+    write("src/thing.ts", "export const thing = 3;\n");
+    commit("product only");
+    git("merge", "-q", "--no-edit", "side");
+    expect(guard(main, 5).reasons.filter((reason) => reason.startsWith("G4:"))).toEqual([]);
+  });
+
+  it("G4: rejects a merge whose resolution adds an owned criterion together with a product change", () => {
+    const start = setup();
+    git("checkout", "-q", "-b", "side");
+    write("src/routes/fleet.ts", "export interface Finding { a: 2 }\n");
+    const main = commit("the base branch changes the product");
+    git("checkout", "-q", "-b", "feature", start);
+    write("src/thing.ts", "export const thing = 3;\n");
+    commit("product only");
+    git("merge", "-q", "--no-commit", "side");
+    write("bench/criteria/ts-sdk/z9.ts", criterion(1, "ts-sdk/Z9"));
+    write("src/thing.ts", "export const thing = 4;\n");
+    commit("merge resolution that writes the criterion and the product");
+    expect(guard(main, 5).reasons.some((reason) => reason.startsWith("G4:") && reason.includes("ts-sdk/Z9"))).toBe(true);
+  });
+
   it("G5: rejects a dropped row without a row-drop entry and a changed rule", () => {
     const base = setup();
     write("bench/data/rubrics/ts-sdk.json", rubric(6, "do less"));
@@ -165,6 +194,56 @@ describe("bench guard", () => {
     write("src/routes/fleet.ts", "export const moved = 1;\n");
     commit("pay the debt but keep the entry");
     expect(guard(base).reasons.some((reason) => reason.startsWith("G8:") && reason.includes("stale"))).toBe(true);
+  });
+
+  // Founder decision 2026-12-01: a kernel-debt entry leaves with the product change that removes its symbol.
+  const debt = (entries: Array<Record<string, unknown>>, pr1Count = 1) => `${JSON.stringify({ schema: "bench.kernel-debt/v1", pr1Count, entries })}\n`;
+  const fleetEntry = { symbol: "Finding", file: "src/routes/fleet.ts", ownerPr: 10, why: "t" };
+  const g1 = (base: string) => guard(base).reasons.filter((reason) => reason.startsWith("G1:") && reason.includes("kernel-debt.json"));
+
+  it("G1: a kernel-debt change that only removes entries may ride with the product change that pays them", () => {
+    const base = setup();
+    write("src/routes/fleet.ts", "export const moved = 1;\n");
+    write("bench/data/kernel-debt.json", debt([]));
+    commit("pay the debt and drop the entry");
+    expect(guard(base)).toEqual({ ok: true, reasons: [] });
+  });
+
+  it("G1: an added kernel-debt entry with a product change is still G1", () => {
+    const base = setup();
+    write("src/thing.ts", "export const thing = 2;\n");
+    write("bench/data/kernel-debt.json", debt([fleetEntry, { symbol: "thing", file: "src/thing.ts", ownerPr: 5, why: "t" }]));
+    commit("add debt with the product");
+    expect(g1(base)).toHaveLength(1);
+  });
+
+  it("G1: an edited kernel-debt entry with a product change is still G1", () => {
+    const base = setup();
+    write("src/thing.ts", "export const thing = 2;\n");
+    write("bench/data/kernel-debt.json", debt([{ ...fleetEntry, ownerPr: 9 }]));
+    commit("edit debt with the product");
+    expect(g1(base)).toHaveLength(1);
+  });
+
+  it("G1: a removal mixed with an addition, or with another key changed, is still G1", () => {
+    const base = setup();
+    write("src/routes/fleet.ts", "export const moved = 1;\n");
+    write("bench/data/kernel-debt.json", debt([{ symbol: "thing", file: "src/thing.ts", ownerPr: 5, why: "t" }]));
+    commit("swap one entry for another");
+    expect(g1(base)).toHaveLength(1);
+    write("bench/data/kernel-debt.json", debt([], 2));
+    commit("remove and change the count");
+    expect(g1(base)).toHaveLength(1);
+  });
+
+  it("G1: removing two entries while adding one (a shorter list) is still G1", () => {
+    setup();
+    write("bench/data/kernel-debt.json", debt([fleetEntry, { symbol: "other", file: "src/routes/fleet.ts", ownerPr: 10, why: "t" }]));
+    const base = commit("two entries");
+    write("src/routes/fleet.ts", "export const moved = 1;\n");
+    write("bench/data/kernel-debt.json", debt([{ symbol: "thing", file: "src/thing.ts", ownerPr: 5, why: "t" }]));
+    commit("drop both, add one");
+    expect(g1(base)).toHaveLength(1);
   });
 });
 

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "request-property-became-nullable",
+  "text": "the request property `description` became nullable",
+  "level": 1,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 80,
+   "column": 5,
+   "endLine": 94,
+   "endColumn": 62
+  },
+  "revisionSource": {
+   "file": "T36.yaml",
+   "line": 80,
+   "column": 5,
+   "endLine": 94,
+   "endColumn": 62
+  },
+  "fingerprint": "568df719ac89"
+ }
+]

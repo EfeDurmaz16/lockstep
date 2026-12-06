@@ -4,25 +4,31 @@ import { graphOfView } from "./graph/legacy.js";
 import type { ApiIR } from "./ir.js";
 import type { PackageNames } from "./package-artifacts.js";
 import type { ReleaseManifest } from "./artifact-proof.js";
-import { parseGeneratorIdentity, type GeneratorIdentity } from "./generator-identity.js";
+import type { GeneratorRef } from "./generator-identity.js";
+import { parseArtifactManifestJson } from "./kit/manifest.js";
 import { SURFACE_MANIFEST_V2_FILE } from "./surface/manifest.js";
 
+/**
+ * A kit record's file row, as publish, the artifact proof and the quality gate read it. The record itself
+ * (artifact-manifest.json, format 2) is src/kit/manifest.ts; this module keeps release-manifest.json and
+ * reads the record for those callers in the shape they were written against.
+ */
 export interface ArtifactManifestEntry {
   path: string;
   bytes: number;
   sha256: string;
 }
 
+/** The kit record as publish, the artifact proof and the quality gate read it, from either format. */
 export interface ArtifactManifest {
-  format: 1;
+  /** The record's own format: 2 now, 1 for a kit generated before contract 1. */
+  format: 1 | 2;
+  /** Hex of the graph digest (irFormat 2); a format 1 record without irFormat holds the legacy IR's hash. */
   irSha256: string;
-  /** What `irSha256` hashes: 2 is the graph digest. Absent in kits generated before it (format 1, the legacy IR's canonical JSON). */
   irFormat?: typeof IR_FORMAT;
-  /** The manifest excludes itself so its digest graph is finite. */
+  /** Both formats leave the record itself out of its file list. */
   self: "excluded";
-  /** Which Lockstep generated the kit, and the action pin its CI runs.
-   * Absent in kits generated before Lockstep recorded it. */
-  generator?: GeneratorIdentity;
+  generator?: GeneratorRef;
   files: ArtifactManifestEntry[];
 }
 
@@ -175,45 +181,25 @@ export function renderReleaseManifest(
   return `${JSON.stringify(manifest, null, 2)}\n`;
 }
 
-/** Hash every generated file except this manifest. Excluding self is explicit
- * and deterministic; release-manifest.json still binds the sold archive sets. */
-export function renderArtifactManifest(api: ApiIR, files: Record<string, string>, generator?: GeneratorIdentity): string {
-  const manifest: ArtifactManifest = {
-    format: 1,
-    irSha256: irSha256Of(api),
-    irFormat: IR_FORMAT,
-    self: "excluded",
-    ...(generator ? { generator } : {}),
-    files: Object.entries(files)
-      .filter(([path]) => path !== "artifact-manifest.json")
-      .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
-      .map(([path, text]) => ({ path, bytes: Buffer.byteLength(text), sha256: sha256(text) })),
-  };
-  return `${JSON.stringify(manifest, null, 2)}\n`;
+/**
+ * Kept for src/legacy-emit/kit.ts, whose last group still names artifact-manifest.json: it returns an empty
+ * placeholder, and generateKit (src/kit/generate.ts) puts the format 2 record from src/kit/manifest.ts in its
+ * place, so the kit is not hashed twice. Delete it with that call.
+ */
+export function renderArtifactManifest(_api: ApiIR, _files: Record<string, string>, _generator?: { name: string; version: string; action?: string }): string {
+  return "";
 }
 
+/** Read a kit record (either format) in the shape publish, the artifact proof and the quality gate use. */
 export function parseArtifactManifest(raw: unknown): ArtifactManifest {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("artifact manifest must be an object");
-  const record = raw as Record<string, unknown>;
-  if (record.format !== 1 || record.self !== "excluded" || typeof record.irSha256 !== "string" || !/^[a-f0-9]{64}$/.test(record.irSha256)) {
-    throw new Error("artifact manifest authority fields are invalid");
-  }
-  if (record.irFormat !== undefined && record.irFormat !== IR_FORMAT) throw new Error(`artifact manifest irFormat must be ${IR_FORMAT} or absent`);
-  if (!Array.isArray(record.files)) throw new Error("artifact manifest files must be an array");
-  const files = record.files.map((entry, index) => {
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error(`artifact manifest file ${index} is invalid`);
-    const item = entry as Record<string, unknown>;
-    if (typeof item.path !== "string" || !item.path || item.path === "artifact-manifest.json" || item.path.includes("\\") || item.path.split("/").includes("..")) {
-      throw new Error(`artifact manifest file ${index} has an unsafe path`);
-    }
-    if (!Number.isSafeInteger(item.bytes) || (item.bytes as number) < 0 || typeof item.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(item.sha256)) {
-      throw new Error(`artifact manifest file ${index} has invalid byte or hash evidence`);
-    }
-    return { path: item.path, bytes: item.bytes as number, sha256: item.sha256 };
-  });
-  const paths = files.map((entry) => entry.path);
-  if (new Set(paths).size !== paths.length) throw new Error("artifact manifest contains duplicate paths");
-  if (JSON.stringify(paths) !== JSON.stringify([...paths].sort())) throw new Error("artifact manifest paths must be sorted");
-  const generator = parseGeneratorIdentity(record.generator);
-  return { format: 1, irSha256: record.irSha256, ...(record.irFormat === IR_FORMAT ? { irFormat: IR_FORMAT } : {}), self: "excluded", ...(generator ? { generator } : {}), files };
+  const { manifest, from, legacy } = parseArtifactManifestJson(raw);
+  const irFormat = from === 2 ? IR_FORMAT : legacy?.irFormat;
+  return {
+    format: from,
+    irSha256: manifest.graph.slice("sha256:".length),
+    ...(irFormat === IR_FORMAT ? { irFormat: IR_FORMAT } : {}),
+    self: "excluded",
+    ...(from === 2 || manifest.generator.version !== "unknown" ? { generator: manifest.generator } : {}),
+    files: manifest.files.map((file) => ({ path: file.path, bytes: file.bytes, sha256: file.sha256 })),
+  };
 }

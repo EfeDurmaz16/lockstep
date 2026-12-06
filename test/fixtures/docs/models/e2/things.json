@@ -1,0 +1,56 @@
+{
+  "note": "Hand-written groups on the things API (things.yaml): a documented single-thing GET whose id is a hole filled from the list, one with a literal id, and the stats GET.",
+  "apiHosts": ["api.things.test"],
+  "groups": [
+    {
+      "id": "g_thing_hole",
+      "operation": "GET /v1/things/{thing_id}",
+      "page": "thing.md",
+      "requests": [
+        {
+          "id": "db_thing_hole",
+          "lang": "bash",
+          "code": "curl https://api.things.test/v1/things/{thing_id}",
+          "holes": [{ "raw": "{thing_id}", "kind": "id", "name": "thing_id", "start": 39, "end": 49 }],
+          "lowered": [{ "kind": "wire", "method": "GET", "host": "api.things.test", "path": "/v1/things/{thing_id}", "query": [], "headers": [], "via": "curl", "span": { "start": 0, "end": 49 } }]
+        }
+      ],
+      "responses": [
+        {
+          "id": "db_thing_json",
+          "lang": "json",
+          "code": "{\"id\": \"th_1\", \"name\": \"one\"}",
+          "lowered": [{ "kind": "response", "partial": true, "span": { "start": 0, "end": 29 }, "value": { "t": "obj", "fields": [["id", { "t": "lit", "v": "th_1" }], ["name", { "t": "lit", "v": "one" }]] } }]
+        }
+      ]
+    },
+    {
+      "id": "g_thing_literal",
+      "operation": "GET /v1/things/{thing_id}",
+      "page": "thing-literal.md",
+      "requests": [
+        {
+          "id": "db_thing_literal",
+          "lang": "bash",
+          "code": "curl https://api.things.test/v1/things/th_404",
+          "lowered": [{ "kind": "wire", "method": "GET", "host": "api.things.test", "path": "/v1/things/th_404", "query": [], "headers": [], "via": "curl", "span": { "start": 0, "end": 44 } }]
+        }
+      ],
+      "responses": []
+    },
+    {
+      "id": "g_stats",
+      "operation": "GET /v1/stats",
+      "page": "stats.md",
+      "requests": [
+        {
+          "id": "db_stats",
+          "lang": "bash",
+          "code": "curl https://api.things.test/v1/stats",
+          "lowered": [{ "kind": "wire", "method": "GET", "host": "api.things.test", "path": "/v1/stats", "query": [], "headers": [], "via": "curl", "span": { "start": 0, "end": 36 } }]
+        }
+      ],
+      "responses": []
+    }
+  ]
+}

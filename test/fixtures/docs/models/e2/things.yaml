@@ -1,0 +1,58 @@
+openapi: 3.0.3
+info:
+  title: Things
+  version: "1"
+servers:
+  - url: http://127.0.0.1:9
+paths:
+  /v1/things:
+    get:
+      operationId: listThings
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Thing" }
+  /v1/things/{thing_id}:
+    get:
+      operationId: getThing
+      parameters:
+        - { name: thing_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Thing" }
+    delete:
+      operationId: deleteThing
+      parameters:
+        - { name: thing_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: gone }
+  /v1/stats:
+    get:
+      operationId: getStats
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object }
+    post:
+      operationId: resetStats
+      responses:
+        "200": { description: ok }
+components:
+  schemas:
+    Thing:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }

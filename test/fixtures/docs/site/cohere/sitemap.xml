@@ -1,0 +1,64 @@
+%% site: cohere
+%% url: https://docs.cohere.com/sitemap.xml
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://docs.cohere.com/</loc>
+    <lastmod>2026-08-26T22:55:10.146Z</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.cohere.com/docs/welcome</loc>
+    <lastmod>2026-11-03T18:58:27.161Z</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.cohere.com/docs/the-cohere-platform</loc>
+    <lastmod>2026-11-03T18:58:27.161Z</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.cohere.com/docs/get-started-installation</loc>
+    <lastmod>2026-11-03T18:58:27.161Z</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.cohere.com/docs/create-client</loc>
+    <lastmod>2026-08-06T23:10:17.526Z</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.cohere.com/docs/rag-quickstart</loc>
+    <lastmod>2026-08-06T23:10:17.526Z</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.cohere.com/docs/reranking-quickstart</loc>
+    <lastmod>2026-10-16T12:02:23.768Z</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.cohere.com/docs/sem-search-quickstart</loc>
+    <lastmod>2026-09-29T14:46:48.893Z</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.cohere.com/docs/text-gen-quickstart</loc>
+    <lastmod>2026-08-25T15:19:45.956Z</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.cohere.com/docs/tool-use-quickstart</loc>
+    <lastmod>2026-08-06T23:10:17.526Z</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.cohere.com/docs/audio-transcription-quickstart</loc>
+    <lastmod>2026-08-06T23:10:17.526Z</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.cohere.com/docs/parse-quickstart</loc>
+    <lastmod>2026-08-25T14:03:37.536Z</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.cohere.com/docs/parse-best-practices</loc>
+    <lastmod>2026-08-26T20:44:38.149Z</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.cohere.com/docs/playground-overview</loc>
+    <lastmod>2026-09-29T05:34:18.042Z</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.cohere.com/docs/cohere-faqs</loc>

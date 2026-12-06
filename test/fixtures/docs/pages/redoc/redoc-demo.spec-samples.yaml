@@ -1,0 +1,7 @@
+# lockstep fixture
+# site: redocly.github.io/redoc (Redoc demo)
+# url: https://redocly.github.io/redoc/openapi.yaml
+# recorded: 2026-12-01
+# license: excerpt of Redocly's public documentation, copyright Redocly. Trimmed for Lockstep's adapter tests; not for redistribution.
+# trim: the linked spec cut to its 2 path operations that carry x-codeSamples (3 samples), each sample cut to its first 2 lines, other fields dropped; written as YAML flow style
+{"openapi":"3.0.0","info":{"title":"Swagger Petstore","version":"1.0.0"},"servers":[{"url":"//petstore.swagger.io/v2","description":"Default server"}],"paths":{"/pet":{"post":{"operationId":"addPet","summary":"Add a new pet to the store","tags":["pet"],"x-codeSamples":[{"lang":"C#","source":"PetStore.v1.Pet pet = new PetStore.v1.Pet();\npet.setApiKey(\"your api key\");"},{"lang":"PHP","source":"$form = new \\PetStore\\Entities\\Pet();\n$form->setPetType(\"Dog\");"}],"responses":{"200":{"description":"OK"}}},"put":{"operationId":"updatePet","summary":"Update an existing pet","tags":["pet"],"x-codeSamples":[{"lang":"PHP","source":"$form = new \\PetStore\\Entities\\Pet();\n$form->setPetId(1);"}],"responses":{"200":{"description":"OK"}}}}}}

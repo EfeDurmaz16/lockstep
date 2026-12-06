@@ -8,7 +8,9 @@ import type { SdkTarget } from "../emit/contract.js";
 import { formatGates, gateLevel, gatesFailed, startKitGates, tscErrors, type GateOutcome, type KitGateRun } from "../emit/gates.js";
 import { sdkNotices } from "../emit/registry.js";
 import type { TsChecks } from "../emit/ts-check.js";
-import { generateKit, StrictError, writeKit, type WriteKitHooks } from "../kit/generate.js";
+import { applyKit, applyLines, conflictLines, customSummary } from "../kit/apply.js";
+import { generateKit, retiredKitFilesIn, StrictError, type WriteKitHooks } from "../kit/generate.js";
+import { isStatePath } from "../kit/ownership.js";
 import { exitAfterOutput } from "./exit.js";
 import { InvalidModelName } from "../emit/pack.js";
 import { CodegenCollision } from "../codegen/scope.js";
@@ -18,25 +20,31 @@ import { commandGeneration, generateOutOf, projectOf, sources, specFrom, topErro
 
 /**
  * `lockstep generate`, once its checker processes run (src/commands/generate.ts): resolveInputs, the graph,
- * generateKit, writeKit (design-pr3 3.15), then the kit gates (design-pr6 4.10). A format 1 lock is migrated to
- * format 2 on the way in, and its notes print once, before anything is written.
+ * generateKit, applyKit (design-pr3 3.15, design-pr8 3.10), then the kit gates (design-pr6 4.10). A format 1 lock
+ * is migrated to format 2 on the way in, and its notes print once, before anything is written. Hand edits to
+ * generated files are kept and sealed; a conflict is listed and exits 1 after writing, with no gate run.
+ * `--pristine` drops every sealed edit; `--dry-run` prints what would change, writes nothing and runs no gate.
  */
 export async function generate({ argv, runtime }: CommandContext, targets: readonly SdkTarget[], tsChecks: TsChecks | string | undefined): Promise<void> {
   const out = generateOutOf(argv, projectOf(argv));
   let gates: KitGateRun | undefined;
   let identity: KitIdentity | undefined;
+  let outcome: Outcome | undefined;
+  const dryRun = argv.includes("--dry-run");
   try {
     // The Go gate and the TypeScript checks start while the rest of the kit renders (startKitGates).
-    identity = generateAndWrite(argv, (planned) => {
+    ({ outcome, identity } = await generateAndWrite(argv, runtime, dryRun ? undefined : (planned) => {
       gates = startKitGates(out, planned, { level: gateLevel(argv), spawn: runtime.spawn, targets, ...(tsChecks ? { tsChecks } : {}) });
       return gates.hooks;
-    });
+    }));
   } finally {
-    if (!identity) {
+    if (outcome !== "ok" || dryRun) {
       if (gates) gates.close();
       else if (tsChecks && typeof tsChecks !== "string") tsChecks.close();
     }
   }
+  if (outcome !== "ok") return exitAfterOutput(1);
+  if (dryRun) return;
   if (!identity || !gates) return exitAfterOutput(1);
   // The gates finish after generation returned: the spec view and the kit are garbage by then.
   const outcomes = await gates.finish();
@@ -72,17 +80,23 @@ function reportGates(out: string, outcomes: readonly GateOutcome[]): void {
   }
 }
 
-/** Generate and write the kit, print what generation reports, and return its identity; undefined when --strict refused it. */
-function generateAndWrite(argv: string[], gatesFor: (identity: KitIdentity) => WriteKitHooks): KitIdentity | undefined {
+type Outcome = "ok" | "refused" | "conflict";
+
+/**
+ * Generate and apply the kit, print what generation reports, and return its identity. "refused" when --strict or
+ * a pack refused it (nothing written), "conflict" when a merge left a conflict. `gatesFor` is left out on a dry run.
+ */
+async function generateAndWrite(argv: string[], runtime: CommandContext["runtime"], gatesFor: ((identity: KitIdentity) => WriteKitHooks) | undefined): Promise<{ outcome: Outcome; identity?: KitIdentity }> {
   const project = projectOf(argv);
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
   const specText = sources.read(file);
-  const previousPath = arg("--previous", argv);
+  // --previous is retired (design-pr8 4.3): a release is recorded by `lockstep bump --write`, and generate renders
+  // CHANGELOG.md and MIGRATION.md from it. The flag is still accepted so old scripts run; it changes nothing.
+  if (arg("--previous", argv)) process.stderr.write("generate --previous is retired and was not read: use lockstep bump --write to record the release (it writes .lockstep/release.json), then lockstep generate.\n");
   const { inputs, view, loaded } = commandGeneration(argv, project, out, file, specText, {
     pythonLie: argv.includes("--python-lie"),
     strict: argv.includes("--strict"),
-    ...(previousPath ? { previousSpec: previousPath } : {}),
   });
   for (const note of inputs.lockNotes) process.stderr.write(`${note}\n`);
   let kit;
@@ -96,14 +110,35 @@ function generateAndWrite(argv: string[], gatesFor: (identity: KitIdentity) => W
     if (!(error instanceof StrictError) && !(error instanceof InvalidModelName) && !(error instanceof CodegenCollision)) throw error;
     process.stderr.write(`${error.message}\n`);
     if (!(error instanceof StrictError)) process.stderr.write("lockstep wrote nothing: the model names something a generated SDK cannot declare. This is a Lockstep naming bug; please report it with the spec.\n");
-    return undefined;
+    return { outcome: "refused" };
   }
-  const { written, skipped, removed, leftover } = writeKit(kit, out, gatesFor(kit.model.identity));
-  process.stdout.write(`wrote ${written.length + skipped.length} files to ${out}${skipped.length ? ` (${skipped.length} unchanged)` : ""}\n`);
-  if (removed.length) process.stdout.write(`removed ${removed.length} files an earlier Lockstep release wrote and this one does not: ${removed.join(", ")}\n`);
-  if (leftover.length) process.stderr.write(`kept ${leftover.length} files an earlier Lockstep release wrote, because they changed since or no record names them: ${leftover.join(", ")}. No release writes them now; delete them so they do not ship.\n`);
+  const dryRun = gatesFor === undefined;
+  const result = await applyKit(kit, out, runtime, {
+    pristine: argv.includes("--pristine"),
+    dryRun,
+    ...(inputs.project ? { project: inputs.project } : {}),
+    ...(gatesFor ? { hooks: gatesFor(kit.model.identity) } : {}),
+  });
+  if (dryRun) {
+    process.stdout.write(`dry run: would write ${result.written.length} files and remove ${result.removed.length} in ${out}\n`);
+    for (const path of result.written) process.stdout.write(`  write  ${path}\n`);
+    for (const path of result.removed) process.stdout.write(`  remove ${path}\n`);
+    const summary = customSummary(result);
+    if (summary) process.stdout.write(`${summary}\n`);
+    for (const line of conflictLines(result)) process.stdout.write(`${line}\n`);
+  } else {
+    const [wrote, ...rest] = applyLines(result, out);
+    process.stdout.write(`${wrote}\n`);
+    if (argv.includes("--pristine") && result.removed.some(isStatePath)) rest.splice(rest[0]?.startsWith("removed ") ? 1 : 0, 0, "--pristine: dropped every sealed edit and custom delete");
+    for (const line of rest) process.stdout.write(`${line}\n`);
+    // A file an earlier release wrote and no release writes now (the CLI and MCP modules PR 7 replaced) that applyKit
+    // kept, because it changed since or no record names it: it would still ship, so say so (verify fails on it too).
+    const writtenNow = new Set(result.outcomes.filter((row) => row.result !== "removed" && row.result !== "kept-orphan").map((row) => row.path));
+    const leftover = retiredKitFilesIn(out).filter((path) => !writtenNow.has(path));
+    if (leftover.length) process.stderr.write(`kept ${leftover.length} files an earlier Lockstep release wrote, because they changed since or no record names them: ${leftover.join(", ")}. No release writes them now; delete them so they do not ship.\n`);
+  }
   for (const line of ledgerCounts(kit.ledger)) process.stdout.write(`ledger ${line}\n`);
   for (const line of fidelityLines(view)) process.stdout.write(`${line}\n`);
   for (const notice of [...kit.notices, ...sdkNotices(kit.model, inputs.client.idempotency?.header)]) process.stderr.write(`${notice}\n`);
-  return kit.model.identity;
+  return { outcome: result.conflicts.length ? "conflict" : "ok", identity: kit.model.identity };
 }

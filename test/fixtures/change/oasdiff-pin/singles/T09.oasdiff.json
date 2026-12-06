@@ -1,0 +1,22 @@
+[
+ {
+  "id": "request-parameter-became-required",
+  "text": "the `header` request parameter `x-request-id` became required",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 71,
+   "column": 11
+  },
+  "revisionSource": {
+   "file": "T09.yaml",
+   "line": 71,
+   "column": 11
+  },
+  "fingerprint": "55ea0fb38741"
+ }
+]

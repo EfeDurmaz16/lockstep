@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { buildSpecIndex, routeDocPath as docsMatchRoute } from "../src/docs-check/spec.js";
+import { afterAll, describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { operationFor } from "../src/docs/bind.js";
+import { loadSpecView } from "../src/read/spec-view.js";
 import { compileRoutes, matchAll, matchRoute, pathShape, routeShape, templatePattern } from "../src/match/route.js";
 import { specView } from "./helpers/kit-gen.js";
 
@@ -164,9 +168,10 @@ describe("moved path helpers", () => {
   });
 });
 
-// docs-check, serve and the raw oracle route through the kernel matcher. docs-check's adapter
-// (routeDocPath) must give the kernel's answer on one table, including the case where its old
-// matcher differed on purpose (listed with the reason).
+// docs-check, serve and the raw oracle route through the kernel matcher. docs-check binds a docs
+// request to an operation with operationFor (src/docs/bind.ts) on SpecView.table, and must give the
+// kernel's answer on one table, including the case where the v1 matcher differed on purpose (listed
+// with the reason). Ported from the v1 routeDocPath adapter in stage F2.
 describe("docs-check routes through the kernel matcher", () => {
   const spec = `openapi: 3.1.0
 info: { title: Diff, version: "1" }
@@ -198,21 +203,26 @@ paths:
     get: { operationId: reports, responses: { "200": { description: ok } } }
 `;
   const ir = specView("diff.yaml", spec);
-  const index = buildSpecIndex(ir);
   const ops = ir.resources.flatMap((resource) => resource.operations);
+  const dir = mkdtempSync(join(tmpdir(), "match-route-docs-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "diff.yaml"), spec);
+  const view = loadSpecView([join(dir, "diff.yaml")]);
   const kernel = compileRoutes(
     ops.map((op) => ({ method: op.method, path: op.path, value: op.id })),
-    { basePaths: [index.basePath], prependBase: true },
+    { basePaths: ["/v1"], prependBase: true },
   );
+  /** The kernel's answer: "match <template>" or "none" (wrong-method is not a binding either). */
   const answer = (method: string, path: string): string => {
     const hit = matchRoute(kernel, method, path);
-    return hit.kind === "match" ? `match ${hit.template}` : hit.kind === "wrong-method" ? `wrong-method ${hit.template} ${hit.allowed.join(",")}` : "none";
+    return hit.kind === "match" ? `match ${hit.template}` : "none";
   };
+  /** docs-check's binding: the operation key's path, or none. */
   const docs = (method: string, path: string): string => {
-    const hit = docsMatchRoute(index, method, path);
-    return hit.kind === "match" ? `match ${hit.op.path}` : hit.kind === "wrong-method" ? `wrong-method ${hit.template} ${[...new Set(hit.allowed)].sort().join(",")}` : "none";
+    const key = operationFor(method, path, undefined, { table: view.table, basePaths: view.basePaths });
+    return key ? `match ${key.slice(key.indexOf(" ") + 1)}` : "none";
   };
-  // docs-check takes a pathname (its callers strip the query); the kernel ignores a query itself.
+  // docs-check binds a pathname (its callers strip the query); the kernel ignores a query itself.
   const agree: Array<[string, string]> = [
     ["GET", "/orders"],
     ["POST", "/orders"],

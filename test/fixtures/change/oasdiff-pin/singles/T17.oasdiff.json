@@ -1,0 +1,46 @@
+[
+ {
+  "id": "response-property-enum-value-added",
+  "text": "added the new `paused` enum value to the `data/items/state` response property for the response status `200`",
+  "comment": "The server may now return a value the previous contract excluded, so a client written against it may not handle the response. If the value set is meant to grow, declare it with x-extensible-enum.",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "e80aa03af298"
+ },
+ {
+  "id": "response-property-enum-value-added",
+  "text": "added the new `paused` enum value to the `state` response property for the response status `201`",
+  "comment": "The server may now return a value the previous contract excluded, so a client written against it may not handle the response. If the value set is meant to grow, declare it with x-extensible-enum.",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "e94a50a2ee9e"
+ },
+ {
+  "id": "response-property-enum-value-added",
+  "text": "added the new `paused` enum value to the `state` response property for the response status `200`",
+  "comment": "The server may now return a value the previous contract excluded, so a client written against it may not handle the response. If the value set is meant to grow, declare it with x-extensible-enum.",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "60ffa7df3667"
+ },
+ {
+  "id": "response-property-enum-value-added",
+  "text": "added the new `paused` enum value to the `state` response property for the response status `200`",
+  "comment": "The server may now return a value the previous contract excluded, so a client written against it may not handle the response. If the value set is meant to grow, declare it with x-extensible-enum.",
+  "level": 3,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "bc4db8c28c24"
+ }
+]
