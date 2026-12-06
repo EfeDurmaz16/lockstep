@@ -32,7 +32,7 @@ import { omissionRulingFor } from "./omission.js";
 import { byText, compareJudged, compareNotJudged, severityRank, undecided } from "./order.js";
 import { score, SCORE_ALGORITHM } from "./score.js";
 import { PROBES, runProbes, type ProbeDef } from "./probes.js";
-import { chooseReference, referenceKeyOf, type FamilyReference } from "./reference.js";
+import { chooseReference, loadUserSpec, preloadEmbeddedSpecs, referenceKeyOf, type FamilyReference, type SpecLoads } from "./reference.js";
 import { loadDocsReference, type DocsReference } from "./sources/docs.js";
 import { staleArtifactOfFact } from "./sources/facts.js";
 import { withProbeEvidence } from "./sources/probe.js";
@@ -65,6 +65,11 @@ export interface JudgedInputs {
    * (explicit.ts explicitInventory) fills it for local sources; the typed label and source are shown as given.
    */
   sources?: ReadonlyMap<string, LocalSource>;
+  /**
+   * Additive (X): reads the fleet door started before the pipeline loaded, by the folder's absolute path, with the
+   * label each was read under. An SDK surface with no siblings takes its read from here when the label is the same.
+   */
+  prefetched?: ReadonlyMap<string, { label: string; read: Promise<import("../../read/index.js").ReadResult> }>;
 }
 
 /** A surface the user typed as a folder: read where it is. */
@@ -394,20 +399,35 @@ export async function judgeInventory(inputs: JudgedInputs, runtime: RuntimeConte
       const root = roots.get(surface.id)!;
       const label = labels.get(surface.id)!;
       const models = siblings.map((read) => read.model).filter(isJudged);
-      const result = await readSdkIsolated(root, { label, kind: surface.kind, deadlineMs: judged.budget.readDeadlineMs, ...(models.length ? { siblings: models } : {}) });
-      const { answerKeys } = await inputsOf(root);
+      const early = surface.kind === "sdk" && !models.length ? inputs.prefetched?.get(root) : undefined;
+      const reading = early && early.label === label ? early.read : readSdkIsolated(root, { label, kind: surface.kind, deadlineMs: judged.budget.readDeadlineMs, ...(models.length ? { siblings: models } : {}) });
+      // The answer keys are found on this thread while the worker reads.
+      const keys = inputsOf(root);
+      keys.catch(() => undefined);
+      const result = await reading;
+      const { answerKeys } = await keys;
       limits.reads += 1;
-      return { ...result, surface: surface.id, root, answerKeys, viewId: `${surface.kind}:${label}`, label, shownSource: shownSourceOf(surface, inputs.sources) };
+      const read: SurfaceRead = { ...result, surface: surface.id, root, answerKeys, viewId: `${surface.kind}:${label}`, label, shownSource: shownSourceOf(surface, inputs.sources) };
+      if (specLoads) preloadEmbeddedSpecs(read, specLoads);
+      return read;
     };
-    const sdkReads = await pool(
+    // With no user spec and no org spec to try first, the reference step opens the SDKs' embedded specs: open each one
+    // as soon as its read is done, while the other reads run, instead of after the last one.
+    const specLoads: SpecLoads | undefined = !judged.spec?.length && !family.specs.some((ref) => ref.operations !== 0) ? new Map() : undefined;
+    const concurrency = Math.max(1, judged.budget.readConcurrency ?? READ_CONCURRENCY);
+    const sdkReading = pool(
       toRead.filter((surface) => surface.kind === "sdk"),
-      READ_CONCURRENCY,
+      concurrency,
       (surface) => readOne(surface, []),
     );
+    // The user's spec opens on this thread while the workers read; chooseReference awaits it (and reports its error).
+    const userSpec = judged.spec?.length ? new Promise<void>((resolveTurn) => setImmediate(resolveTurn)).then(() => loadUserSpec(judged, runtime)) : undefined;
+    userSpec?.catch(() => undefined);
+    const sdkReads = await sdkReading;
     const sdkDone = sdkReads.filter((read): read is SurfaceRead => read !== undefined);
     const otherReads = await pool(
       toRead.filter((surface) => surface.kind !== "sdk"),
-      READ_CONCURRENCY,
+      concurrency,
       (surface) => readOne(surface, sdkDone),
     );
     for (const read of [...sdkDone, ...otherReads.filter((read): read is SurfaceRead => read !== undefined)].sort((a, b) => byText(a.surface, b.surface))) {
@@ -422,7 +442,7 @@ export async function judgeInventory(inputs: JudgedInputs, runtime: RuntimeConte
       notJudged.push(notJudgedRow(family.id, "reference", "upstream-absent", `the docs could not be read: ${message(error)}`));
     }
     if (docs && !/^https?:\/\//i.test(docs.source)) docsRoots.set(family.id, docs.source);
-    const choice = await chooseReference(family, { reads, options: judged, runtime, ...(docs ? { docs } : {}) });
+    const choice = await chooseReference(family, { reads, options: judged, runtime, ...(docs ? { docs } : {}), ...(userSpec ? { userSpec } : {}), ...(specLoads ? { specLoads } : {}) });
     const reference = choice.reference;
     if (reference) references.push(reference);
     else notJudged.push(notJudgedRow(family.id, "reference", "no-reference", choice.tried.map((row) => `${row.kind}: ${row.why}`).join("; ") || "no spec, no docs and fewer than two judged SDKs"));

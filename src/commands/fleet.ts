@@ -3,7 +3,7 @@
 // facts, the judged findings, fix plans, checks. --json prints the lockstep.fleet/v1 view; --out writes fleet.json
 // (the view), report.json and report.html. Exit 0 when nothing shown is at high or above, 1 when something is, 2
 // when the run is incomplete or nothing could be judged.
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { JudgedReport } from "../org/report/model.js";
 import type { RuntimeContext } from "../runtime/index.js";
@@ -132,28 +132,47 @@ export async function runFleet(argv: readonly string[], runtime: RuntimeContext,
     io.err(`${error.message}\n${USAGE}\n`);
     return 2;
   }
-  const [{ explicitInventory, parseSources }, { buildJudgedReport }, { deriveFacts }, { buildFactsReport }, { memoryFactStore }, { toFleetV1, judgedExit }, { renderJudgedText }, { HOST_PROOF_WARNING }] = await Promise.all([
-    import("../org/judged/explicit.js"),
+  // Two small modules first (the reader's is loaded at CLI start for a command that reads source), so the reads start
+  // before the judged pipeline's modules load; the sources are then resolved while those load.
+  const [{ parseSources }, { readSdkIsolated }] = await Promise.all([import("../org/judged/labels.js"), import("../read/isolate.js")]);
+  const typed = parseSources(parsed.positionals);
+  // Folders typed with distinct labels keep those labels, so their reads start now, before the inventory walks them.
+  const labels = typed.map((source) => source.label);
+  const distinct = labels.every((label) => label !== undefined) && new Set(labels).size === labels.length;
+  const prefetched = new Map<string, { label: string; read: ReturnType<typeof readSdkIsolated> }>();
+  for (const source of distinct ? typed : []) {
+    if (/^[a-z]+:/i.test(source.source)) continue;
+    const root = resolve(runtime.cwd, source.source);
+    if (prefetched.has(root) || !statSync(root, { throwIfNoEntry: false })?.isDirectory()) continue;
+    prefetched.set(root, { label: source.label!, read: readSdkIsolated(root, { label: source.label!, kind: "sdk", deadlineMs: options.budget.readDeadlineMs }) });
+  }
+  // One turn of the event loop, so the read jobs reach their workers before the imports below load (and compile) the
+  // judged pipeline's module graph on this thread.
+  if (prefetched.size) await new Promise<void>((resolveTurn) => setImmediate(resolveTurn));
+  const rest = Promise.all([
     import("../org/judged/run.js"),
     import("../org/facts.js"),
     import("../org/report/facts.js"),
-    import("../org/store.js"),
     import("../org/report/fleet-view.js"),
     import("../org/report/page.js"),
     import("../org/fix/prove.js"),
   ]);
+  const [{ explicitInventory }, { memoryFactStore }] = await Promise.all([import("../org/judged/explicit.js"), import("../org/store.js")]);
   const registry = !parsed.booleans.has("--no-registry");
   const title = last("--title");
   const docs = last("--docs");
   const now = runtime.now();
-  const { inventory, sources } = await explicitInventory(parseSources(parsed.positionals), runtime, { registry, store: memoryFactStore(() => now), ...(title ? { title } : {}), ...(docs ? { docs } : {}) });
+  const resolving = explicitInventory(typed, runtime, { registry, store: memoryFactStore(() => now), ...(title ? { title } : {}), ...(docs ? { docs } : {}) });
+  const [[{ buildJudgedReport }, { deriveFacts }, { buildFactsReport }, { toFleetV1, judgedExit }, { renderJudgedText }, { HOST_PROOF_WARNING }], { inventory, sources }] = await Promise.all([rest, resolving]);
+  // The typed sources are read all at once, as the old fleet read them; the reader's worker pool caps the count.
+  options = { ...options, budget: { ...options.budget, readConcurrency: Math.max(sources.size, 1) } };
   for (const skipped of inventory.skipped) io.err(`lockstep fleet: ${skipped.repo} could not be read: ${skipped.detail ?? skipped.reason}\n`);
   const derived = deriveFacts(inventory);
   const factsReport = buildFactsReport(inventory, derived, { version: runtime.version, now, command: `lockstep fleet ${argv.join(" ")}` });
   if (options.proveWhere === "host") io.err(`${HOST_PROOF_WARNING}\n`);
   let report: JudgedReport;
   try {
-    report = await buildJudgedReport({ inventory, facts: derived, factsReport, options, sources }, runtime, { generatedTarget: await generatedTargets(runtime, io) });
+    report = await buildJudgedReport({ inventory, facts: derived, factsReport, options, sources, prefetched }, runtime, { generatedTarget: await generatedTargets(runtime, io) });
   } catch (error) {
     io.err(`lockstep fleet: ${error instanceof Error ? error.message : String(error)}\n`);
     return 2;

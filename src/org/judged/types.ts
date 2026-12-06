@@ -130,7 +130,8 @@ export interface JudgedOptions {
   baseline?: import("../../suppress/index.js").Baseline;
   annotations?: import("./annotations.js").AnnotationFile;
   /** Defaults 600_000, 60_000, 40. */
-  budget: { wallMs: number; readDeadlineMs: number; maxProofs: number };
+  /** readConcurrency: sources read at once (default 2, design 4.1); the reader's worker pool caps it again. */
+  budget: { wallMs: number; readDeadlineMs: number; maxProofs: number; readConcurrency?: number };
   /** Injected for tests: a precision table instead of src/data/precision.json. */
   precision?: import("../../findings/precision.js").PrecisionTable;
 }

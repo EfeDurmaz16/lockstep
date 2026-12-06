@@ -215,11 +215,37 @@ function stubWhy(loaded: LoadedSpec, models: readonly SdkModel[]): string | unde
   return `the spec names ${loaded.view.operations.length} operations, under ${STUB_SPEC_SHARE * 100} percent of the ${sent} requests ${widest!.label} sends (a stub)`;
 }
 
-async function specCandidate(family: ApiFamily, inputs: { reads: ReadonlyMap<string, ReadResult>; options: JudgedOptions; runtime: RuntimeContext }, models: readonly SdkModel[], tried: ReferenceChoice["tried"]): Promise<SpecCandidate | undefined> {
+/** Specs opened ahead of chooseReference, by the absolute path of the file: the pipeline opens a read's embedded specs while other reads run. */
+export type SpecLoads = Map<string, Promise<LoadedSpec>>;
+
+/**
+ * Opens the embedded specs of one finished read into `loads`, one turn of the event loop later each, so the main
+ * thread does it while the reader's workers still read. A spec that fails to open rejects its promise; specCandidate
+ * awaits it inside its own try and lists the error, as it would have when opening the file itself.
+ */
+export function preloadEmbeddedSpecs(read: ReadResult, loads: SpecLoads): void {
+  if (!isJudged(read.model)) return;
+  const kept = embeddedKeys(read);
+  for (const key of kept?.keys ?? []) {
+    if (key.kind !== "embedded-spec" || /^https?:\/\//i.test(key.source)) continue;
+    const path = join(kept!.root, key.source);
+    if (loads.has(path)) continue;
+    const load = new Promise<void>((resolveTurn) => setImmediate(resolveTurn)).then(() => loadSpec([{ path, label: key.source }]));
+    load.catch(() => undefined);
+    loads.set(path, load);
+  }
+}
+
+/** The user's --spec files, opened. The pipeline starts this while the reader's workers read, then passes the promise to chooseReference. */
+export async function loadUserSpec(options: Pick<JudgedOptions, "spec">, runtime: RuntimeContext): Promise<LoadedSpec> {
+  return loadSpec(await userSpecInputs(options.spec ?? [], runtime));
+}
+
+async function specCandidate(family: ApiFamily, inputs: { reads: ReadonlyMap<string, ReadResult>; options: JudgedOptions; runtime: RuntimeContext; userSpec?: Promise<LoadedSpec>; specLoads?: SpecLoads }, models: readonly SdkModel[], tried: ReferenceChoice["tried"]): Promise<SpecCandidate | undefined> {
   // 1. The user's spec.
   if (inputs.options.spec?.length) {
     try {
-      const loaded = loadSpec(await userSpecInputs(inputs.options.spec, inputs.runtime));
+      const loaded = await (inputs.userSpec ?? loadUserSpec(inputs.options, inputs.runtime));
       return { loaded, from: { kind: "user-spec", link: inputs.options.spec.join(" ") } };
     } catch (error) {
       tried.push({ kind: "user-spec", why: `the spec could not be read: ${message(error)}` });
@@ -249,7 +275,8 @@ async function specCandidate(family: ApiFamily, inputs: { reads: ReadonlyMap<str
     for (const key of kept?.keys ?? []) {
       if (key.kind !== "embedded-spec" || /^https?:\/\//i.test(key.source)) continue;
       try {
-        const loaded = loadSpec([{ path: join(kept!.root, key.source), label: key.source }]);
+        const path = join(kept!.root, key.source);
+        const loaded = await (inputs.specLoads?.get(path) ?? Promise.resolve().then(() => loadSpec([{ path, label: key.source }])));
         const why = stubWhy(loaded, models);
         if (why) {
           tried.push({ kind: "embedded-spec", why: `${surface} ${key.source}: ${why}` });
@@ -287,7 +314,7 @@ function docsLines(model: ReferenceModel): Map<string, { file: string; line: num
  */
 export async function chooseReference(
   family: ApiFamily,
-  inputs: { reads: ReadonlyMap<string, ReadResult>; options: JudgedOptions; runtime: RuntimeContext; docs?: DocsReference },
+  inputs: { reads: ReadonlyMap<string, ReadResult>; options: JudgedOptions; runtime: RuntimeContext; docs?: DocsReference; userSpec?: Promise<LoadedSpec>; specLoads?: SpecLoads },
 ): Promise<ReferenceChoice> {
   const tried: ReferenceChoice["tried"] = [];
   const models = [...inputs.reads.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, read]) => read.model);
