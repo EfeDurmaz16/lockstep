@@ -12,7 +12,8 @@ import { parseMcpServerConfig } from "../src/mcp-server-config.js";
 import { resolveMcpConfig } from "../src/kit-runtime/mcp/config.js";
 import { startRecordingServer, type RecordingServer } from "../src/wirekit/server.js";
 import type { Exchange } from "../src/wirekit/exchange.js";
-import { HARBOR, writeMcpKit } from "./fixtures/kit-mcp/generate.js";
+import { kitFiles } from "../src/kit/generate.js";
+import { HARBOR, mcpKit, writeMcpKit } from "./fixtures/kit-mcp/generate.js";
 import { listAll, MODERN, startKit, textOf, type KitClient, type KitClientOptions, type Reply } from "./fixtures/kit-mcp/client.js";
 
 const scratch = mkdtempSync(join(tmpdir(), "lockstep-kit-mcp-server-"));
@@ -178,6 +179,15 @@ describe("generated MCP server: output schemas carry $defs (design-pr3 G4.9)", (
     for (const ref of refs) expect(ref, ref).toMatch(/^#\/\$defs\//);
     const defs = (get.outputSchema as { $defs?: Record<string, unknown> }).$defs ?? {};
     for (const ref of refs) expect(defs, ref).toHaveProperty(ref.slice("#/$defs/".length));
+  });
+
+  it("MCP.md says which tools declare one by default: none without contract evidence, the verified ones with it", () => {
+    const none = kitFiles(mcpKit(HARBOR))["MCP.md"]!;
+    expect(none).toContain("By default no tool declares an output schema");
+    expect(none).toContain("`--output-schemas always`");
+    const contracts = { schema: "lockstep.contracts/1" as const, graph: "sha256:0", operations: { "GET /v1/orders/{id}": { status: "verified" as const, evidence: [] } } };
+    const one = kitFiles(mcpKit(HARBOR, { contracts }))["MCP.md"]!;
+    expect(one).toMatch(/By default 1 of \d+ tools declare an output schema/);
   });
 });
 

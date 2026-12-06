@@ -87,7 +87,19 @@ function surfaceSection(input: McpDocInput): string[] {
     `Either way the list also holds ${code(names.whoami)}: the account, the API environment in use and the server's settings, never the credential.`,
     "",
     "Tool titles and output schemas go to clients that speak protocol 2025-06-18 or later; an older client gets the same tools without them.",
+    "",
+    outputSchemaLine(plan),
   ];
+}
+
+/** Which tools declare an output schema by default, and why: only those whose answers were seen to match the spec. */
+function outputSchemaLine(plan: McpPlan): string {
+  const typed = plan.rows.filter((row) => plan.contractOf(row).status === "verified").length;
+  const always = `${code("--output-schemas always")} declares the spec's type on every tool that has one.`;
+  if (typed === 0) {
+    return `By default no tool declares an output schema: a result is typed only for an operation whose answers were seen to match the spec, and this kit was generated with no such evidence (${code(".lockstep/contracts.json")}). ${always}`;
+  }
+  return `By default ${typed} of ${plan.rows.length} tools declare an output schema: the operations whose answers were seen to match the spec (${code(".lockstep/contracts.json")}). ${always}`;
 }
 
 function toolsetsSection(input: McpDocInput): string[] {

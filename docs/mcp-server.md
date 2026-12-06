@@ -30,7 +30,7 @@ Operations whose request body is raw text or bytes get no tool. The README's "No
 
 - A title, and a description written for a model: what it returns, where valid ids come from, how it pages, and whether a call needs approval.
 - An input schema with path, query and header parameters at the top level and the request body under `body`. A field's notes and its type are one schema (`{ type, minimum, description }`). Each schema is shown to the client within a character budget; the server checks every call against the full schema, so a bound a client does not see is still enforced, and a call that breaks one is refused with the JSON path of the value.
-- An output schema, by default only for operations whose recorded answers were seen to match the spec (`--output-schemas verified`).
+- An output schema, by default only for operations whose answers were seen to match the spec (`--output-schemas verified`). That evidence is the kit's `.lockstep/contracts.json`, and no lockstep command writes it yet, so a kit generated today declares no output schema unless it is started with `--output-schemas always`. Its MCP.md says which case it is in.
 - Annotations: `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`. The server does not rely on them.
 - `--toolsets` names one root resource group per toolset; `--tools` takes tool names or selectors. A selector that matches nothing fails at start.
 

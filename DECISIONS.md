@@ -2615,3 +2615,9 @@ founder default (D1 to D11 above).
   credentials only. Bench criterion `mcp/Q2` looks for the inspector by name, so it now reads "no inspector
   tools/list" where it read "the inspector runs without --strict": partial both times. What would flip this: a
   founder decision that a kit's CI runs no third-party code by default, which makes the MCP job opt in.
+- No kit declares a typed output schema by default yet, and its docs now say so. `--output-schemas verified` types a
+  result only for an operation whose `.lockstep/contracts.json` entry is verified, and no lockstep command writes
+  that file: `check` does not, and generate builds no evidence from the spec's own examples. Building that evidence
+  is design-pr7 4.7's and was not done here; the review's other option was taken. MCP.md states, per kit, how many
+  tools declare an output schema by default (none, for every kit generated today) and that `--output-schemas always`
+  declares the spec's type on every tool. `docs/mcp-server.md` says the same.
