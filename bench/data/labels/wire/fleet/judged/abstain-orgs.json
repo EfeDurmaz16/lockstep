@@ -1,0 +1,118 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/fleet/judged/abstain-orgs",
+  "level": "wire",
+  "tool": "fleet",
+  "source": "hand-checked evidence only: wire/reader/abstain.json (per-source AbstainCode read from the pinned trees), the campaign2 corpus tables (corpus-forms-finance.md, corpus-payments.md), and the pinned trees for linear and intuit. The corpus reports' own not-judged rows were not used to pick an org or a code.",
+  "provenance": "hand-checked",
+  "labeledBy": "PR 10 agent, for founder review",
+  "labeledAt": "2026-12-06",
+  "rule": "An org belongs here when it publishes no SDK, or when every pinned source is unreadable by its nature (the source side of design 3.2: generic-client, graphql, binary-distribution, no-source-in-repo, dynamic-dispatch, build-time-generated). codes are the NotJudgedCode values a right report may give as the reason; side is their side. no-reference and upstream-absent are not accepted: every report run with no spec carries them, so they would pass any org with no shown finding.",
+  "method": "Calendly, Brex and Wise are named by PLAN and design 7.4 and are not pinned; they are kept with pinned false so G10-07 shows them as unrun rather than dropping them. Orgs whose every source wire/reader/abstain.json labels non-judged were added (surveymonkey, activecampaign). linear and intuit were checked by reading the pinned trees. Orgs whose reports show only source-side codes but whose sources the hand check calls judged (for example zendesk php) are not here. Fewer than the design's 10 to 20: no other org met the bar by hand check in this stage.",
+  "counts": {
+    "orgs": 7,
+    "pinned": 4,
+    "notPinned": 3
+  },
+  "orgs": [
+    {
+      "org": "calendly",
+      "pinned": false,
+      "codes": [
+        "no-source-in-repo"
+      ],
+      "side": "source",
+      "why": "Calendly publishes no REST SDK on GitHub; only third-party packages exist (node-calendly, PyPI calendly). It does publish an OpenAPI file (Stoplight export, 94 ops). No NotJudgedCode names an org that publishes no SDK; no-source-in-repo is the nearest (source side). A coreChangeRequest asks for a code of its own.",
+      "evidence": "experiments/research/2026-11-17/campaign2/corpus-forms-finance.md:22, :54, 4.2 (MEASURED)",
+      "notPinnedWhy": "not in bench/data/corpus/fleets.lock.json (no SDK repo to pin), so the fleet door cannot run it; the org door is needed"
+    },
+    {
+      "org": "brex",
+      "pinned": false,
+      "codes": [
+        "no-source-in-repo",
+        "binary-distribution"
+      ],
+      "side": "source",
+      "why": "Brex publishes no public SDK, CLI or MCP repo; npm @brexhq/brex-js is a card-display iframe SDK whose repo is private (404). It publishes one OpenAPI file per API. No NotJudgedCode names an org that publishes no SDK; no-source-in-repo is the nearest (source side). A coreChangeRequest asks for a code of its own.",
+      "evidence": "experiments/research/2026-11-17/campaign2/corpus-forms-finance.md:22, :60, 4.8 (MEASURED)",
+      "notPinnedWhy": "not in bench/data/corpus/fleets.lock.json (no public SDK repo), so the fleet door cannot run it"
+    },
+    {
+      "org": "transferwise",
+      "pinned": false,
+      "codes": [
+        "no-source-in-repo"
+      ],
+      "side": "source",
+      "why": "Wise has no SDK: a Postman collection and TypeScript samples only. No NotJudgedCode names an org that publishes no SDK; no-source-in-repo is the nearest (source side). A coreChangeRequest asks for a code of its own.",
+      "evidence": "experiments/research/2026-11-17/campaign2/corpus-payments.md:21, :80, :247 (MEASURED)",
+      "notPinnedWhy": "not in bench/data/corpus/fleets.lock.json (no SDK repo), so the fleet door cannot run it"
+    },
+    {
+      "org": "surveymonkey",
+      "pinned": true,
+      "codes": [
+        "no-source-in-repo"
+      ],
+      "side": "source",
+      "why": "the one pinned repo, SurveyMonkey/surveymonkey-android-sdk, holds a sample app only (2 java files); the SDK ships as a Maven artifact",
+      "evidence": "wire/reader/abstain.json (surveymonkey-android-sdk: no-source-in-repo; SimpleSurvey/app/src/main/java/com/surveymonkey/simplesurvey/SimpleActivity.java)",
+      "stratum": "well-known",
+      "heldOut": false,
+      "sources": [
+        "SurveyMonkey/surveymonkey-android-sdk@ceb6bb4"
+      ]
+    },
+    {
+      "org": "activecampaign",
+      "pinned": true,
+      "codes": [
+        "generic-client",
+        "call-style-unread"
+      ],
+      "side": "source",
+      "why": "both pinned SDKs wrap API v1 actions on one URL: node through ac.api(action, params) (generic-client), php through per-action methods that send &api_action=<name> with no REST path (call-style-unread); no route can be read",
+      "evidence": "wire/reader/abstain.json (node: generic-client, example/example.js:19; php: call-style-unread, includes/Contact.class.php:18)",
+      "stratum": "buyer",
+      "heldOut": false,
+      "sources": [
+        "ActiveCampaign/activecampaign-api-nodejs@b52e087",
+        "ActiveCampaign/activecampaign-api-php@2bf5b72"
+      ]
+    },
+    {
+      "org": "linear",
+      "pinned": true,
+      "codes": [
+        "graphql"
+      ],
+      "side": "source",
+      "why": "Linear's API is GraphQL: @linear/sdk posts to https://api.linear.app/graphql and linear-release drives @linear/sdk; there is no REST route to read",
+      "evidence": "linear/linear@4a8d94a packages/sdk/src/client.ts:88; linear/linear-release@b147a06 src/index.ts:2 (import LinearClient from @linear/sdk)",
+      "stratum": "well-known",
+      "heldOut": false,
+      "sources": [
+        "linear/linear@4a8d94a",
+        "linear/linear-release@b147a06"
+      ]
+    },
+    {
+      "org": "intuit",
+      "pinned": true,
+      "codes": [
+        "generic-client"
+      ],
+      "side": "source",
+      "why": "the three QuickBooks V3 SDKs send every entity through one generic DataService (Add, Update, Delete, FindById) that builds company/{realmId}/{entity} from the entity's type at run time; no per-endpoint method carries a route",
+      "evidence": "intuit/QuickBooks-V3-PHP-SDK@8bf471f src/DataService/DataService.php:784 and :866; intuit/QuickBooks-V3-Java-SDK@c4d5dfa ipp-v3-java-devkit/src/main/java/com/intuit/ipp/services/DataService.java:143; intuit/QuickBooks-V3-DotNET-SDK@57a6abf (DataService, same pattern)",
+      "stratum": "buyer",
+      "heldOut": false,
+      "sources": [
+        "intuit/QuickBooks-V3-DotNET-SDK@57a6abf",
+        "intuit/QuickBooks-V3-Java-SDK@c4d5dfa",
+        "intuit/QuickBooks-V3-PHP-SDK@8bf471f"
+      ]
+    }
+  ]
+}
