@@ -15,6 +15,7 @@ import type { FamilyReference } from "../judged/reference.js";
 import type { JudgedFinding } from "../judged/types.js";
 import type { OrgInventory, OrgSurface } from "../types.js";
 import { fixPrompt } from "./prompt.js";
+import { surfaceOf } from "./repo.js";
 import { wireReproFor } from "./repro.js";
 import { testFor, type TestInput } from "./test.js";
 
@@ -94,11 +95,6 @@ function languageOf(surface: OrgSurface | undefined, model: SdkModel | undefined
   if (languages.includes("python") && !languages.some((language) => language === "ts" || language === "js")) return "python";
   if (languages.includes("ts") || languages.includes("js")) return "ts";
   if (languages.includes("go")) return "go";
-  return undefined;
-}
-
-function surfaceOf(inventory: OrgInventory, id: string): OrgSurface | undefined {
-  for (const family of inventory.apis) for (const surface of family.surfaces) if (surface.id === id) return surface;
   return undefined;
 }
 
