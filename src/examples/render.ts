@@ -22,8 +22,9 @@ import { contractDigest } from "../graph/hash.js";
 import type { ApiGraph, GraphIndex } from "../graph/types.js";
 import { shellQuote } from "../judge/blame.js";
 import type { GenerationInputs } from "../kit/inputs.js";
-import type { InputRow, KitTable, OperationRow } from "../kit-runtime/core/row.js";
-import { resolveUse, typeLookup, type TypeLookup } from "../kit-runtime/core/shapes.js";
+import { coerceText } from "../kit-runtime/core/coerce.js";
+import type { InputRow, KitTable, OperationRow, UseRow } from "../kit-runtime/core/row.js";
+import { canonicalJson, isPlainObject as isRecord, resolveUse, typeLookup, type TypeLookup } from "../kit-runtime/core/shapes.js";
 import type { OperationKey } from "../match/key.js";
 import { projectLoadOptions } from "../project.js";
 import type { Digest, SourceDocument } from "../source/document.js";
@@ -185,7 +186,8 @@ function isPlainObject(value: JsonValue | undefined): value is { [key: string]: 
 /**
  * One flag and its value as argv words: a list of scalars repeats the flag when the flag is a list (the CLI reads one
  * word of a union of text and list as text, so there the list is one JSON word); an object of a body field is its
- * leaves as --parent.child.
+ * leaves as --parent.child, where a list is one JSON word (the CLI sets a nested field once, so a repeated one keeps
+ * its last word).
  */
 function flagWords(flag: string, value: JsonValue, nested: boolean, list = true): string[] {
   if (Array.isArray(value)) {
@@ -193,9 +195,107 @@ function flagWords(flag: string, value: JsonValue, nested: boolean, list = true)
   }
   if (isPlainObject(value)) {
     if (!nested || Object.keys(value).length === 0) return [`${flag}=${JSON.stringify(value)}`];
-    return Object.entries(value).flatMap(([key, item]) => flagWords(`${flag}.${key}`, item, true));
+    return Object.entries(value).flatMap(([key, item]) => flagWords(`${flag}.${key}`, item, true, false));
   }
   return [`${flag}=${scalarText(value)}`];
+}
+
+/** The type of a member inside an object or map type, as the CLI finds a nested flag's (parse.ts childUse). */
+function memberUse(use: UseRow | undefined, wire: string, types: TypeLookup): UseRow | undefined {
+  if (!use) return undefined;
+  try {
+    const { shape } = resolveUse(use, types);
+    if (shape.k === "object") return shape.fields.find((field) => field.wire === wire)?.type ?? (typeof shape.extra === "object" ? shape.extra.values : undefined);
+    if (shape.k === "map") return shape.values;
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+/** One word's value as the CLI reads it (parse.ts coerce): JSON or text for a member no type names, null where the type holds it. */
+function wordValue(text: string, use: UseRow | undefined, types: TypeLookup): { ok: true; value: unknown } | { ok: false } {
+  if (!use) {
+    try {
+      return { ok: true, value: JSON.parse(text) as unknown };
+    } catch {
+      return { ok: true, value: text };
+    }
+  }
+  try {
+    if (text === "null" && resolveUse(use, types).nullable) return { ok: true, value: null };
+    const out = coerceText(text, use, types);
+    return out.ok ? out : { ok: false };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * The value the kit's CLI reads from one body input's flag words (src/kit-runtime/cli/parse.ts: a list flag's words
+ * one item each, one JSON word for a JSON kind, --parent.child set once per path), or undefined when it reads none or
+ * refuses one. A word a JSON flag would read from a file or stdin (`@path`, `-`) is refused here.
+ */
+function cliReads(input: InputRow, words: readonly string[], types: TypeLookup): unknown {
+  const flag = input.flag!;
+  const texts: string[] = [];
+  const nested: Array<{ path: string[]; text: string }> = [];
+  for (const word of words) {
+    const eq = word.indexOf("=");
+    const name = word.slice(0, eq);
+    const text = word.slice(eq + 1);
+    if (name === flag) texts.push(text);
+    else nested.push({ path: name.slice(flag.length + 1).split("."), text });
+  }
+  let shape: string | undefined;
+  let items: UseRow | undefined;
+  try {
+    const resolved = resolveUse(input.type, types).shape;
+    shape = resolved.k;
+    if (resolved.k === "array") items = resolved.items;
+  } catch {
+    return undefined;
+  }
+  let value: unknown;
+  if (texts.length) {
+    if (items && !(texts.length === 1 && texts[0]!.trim().startsWith("["))) {
+      const list: unknown[] = [];
+      for (const text of texts) {
+        const item = wordValue(text, items, types);
+        if (!item.ok) return undefined;
+        list.push(item.value);
+      }
+      value = list;
+    } else {
+      if (texts.length > 1) return undefined;
+      const text = texts[0]!;
+      if ((shape === "object" || shape === "map" || shape === "array" || shape === "tuple") && (text === "-" || text.startsWith("@"))) return undefined;
+      const read = wordValue(text, input.type, types);
+      if (!read.ok) return undefined;
+      value = read.value;
+    }
+  }
+  if (nested.length) {
+    if (value !== undefined && !isRecord(value)) return undefined;
+    const target: Record<string, unknown> = isRecord(value) ? value : {};
+    for (const entry of nested) {
+      let at = target;
+      let use: UseRow | undefined = input.type;
+      for (const [depth, part] of entry.path.entries()) {
+        use = memberUse(use, part, types);
+        if (depth === entry.path.length - 1) {
+          const read = wordValue(entry.text, use, types);
+          if (!read.ok) return undefined;
+          at[part] = read.value;
+        } else {
+          const next = at[part];
+          at = isRecord(next) ? next : (at[part] = {}) as Record<string, unknown>;
+        }
+      }
+    }
+    value = target;
+  }
+  return value;
 }
 
 /** Whether an input's flag is a list flag, which the CLI reads repeated (an array type, through aliases). */
@@ -244,8 +344,13 @@ export function cliArgv(row: OperationRow, values: ExampleValues, extra: readonl
     // A body value with a line break or another control character would split the example over lines (a zone
     // file): it goes in --data, where JSON escapes it, so every example stays one line.
     if (input.in === "body" && hasControl(value)) continue;
+    const words = flagWords(input.flag, value, input.in === "body", listFlag(input, types));
+    // A body value the CLI would read back as another value goes in --data, where its JSON is the value: an empty
+    // list (no word), a map key with a dot (README.md is two path parts), a union member whose text reads as another
+    // variant ("0" as a number, a JSON text as an object), a null (`--flag=null` reads as the word to a person).
+    if (input.in === "body" && types && (hasNull(value) || canonicalJson(cliReads(input, words, types)) !== canonicalJson(value))) continue;
     if (input.in === "body") carried.add(input.bodyPath![0]!);
-    flags.push(...flagWords(input.flag, value, input.in === "body", listFlag(input, types)));
+    flags.push(...words);
   }
   if (values.body !== undefined && row.body) {
     if (whole || !isPlainObject(values.body)) flags.push(`--data=${typeof values.body === "string" && row.body.encoding !== "json" ? values.body : JSON.stringify(values.body)}`);
@@ -258,6 +363,13 @@ export function cliArgv(row: OperationRow, values: ExampleValues, extra: readonl
   // A positional that starts with "-" follows "--", so the flags go first.
   const dashed = words.some((word) => word.startsWith("-"));
   return [...row.cli.path, ...extra, ...(dashed ? [...flags, "--", ...words] : [...words, ...flags])];
+}
+
+/** Whether a value is or holds a null. */
+function hasNull(value: JsonValue): boolean {
+  if (value === null) return true;
+  if (Array.isArray(value)) return value.some(hasNull);
+  return typeof value === "object" ? Object.values(value).some(hasNull) : false;
 }
 
 /** Whether a value holds a control character (a line break, a tab) anywhere in its text. */

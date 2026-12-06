@@ -98,6 +98,45 @@ describe("the CLI line and the MCP call", () => {
     expect(argv).toEqual(["teams", "members", "add", '--to=["colleague@example.org"]', "--cc=a@example.org", "--cc=b@example.org"]);
   });
 
+  // GitHub's webhook config, gists, rulesets, budgets, advisories and deployments: flag words the CLI read back as
+  // another value (a number, two path parts, a nested list kept to its last word, nothing, an object).
+  it("puts a body value in --data when the CLI would read its flag words back as another value", () => {
+    const NUMBER = { scalar: { k: "number" as const } };
+    const types = typeLookup([
+      { id: "c:Ssl", name: "Ssl", shape: { k: "union", mode: "oneOf", variants: [STRING, NUMBER] } },
+      { id: "c:Config", name: "Config", shape: { k: "object", extra: "open", fields: [{ wire: "url", type: STRING }, { wire: "insecure_ssl", type: { ref: "c:Ssl" } }] } },
+      { id: "c:File", name: "File", shape: { k: "object", extra: "open", fields: [{ wire: "content", type: STRING }] } },
+      { id: "c:Files", name: "Files", shape: { k: "map", values: { ref: "c:File" } } },
+      { id: "c:Names", name: "Names", shape: { k: "array", items: STRING } },
+      { id: "c:RefName", name: "RefName", shape: { k: "object", extra: "open", fields: [{ wire: "include", type: { ref: "c:Names" } }] } },
+      { id: "c:RefCondition", name: "RefCondition", shape: { k: "object", extra: "open", fields: [{ wire: "ref_name", type: { ref: "c:RefName" } }] } },
+      { id: "c:RepoCondition", name: "RepoCondition", shape: { k: "object", extra: "open", fields: [{ wire: "repository_id", type: NUMBER }] } },
+      { id: "c:Conditions", name: "Conditions", shape: { k: "union", mode: "anyOf", variants: [{ ref: "c:RefCondition" }, { ref: "c:RepoCondition" }] } },
+      { id: "c:Payload", name: "Payload", shape: { k: "map", values: STRING } },
+      { id: "c:PayloadOrText", name: "PayloadOrText", shape: { k: "union", mode: "oneOf", variants: [{ ref: "c:Payload" }, STRING] } },
+    ]);
+    const input = (wire: string, type: OperationRow["inputs"][number]["type"]): OperationRow["inputs"][number] =>
+      ({ id: `body:${wire}`, in: "body", wire, type, required: false, bodyPath: [wire], flag: `--${wire.replace(/_/g, "-")}`, arg: wire });
+    const hook = row([
+      input("user", STRING), input("config", { ref: "c:Config" }), input("files", { ref: "c:Files" }), input("conditions", { ref: "c:Conditions" }),
+      input("recipients", { ref: "c:Names" }), input("cve_id", { ...STRING, nullable: true }), input("payload", { ref: "c:PayloadOrText" }),
+    ], { encoding: "json", required: true, type: STRING, mode: "fields" });
+    const body = {
+      user: "ada",
+      config: { url: "https://example.com/hook", insecure_ssl: "0" },
+      files: { "README.md": { content: "Hello" } },
+      conditions: { ref_name: { include: ["refs/heads/main", "refs/heads/dev*"] } },
+      recipients: [],
+      cve_id: null,
+      payload: '{ "deploy": "migrate" }',
+    };
+    const argv = cliArgv(hook, { ...values, path: {}, query: {}, headers: {}, body }, [], types);
+    expect(argv).toEqual([
+      "teams", "members", "add", "--user=ada", '--conditions.ref_name.include=["refs/heads/main","refs/heads/dev*"]',
+      `--data=${JSON.stringify({ config: body.config, files: body.files, recipients: [], cve_id: null, payload: body.payload })}`,
+    ]);
+  });
+
   it("puts a positional that starts with a dash after --, and a body the row takes whole under --data", () => {
     const whole = row([
       { id: "path:team", in: "path", wire: "team", type: STRING, required: true, position: 0, arg: "team" },
