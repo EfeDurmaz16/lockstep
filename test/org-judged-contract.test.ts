@@ -60,12 +60,15 @@ describe("judged report contract between src and bench", () => {
   });
 
   it("keys every carried label by a producer kind of its file's judged kind, holes written {}", () => {
-    const files = readdirSync(JUDGED_DIR).filter((name) => name.endsWith(".json"));
+    // Beside the kind files sit the gate sets of design 7.4. five-orgs.json holds cases of one kind under its own id;
+    // known-drift-artifacts.json and abstain-orgs.json hold no cases. Any other file must be a kind file.
+    const SETS_WITHOUT_CASES = new Set(["known-drift-artifacts.json", "abstain-orgs.json"]);
+    const files = readdirSync(JUDGED_DIR).filter((name) => name.endsWith(".json") && !SETS_WITHOUT_CASES.has(name));
     expect(files.length).toBeGreaterThan(0);
     for (const name of files) {
       const file = JSON.parse(readFileSync(join(JUDGED_DIR, name), "utf8")) as JudgedLabelFile & { judgedKind: JudgedKind };
       expect(KINDS.some((row) => row.kind === file.judgedKind), name).toBe(true);
-      expect(file.id, name).toBe(judgedLabelId(file.judgedKind));
+      expect(file.id, name).toBe(name === "five-orgs.json" ? "wire/fleet/judged/five-orgs" : judgedLabelId(file.judgedKind));
       for (const row of file.cases.flatMap((entry) => entry.judged ?? [])) {
         const match = row.match as { kind: string; operationKey?: string };
         expect(judgedKindOfName(match.kind), `${name}: ${match.kind}`).toBe(file.judgedKind);
