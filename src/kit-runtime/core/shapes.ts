@@ -79,6 +79,20 @@ export function kindOf(value: unknown): string {
   return typeof value;
 }
 
+/**
+ * A bytes answer as JSON: its size and media type, never the bytes. The one shape both fronts give: the MCP server for
+ * every bytes result, and the CLI wherever its output is JSON (a JSON document cannot carry raw bytes, and an object of
+ * byte values keyed by index is not a shape anyone reads).
+ */
+export function bytesSummary(value: unknown, media: string | undefined): { bytes: number | null; media?: string } {
+  let size: number | undefined;
+  if (value instanceof Uint8Array) size = value.byteLength;
+  else if (value instanceof ArrayBuffer) size = value.byteLength;
+  else if (typeof value === "string") size = value.length;
+  else if (value && typeof value === "object" && typeof (value as { size?: unknown }).size === "number") size = (value as { size: number }).size;
+  return { bytes: size ?? null, ...(media ? { media } : {}) };
+}
+
 /* ------------------------------------------------------------------------
  * Constraints JSON Schema accepts: shared with core/json-schema.ts so the two never disagree on a broken spec.
  * --------------------------------------------------------------------- */

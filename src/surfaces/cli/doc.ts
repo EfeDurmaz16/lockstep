@@ -70,6 +70,7 @@ function commandSection(ctx: Pick<SurfaceContext, "examples">, bin: string, row:
   if (flags.length) lines.push(`Flags: ${flags.map((input) => `\`${input.flag}\`${input.required ? " (required)" : ""}`).join(", ")}.`, "");
   const notes: string[] = [];
   if (row.page) notes.push("A list: `--limit`, `--all` and `--next` page through it; `--json` prints `{data, next}`.");
+  if (row.response.kind === "bytes") notes.push(`Answers with a file: its bytes go to stdout; \`--json\` prints \`{bytes, media}\` (its size and media type) instead.`);
   if (isGated(row)) notes.push(`${row.safety.class === "money" ? "Moves money" : row.safety.class === "destructive" ? "Deletes" : "Asks for confirmation"}: it is sent only with \`--yes\`; without it the command exits 2 and sends nothing.`);
   if (row.deprecated) notes.push(`Deprecated${row.deprecated.message ? `: ${prose(row.deprecated.message)}` : "."}`);
   if (row.cli.aliases?.length) notes.push(`Old name${row.cli.aliases.length > 1 ? "s" : ""} that still work${row.cli.aliases.length > 1 ? "" : "s"} and warn: ${row.cli.aliases.slice(0, 3).map((alias) => `\`${bin} ${alias.join(" ")}\``).join(", ")}.`);
@@ -96,7 +97,7 @@ export function cliDoc(ctx: Pick<SurfaceContext, "examples" | "catalog">, table:
     "",
     "## Output",
     "",
-    "On a terminal a list is a table and one object a key and value view. Piped, the output is tab-separated with a header, or JSON when a coding agent runs the command. `--json` prints one JSON document: a list as `{data, next}`, where `next` goes to `--next`. `--raw` prints the API's own body. Errors go to stderr; with `--json` an error is one JSON line with `reason`, `message`, `status`, `request_id`, `retryable` and `next`.",
+    "On a terminal a list is a table and one object a key and value view. Piped, the output is tab-separated with a header, or JSON when a coding agent runs the command. `--json` prints one JSON document: a list as `{data, next}`, where `next` goes to `--next`. `--raw` prints the API's own body. A command that answers with a file writes its bytes to stdout as they came; where the output is JSON (`--json`, `--jsonl`, a coding agent) it prints `{bytes, media}` instead, the size and media type, as the MCP server does; `--raw` still writes the bytes. Errors go to stderr; with `--json` an error is one JSON line with `reason`, `message`, `status`, `request_id`, `retryable` and `next`.",
     "",
     "Operations that move money or delete are sent only with `--yes`. Without it the command exits 2 and sends nothing; on a terminal it asks first. `--dry-run` prints the request and sends nothing.",
     "",

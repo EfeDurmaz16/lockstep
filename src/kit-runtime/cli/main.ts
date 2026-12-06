@@ -16,7 +16,7 @@ import type { CommandResult, Failure, PlannedRequest, Warning } from "../core/re
 import type { InputRow, OperationRow } from "../core/row.js";
 import type { ApprovalRequest } from "../core/safety.js";
 import { shownUrl, untrusted } from "../core/sanitize.js";
-import { isPlainObject } from "../core/shapes.js";
+import { bytesSummary, isPlainObject } from "../core/shapes.js";
 import { typesOf, type RawArgs } from "../core/validate.js";
 import { driftWarning, PROCESS_WARNINGS, warningsFor } from "../core/warnings.js";
 import { detectAgent, schemaCommand, searchCommands } from "./agent.js";
@@ -359,9 +359,18 @@ async function runOperation(s: Session, row: OperationRow, rest: readonly string
       }
       return signals.code ?? EXIT.ok;
     }
-    if (row.response.kind === "bytes" && !json && (result.data instanceof Uint8Array || result.data instanceof ArrayBuffer)) {
-      s.io.stdout.write(result.data instanceof ArrayBuffer ? new Uint8Array(result.data) : result.data);
-      return EXIT.ok;
+    if (row.response.kind === "bytes") {
+      // A bytes answer goes to stdout as the API sent it, on a plain run and under --raw (the API's own body). Any other
+      // JSON output (--json, --jsonl, an agent) cannot carry raw bytes: it prints {bytes, media}, the size and media
+      // type, the shape the MCP server gives.
+      if ((!json || globals.raw) && (result.data instanceof Uint8Array || result.data instanceof ArrayBuffer)) {
+        s.io.stdout.write(result.data instanceof ArrayBuffer ? new Uint8Array(result.data) : result.data);
+        return EXIT.ok;
+      }
+      if (json) {
+        out(s, `${jsonText(bytesSummary(result.data, row.response.media), outputKind === "json" && s.stdoutIsTty ? 2 : undefined)}\n`);
+        return signals.code ?? EXIT.ok;
+      }
     }
     if (globals.fields?.length && !globals.raw && !globals.quiet) {
       const items = listItems(row, result.data) ?? (Array.isArray(result.data) ? result.data : [result.data]);
