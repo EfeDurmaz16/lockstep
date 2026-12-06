@@ -1,0 +1,578 @@
+{
+  "schema": "lockstep.surface-audit/v1",
+  "inventory": {
+    "schema": "lockstep.surface-inventory/v1",
+    "surface": "mcp:harbor-mcp",
+    "kind": "mcp",
+    "label": "harbor-mcp",
+    "entries": [
+      {
+        "kind": "tool",
+        "name": "list_orders",
+        "at": {
+          "file": "src/server.ts",
+          "line": 11
+        },
+        "description": "List orders",
+        "inputs": [],
+        "hints": {
+          "readOnly": true
+        },
+        "requests": [
+          "rq_219867165629"
+        ],
+        "source": "declared"
+      },
+      {
+        "kind": "tool",
+        "name": "get_order",
+        "at": {
+          "file": "src/server.ts",
+          "line": 16
+        },
+        "description": "Get one order by id",
+        "inputs": [
+          {
+            "name": "id",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "hints": {
+          "readOnly": true
+        },
+        "requests": [
+          "rq_0e0acfae5b1f"
+        ],
+        "source": "declared"
+      },
+      {
+        "kind": "tool",
+        "name": "refund_order",
+        "at": {
+          "file": "src/server.ts",
+          "line": 21
+        },
+        "description": "Refund an order",
+        "inputs": [
+          {
+            "name": "id",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "requests": [
+          "rq_6d5a394970a8"
+        ],
+        "source": "declared"
+      },
+      {
+        "kind": "tool",
+        "name": "delete_order",
+        "at": {
+          "file": "src/server.ts",
+          "line": 26
+        },
+        "description": "Delete an order",
+        "inputs": [
+          {
+            "name": "id",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "hints": {
+          "destructive": true
+        },
+        "requests": [
+          "rq_d152aca9bdd2"
+        ],
+        "source": "declared"
+      }
+    ],
+    "defaultHosts": [
+      {
+        "url": "https://api.harbor.test",
+        "host": "api.harbor.test",
+        "at": {
+          "file": "src/server.ts",
+          "line": 8
+        },
+        "envOverride": "HARBOR_API_URL"
+      }
+    ],
+    "model": {
+      "schema": "lockstep.sdk-model/v1",
+      "source": "harbor-mcp",
+      "label": "harbor-mcp",
+      "kind": "mcp",
+      "languages": [
+        "ts"
+      ],
+      "requests": [
+        {
+          "id": "rq_219867165629",
+          "verb": "GET",
+          "pathTemplate": "/v1/orders",
+          "shape": "GET /v1/orders",
+          "segments": [
+            {
+              "lit": "v1"
+            },
+            {
+              "lit": "orders"
+            }
+          ],
+          "prefixUnknown": false,
+          "query": [],
+          "body": [],
+          "paramsOpen": false,
+          "impl": "<module>",
+          "site": {
+            "file": "src/server.ts",
+            "line": 12
+          },
+          "via": [
+            {
+              "at": {
+                "file": "src/server.ts",
+                "line": 11
+              },
+              "symbol": "<lambda@11>",
+              "rule": "callback"
+            },
+            {
+              "at": {
+                "file": "src/server.ts",
+                "line": 12
+              },
+              "symbol": "fetch",
+              "rule": "ts/fetch"
+            }
+          ],
+          "provenance": {
+            "verb": "summary",
+            "path": "summary"
+          },
+          "alternatives": 2,
+          "language": "ts",
+          "region": "orders"
+        },
+        {
+          "id": "rq_0e0acfae5b1f",
+          "verb": "GET",
+          "pathTemplate": "/v1/orders/{id}",
+          "shape": "GET /v1/orders/{}",
+          "segments": [
+            {
+              "lit": "v1"
+            },
+            {
+              "lit": "orders"
+            },
+            {
+              "hole": "id",
+              "param": {
+                "index": 0,
+                "name": "$0",
+                "keyPath": [
+                  "id"
+                ]
+              }
+            }
+          ],
+          "prefixUnknown": false,
+          "query": [],
+          "body": [],
+          "paramsOpen": false,
+          "binding": {
+            "holes": [
+              {
+                "index": 0,
+                "name": "$0",
+                "keyPath": [
+                  "id"
+                ]
+              }
+            ]
+          },
+          "impl": "<lambda@16>",
+          "site": {
+            "file": "src/server.ts",
+            "line": 17
+          },
+          "via": [
+            {
+              "at": {
+                "file": "src/server.ts",
+                "line": 17
+              },
+              "symbol": "fetch",
+              "rule": "ts/fetch"
+            }
+          ],
+          "provenance": {
+            "verb": "constant",
+            "path": "constant"
+          },
+          "alternatives": 2,
+          "language": "ts",
+          "region": "orders"
+        },
+        {
+          "id": "rq_6d5a394970a8",
+          "verb": "POST",
+          "pathTemplate": "/v1/orders/{id}/refund",
+          "shape": "POST /v1/orders/{}/refund",
+          "segments": [
+            {
+              "lit": "v1"
+            },
+            {
+              "lit": "orders"
+            },
+            {
+              "hole": "id",
+              "param": {
+                "index": 0,
+                "name": "$0",
+                "keyPath": [
+                  "id"
+                ]
+              }
+            },
+            {
+              "lit": "refund"
+            }
+          ],
+          "prefixUnknown": false,
+          "query": [],
+          "body": [],
+          "paramsOpen": false,
+          "binding": {
+            "holes": [
+              {
+                "index": 0,
+                "name": "$0",
+                "keyPath": [
+                  "id"
+                ]
+              }
+            ]
+          },
+          "impl": "<lambda@21>",
+          "site": {
+            "file": "src/server.ts",
+            "line": 22
+          },
+          "via": [
+            {
+              "at": {
+                "file": "src/server.ts",
+                "line": 22
+              },
+              "symbol": "fetch",
+              "rule": "ts/fetch"
+            }
+          ],
+          "provenance": {
+            "verb": "literal",
+            "path": "constant"
+          },
+          "alternatives": 2,
+          "language": "ts",
+          "region": "orders"
+        },
+        {
+          "id": "rq_d152aca9bdd2",
+          "verb": "DELETE",
+          "pathTemplate": "/v1/orders/{id}",
+          "shape": "DELETE /v1/orders/{}",
+          "segments": [
+            {
+              "lit": "v1"
+            },
+            {
+              "lit": "orders"
+            },
+            {
+              "hole": "id",
+              "param": {
+                "index": 0,
+                "name": "$0",
+                "keyPath": [
+                  "id"
+                ]
+              }
+            }
+          ],
+          "prefixUnknown": false,
+          "query": [],
+          "body": [],
+          "paramsOpen": false,
+          "binding": {
+            "holes": [
+              {
+                "index": 0,
+                "name": "$0",
+                "keyPath": [
+                  "id"
+                ]
+              }
+            ]
+          },
+          "impl": "<lambda@26>",
+          "site": {
+            "file": "src/server.ts",
+            "line": 27
+          },
+          "via": [
+            {
+              "at": {
+                "file": "src/server.ts",
+                "line": 27
+              },
+              "symbol": "fetch",
+              "rule": "ts/fetch"
+            }
+          ],
+          "provenance": {
+            "verb": "literal",
+            "path": "constant"
+          },
+          "alternatives": 2,
+          "language": "ts",
+          "region": "orders"
+        }
+      ],
+      "methods": [],
+      "unread": [
+        {
+          "site": {
+            "file": "src/server.ts",
+            "line": 17
+          },
+          "callee": "fetch",
+          "impl": "<module>",
+          "reason": "dynamic-path",
+          "snippet": "fetch({HARBOR_API_URL}/v1/orders/{?})",
+          "language": "ts",
+          "region": "file:src/server.ts"
+        },
+        {
+          "site": {
+            "file": "src/server.ts",
+            "line": 22
+          },
+          "callee": "fetch",
+          "impl": "<module>",
+          "reason": "dynamic-path",
+          "snippet": "fetch({HARBOR_API_URL}/v1/orders/{?}/refund)",
+          "language": "ts",
+          "region": "file:src/server.ts"
+        },
+        {
+          "site": {
+            "file": "src/server.ts",
+            "line": 27
+          },
+          "callee": "fetch",
+          "impl": "<module>",
+          "reason": "dynamic-path",
+          "snippet": "fetch({HARBOR_API_URL}/v1/orders/{?})",
+          "language": "ts",
+          "region": "file:src/server.ts"
+        }
+      ],
+      "skipped": [],
+      "regions": [
+        {
+          "region": "file:src/server.ts",
+          "facts": 0,
+          "unread": 3,
+          "unknownPathUnread": 3,
+          "closed": false
+        },
+        {
+          "region": "orders",
+          "facts": 1,
+          "unread": 0,
+          "unknownPathUnread": 0,
+          "closed": true
+        }
+      ],
+      "graphShare": 0.25,
+      "sites": {
+        "graph": 1,
+        "package": 4,
+        "witnessedUnread": 0
+      },
+      "producers": [
+        "evaluator"
+      ],
+      "stats": {
+        "files": 1,
+        "bytes": 1476,
+        "ms": 17
+      },
+      "notes": [],
+      "abstain": {
+        "code": "call-style-unread",
+        "detail": "1 of 4 sites read, under the 0.8 bar; most unread calls go through fetch (3)",
+        "evidence": [
+          {
+            "file": "src/server.ts",
+            "line": 17
+          },
+          {
+            "file": "src/server.ts",
+            "line": 22
+          },
+          {
+            "file": "src/server.ts",
+            "line": 27
+          }
+        ]
+      }
+    },
+    "mode": {
+      "static": true,
+      "blackbox": "none"
+    }
+  },
+  "audited": true,
+  "findings": [
+    {
+      "code": "LS-SURF-CALLS-DEPRECATED",
+      "tool": "audit-surface",
+      "kind": "entry-calls-deprecated",
+      "claim": "The tool delete_order sends DELETE /v1/orders/{id}, which the spec marks as deprecated.",
+      "blame": "mcp",
+      "subject": "mcp",
+      "operationKey": "DELETE /v1/orders/{id}",
+      "evidence": [
+        {
+          "class": "static-resolved",
+          "source": "mcp:harbor-mcp",
+          "file": "src/server.ts",
+          "line": 27,
+          "anchor": "<lambda@26>"
+        },
+        {
+          "class": "static-resolved",
+          "source": "spec",
+          "anchor": "DELETE /v1/orders/{id}"
+        }
+      ],
+      "severity": "medium",
+      "confidence": "high",
+      "anchors": [
+        "mcp:harbor-mcp",
+        "delete_order"
+      ],
+      "evidenceClass": "static-resolved",
+      "fingerprint": "lsf_9ab8418a674f2ff9"
+    },
+    {
+      "code": "LS-SURF-CALLS-UNKNOWN",
+      "tool": "audit-surface",
+      "kind": "entry-calls-unknown",
+      "claim": "The tool refund_order sends POST /v1/orders/{id}/refund, and the spec lists no operation with that method and path.",
+      "blame": "ambiguous",
+      "subject": "mcp",
+      "operationKey": "POST /v1/orders/{id}/refund",
+      "evidence": [
+        {
+          "class": "static-resolved",
+          "source": "mcp:harbor-mcp",
+          "file": "src/server.ts",
+          "line": 22,
+          "anchor": "<lambda@21>"
+        }
+      ],
+      "severity": "low",
+      "confidence": "medium",
+      "anchors": [
+        "mcp:harbor-mcp",
+        "refund_order"
+      ],
+      "evidenceClass": "static-resolved",
+      "fingerprint": "lsf_554ca96bdcaa0c47"
+    }
+  ],
+  "facts": [],
+  "disagreements": [
+    {
+      "key": {
+        "operation": "POST /v1/orders/{id}/refund",
+        "aspect": "operation"
+      },
+      "voices": [
+        {
+          "lineage": "mcp:harbor-mcp",
+          "artifacts": [
+            "mcp:harbor-mcp"
+          ],
+          "value": true,
+          "strongest": "static-resolved",
+          "claims": [
+            {
+              "artifact": "mcp:harbor-mcp",
+              "operation": "POST /v1/orders/{id}/refund",
+              "aspect": "operation",
+              "value": true,
+              "evidenceClass": "static-resolved",
+              "evidence": {
+                "class": "static-resolved",
+                "source": "mcp:harbor-mcp",
+                "file": "src/server.ts",
+                "line": 22,
+                "anchor": "<lambda@21>"
+              },
+              "lineage": "mcp:harbor-mcp"
+            }
+          ]
+        },
+        {
+          "lineage": "spec",
+          "artifacts": [
+            "spec"
+          ],
+          "value": false,
+          "strongest": "static-resolved",
+          "claims": [
+            {
+              "artifact": "spec",
+              "operation": "POST /v1/orders/{id}/refund",
+              "aspect": "operation",
+              "value": false,
+              "evidenceClass": "static-resolved",
+              "evidence": {
+                "class": "static-resolved",
+                "source": "spec",
+                "file": "harbor.yaml",
+                "excerpt": "3 operations, none is POST /v1/orders/{id}/refund"
+              },
+              "lineage": "spec"
+            }
+          ]
+        }
+      ],
+      "verdict": {
+        "rule": "two-voices",
+        "blamed": [],
+        "blame": "ambiguous",
+        "confidence": "low",
+        "why": "MCP server harbor-mcp says POST /v1/orders/{id}/refund exists, and the spec says POST /v1/orders/{id}/refund does not exist; nothing decides which one is out of date."
+      }
+    }
+  ],
+  "coverage": {
+    "entries": 4,
+    "linked": 4,
+    "localOnly": 0,
+    "unlinked": 0,
+    "referenceOperations": 3,
+    "operationsWithEntry": 3
+  }
+}

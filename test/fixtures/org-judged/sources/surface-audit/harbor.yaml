@@ -1,0 +1,18 @@
+# Synthetic spec for test/org-judged-sources-surface-audit.test.ts. Not a customer.
+openapi: 3.0.3
+info: { title: Harbor, version: 2026-11 }
+servers: [{ url: "https://api.harbor.test" }]
+paths:
+  /v1/orders:
+    get:
+      operationId: listOrders
+      responses: { "200": { description: ok } }
+  /v1/orders/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      operationId: getOrder
+      responses: { "200": { description: ok } }
+    delete:
+      operationId: deleteOrder
+      deprecated: true
+      responses: { "204": { description: gone } }

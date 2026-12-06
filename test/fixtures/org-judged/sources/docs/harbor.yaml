@@ -1,0 +1,67 @@
+openapi: 3.0.3
+info:
+  title: Harbor
+  version: 2026-11
+  description: Synthetic API for test/org-judged-sources-docs.test.ts. Not a customer.
+servers:
+  - url: https://api.harbor.test
+paths:
+  /v1/orders:
+    post:
+      operationId: createOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_id]
+              properties:
+                customer_id: { type: string }
+                status: { type: string, enum: [paid, shipped] }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  status: { type: string }
+  /v1/orders/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getOrder
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  status: { type: string }
+    delete:
+      operationId: deleteOrder
+      deprecated: true
+      responses:
+        "204":
+          description: deleted
+  /v1/orders/{id}/cancel:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: cancelOrder
+      responses:
+        "200":
+          description: cancelled
+  /v1/legacy/orders:
+    get:
+      operationId: listLegacyOrders
+      deprecated: true
+      responses:
+        "200":
+          description: ok
