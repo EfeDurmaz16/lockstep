@@ -232,7 +232,7 @@ in its basis line), 2 when none were or the source could not be read.
 ## lockstep fleet
 
 ```
-lockstep fleet <label=source>... [--spec file]... [--docs url|dir] [--title text] [--no-registry] [--json] [--out dir] [--prove] [--prove-on host] [--baseline file]
+lockstep fleet <label=source>... [--spec file]... [--docs url|dir] [--title text] [--no-registry] [--json] [--out dir] [--prove] [--baseline file]
 ```
 
 Each source is a local folder, `github:org/repo` (with `#ref`), `npm:pkg` or

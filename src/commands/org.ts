@@ -29,7 +29,6 @@ export const ORG_FLAGS: readonly FlagSpec[] = [
   { name: "--sandbox-base-url", kind: "value", summary: "judged: run the evidence engine read-only against this sandbox or staging URL" },
   { name: "--sandbox-token-env", kind: "value", summary: "judged: env name of the sandbox credential (never a value on the command line)" },
   { name: "--prove", kind: "boolean", summary: "judged: run each generated test against the published SDK, in a container with no network" },
-  { name: "--prove-on", kind: "value", summary: "judged: host runs the proofs on this machine instead of the container" },
   { name: "--baseline", kind: "value", summary: "judged: a lockstep-baseline.json whose entries are hidden" },
   { name: "--corrections", kind: "value", summary: "judged: the correction log to print (lockstep.corrections/v1)" },
   { name: "--min-severity", kind: "value", summary: "judged: high, medium or low (default low); shown findings under it are hidden" },
@@ -38,7 +37,7 @@ export const ORG_FLAGS: readonly FlagSpec[] = [
 ];
 
 /** Flags only --depth judged reads: given with another depth they are refused, before any request. */
-const JUDGED_ONLY = ["--spec", "--sandbox-base-url", "--sandbox-token-env", "--prove", "--prove-on", "--baseline", "--corrections", "--min-severity", "--show-score", "--emit-labels"] as const;
+const JUDGED_ONLY = ["--spec", "--sandbox-base-url", "--sandbox-token-env", "--prove", "--baseline", "--corrections", "--min-severity", "--show-score", "--emit-labels"] as const;
 
 const USAGE = "usage: lockstep org <name | domain | npm:pkg | pypi:pkg | maven:group:artifact | https://docs-url> [--json] [--out dir] [--probe] [--also login]";
 
@@ -80,7 +79,6 @@ interface OrgFlags {
   sandboxBaseUrl?: string;
   sandboxTokenEnv?: string;
   prove: boolean;
-  proveOn?: string;
   baseline?: string;
   corrections?: string;
   minSeverity?: string;
@@ -127,7 +125,7 @@ export function parseOrgFlags(argv: readonly string[]): OrgFlags {
   if (count !== undefined && (!Number.isInteger(count) || count <= 0)) throw new UsageError("--max-repos must be a positive integer");
   const pick = (
     name: string,
-    key: "out" | "apiBaseUrl" | "docs" | "probeContact" | "githubTokenEnv" | "store" | "record" | "sandboxBaseUrl" | "sandboxTokenEnv" | "proveOn" | "baseline" | "corrections" | "minSeverity" | "emitLabels",
+    key: "out" | "apiBaseUrl" | "docs" | "probeContact" | "githubTokenEnv" | "store" | "record" | "sandboxBaseUrl" | "sandboxTokenEnv" | "baseline" | "corrections" | "minSeverity" | "emitLabels",
   ): Partial<OrgFlags> => {
     const value = last(name);
     return value === undefined ? {} : { [key]: value };
@@ -152,7 +150,6 @@ export function parseOrgFlags(argv: readonly string[]): OrgFlags {
     showScore: booleans.has("--show-score"),
     ...pick("--sandbox-base-url", "sandboxBaseUrl"),
     ...pick("--sandbox-token-env", "sandboxTokenEnv"),
-    ...pick("--prove-on", "proveOn"),
     ...pick("--baseline", "baseline"),
     ...pick("--corrections", "corrections"),
     ...pick("--min-severity", "minSeverity"),
@@ -191,7 +188,6 @@ export async function runOrg(argv: readonly string[], runtime: RuntimeContext, i
           spec: flags.spec,
           ...(flags.docs !== undefined ? { docs: flags.docs } : {}),
           prove: flags.prove,
-          ...(flags.proveOn !== undefined ? { proveOn: flags.proveOn } : {}),
           ...(flags.baseline !== undefined ? { baseline: flags.baseline } : {}),
           ...(flags.minSeverity !== undefined ? { minSeverity: flags.minSeverity } : {}),
           ...(flags.sandboxBaseUrl !== undefined ? { sandboxBaseUrl: flags.sandboxBaseUrl } : {}),
@@ -367,7 +363,7 @@ async function runJudged(input: {
   judged: { options: import("../org/judged/types.js").JudgedOptions; corrections: import("../org/report/method.js").Correction[] };
 }): Promise<number> {
   const { flags, runtime, io, inventory } = input;
-  const [{ buildJudgedReport }, { toJudgedJson }, { renderJudgedText }, { judgedExit }, { writeJudgedFiles, generatedTargets }, { writePlanFolders }, { toJson, renderFactsHtml }, { annotationLabels }, { HOST_PROOF_WARNING }] = await Promise.all([
+  const [{ buildJudgedReport }, { toJudgedJson }, { renderJudgedText }, { judgedExit }, { writeJudgedFiles, generatedTargets }, { writePlanFolders }, { toJson, renderFactsHtml }, { annotationLabels }] = await Promise.all([
     import("../org/judged/run.js"),
     import("../org/report/model.js"),
     import("../org/report/page.js"),
@@ -376,9 +372,7 @@ async function runJudged(input: {
     import("./fix.js"),
     import("../org/report/facts.js").then(async (facts) => ({ toJson: facts.toJson, renderFactsHtml: (await import("../org/report/html.js")).renderFactsHtml })),
     import("../org/judged/annotations.js"),
-    import("../org/fix/prove.js"),
   ]);
-  if (input.judged.options.proveWhere === "host") io.err(`${HOST_PROOF_WARNING}\n`);
   let report: import("../org/report/model.js").JudgedReport;
   try {
     report = await buildJudgedReport({ inventory, facts: input.derived, factsReport: input.factsReport, options: input.judged.options, corrections: input.judged.corrections }, runtime, { generatedTarget: await generatedTargets(runtime, io) });

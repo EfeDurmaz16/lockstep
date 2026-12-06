@@ -291,7 +291,6 @@ export const FLEET_FLAGS: readonly FlagSpec[] = [
   { name: "--json", kind: "boolean", summary: "print the lockstep.fleet/v1 view on stdout" },
   { name: "--out", kind: "value", summary: "write fleet.json (the view), report.json and report.html to this folder" },
   { name: "--prove", kind: "boolean", summary: "run each generated test against the published SDK, in a container with no network" },
-  { name: "--prove-on", kind: "value", summary: "host: run the proofs on this machine instead of the container" },
   { name: "--baseline", kind: "value", summary: "a lockstep-baseline.json whose entries are hidden" },
 ];
 
@@ -300,7 +299,6 @@ export const FIX_FLAGS: readonly FlagSpec[] = [
   { name: "--finding", kind: "value", summary: "only this fingerprint (repeatable); default every shown finding" },
   { name: "--out", kind: "value", summary: "write fix-report.json, fix-report.html and fix/<fingerprint>/ here (default lockstep-fix)" },
   { name: "--prove", kind: "boolean", summary: "run each generated test against the published SDK, in a container with no network" },
-  { name: "--prove-on", kind: "value", summary: "host: run the proofs on this machine instead of the container" },
   { name: "--repo", kind: "value", summary: "owner/name: open one pull request per test or edit, one issue per repro (with --write)" },
   { name: "--write", kind: "boolean", summary: "send the pull requests and issues; without it nothing is written to GitHub" },
   { name: "--rescore", kind: "boolean", summary: "print the score again from the stored checks and change nothing" },

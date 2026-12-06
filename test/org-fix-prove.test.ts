@@ -1,4 +1,4 @@
-// proveTests on this machine (--prove-on host), against a fixture registry served on loopback by startRecordingServer:
+// proveTests on this machine (where: "host", which no command line reaches), against a fixture registry served on loopback by startRecordingServer:
 // an npm tarball and a wheel built from this repository's Harbor fixtures. Each of the three outcomes comes from one
 // fixture, and no request goes anywhere but the fixture registry. Host proofs run only these fixtures.
 import { spawnSync } from "node:child_process";

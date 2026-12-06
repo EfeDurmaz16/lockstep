@@ -226,7 +226,7 @@ These flags are read only with `--depth judged`; given at another depth, they ar
 | --- | --- |
 | `--spec <file>` | The reference spec (repeatable). Default: a spec found in the org |
 | `--sandbox-base-url <url>`, `--sandbox-token-env <NAME>` | Run the evidence engine read-only against a sandbox or staging URL, with the credential named by the env variable (never a value on the command line) |
-| `--prove`, `--prove-on host` | Run each generated failing test against the published SDK (docs/fix.md) |
+| `--prove` | Run each generated failing test against the published SDK, in a container with no network (docs/fix.md) |
 | `--baseline <file>` | A `lockstep-baseline.json` whose entries are hidden |
 | `--corrections <file>` | The correction log printed under the method (`lockstep.corrections/v1`) |
 | `--min-severity high\|medium\|low` | Shown findings under it are hidden (default low) |

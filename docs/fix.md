@@ -96,9 +96,10 @@ docker run --rm --pull never --network none --cap-drop ALL \
 - The test is written under its file name alone in the work folder; a path in
   `report.json` does not move it.
 
-`--prove-on host` runs the proofs on this machine instead. It installs published
-packages and runs their code with this machine's network, so Lockstep prints a
-warning first. Use it only for packages you trust.
+No flag runs the proofs on this machine: a published package's code runs only
+in the container. With no container runtime a proof is `not-run` with the
+reason. A package name or version in `report.json` that the registry would not
+accept (a path, a line break) is refused before any request.
 
 ### Pull requests and issues: `--repo` and `--write`
 

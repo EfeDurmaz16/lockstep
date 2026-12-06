@@ -1,7 +1,8 @@
 // The proof of a failing test (design PR 10 section 4.9, decision D4): fetch the published version of the package
 // from the one registry host the runtime names, install it without running any of its scripts, write the generated
 // test beside it, run it, and classify the outcome. By default the run happens inside a local container image with
-// no network (`docker run --network none`, never a pull); `where: "host"` runs on this machine and warns once.
+// no network (`docker run --network none`, never a pull). `where: "host"` runs on this machine and warns once; no
+// command line reaches it (decision D4), only the tests that prove fixture packages built from this repository.
 // Only failingTest plans are touched; one proof that cannot run never stops the others.
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -24,7 +25,23 @@ export const DEFAULT_PROVE_IMAGE = "node:22-alpine";
 /** Images for the Python and Go proofs. Unset: those proofs are "not-run" with reason no-image (Lockstep never pulls one). */
 export const PROVE_IMAGE_ENV = { python: "LOCKSTEP_PROVE_IMAGE_PYTHON", go: "LOCKSTEP_PROVE_IMAGE_GO" } as const;
 export const HOST_PROOF_WARNING =
-  "lockstep: --prove-on host installs the published SDK packages and runs their code on this machine, with this machine's network. Use it only for packages you trust; the default runs them in a container with no network.";
+  "lockstep: a host proof installs the published SDK packages and runs their code on this machine, with this machine's network. Use it only for packages you trust; the default runs them in a container with no network.";
+
+// The package names each registry accepts, and a version with no path or line break in it. pkg comes from
+// report.json: a name outside these is refused before any request, so it never reaches a URL, a folder or go.mod.
+const PACKAGE_NAME: Record<FailingTest["language"], RegExp> = {
+  ts: /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/i,
+  python: /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/i,
+  go: /^[a-z0-9~_-][a-z0-9._~-]*(?:\/[a-z0-9~_-][a-z0-9._~-]*)*$/i,
+};
+const PACKAGE_VERSION = /^v?[0-9A-Za-z][0-9A-Za-z.+_-]*$/;
+
+/** Why the package of a plan cannot be fetched, or undefined when its name and version are ones the registry accepts. */
+export function packageProblem(language: FailingTest["language"], name: string, version: string): string | undefined {
+  if (!PACKAGE_NAME[language].test(name) || name.split("/").some((part) => part === "." || part === "..")) return `the package name ${JSON.stringify(name)} is not a ${language === "ts" ? "npm" : language === "python" ? "PyPI" : "Go module"} name`;
+  if (!PACKAGE_VERSION.test(version) || version.includes("..")) return `the version ${JSON.stringify(version)} is not a package version`;
+  return undefined;
+}
 
 type FailingTest = Extract<FixPlan, { kind: "failingTest" }>;
 type Fetched = { dir: string; file: string };
@@ -135,9 +152,9 @@ interface Runner {
 
 async function dockerReady(runtime: RuntimeContext, runner: Runner, cwd: string): Promise<{ ok: boolean; why?: string }> {
   if (runner.docker) return runner.docker;
-  if (!runtime.spawn.which("docker")) return (runner.docker = { ok: false, why: "container runtime not found (docker is not on PATH); --prove-on host runs proofs on this machine" });
+  if (!runtime.spawn.which("docker")) return (runner.docker = { ok: false, why: "container runtime not found (docker is not on PATH); proofs run only in a container" });
   const info = await runtime.spawn.run("docker", ["info", "--format", "{{.ServerVersion}}"], { cwd, timeoutMs: 20_000 });
-  runner.docker = info.exit === 0 ? { ok: true } : { ok: false, why: "container runtime not running (docker info failed); --prove-on host runs proofs on this machine" };
+  runner.docker = info.exit === 0 ? { ok: true } : { ok: false, why: "container runtime not running (docker info failed); proofs run only in a container" };
   return runner.docker;
 }
 
@@ -185,6 +202,8 @@ async function proveOne(plan: FailingTest, fingerprint: string, runtime: Runtime
   const pkg = plan.proof.package;
   const base: TestProof = { state: "not-run", ...(pkg ? { package: pkg } : {}), where: options.where };
   if (!pkg?.version) return { ...base, error: "no published version to prove against" };
+  const refused = packageProblem(plan.language, pkg.name, pkg.version);
+  if (refused) return { ...base, error: refused };
   // The file name only: plan.file comes from report.json, and a path in it must not write outside the work folder.
   const testFile = basename(plan.file);
   if (!/^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(testFile)) return { ...base, error: `the test file name ${JSON.stringify(plan.file)} is not a plain file name` };

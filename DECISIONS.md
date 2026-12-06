@@ -2869,8 +2869,9 @@ back and what it still needs) or waits for the labels.
 - D3. Merge bar: at least four of the six headline kinds shown, at least two at high. Not met today (see above).
 - D4. Proofs run only with `--prove`, in Docker with `--network none`, `--pull never`, no capabilities, the
   package read-only. TypeScript uses the local `node:22-alpine`; Python and Go run only when an image named by
-  `LOCKSTEP_PROVE_IMAGE_PYTHON` or `LOCKSTEP_PROVE_IMAGE_GO` is already present. `--prove-on host` exists and warns
-  first. No published SDK was run on the host by any PR 10 stage.
+  `LOCKSTEP_PROVE_IMAGE_PYTHON` or `LOCKSTEP_PROVE_IMAGE_GO` is already present. No command line runs a proof on
+  the host: the review removed `--prove-on host` (S3), and `where: "host"` stays only for the tests that prove
+  fixture packages built from this repository. No published SDK was run on the host by any PR 10 stage.
 - D5. No real company name in `src/`, `docs/`, test fixtures or report templates. Harbor and synthetic look-alikes
   only; names stay in bench data labels.
 - D6. The judged sentences live in `src/org/report/judged-wording.ts` (behind, older, differs, lacks, still calls).

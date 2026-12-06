@@ -166,7 +166,6 @@ export async function runFix(argv: readonly string[], runtime: RuntimeContext, i
     report = readJudgedReport(parsed.positionals[0]!, runtime.cwd);
     if (last("--repo") !== undefined) repo = parseRepoFlag(last("--repo")!);
     if (parsed.booleans.has("--write") && !repo) throw new UsageError("--write sends pull requests and issues to --repo; give --repo owner/name");
-    if (last("--prove-on") !== undefined && last("--prove-on") !== "host" && last("--prove-on") !== "container") throw new UsageError("--prove-on is host or container");
   } catch (error) {
     if (!(error instanceof UsageError)) throw error;
     io.err(`${error.message}\n${USAGE}\n`);
@@ -190,9 +189,8 @@ export async function runFix(argv: readonly string[], runtime: RuntimeContext, i
   let plans = new Map(scope.map((row) => [row.finding.fingerprint, row.fix!] as const));
   if (parsed.booleans.has("--prove")) {
     const { proveTests, DEFAULT_PROVE_IMAGE } = await import("../org/fix/prove.js");
-    const where = last("--prove-on") === "host" ? "host" : "container";
-    // proveTests prints the host warning once, before the first proof runs on this machine.
-    plans = await proveTests(plans, runtime, { where, image: DEFAULT_PROVE_IMAGE, timeoutMs: 120_000, maxProofs: 40, warn: (text) => io.err(`${text}\n`) });
+    // Only in a container with no network (decision D4): no flag runs published code on this machine.
+    plans = await proveTests(plans, runtime, { where: "container", image: DEFAULT_PROVE_IMAGE, timeoutMs: 120_000, maxProofs: 40 });
   }
 
   const [{ findingSentence, fixLines }, { CSS }] = await Promise.all([import("../org/report/judged-wording.js"), import("../org/report/html.js")]);

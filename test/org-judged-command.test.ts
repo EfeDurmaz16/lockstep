@@ -85,8 +85,7 @@ describe("lockstep org --depth judged", () => {
   it("refuses a wrong judged value before any request, with exit 2", async () => {
     const before = requestsSoFar();
     const cases: Array<[string[], RegExp]> = [
-      [["--prove-on", "host"], /does nothing without --prove/],
-      [["--prove", "--prove-on", "moon"], /host or container/],
+      [["--prove", "--prove-on", "host"], /unknown flag --prove-on/],
       [["--min-severity", "urgent"], /--min-severity/],
       [["--spec", join(root, "missing.yaml")], /does not exist/],
       [["--sandbox-token-env", "HARBOR_KEY"], /give the URL too/],

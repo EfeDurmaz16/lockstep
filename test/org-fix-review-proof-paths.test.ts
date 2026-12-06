@@ -1,6 +1,7 @@
 // Review nits N3, N4 and N5 (z-fix-close). N3: report.json is input, so a test file name or a fingerprint from it must
-// not write outside the proof's work folder or the --out folder. N4: `fix --prove --prove-on host` prints the host
-// warning once. N5: the proof log is in the report's digest, so two runs of one proof keep the same log. Host proofs here run only this repository's Harbor fixtures, from a loopback fixture registry.
+// not write outside the proof's work folder or the --out folder; nor may a package name from it reach a registry URL.
+// N4 (with review S3, decision D4): no command line runs proofs on this machine, and a host proof (tests only) warns
+// once. N5: the proof log is in the report's digest, so two runs of one proof keep the same log. Host proofs here run only this repository's Harbor fixtures, from a loopback fixture registry.
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -73,16 +74,32 @@ describe("proof and plan paths from report.json", () => {
     expect(timings("51.114459", "0.012")).toBe(timings("7", "1.5"));
   }, 120_000);
 
-  it("prints the host proof warning once", async () => {
-    const [, plan] = planted();
+  it("refuses --prove-on on the fix command line, and a host proof warns once", async () => {
     const report = harborReport();
-    const index = report.findings.findIndex((row) => row.disposition === "shown" && row.fix?.kind === "failingTest");
-    const findings = report.findings.map((row, at) => (at === index ? { ...row, fix: plan } : row));
     const dir = mkdtempSync(join(scratch, "fix-"));
-    writeFileSync(join(dir, "report.json"), toJudgedJson({ ...report, findings }));
+    writeFileSync(join(dir, "report.json"), toJudgedJson(report));
     let err = "";
-    const code = await runFix([join(dir, "report.json"), "--prove", "--prove-on", "host", "--finding", report.findings[index]!.finding.fingerprint, "--out", join(dir, "out")], fixture.runtime, { out: () => undefined, err: (text) => (err += text) });
-    expect(code).toBe(0);
-    expect(err.split(HOST_PROOF_WARNING).length - 1).toBe(1);
+    const code = await runFix([join(dir, "report.json"), "--prove", "--prove-on", "host", "--out", join(dir, "out")], fixture.runtime, { out: () => undefined, err: (text) => (err += text) });
+    expect(code).toBe(2);
+    expect(err).toMatch(/unknown flag --prove-on/);
+    expect(existsSync(join(dir, "out"))).toBe(false);
+
+    const [fingerprint, plan] = planted();
+    const warnings: string[] = [];
+    const plans = new Map<string, FixPlan>([[fingerprint, plan], [`${fingerprint}-2`, plan]]);
+    await proveTests(plans, fixture.runtime, { where: "host", timeoutMs: 60_000, maxProofs: 2, warn: (text) => warnings.push(text) });
+    expect(warnings).toEqual([HOST_PROOF_WARNING]);
+  }, 120_000);
+
+  it("refuses a package name or version from report.json that is not one the registry accepts, before any request", async () => {
+    const [fingerprint, plan] = planted();
+    const before = fixture.registry.exchanges().length;
+    for (const pkg of [{ name: "../../escape", version: "1.0.0" }, { name: "@harbor-fixture/sdk", version: "1.0.0/../../x" }, { name: "a\nreplace b => /", version: "1.0.0" }]) {
+      const bad = { ...plan, proof: { ...plan.proof, package: { ...plan.proof.package!, ...pkg } } } as FailingTestPlan;
+      const proved = await proveTests(new Map<string, FixPlan>([[fingerprint, bad]]), fixture.runtime, { where: "host", timeoutMs: 60_000, maxProofs: 1 });
+      expect((proved.get(fingerprint) as FailingTestPlan).proof, pkg.name).toMatchObject({ state: "not-run", error: expect.stringMatching(/is not a (npm name|package version)/) });
+    }
+    expect(fixture.registry.exchanges().length).toBe(before);
+    expect(fixture.sentinel.exchanges()).toHaveLength(0);
   }, 120_000);
 });

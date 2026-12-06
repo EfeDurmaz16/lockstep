@@ -661,8 +661,6 @@ export interface JudgedReportOptions {
   docs?: DocsLoader;
   /** Kits Lockstep generates, from PR 8's train manifest of the working directory (fix/plan.ts trainTargets). Default: none. */
   generatedTarget?: FixContext["generatedTarget"];
-  /** Told once, before the first proof on this machine, that published code runs here (--prove-on host). */
-  warn?: (message: string) => void;
 }
 
 /** Proof run limits (design 4.1): each proof may take this long. */
@@ -716,7 +714,7 @@ export async function buildJudgedReport(inputs: JudgedInputs, runtime: RuntimeCo
   }
   if (judged.prove) {
     const { proveTests, DEFAULT_PROVE_IMAGE } = await import("../fix/prove.js");
-    plans = await proveTests(plans, runtime, { where: judged.proveWhere ?? "container", image: DEFAULT_PROVE_IMAGE, timeoutMs: PROOF_TIMEOUT_MS, maxProofs: judged.budget.maxProofs, ...(options.warn ? { warn: options.warn } : {}) });
+    plans = await proveTests(plans, runtime, { where: "container", image: DEFAULT_PROVE_IMAGE, timeoutMs: PROOF_TIMEOUT_MS, maxProofs: judged.budget.maxProofs });
   }
   const findings: JudgedFinding[] = core.findings.map((finding) => {
     const fix = plans.get(finding.finding.fingerprint);

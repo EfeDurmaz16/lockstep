@@ -60,12 +60,10 @@ export async function writeJudgedFiles(dir: string, report: JudgedReport, option
 
 /** The judged options both doors share, from the flags they share. Exit 2 (a message) for a value that is wrong. */
 export async function judgedOptionsFrom(
-  parsed: { spec: string[]; docs?: string; prove: boolean; proveOn?: string; baseline?: string; minSeverity?: string; sandboxBaseUrl?: string; sandboxTokenEnv?: string },
+  parsed: { spec: string[]; docs?: string; prove: boolean; baseline?: string; minSeverity?: string; sandboxBaseUrl?: string; sandboxTokenEnv?: string },
   runtime: RuntimeContext,
 ): Promise<import("../org/judged/types.js").JudgedOptions> {
   const { DEFAULT_JUDGED_BUDGET } = await import("../org/judged/types.js");
-  if (parsed.proveOn !== undefined && parsed.proveOn !== "host" && parsed.proveOn !== "container") throw new UsageError("--prove-on is host or container");
-  if (parsed.proveOn !== undefined && !parsed.prove) throw new UsageError("--prove-on says where the proofs run; it does nothing without --prove");
   const severities = ["critical", "high", "medium", "low", "info"];
   if (parsed.minSeverity !== undefined && !severities.includes(parsed.minSeverity)) throw new UsageError("--min-severity is high, medium or low");
   if (parsed.sandboxTokenEnv !== undefined && parsed.sandboxBaseUrl === undefined) throw new UsageError("--sandbox-token-env names the credential of --sandbox-base-url; give the URL too");
@@ -89,7 +87,6 @@ export async function judgedOptionsFrom(
     ...(parsed.docs !== undefined ? { docs: parsed.docs } : {}),
     ...(parsed.sandboxBaseUrl !== undefined ? { sandbox: { baseUrl: parsed.sandboxBaseUrl, ...(parsed.sandboxTokenEnv ? { credential: parsed.sandboxTokenEnv } : {}) } } : {}),
     prove: parsed.prove,
-    ...(parsed.proveOn === "host" ? { proveWhere: "host" as const } : {}),
     ...(parsed.minSeverity !== undefined ? { minSeverity: parsed.minSeverity as import("../findings/index.js").Severity } : {}),
     ...(baseline ? { baseline } : {}),
     budget: { ...DEFAULT_JUDGED_BUDGET },
@@ -122,7 +119,6 @@ export async function runFleet(argv: readonly string[], runtime: RuntimeContext,
         spec: parsed.values.get("--spec") ?? [],
         ...(last("--docs") !== undefined ? { docs: last("--docs")! } : {}),
         prove: parsed.booleans.has("--prove"),
-        ...(last("--prove-on") !== undefined ? { proveOn: last("--prove-on")! } : {}),
         ...(last("--baseline") !== undefined ? { baseline: last("--baseline")! } : {}),
       },
       runtime,
@@ -155,7 +151,6 @@ export async function runFleet(argv: readonly string[], runtime: RuntimeContext,
     import("../org/report/facts.js"),
     import("../org/report/fleet-view.js"),
     import("../org/report/page.js"),
-    import("../org/fix/prove.js"),
   ]);
   const [{ explicitInventory }, { memoryFactStore }] = await Promise.all([import("../org/judged/explicit.js"), import("../org/store.js")]);
   const registry = !parsed.booleans.has("--no-registry");
@@ -163,13 +158,12 @@ export async function runFleet(argv: readonly string[], runtime: RuntimeContext,
   const docs = last("--docs");
   const now = runtime.now();
   const resolving = explicitInventory(typed, runtime, { registry, store: memoryFactStore(() => now), ...(title ? { title } : {}), ...(docs ? { docs } : {}) });
-  const [[{ buildJudgedReport }, { deriveFacts }, { buildFactsReport }, { toFleetV1 }, { renderJudgedText }, { HOST_PROOF_WARNING }], { inventory, sources }] = await Promise.all([rest, resolving]);
+  const [[{ buildJudgedReport }, { deriveFacts }, { buildFactsReport }, { toFleetV1 }, { renderJudgedText }], { inventory, sources }] = await Promise.all([rest, resolving]);
   // The typed sources are read all at once, as the old fleet read them; the reader's worker pool caps the count.
   options = { ...options, budget: { ...options.budget, readConcurrency: Math.max(sources.size, 1) } };
   for (const skipped of inventory.skipped) io.err(`lockstep fleet: ${skipped.repo} could not be read: ${skipped.detail ?? skipped.reason}\n`);
   const derived = deriveFacts(inventory);
   const factsReport = buildFactsReport(inventory, derived, { version: runtime.version, now, command: `lockstep fleet ${argv.join(" ")}` });
-  if (options.proveWhere === "host") io.err(`${HOST_PROOF_WARNING}\n`);
   let report: JudgedReport;
   try {
     report = await buildJudgedReport({ inventory, facts: derived, factsReport, options, sources, prefetched }, runtime, { generatedTarget: await generatedTargets(runtime, io) });

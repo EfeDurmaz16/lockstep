@@ -123,8 +123,8 @@ export interface JudgedOptions {
   /** Read-only by default (PR 5 policy). */
   sandbox?: { baseUrl: string; credential?: string; writes?: boolean };
   probe?: import("../probe.js").ProbeResult;
+  /** Proofs run only in a container with no network (decision D4); no option runs published code on this machine. */
   prove: boolean;
-  proveWhere?: "container" | "host";
   /** Default "low". */
   minSeverity?: Severity;
   baseline?: import("../../suppress/index.js").Baseline;

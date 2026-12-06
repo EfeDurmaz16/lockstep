@@ -65,11 +65,12 @@ describe("fleet: verdicts and exit codes", () => {
     expect(existsSync(join(dir, "out/fleet.md"))).toBe(false);
   });
 
-  it("exits as the judged report says on drift: 0 while the ledger holds the reader kinds back, with the drift in report.json", async () => {
+  it("exits as the judged report says on drift: 2 (cannot judge) while the ledger holds the reader kinds back, with the drift in report.json", async () => {
     const out = temp("fleet-drift-");
     const drift = await fleet(["node=node", "python=python", "go=go", "--no-registry", "--out", out]);
     const report = readReport(out);
     expect(drift.code).toBe(judgedExit(report));
+    expect(drift.code).toBe(2);
     // src/data/precision.json has no labels for the reader kinds yet: the verb drift is a candidate, held back.
     expect(report.findings.find((row) => row.kind === "verb-or-path-differs" && row.surface === "local/node")).toMatchObject({ disposition: "hidden", hiddenBecause: "kind-not-reliable" });
   });
