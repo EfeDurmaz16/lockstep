@@ -1,0 +1,42 @@
+[
+ {
+  "id": "response-optional-property-removed",
+  "text": "removed the optional property `data/items/legacy_code` from the response with the `200` status",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "96b40f6fd30b"
+ },
+ {
+  "id": "response-optional-property-removed",
+  "text": "removed the optional property `legacy_code` from the response with the `201` status",
+  "level": 1,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "f055413f6cb2"
+ },
+ {
+  "id": "response-optional-property-removed",
+  "text": "removed the optional property `legacy_code` from the response with the `200` status",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "9d0565cc0721"
+ },
+ {
+  "id": "response-optional-property-removed",
+  "text": "removed the optional property `legacy_code` from the response with the `200` status",
+  "level": 1,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "091ef3983be5"
+ }
+]

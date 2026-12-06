@@ -2,12 +2,15 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runGithubCommand } from "../../src/github/commands.js";
+import { runSync } from "../../src/commands/sync.js";
 import { GitHubClient } from "../../src/github/client.js";
-import { FakeGitHub, type FakeGitHubOptions } from "../../src/github/fake.js";
-import { generateRepoKit as generateKit, parseSpec } from "../../src/github/kit.js";
+import { graphOfView, legacyApi } from "../../src/graph/legacy.js";
 import type { ApiIR } from "../../src/ir.js";
+import { generateKit, kitFiles } from "../../src/kit/generate.js";
+import { inputsOf } from "../../src/kit/inputs.js";
 import type { ProjectConfig } from "../../src/project.js";
+import { createRuntimeContext } from "../../src/runtime/context.js";
+import { FakeGitHub, type FakeGitHubOptions } from "./github-fake.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -22,13 +25,18 @@ export const TOKEN = "lockstep-test-token-0123456789";
 export function harbor(version: 1 | 2): { path: string; text: string; ir: ApiIR } {
   const path = version === 1 ? HARBOR_V1 : HARBOR_V2;
   const text = readFileSync(path, "utf8");
-  return { path, text, ir: parseSpec(path, text) };
+  return { path, text, ir: legacyApi(path, { text }) };
 }
 
 let v1Kit: Record<string, string> | undefined;
-/** The kit Harbor v1 generates. Cached: generation is the slow part of these tests. */
+/** The kit Harbor v1 generates with no project file, as a target repository holds it. Cached: generation is the slow part. */
 export function harborV1Kit(): Record<string, string> {
-  v1Kit ??= generateKit(harbor(1).ir, { specText: harbor(1).text });
+  if (!v1Kit) {
+    const { path, text } = harbor(1);
+    const inputs = inputsOf({}, { cwd: dirname(path), project: null, specOverride: path, specText: text });
+    const view = legacyApi(path, { text });
+    v1Kit = kitFiles(generateKit(graphOfView(view), inputs, { view }));
+  }
   return v1Kit;
 }
 
@@ -46,6 +54,7 @@ export function tempDir(prefix = "lockstep-github-"): string {
   return mkdtempSync(join(tmpdir(), prefix));
 }
 
+/** A legacy fleet file: one generated SDK repository and one hand-written Python SDK with a checkout. */
 export const FLEET = `sdks:
   - id: kit
     repo: acme/harbor-sdk
@@ -69,21 +78,20 @@ export interface RunResult {
   stderr: string;
 }
 
-/** Run a GitHub command in-process against the fake, capturing everything it prints. */
-export async function run(command: string, argv: string[], options: { cwd: string; fake?: FakeGitHub; env?: Record<string, string>; token?: string | null; project?: ProjectConfig }): Promise<RunResult> {
+/**
+ * Run `lockstep sync` in-process against the fake, capturing everything it prints. The wire engine is the
+ * native differ: no oasdiff binary is downloaded in a unit test.
+ */
+export async function run(command: "sync", argv: string[], options: { cwd: string; fake?: FakeGitHub; env?: Record<string, string>; token?: string | null; project?: ProjectConfig }): Promise<RunResult> {
   let stdout = "";
   let stderr = "";
-  const env: NodeJS.ProcessEnv = {
+  const env: Record<string, string> = {
     ...(options.fake ? { GITHUB_API_URL: options.fake.url } : {}),
     ...(options.token === null ? {} : { LOCKSTEP_GITHUB_TOKEN: options.token ?? TOKEN }),
     ...options.env,
   };
-  const code = await runGithubCommand(command, argv, {
-    ...(options.project ? { project: options.project } : {}),
-    cwd: options.cwd,
-    env,
-    stdout: (text) => { stdout += text; },
-    stderr: (text) => { stderr += text; },
-  });
+  const runtime = createRuntimeContext({ cwd: options.cwd, processEnv: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...env }, cacheDir: join(options.cwd, ".cache"), now: () => new Date("2026-12-01T00:00:00Z") });
+  const io = { out: async (text: string) => { stdout += text; }, err: (text: string) => { stderr += text; } };
+  const code = command === "sync" ? await runSync(argv, io, runtime, { cwd: options.cwd, env, ...(options.project ? { project: options.project } : {}) }, { engine: { engine: "native" } }) : 2;
   return { code, stdout, stderr };
 }

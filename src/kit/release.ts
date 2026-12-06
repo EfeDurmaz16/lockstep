@@ -16,7 +16,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ProjectConfig } from "../project.js";
+import type { ProjectConfig, ReleaseLevel } from "../project.js";
 import { versionOf } from "../client/identity.js";
 import type { Digest } from "../source/document.js";
 import { isRecord } from "../source/json.js";
@@ -24,6 +24,7 @@ import { isRecord } from "../source/json.js";
 export const RELEASE_FILE = ".lockstep/release.json";
 export const RELEASE_SCHEMA = "lockstep.release/v1" as const;
 export const CHANGELOG_FILE = "CHANGELOG.md";
+export const MIGRATION_FILE = "MIGRATION.md";
 
 /** The title a changelog gets when it has none of its own. */
 const DEFAULT_TITLE = "# Changelog";
@@ -31,6 +32,7 @@ const SECTIONS = /^## \[/gm;
 const HEADING = /^## \[([^\]]+)\](?: - (\d{4}-\d{2}-\d{2}))?\s*$/;
 const DIGEST = /^sha256:[0-9a-f]+$/;
 const LEVELS: ReadonlySet<string> = new Set(["major", "minor", "patch", "initial"]);
+const PACKAGE_LEVELS: ReadonlySet<string> = new Set<ReleaseLevel>(["major", "minor", "patch", "none"]);
 
 export interface ReleaseEntry {
   version: string;
@@ -38,8 +40,16 @@ export interface ReleaseEntry {
   level?: "major" | "minor" | "patch" | "initial";
   /** Spec digest the release was cut from, when known. */
   base?: Digest;
+  /** Spec digest the release was cut at (the head of the diff). With `changeSet`, the key that makes `bump --write` idempotent. */
+  head?: Digest;
+  /** Digest of the ChangeSet JSON the entry was decided from. */
+  changeSet?: Digest;
+  /** The level each package required, by package key ("ts:@acme/sdk"). The kit version satisfies the highest. */
+  packages?: Record<string, ReleaseLevel>;
   /** Markdown, already rendered: the section body below its heading. */
   notes: string;
+  /** Markdown for MIGRATION.md: before and after code for what this release breaks. Absent when nothing breaks. */
+  migration?: string;
   /**
    * The section exactly as an existing CHANGELOG.md wrote it, heading included, kept only when it differs from
    * what renderChangelog would write for the entry (a bump origin line under the heading, no blank line after
@@ -115,6 +125,20 @@ export function renderChangelog(state: ReleaseState, product: string): string {
   return `${parts.join("\n\n").trimEnd()}\n`;
 }
 
+/**
+ * The only writer of MIGRATION.md text: one section per entry that carries migration text, newest first,
+ * under one title. An empty string when no entry carries any: the kit then has no MIGRATION.md.
+ */
+export function renderMigration(state: ReleaseState, product: string): string {
+  const sections = state.entries
+    .filter((entry) => entry.migration !== undefined && entry.migration.trim() !== "")
+    .map((entry) => `## [${entry.version}]${entry.date ? ` - ${entry.date}` : ""}\n\n${entry.migration!.replace(/^\n+/, "").trimEnd()}`);
+  if (!sections.length) return "";
+  const title = `# Migrating ${product}`;
+  const lead = "Each section lists what a release breaks and the code to change, newest release first.";
+  return `${[title, lead, ...sections].join("\n\n")}\n`;
+}
+
 /** `entry` on top; an earlier entry for the same version is replaced, so a rerun leaves one section, not two. */
 export function withEntry(state: ReleaseState, entry: ReleaseEntry): ReleaseState {
   return { ...state, entries: [entry, ...state.entries.filter((existing) => existing.version !== entry.version)] };
@@ -132,12 +156,29 @@ function entryAt(raw: unknown, at: string): ReleaseEntry {
   if (raw.level !== undefined && (typeof raw.level !== "string" || !LEVELS.has(raw.level))) throw new Error(`${at}.level must be major, minor, patch or initial`);
   if (raw.base !== undefined && (typeof raw.base !== "string" || !DIGEST.test(raw.base))) throw new Error(`${at}.base must be a sha256 digest`);
   if (raw.text !== undefined && typeof raw.text !== "string") throw new Error(`${at}.text must be a string`);
+  for (const key of ["head", "changeSet"] as const) {
+    if (raw[key] !== undefined && (typeof raw[key] !== "string" || !DIGEST.test(raw[key]))) throw new Error(`${at}.${key} must be a sha256 digest`);
+  }
+  if (raw.migration !== undefined && typeof raw.migration !== "string") throw new Error(`${at}.migration must be a string`);
+  let packages: Record<string, ReleaseLevel> | undefined;
+  if (raw.packages !== undefined) {
+    if (!isRecord(raw.packages)) throw new Error(`${at}.packages must map a package key to a level`);
+    packages = {};
+    for (const [key, level] of Object.entries(raw.packages)) {
+      if (typeof level !== "string" || !PACKAGE_LEVELS.has(level)) throw new Error(`${at}.packages.${key} must be major, minor, patch or none`);
+      packages[key] = level as ReleaseLevel;
+    }
+  }
   return {
     version: raw.version,
     ...(raw.date !== undefined ? { date: raw.date as string } : {}),
     ...(raw.level !== undefined ? { level: raw.level as ReleaseEntry["level"] } : {}),
     ...(raw.base !== undefined ? { base: raw.base as Digest } : {}),
+    ...(raw.head !== undefined ? { head: raw.head as Digest } : {}),
+    ...(raw.changeSet !== undefined ? { changeSet: raw.changeSet as Digest } : {}),
+    ...(packages ? { packages } : {}),
     notes: raw.notes,
+    ...(raw.migration !== undefined ? { migration: raw.migration as string } : {}),
     ...(raw.text !== undefined ? { text: raw.text as string } : {}),
   };
 }
@@ -157,6 +198,11 @@ export function parseRelease(text: string): ReleaseState {
   };
 }
 
+/** Package keys sorted, so the file does not depend on the order a decision listed them in. */
+function packagesInOrder(packages: Record<string, ReleaseLevel>): Record<string, ReleaseLevel> {
+  return Object.fromEntries(Object.keys(packages).sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)).map((key) => [key, packages[key]!]));
+}
+
 /** Fixed key order, 2-space JSON, trailing newline. */
 export function formatRelease(state: ReleaseState): string {
   const ordered = {
@@ -167,7 +213,11 @@ export function formatRelease(state: ReleaseState): string {
       ...(entry.date !== undefined ? { date: entry.date } : {}),
       ...(entry.level !== undefined ? { level: entry.level } : {}),
       ...(entry.base !== undefined ? { base: entry.base } : {}),
+      ...(entry.head !== undefined ? { head: entry.head } : {}),
+      ...(entry.changeSet !== undefined ? { changeSet: entry.changeSet } : {}),
+      ...(entry.packages !== undefined ? { packages: packagesInOrder(entry.packages) } : {}),
       notes: entry.notes,
+      ...(entry.migration !== undefined ? { migration: entry.migration } : {}),
       ...(entry.text !== undefined ? { text: entry.text } : {}),
     })),
     ...(state.preamble !== undefined ? { preamble: state.preamble } : {}),

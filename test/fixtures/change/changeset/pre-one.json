@@ -1,0 +1,334 @@
+{
+  "format": "lockstep.changeset/1",
+  "base": {
+    "label": "specs/acme-v1.yaml",
+    "digest": "sha256:000940f39ef7164c8e5c1c4395785ff57e022200bcdacfab5f04ded451e91bab",
+    "graph": "sha256:cfffdafeeb69987b9124697ed96608b5386352aecaf8afe94e7e8dc92702ca02"
+  },
+  "head": {
+    "label": "specs/T05.yaml",
+    "digest": "sha256:b7ec4d3950604b8174f737bea63b9faaff126c9774cb40ecdc0af771b51b6042",
+    "graph": "sha256:b68d2c80ecf0313d975c4c1f9a2e430b64160c4d20c105da79e1d89f2f4895d5"
+  },
+  "engine": {
+    "name": "oasdiff",
+    "version": "1.38.0",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "from": "cache",
+    "table": "1.38.0"
+  },
+  "wire": [
+    {
+      "rule": "new-required-request-parameter",
+      "level": "error",
+      "direction": "request",
+      "effect": "unknown",
+      "operationKey": "GET /v1/widgets",
+      "operationId": {
+        "before": "listWidgets",
+        "after": "listWidgets"
+      },
+      "location": {
+        "in": "param",
+        "where": "query",
+        "name": "region"
+      },
+      "args": [
+        "query",
+        "region"
+      ],
+      "argsRecovered": true,
+      "text": "added the new required `query` request parameter `region`",
+      "at": {
+        "side": "head",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 32
+      },
+      "fingerprint": "5143d9eb2a77",
+      "source": "oasdiff"
+    }
+  ],
+  "causes": [
+    {
+      "id": "wc_7c3700b142eb",
+      "rule": "new-required-request-parameter",
+      "level": "error",
+      "direction": "request",
+      "severity": "high",
+      "args": [
+        "query",
+        "region"
+      ],
+      "rows": [
+        0
+      ],
+      "operations": [
+        "GET /v1/widgets"
+      ],
+      "finding": "lsf_48f7d51b42349ac8",
+      "approval": {
+        "by": "label",
+        "reason": "the pull request carries the label lockstep:breaking-ok"
+      }
+    }
+  ],
+  "surface": {
+    "cli:acme": [
+      {
+        "package": "cli:acme",
+        "symbol": "cli:widgets list --region",
+        "symbolKind": "flag",
+        "change": "added",
+        "variance": "in",
+        "rule": "cli.flag.added-required",
+        "requires": "major",
+        "compat": "breaking",
+        "evidence": "model",
+        "after": {
+          "id": "cli:widgets list --region",
+          "name": "--region",
+          "kind": "flag",
+          "parent": "cli:widgets list",
+          "param": {
+            "kind": "flag",
+            "required": true
+          },
+          "variance": "in",
+          "origin": [
+            {
+              "operation": "GET /v1/widgets",
+              "field": "query:region"
+            }
+          ]
+        },
+        "operation": "GET /v1/widgets",
+        "sentence": "CLI: widgets list now requires --region.",
+        "causes": [
+          "wc_7c3700b142eb"
+        ],
+        "finding": "lsf_c08dfdeddcdad8bb"
+      }
+    ]
+  },
+  "decisions": {
+    "ts:@acme/sdk": {
+      "package": {
+        "key": "ts:@acme/sdk",
+        "target": "ts",
+        "name": "@acme/sdk",
+        "version": "0.3.1"
+      },
+      "required": "major",
+      "level": "minor",
+      "from": "0.3.1",
+      "to": "0.4.0",
+      "reasons": [
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_7c3700b142eb"
+          ],
+          "note": "new-required-request-parameter (high), rule only"
+        }
+      ],
+      "gate": "pass",
+      "unproven": "surface ledger not built yet"
+    },
+    "python:acme": {
+      "package": {
+        "key": "python:acme",
+        "target": "python",
+        "name": "acme",
+        "version": "0.3.1"
+      },
+      "required": "major",
+      "level": "minor",
+      "from": "0.3.1",
+      "to": "0.4.0",
+      "reasons": [
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_7c3700b142eb"
+          ],
+          "note": "new-required-request-parameter (high), rule only"
+        }
+      ],
+      "gate": "pass",
+      "unproven": "surface ledger not built yet"
+    },
+    "go:github.com/acme/acme-go": {
+      "package": {
+        "key": "go:github.com/acme/acme-go",
+        "target": "go",
+        "name": "github.com/acme/acme-go",
+        "version": "0.3.1"
+      },
+      "required": "major",
+      "level": "minor",
+      "from": "0.3.1",
+      "to": "0.4.0",
+      "reasons": [
+        {
+          "level": "major",
+          "source": "wire",
+          "refs": [
+            "wc_7c3700b142eb"
+          ],
+          "note": "new-required-request-parameter (high), rule only"
+        }
+      ],
+      "gate": "pass",
+      "unproven": "surface ledger not built yet"
+    },
+    "cli:acme": {
+      "package": {
+        "key": "cli:acme",
+        "target": "cli",
+        "name": "acme",
+        "version": "0.3.1"
+      },
+      "required": "major",
+      "level": "minor",
+      "from": "0.3.1",
+      "to": "0.4.0",
+      "reasons": [
+        {
+          "level": "major",
+          "source": "surface",
+          "refs": [
+            "lsf_c08dfdeddcdad8bb",
+            "wc_7c3700b142eb"
+          ],
+          "note": "cli.flag.added-required: cli:widgets list --region added (model)"
+        }
+      ],
+      "gate": "pass"
+    }
+  },
+  "silentWire": {
+    "ts:@acme/sdk": [],
+    "python:acme": [],
+    "go:github.com/acme/acme-go": [],
+    "cli:acme": []
+  },
+  "unexplained": {
+    "ts:@acme/sdk": [],
+    "python:acme": [],
+    "go:github.com/acme/acme-go": [],
+    "cli:acme": []
+  },
+  "files": {
+    "ts:@acme/sdk": [
+      {
+        "path": "sdk/resources/widgets.ts",
+        "status": "changed",
+        "added": 6,
+        "removed": 2
+      }
+    ],
+    "python:acme": [
+      {
+        "path": "python/acme/resources/widgets.py",
+        "status": "changed",
+        "added": 5,
+        "removed": 2
+      }
+    ],
+    "go:github.com/acme/acme-go": [
+      {
+        "path": "go/widgets.go",
+        "status": "changed",
+        "added": 4,
+        "removed": 1
+      }
+    ],
+    "cli:acme": [
+      {
+        "path": "cli/commands/widgets.ts",
+        "status": "changed",
+        "added": 7,
+        "removed": 1
+      }
+    ],
+    "docs": [],
+    "release": []
+  },
+  "snapshots": {},
+  "witness": {},
+  "api": {
+    "breaking": [],
+    "approved": [
+      "wc_7c3700b142eb"
+    ],
+    "warnings": [],
+    "affected": []
+  },
+  "kit": {
+    "from": "0.3.1",
+    "required": "major",
+    "level": "minor",
+    "to": "0.4.0",
+    "satisfied": true
+  },
+  "verdict": {
+    "conclusion": "success",
+    "title": "1 approved, 4 packages need a major",
+    "noChange": false,
+    "reducedCoverage": false
+  },
+  "findings": [
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "new-required-request-parameter",
+      "claim": "GET /v1/widgets: added the new required `query` request parameter `region`.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "GET /v1/widgets",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 32
+        }
+      ],
+      "severity": "high",
+      "confidence": "certain",
+      "anchors": [
+        "query",
+        "region"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_48f7d51b42349ac8"
+    },
+    {
+      "code": "LS-CHANGE-SURFACE",
+      "tool": "diff",
+      "kind": "cli.flag.added-required",
+      "claim": "CLI: widgets list now requires --region.",
+      "blame": "spec",
+      "subject": "sdk:cli",
+      "operationKey": "GET /v1/widgets",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "kit:cli"
+        }
+      ],
+      "severity": "high",
+      "confidence": "high",
+      "anchors": [
+        "cli:widgets list --region",
+        "added"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_c08dfdeddcdad8bb"
+    }
+  ],
+  "notes": []
+}

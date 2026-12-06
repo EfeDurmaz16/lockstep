@@ -7,16 +7,20 @@
 //
 // --tag exports the tagged tree with `git archive` (tracked files only). --source copies a directory
 // that has no git, leaving out .git, node_modules and the top-level dist. Both then run the same
-// steps in a scratch folder: stamp the version into the exported package.json, build there with the
+// steps in a scratch folder: stamp the version into the exported package.json (and drop its prepare script,
+// which only builds a git checkout), build there with the
 // toolchain of the checkout that holds this script (node_modules is linked in for the build and
-// unlinked before packing), check that `lockstep --version` prints the stamped version, run
-// `npm pack --ignore-scripts`, and print the tarball path and its sha256.
+// unlinked before packing), check that `lockstep --version` prints the stamped version, write
+// dist/src/build-info.json ({ version, commit }: what a kit's artifact-manifest.json records as its
+// generator, design-pr8 2.8), run `npm pack --ignore-scripts`, unpack the tarball and check that its
+// generator tree digest equals the packed folder's, and print the tarball path, its sha256 and the tree
+// digest. SHA256SUMS beside the tarball lists the tarball's sha256.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const TOOLCHAIN = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const USAGE = "usage: node release/pack.mjs --tag <vX.Y.Z[-pre]> | --source <dir> --version <X.Y.Z[-pre]> [--out <dir>] [--keep] [--json]";
@@ -116,6 +120,9 @@ function stampVersion(pkg, version) {
   if (manifest.name !== "lockstep") throw new Error(`${file} names package ${manifest.name}, not lockstep`);
   const was = manifest.version;
   manifest.version = version;
+  // prepare builds a git checkout of the package. The tarball ships dist/ built, and npm 10 runs prepare on
+  // `npm pack` even with --ignore-scripts, where node_modules is already unlinked and tsc is missing.
+  if (manifest.scripts?.prepare !== undefined) delete manifest.scripts.prepare;
   writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
   return was;
 }
@@ -136,10 +143,33 @@ function build(pkg, version, env) {
   }
 }
 
+/** dist/src/build-info.json: the version and build commit generatorRef() records. A --source pack has no commit. */
+function writeBuildInfo(pkg, version, commit) {
+  const info = { version, ...(commit ? { commit } : {}) };
+  writeFileSync(join(pkg, "dist", "src", "build-info.json"), `${JSON.stringify(info, null, 2)}\n`);
+}
+
+/** The generator tree digest, computed by the packed build's own code (src/generator-identity.ts). */
+async function treeDigestOf(pkg, root) {
+  const { packageTreeDigest } = await import(pathToFileURL(join(pkg, "dist", "src", "generator-identity.js")).href);
+  return packageTreeDigest(root);
+}
+
+/** The tree digest of the tarball as an installer sees it: unpacked, package/ as the root. */
+async function tarballTreeDigest(pkg, tarball, work, env) {
+  const unpacked = join(work, "unpacked");
+  rmSync(unpacked, { recursive: true, force: true });
+  mkdirSync(unpacked);
+  run("unpack tarball", "tar", ["-xzf", tarball, "-C", unpacked], { env });
+  return treeDigestOf(pkg, join(unpacked, "package"));
+}
+
 function pack(pkg, out, version, env) {
   mkdirSync(out, { recursive: true });
   const packed = run("npm pack", "npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", out], { cwd: pkg, env });
-  const [result] = JSON.parse(packed.stdout);
+  // npm 10 prints an array of results; npm 11.19 prints an object keyed by package name.
+  const parsed = JSON.parse(packed.stdout);
+  const [result] = Array.isArray(parsed) ? parsed : Object.values(parsed ?? {});
   if (!result || typeof result.filename !== "string") throw new Error(`npm pack printed no file name: ${packed.stdout.slice(0, 400)}`);
   const tarball = join(out, result.filename);
   const inside = JSON.parse(run("read packed package.json", "tar", ["-xzOf", tarball, "package/package.json"], { env }).stdout);
@@ -148,7 +178,7 @@ function pack(pkg, out, version, env) {
   return { tarball, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: statSync(tarball).size, files: Array.isArray(result.files) ? result.files.length : undefined, integrity: result.integrity };
 }
 
-function main() {
+async function main() {
   let options;
   try {
     options = parseArgs(process.argv.slice(2));
@@ -164,18 +194,26 @@ function main() {
     const commit = options.tag !== undefined ? exportTag(options.tag, pkg, work, env) : (copySource(options.source, pkg), undefined);
     const was = stampVersion(pkg, options.version);
     build(pkg, options.version, env);
+    writeBuildInfo(pkg, options.version, commit);
+    const tree = await treeDigestOf(pkg, pkg);
     const result = pack(pkg, options.out, options.version, env);
+    const packedTree = await tarballTreeDigest(pkg, result.tarball, work, env);
+    if (packedTree !== tree) throw new Error(`the tarball's generator tree ${packedTree} differs from the packed folder's ${tree}`);
+    const sums = join(options.out, "SHA256SUMS");
+    writeFileSync(sums, `${result.sha256}  ${basename(result.tarball)}\n`);
     const report = {
       ...(options.tag !== undefined ? { tag: options.tag, commit } : { source: options.source }),
       version: options.version,
       stampedOver: was,
       ...result,
+      tree,
+      sha256sums: sums,
       ...(options.keep ? { work } : {}),
     };
     if (options.json) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     else {
       const from = options.tag !== undefined ? `tag ${options.tag} (${commit})` : options.source;
-      process.stdout.write(`packed ${from}\nversion ${options.version} (package.json said ${was})\ntarball ${result.tarball}\nsha256 ${result.sha256}\n`);
+      process.stdout.write(`packed ${from}\nversion ${options.version} (package.json said ${was})\ntarball ${result.tarball}\nsha256 ${result.sha256}\ntree ${tree}\nsums ${sums}\n`);
       if (options.keep) process.stdout.write(`kept ${work}\n`);
     }
     return 0;
@@ -187,4 +225,4 @@ function main() {
   }
 }
 
-process.exitCode = main();
+process.exitCode = await main();

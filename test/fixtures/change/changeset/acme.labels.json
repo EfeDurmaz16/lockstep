@@ -1,0 +1,94 @@
+{
+  "C28": {
+    "cause": "wc_ad02df130e7f",
+    "side": "operation"
+  },
+  "C29": {
+    "cause": "wc_1da1a54eca98",
+    "side": "request"
+  },
+  "C27": {
+    "cause": "wc_1ee325a71c77",
+    "side": "operation"
+  },
+  "C19": {
+    "cause": "wc_463b3af1efcb",
+    "side": "request"
+  },
+  "C24": {
+    "cause": "wc_0d427dabd51e",
+    "side": "request"
+  },
+  "C21": {
+    "cause": "wc_566e5b539ce0",
+    "side": "request"
+  },
+  "C22": {
+    "cause": "wc_9cc4274094bb",
+    "side": "request"
+  },
+  "C08": {
+    "cause": "wc_ab6eb7c712cf",
+    "side": "response"
+  },
+  "C01": {
+    "cause": "wc_95144b38c715",
+    "side": "response"
+  },
+  "C05": {
+    "cause": "wc_b5908545a086",
+    "side": "response"
+  },
+  "C02": {
+    "cause": "wc_ef54868c0f5f",
+    "side": "response"
+  },
+  "C03": {
+    "cause": "wc_901f361be86d",
+    "side": "response"
+  },
+  "C09": {
+    "cause": "wc_7288e6e08d54",
+    "side": "response"
+  },
+  "C41": {
+    "cause": "wc_59d663c94d87",
+    "side": "response"
+  },
+  "C74": {
+    "cause": "wc_54d173a6657d",
+    "side": "operation"
+  },
+  "C56": {
+    "cause": "wc_5b71741e312c",
+    "side": "response"
+  },
+  "C23": {
+    "cause": "wc_bb3ac343951a",
+    "side": "request"
+  },
+  "C07": {
+    "cause": "wc_3d42312a2aec",
+    "side": "response"
+  },
+  "C75": {
+    "cause": "wc_0cbe4b253ff5",
+    "side": "operation"
+  },
+  "C20": {
+    "cause": "wc_d62002b623b7",
+    "side": "request"
+  },
+  "C04": {
+    "cause": "wc_14743ef25936",
+    "side": "response"
+  },
+  "C06": {
+    "cause": "wc_6ecb500ea19a",
+    "side": "response"
+  },
+  "C10": {
+    "cause": "wc_4ea2f2042669",
+    "side": "response"
+  }
+}

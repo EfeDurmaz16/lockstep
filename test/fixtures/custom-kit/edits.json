@@ -1,0 +1,25 @@
+{
+  "format": "lockstep.custom-kit-fixture/1",
+  "spec": "openapi.yaml",
+  "generate": "lockstep generate openapi.yaml --out <kit>",
+  "edits": [
+    {
+      "kind": "add",
+      "why": "a helper file the user wrote next to the generated SDK",
+      "path": "sdk/helpers/recent-notes.ts",
+      "text": "// Written by hand: the newest notes first.\nimport type { Note } from \"../models/notes.ts\";\n\nexport function newestFirst(notes: readonly Note[]): Note[] {\n  return [...notes].reverse();\n}\n"
+    },
+    {
+      "kind": "edit",
+      "why": "a method body in a generated file changed by hand: list() sends limit 50 unless the caller sets one",
+      "path": "sdk/resources/notes.ts",
+      "find": "return this.#client.call<NotesListResponse>(_OP_NOTES_LIST, { params: params ?? {} }, options);",
+      "replace": "return this.#client.call<NotesListResponse>(_OP_NOTES_LIST, { params: { limit: 50, ...params } }, options);"
+    },
+    {
+      "kind": "delete",
+      "why": "a generated file the user removed",
+      "path": "quickstart.py"
+    }
+  ]
+}

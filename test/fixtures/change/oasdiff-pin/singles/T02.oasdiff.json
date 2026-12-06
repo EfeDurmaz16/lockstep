@@ -1,0 +1,19 @@
+[
+ {
+  "id": "endpoint-added",
+  "text": "endpoint added",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "listTeams",
+  "path": "/v1/teams",
+  "section": "paths",
+  "revisionSource": {
+   "file": "T02.yaml",
+   "line": 190,
+   "column": 5,
+   "endLine": 201,
+   "endColumn": 61
+  },
+  "fingerprint": "2e569a8861db"
+ }
+]

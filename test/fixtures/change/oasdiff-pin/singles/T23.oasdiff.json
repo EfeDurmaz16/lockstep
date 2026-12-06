@@ -1,0 +1,26 @@
+[
+ {
+  "id": "response-property-one-of-added",
+  "text": "added `#/components/schemas/UpdatedEvent` to the `items` response property `oneOf` list for the response status `200`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "listWidgetEvents",
+  "path": "/v1/widgets/{id}/events",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 107,
+   "column": 5,
+   "endLine": 118,
+   "endColumn": 62
+  },
+  "revisionSource": {
+   "file": "T23.yaml",
+   "line": 107,
+   "column": 5,
+   "endLine": 118,
+   "endColumn": 62
+  },
+  "fingerprint": "9b600910cf58"
+ }
+]

@@ -329,4 +329,46 @@ describe("lockstep init", () => {
     writeFileSync(join(dir, "legacy.yaml"), 'openapi: 3.0.3\ninfo: {title: Legacy, version: "1"}\npaths:\n  /a:\n    get:\n      responses: {"200": {description: ok}}\n');
     expect(initProject(join(dir, "lockstep.yaml")).discovery.chosen?.path).toBe(join(dir, "spec/openapi.yaml"));
   });
+
+  it("writes no placeholder scenario and no adapters beside a real spec", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-real-"));
+    copyFileSync(resolve("examples/harbor/openapi.yaml"), join(dir, "openapi.yaml"));
+    const result = initProject(join(dir, "lockstep.yaml"));
+    expect(result.stub).toBe(false);
+    expect(existsSync(join(dir, "scenarios"))).toBe(false);
+    expect(existsSync(join(dir, "adapters"))).toBe(false);
+    const yaml = readFileSync(join(dir, "lockstep.yaml"), "utf8");
+    expect(yaml).not.toContain("scenarios:");
+    expect(formatInit(result, dir)).toContain("lockstep propose writes scenarios for this spec");
+  });
+
+  it("names publish.repository from the git remote, so the Go module is real", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-remote-"));
+    mkdirSync(join(dir, ".git"));
+    writeFileSync(join(dir, ".git", "config"), '[core]\n\tbare = false\n[remote "upstream"]\n\turl = https://github.com/other/fork.git\n[remote "origin"]\n\turl = git@github.com:acme/harbor-api.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n');
+    copyFileSync(resolve("examples/harbor/openapi.yaml"), join(dir, "openapi.yaml"));
+    const result = initProject(join(dir, "lockstep.yaml"));
+    expect(result.repository).toBe("https://github.com/acme/harbor-api");
+    expect(readFileSync(join(dir, "lockstep.yaml"), "utf8")).toContain('repository: "https://github.com/acme/harbor-api"');
+  });
+
+  it("writes no repository for a remote that is a local path", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-local-remote-"));
+    mkdirSync(join(dir, ".git"));
+    writeFileSync(join(dir, ".git", "config"), '[remote "origin"]\n\turl = /srv/git/api.git\n');
+    const result = initProject(join(dir, "lockstep.yaml"));
+    expect(result.repository).toBeUndefined();
+    expect(readFileSync(join(dir, "lockstep.yaml"), "utf8")).not.toContain("publish:");
+  });
+
+  it("--ci writes the repository workflow at the git root", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-init-ci-"));
+    mkdirSync(join(dir, ".git"));
+    mkdirSync(join(dir, "api"));
+    copyFileSync(resolve("examples/harbor/openapi.yaml"), join(dir, "api", "openapi.yaml"));
+    const result = initProject(join(dir, "api", "lockstep.yaml"), { ci: true });
+    const workflow = join(dir, ".github", "workflows", "lockstep.yml");
+    expect(result.workflow).toBe(workflow);
+    expect(readFileSync(workflow, "utf8")).toContain("timeout-minutes:");
+  });
 });

@@ -1,0 +1,36 @@
+[
+ {
+  "id": "api-path-removed-without-deprecation",
+  "text": "API path removed without deprecation",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "getReport",
+  "path": "/v1/reports",
+  "section": "paths",
+  "baseSource": {
+   "file": "acme-v1.yaml",
+   "line": 152,
+   "column": 5,
+   "endLine": 161,
+   "endColumn": 62
+  },
+  "fingerprint": "ab9da81a920f"
+ },
+ {
+  "id": "endpoint-added",
+  "text": "endpoint added",
+  "level": 1,
+  "operation": "GET",
+  "operationId": "getReport",
+  "path": "/v1/analytics/reports",
+  "section": "paths",
+  "revisionSource": {
+   "file": "T04.yaml",
+   "line": 152,
+   "column": 5,
+   "endLine": 161,
+   "endColumn": 62
+  },
+  "fingerprint": "06c319012712"
+ }
+]

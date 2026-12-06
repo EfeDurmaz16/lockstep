@@ -1,0 +1,198 @@
+{
+  "mode": "predicted",
+  "breaking": 13,
+  "warning": 5,
+  "safe": 5,
+  "changes": [
+    {
+      "id": "C28",
+      "kind": "breaking",
+      "category": "path-change",
+      "operationId": "getReport",
+      "path": "getReport",
+      "before": "/v1/reports",
+      "after": "/v1/analytics/reports"
+    },
+    {
+      "id": "C29",
+      "kind": "breaking",
+      "category": "path-change",
+      "operationId": "getUser",
+      "path": "getUser",
+      "before": "/v1/users/{user_id}",
+      "after": "/v1/users/{id}"
+    },
+    {
+      "id": "C27",
+      "kind": "breaking",
+      "category": "removed-operation",
+      "operationId": "exportLegacy",
+      "path": "POST /v1/legacy/export",
+      "before": "exportLegacy"
+    },
+    {
+      "id": "C19",
+      "kind": "breaking",
+      "category": "enum-removed",
+      "operationId": "createWidget",
+      "path": "schema.NewWidget.color",
+      "before": "green"
+    },
+    {
+      "id": "C24",
+      "kind": "breaking",
+      "category": "required-added",
+      "operationId": "createWidget",
+      "path": "schema.NewWidget.owner_id",
+      "after": "owner_id"
+    },
+    {
+      "id": "C21",
+      "kind": "breaking",
+      "category": "field-removed",
+      "operationId": "createWidget",
+      "path": "schema.NewWidget.size",
+      "before": "size"
+    },
+    {
+      "id": "C22",
+      "kind": "breaking",
+      "category": "type-change",
+      "operationId": "createWidget",
+      "path": "schema.NewWidget.tags[]",
+      "before": "string",
+      "after": "integer"
+    },
+    {
+      "id": "C08",
+      "kind": "breaking",
+      "category": "required-added",
+      "operationId": "createWidget",
+      "path": "schema.WidgetPage.data[].color",
+      "after": "color"
+    },
+    {
+      "id": "C01",
+      "kind": "breaking",
+      "category": "nullable",
+      "operationId": "getWidget",
+      "path": "schema.WidgetPage.data[].description",
+      "before": false,
+      "after": true
+    },
+    {
+      "id": "C05",
+      "kind": "breaking",
+      "category": "field-removed",
+      "operationId": "getUser",
+      "path": "schema.WidgetPage.data[].legacy_code",
+      "before": "legacy_code"
+    },
+    {
+      "id": "C02",
+      "kind": "breaking",
+      "category": "type-change",
+      "operationId": "getWidget",
+      "path": "schema.WidgetPage.data[].price",
+      "before": "integer",
+      "after": "string"
+    },
+    {
+      "id": "C03",
+      "kind": "breaking",
+      "category": "enum-removed",
+      "operationId": "createWidget",
+      "path": "schema.WidgetPage.data[].state",
+      "before": "deleted"
+    },
+    {
+      "id": "C09",
+      "kind": "breaking",
+      "category": "field-removed",
+      "operationId": "listWidgets",
+      "path": "schema.WidgetPage.next_cursor",
+      "before": "next_cursor"
+    },
+    {
+      "id": "C41",
+      "kind": "warning",
+      "category": "status-change",
+      "operationId": "createWidget",
+      "path": "createWidget",
+      "before": 201,
+      "after": 200
+    },
+    {
+      "id": "C74",
+      "kind": "warning",
+      "category": "deprecated",
+      "operationId": "deleteWidget",
+      "path": "deleteWidget",
+      "after": true
+    },
+    {
+      "id": "C56",
+      "kind": "warning",
+      "category": "error-status-removed",
+      "operationId": "getWidget",
+      "path": "getWidget",
+      "before": 404
+    },
+    {
+      "id": "C23",
+      "kind": "warning",
+      "category": "required-removed",
+      "operationId": "createWidget",
+      "path": "schema.NewWidget.name",
+      "before": "name"
+    },
+    {
+      "id": "C07",
+      "kind": "warning",
+      "category": "required-removed",
+      "operationId": "getWidget",
+      "path": "schema.WidgetPage.data[].created_at",
+      "before": "created_at"
+    },
+    {
+      "id": "C75",
+      "kind": "safe",
+      "category": "added-operation",
+      "operationId": "listTeams",
+      "path": "GET /v1/teams",
+      "after": "listTeams"
+    },
+    {
+      "id": "C20",
+      "kind": "safe",
+      "category": "enum-added",
+      "operationId": "createWidget",
+      "path": "schema.NewWidget.color",
+      "after": "yellow"
+    },
+    {
+      "id": "C04",
+      "kind": "safe",
+      "category": "enum-added",
+      "operationId": "getWidget",
+      "path": "schema.WidgetPage.data[].state",
+      "after": "paused"
+    },
+    {
+      "id": "C06",
+      "kind": "safe",
+      "category": "field-added",
+      "operationId": "getWidget",
+      "path": "schema.WidgetPage.data[].updated_at",
+      "after": "updated_at"
+    },
+    {
+      "id": "C10",
+      "kind": "safe",
+      "category": "field-added",
+      "operationId": "listWidgets",
+      "path": "schema.WidgetPage.next_page_token",
+      "after": "next_page_token"
+    }
+  ]
+}

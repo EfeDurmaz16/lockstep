@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { GitHubApiError, GitHubClient, parseRepo } from "../src/github/client.js";
-import type { FakeGitHub } from "../src/github/fake.js";
+import type { FakeGitHub } from "./helpers/github-fake.js";
 import { clientFor, startFake, TOKEN } from "./helpers/github-fixture.js";
 
 let fake: FakeGitHub | undefined;

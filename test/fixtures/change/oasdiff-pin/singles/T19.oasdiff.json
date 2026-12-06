@@ -1,0 +1,42 @@
+[
+ {
+  "id": "response-property-became-optional",
+  "text": "the response property `data/items/created_at` became optional for the status `200`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "listWidgets",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "34dd50a4a01a"
+ },
+ {
+  "id": "response-property-became-optional",
+  "text": "the response property `created_at` became optional for the status `201`",
+  "level": 3,
+  "operation": "POST",
+  "operationId": "createWidget",
+  "path": "/v1/widgets",
+  "section": "paths",
+  "fingerprint": "75c32554744f"
+ },
+ {
+  "id": "response-property-became-optional",
+  "text": "the response property `created_at` became optional for the status `200`",
+  "level": 3,
+  "operation": "GET",
+  "operationId": "getWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "1563a5a82ddc"
+ },
+ {
+  "id": "response-property-became-optional",
+  "text": "the response property `created_at` became optional for the status `200`",
+  "level": 3,
+  "operation": "PATCH",
+  "operationId": "updateWidget",
+  "path": "/v1/widgets/{id}",
+  "section": "paths",
+  "fingerprint": "695abe14baad"
+ }
+]
