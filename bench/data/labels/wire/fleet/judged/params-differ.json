@@ -1,0 +1,134 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/fleet/judged/params-differ",
+  "level": "wire",
+  "tool": "fleet",
+  "judgedKind": "params-differ",
+  "source": "wire/fleet/findings.json (regrade-evidence/fleet-report/<org>/fleet/fleet.json at 9338690, verdicts in regrade/fleet-report.md section 4 (T to defect, T-weak to true-not-defect, Partial and F to false) and its verification (Postmark F01 Partial); imported by bench/truth/import/fleet.mjs; plus the fleet hand-check tables of campaign2/corpus-*.md matched to the corpus agents' recorded fleet.json runs by bench/truth/import/corpus-fleet.mjs), rows naming exactly one SDK surface and one operation, restated claim-keyed (design PR 10 7.4)",
+  "provenance": "observed-live",
+  "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+  "labeledAt": "2026-11-17",
+  "classRule": "T: defect. T-weak: true-not-defect. Partial: false (the claim as stated does not hold in full). F: false.",
+  "match": "FindingMatch { kind: producer kind, subject: <owner>/<repo>[#dir] of the pinned source the row names, operationKey with path holes written {} }; a verb-drift row is keyed by the reference operation",
+  "counts": {
+    "cases": 4,
+    "byClass": {
+      "defect": 3,
+      "false": 1
+    }
+  },
+  "cases": [
+    {
+      "id": "jotform/F15",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "jotform/jotform-api-python",
+            "operationKey": "GET /form/{}/submissions"
+          },
+          "class": "defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json jotform F15 (verdict T): GET /form/{formId}/submissions: parameter names differ between node and python"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json jotform F15 (lsf_88a8c15487e5fa24)"
+    },
+    {
+      "id": "jotform/F16",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "jotform/jotform-api-python",
+            "operationKey": "GET /user/forms"
+          },
+          "class": "defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json jotform F16 (verdict T): GET /user/forms: parameter names differ between node and python"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json jotform F16 (lsf_388d116bf5ee6f85)"
+    },
+    {
+      "id": "jotform/F17",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "jotform/jotform-api-python",
+            "operationKey": "GET /user/submissions"
+          },
+          "class": "defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json jotform F17 (verdict T): GET /user/submissions: parameter names differ between node and python"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json jotform F17 (lsf_830ab5d021a64156)"
+    },
+    {
+      "id": "easypost/F30",
+      "org": "easypost",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json easypost"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "EasyPost/easypost-node",
+            "operationKey": "PUT /referral_customers/{}"
+          },
+          "class": "false",
+          "kind": "param-drift",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json easypost F30 (verdict F): PUT /referral_customers/{referralUserId}: parameter names differ between easypost-node and easypost-ruby"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json easypost F30 (lsf_1120f36c749d351c)"
+    }
+  ]
+}

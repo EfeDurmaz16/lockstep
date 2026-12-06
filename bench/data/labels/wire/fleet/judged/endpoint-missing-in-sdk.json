@@ -1,0 +1,1339 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/fleet/judged/endpoint-missing-in-sdk",
+  "level": "wire",
+  "tool": "fleet",
+  "judgedKind": "endpoint-missing-in-sdk",
+  "source": "wire/fleet/findings.json (regrade-evidence/fleet-report/<org>/fleet/fleet.json at 9338690, verdicts in regrade/fleet-report.md section 4 (T to defect, T-weak to true-not-defect, Partial and F to false) and its verification (Postmark F01 Partial); imported by bench/truth/import/fleet.mjs; plus the fleet hand-check tables of campaign2/corpus-*.md matched to the corpus agents' recorded fleet.json runs by bench/truth/import/corpus-fleet.mjs), rows naming exactly one SDK surface and one operation, restated claim-keyed (design PR 10 7.4)",
+  "provenance": "observed-live",
+  "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+  "labeledAt": "2026-11-17",
+  "classRule": "T: defect. T-weak: true-not-defect. Partial: false (the claim as stated does not hold in full). F: false.",
+  "match": "FindingMatch { kind: producer kind, subject: <owner>/<repo>[#dir] of the pinned source the row names, operationKey with path holes written {} }; a verb-drift row is keyed by the reference operation",
+  "counts": {
+    "cases": 47,
+    "byClass": {
+      "defect": 11,
+      "true-not-defect": 5,
+      "false": 31
+    }
+  },
+  "cases": [
+    {
+      "id": "jotform/F11",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "jotform/jotform-api-ruby",
+            "operationKey": "DELETE /report/{}"
+          },
+          "class": "defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json jotform F11 (verdict T): DELETE /report/{reportId} in the docs, missing in ruby"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json jotform F11 (lsf_6b0e5438af66b3c7)"
+    },
+    {
+      "id": "jotform/F12",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "jotform/jotform-api-go",
+            "operationKey": "GET /report/{}"
+          },
+          "class": "defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json jotform F12 (verdict T): GET /report/{reportId} in the docs, missing in go"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json jotform F12 (lsf_1dd5885a2fd5e906)"
+    },
+    {
+      "id": "jotform/F13",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "jotform/jotform-api-go",
+            "operationKey": "GET /submission/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json jotform F13 (verdict T-weak): GET /submission/{submissionId} in the docs, missing in go"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json jotform F13 (lsf_12c04f87f879c134)"
+    },
+    {
+      "id": "jotform/F14",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "jotform/jotform-api-ruby",
+            "operationKey": "GET /system/plan/{}"
+          },
+          "class": "defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json jotform F14 (verdict T): GET /system/plan/{plan} in the docs, missing in ruby"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json jotform F14 (lsf_782f3db49dd1d34a)"
+    },
+    {
+      "id": "brevo/F01",
+      "org": "brevo",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json brevo"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "getbrevo/brevo-python",
+            "operationKey": "GET /v3"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json brevo F01 (verdict F): GET /v3 in the docs, missing in python"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json brevo F01 (lsf_966552742b90f944)"
+    },
+    {
+      "id": "postmark/F07",
+      "org": "postmark",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json postmark"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "ActiveCampaign/postmark-gem",
+            "operationKey": "GET /bounces"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json postmark F07 (verdict F): GET /bounces in other SDKs, missing in ruby"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json postmark F07 (lsf_e503454f5bbdc756)"
+    },
+    {
+      "id": "postmark/F08",
+      "org": "postmark",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json postmark"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "ActiveCampaign/postmark-gem",
+            "operationKey": "GET /senders"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json postmark F08 (verdict F): GET /senders in other SDKs, missing in ruby"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json postmark F08 (lsf_6d996214a9e0787a)"
+    },
+    {
+      "id": "postmark/F09",
+      "org": "postmark",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json postmark"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "ActiveCampaign/postmark-gem",
+            "operationKey": "GET /servers"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json postmark F09 (verdict F): GET /servers in other SDKs, missing in ruby"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json postmark F09 (lsf_4c96803575c2d743)"
+    },
+    {
+      "id": "postmark/F10",
+      "org": "postmark",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json postmark"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "ActiveCampaign/postmark-gem",
+            "operationKey": "GET /templates"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json postmark F10 (verdict F): GET /templates in other SDKs, missing in ruby"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json postmark F10 (lsf_b00b47cfe3f0458b)"
+    },
+    {
+      "id": "postmark/F11",
+      "org": "postmark",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json postmark"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "ActiveCampaign/postmark-gem",
+            "operationKey": "GET /webhooks"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json postmark F11 (verdict F): GET /webhooks in other SDKs, missing in ruby"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json postmark F11 (lsf_1148aaa827e6754a)"
+    },
+    {
+      "id": "postmark/F12",
+      "org": "postmark",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json postmark"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "ActiveCampaign/postmark-php",
+            "operationKey": "POST /domains/{}/verifyspf"
+          },
+          "class": "defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json postmark F12 (verdict T): POST /domains/{domain_id}/verifyspf in other SDKs, missing in php"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json postmark F12 (lsf_60d7bf30bba783a6)"
+    },
+    {
+      "id": "postmark/F13",
+      "org": "postmark",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json postmark"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "ActiveCampaign/postmark-php",
+            "operationKey": "PUT /templates/push"
+          },
+          "class": "defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json postmark F13 (verdict T): PUT /templates/push in other SDKs, missing in php"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json postmark F13 (lsf_2fb2a798549d4aab)"
+    },
+    {
+      "id": "postmark/F14",
+      "org": "postmark",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json postmark"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "ActiveCampaign/postmark-python",
+            "operationKey": "PUT /webhooks/{}"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json postmark F14 (verdict F): PUT /webhooks/{id} in other SDKs, missing in python"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json postmark F14 (lsf_82db8d29e27b066f)"
+    },
+    {
+      "id": "openai/F06",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "openai/openai-node",
+            "operationKey": "GET /computeMetadata/v1/instance/service-accounts/default/identity"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json openai F06 (verdict F): GET /computeMetadata/v1/instance/service-accounts/default/identity in other SDKs, missing in openai-node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json openai F06 (lsf_406306cd66126afb)"
+    },
+    {
+      "id": "openai/F07",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "openai/openai-node",
+            "operationKey": "GET /metadata/identity/oauth2/token"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json openai F07 (verdict F): GET /metadata/identity/oauth2/token in other SDKs, missing in openai-node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json openai F07 (lsf_323b0d317bdea994)"
+    },
+    {
+      "id": "openai/F08",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "openai/openai-python",
+            "operationKey": "GET /samples/mp3/blizzard_biased/sample-1.mp3"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json openai F08 (verdict F): GET /samples/mp3/blizzard_biased/sample-1.mp3 in other SDKs, missing in openai-python"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json openai F08 (lsf_7623c80b55ba23da)"
+    },
+    {
+      "id": "openai/F09",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "openai/openai-node",
+            "operationKey": "POST /fine_tuning/checkpoints/{}/permissions"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json openai F09 (verdict F): POST /fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions in other SDKs, missing in openai-node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json openai F09 (lsf_a496b10d38871826)"
+    },
+    {
+      "id": "easypost/F21",
+      "org": "easypost",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json easypost"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "EasyPost/easypost-node",
+            "operationKey": "GET /events/{}"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json easypost F21 (verdict F): GET /events/{id} in other SDKs, missing in easypost-node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json easypost F21 (lsf_d9835e2861c0fda7)"
+    },
+    {
+      "id": "easypost/F23",
+      "org": "easypost",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json easypost"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "EasyPost/easypost-node",
+            "operationKey": "POST /api_keys"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json easypost F23 (verdict F): POST /api_keys in other SDKs, missing in easypost-node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json easypost F23 (lsf_1e54df7bf15a2ddf)"
+    },
+    {
+      "id": "easypost/F24",
+      "org": "easypost",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json easypost"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "EasyPost/easypost-node",
+            "operationKey": "POST /bank_accounts"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json easypost F24 (verdict F): POST /bank_accounts in other SDKs, missing in easypost-node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json easypost F24 (lsf_1dd3f28c8a1b2d34)"
+    },
+    {
+      "id": "easypost/F25",
+      "org": "easypost",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json easypost"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "EasyPost/easypost-node",
+            "operationKey": "POST /credit_cards"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json easypost F25 (verdict F): POST /credit_cards in other SDKs, missing in easypost-node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json easypost F25 (lsf_b6dc7c662bdb1e0a)"
+    },
+    {
+      "id": "easypost/F26",
+      "org": "easypost",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json easypost"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "EasyPost/easypost-node",
+            "operationKey": "POST /financial_connections_sessions"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json easypost F26 (verdict F): POST /financial_connections_sessions in other SDKs, missing in easypost-node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json easypost F26 (lsf_53211457a7f2d412)"
+    },
+    {
+      "id": "easypost/F27",
+      "org": "easypost",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json easypost"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "EasyPost/easypost-node",
+            "operationKey": "POST /reports/{}"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json easypost F27 (verdict F): POST /reports/{type} in other SDKs, missing in easypost-node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json easypost F27 (lsf_d6a3ed4682818799)"
+    },
+    {
+      "id": "easypost/F28",
+      "org": "easypost",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json easypost"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "EasyPost/easypost-node",
+            "operationKey": "POST /setup_intents"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json easypost F28 (verdict F): POST /setup_intents in other SDKs, missing in easypost-node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json easypost F28 (lsf_d630d1e3cb4681ce)"
+    },
+    {
+      "id": "easypost/F29",
+      "org": "easypost",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json easypost"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "EasyPost/easypost-node",
+            "operationKey": "POST /users"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json easypost F29 (verdict F): POST /users in other SDKs, missing in easypost-node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json easypost F29 (lsf_5b6f758d05b6fb4e)"
+    },
+    {
+      "id": "easypost/F22",
+      "org": "easypost",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json easypost"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "EasyPost/easypost-ruby",
+            "operationKey": "GET /users/children"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json easypost F22 (verdict F): GET /users/children in other SDKs, missing in easypost-ruby"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json easypost F22 (lsf_18422b642e404d0d)"
+    },
+    {
+      "id": "clerk/F01",
+      "org": "clerk",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json clerk"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "clerk/clerk-sdk-python",
+            "operationKey": "PATCH /sessions/{}"
+          },
+          "class": "defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json clerk F01 (verdict T): PATCH /sessions/{session_id} in the spec, missing in py"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json clerk F01 (lsf_c1df8ade744ca44e)"
+    },
+    {
+      "id": "workos/F10",
+      "org": "workos",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json workos"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "workos/workos-go",
+            "operationKey": "GET /connect/applications"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json workos F10 (verdict F): GET /connect/applications in the spec, missing in go"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json workos F10 (lsf_0d762b1ee69b95b0)"
+    },
+    {
+      "id": "workos/F11",
+      "org": "workos",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json workos"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "workos/workos-go",
+            "operationKey": "GET /connections"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json workos F11 (verdict F): GET /connections in the spec, missing in go"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json workos F11 (lsf_6d5bf5f2471b0ab8)"
+    },
+    {
+      "id": "workos/F12",
+      "org": "workos",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json workos"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "workos/workos-go",
+            "operationKey": "GET /data-integrations"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json workos F12 (verdict F): GET /data-integrations in the spec, missing in go"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json workos F12 (lsf_256a3425d4e07b97)"
+    },
+    {
+      "id": "workos/F13",
+      "org": "workos",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json workos"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "workos/workos-go",
+            "operationKey": "GET /events"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json workos F13 (verdict F): GET /events in the spec, missing in go"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json workos F13 (lsf_02f6e891808455af)"
+    },
+    {
+      "id": "workos/F14",
+      "org": "workos",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json workos"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "workos/workos-go",
+            "operationKey": "GET /feature-flags"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json workos F14 (verdict F): GET /feature-flags in the spec, missing in go"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json workos F14 (lsf_b5ef0d02556b61ec)"
+    },
+    {
+      "id": "workos/F15",
+      "org": "workos",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json workos"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "workos/workos-go",
+            "operationKey": "GET /vault/v1/kv"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json workos F15 (verdict F): GET /vault/v1/kv in the spec, missing in go"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json workos F15 (lsf_0981ee5430186004)"
+    },
+    {
+      "id": "workos/F16",
+      "org": "workos",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json workos"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "workos/workos-go",
+            "operationKey": "GET /webhook_endpoints"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json workos F16 (verdict F): GET /webhook_endpoints in the spec, missing in go"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json workos F16 (lsf_0f31c034f2e43318)"
+    },
+    {
+      "id": "stytchauth/F01",
+      "org": "stytchauth",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stytchauth"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "stytchauth/stytch-node",
+            "operationKey": "POST /saml/validate"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stytchauth F01 (verdict F): POST /saml/validate in other SDKs, missing in ts"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stytchauth F01 (lsf_20455a4ff2037d12)"
+    },
+    {
+      "id": "vonage/F09",
+      "org": "vonage",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json vonage"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "Vonage/vonage-node-sdk",
+            "operationKey": "POST /camara/sim-swap/v040/retrieve-date"
+          },
+          "class": "defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json vonage F09 (verdict T): POST /camara/sim-swap/v040/retrieve-date in other SDKs, missing in node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json vonage F09 (lsf_a978b0c6630f8cdf)"
+    },
+    {
+      "id": "vonage/F10",
+      "org": "vonage",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json vonage"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "Vonage/vonage-node-sdk",
+            "operationKey": "POST /conversions/sms"
+          },
+          "class": "defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json vonage F10 (verdict T): POST /conversions/sms in other SDKs, missing in node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json vonage F10 (lsf_a5f8349c4d3f82a2)"
+    },
+    {
+      "id": "vonage/F11",
+      "org": "vonage",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json vonage"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "Vonage/vonage-node-sdk",
+            "operationKey": "POST /session/create"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json vonage F11 (verdict F): POST /session/create in other SDKs, missing in node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json vonage F11 (lsf_03e917eee35c6281)"
+    },
+    {
+      "id": "vonage/F12",
+      "org": "vonage",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json vonage"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "Vonage/vonage-python-sdk",
+            "operationKey": "POST /verify/json"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json vonage F12 (verdict F): POST /verify/json in other SDKs, missing in python"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json vonage F12 (lsf_eacf7f13c28378c2)"
+    },
+    {
+      "id": "vonage/F13",
+      "org": "vonage",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json vonage"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "Vonage/vonage-node-sdk",
+            "operationKey": "POST /verify/network-unblock"
+          },
+          "class": "defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json vonage F13 (verdict T): POST /verify/network-unblock in other SDKs, missing in node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json vonage F13 (lsf_5e6ee47d23eac039)"
+    },
+    {
+      "id": "resend/F04",
+      "org": "resend",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json resend"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "resend/resend-go",
+            "operationKey": "POST /contacts/imports"
+          },
+          "class": "false",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json resend F04 (verdict F): POST /contacts/imports in the spec, missing in go"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json resend F04 (lsf_7005452365e5afba)"
+    },
+    {
+      "id": "stripe/F10",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "stripe/stripe-node",
+            "operationKey": "POST /application_fees/{}/refund"
+          },
+          "class": "true-not-defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F10 (verdict T-weak): POST /application_fees/{id}/refund in the spec, missing in node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F10 (lsf_a6c5659476a2812a)"
+    },
+    {
+      "id": "stripe/F11",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "stripe/stripe-node",
+            "operationKey": "POST /external_accounts/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F11 (verdict T-weak): POST /external_accounts/{id} in the spec, missing in node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F11 (lsf_179689cef947ea48)"
+    },
+    {
+      "id": "stripe/F12",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "stripe/stripe-node",
+            "operationKey": "POST /sigma/saved_queries/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F12 (verdict T-weak): POST /sigma/saved_queries/{id} in the spec, missing in node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F12 (lsf_f23bcd3a7836c31f)"
+    },
+    {
+      "id": "stripe/F13",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "stripe/stripe-node",
+            "operationKey": "POST /terminal/refunds"
+          },
+          "class": "true-not-defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F13 (verdict T-weak): POST /terminal/refunds in the spec, missing in node"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F13 (lsf_4b3d36695af1692e)"
+    },
+    {
+      "id": "coinbase/F04",
+      "org": "coinbase",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json coinbase"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "coinbase/prime-sdk-py",
+            "operationKey": "GET /webhooks/event-types"
+          },
+          "class": "defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json coinbase F04 (verdict T): GET /webhooks/event-types in the spec, missing in prime-py"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json coinbase F04 (lsf_2fbd8c695bf9e451)"
+    },
+    {
+      "id": "coinbase/F05",
+      "org": "coinbase",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json coinbase"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "missing-in-sdk",
+            "subject": "coinbase/prime-sdk-go",
+            "operationKey": "POST /api-keys/rotate"
+          },
+          "class": "defect",
+          "kind": "missing-in-sdk",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json coinbase F05 (verdict T): POST /api-keys/rotate in the spec, missing in prime-go"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json coinbase F05 (lsf_f5621f7e642dfe6d)"
+    }
+  ]
+}

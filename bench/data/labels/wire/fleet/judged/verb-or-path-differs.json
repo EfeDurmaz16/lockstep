@@ -1,0 +1,246 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/fleet/judged/verb-or-path-differs",
+  "level": "wire",
+  "tool": "fleet",
+  "judgedKind": "verb-or-path-differs",
+  "source": "wire/fleet/findings.json (regrade-evidence/fleet-report/<org>/fleet/fleet.json at 9338690, verdicts in regrade/fleet-report.md section 4 (T to defect, T-weak to true-not-defect, Partial and F to false) and its verification (Postmark F01 Partial); imported by bench/truth/import/fleet.mjs; plus the fleet hand-check tables of campaign2/corpus-*.md matched to the corpus agents' recorded fleet.json runs by bench/truth/import/corpus-fleet.mjs), rows naming exactly one SDK surface and one operation, restated claim-keyed (design PR 10 7.4)",
+  "provenance": "observed-live",
+  "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+  "labeledAt": "2026-11-17",
+  "classRule": "T: defect. T-weak: true-not-defect. Partial: false (the claim as stated does not hold in full). F: false.",
+  "match": "FindingMatch { kind: producer kind, subject: <owner>/<repo>[#dir] of the pinned source the row names, operationKey with path holes written {} }; a verb-drift row is keyed by the reference operation",
+  "counts": {
+    "cases": 8,
+    "byClass": {
+      "defect": 3,
+      "false": 5
+    }
+  },
+  "cases": [
+    {
+      "id": "jotform/F01",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "jotform/jotform-api-go",
+            "operationKey": "GET /form/{}/properties/{}"
+          },
+          "class": "defect",
+          "kind": "verb-drift",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json jotform F01 (verdict T): /form/{formId}/properties/{key}: node, python, php, java, ruby and docs send GET, go sends POST"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json jotform F01 (lsf_9bf3373bb60c7d4a)"
+    },
+    {
+      "id": "jotform/F02",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "jotform/jotform-api-nodejs",
+            "operationKey": "GET /user/history"
+          },
+          "class": "defect",
+          "kind": "verb-drift",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json jotform F02 (verdict T): /user/history: python, php, go, java, ruby and docs send GET, node sends POST"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json jotform F02 (lsf_027e1031e65a8396)"
+    },
+    {
+      "id": "openai/F01",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "openai/openai-node",
+            "operationKey": "POST /organization/certificates/activate"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json openai F01 (verdict F): /organization/certificates/activate: openai-python sends POST, openai-node sends GET"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json openai F01 (lsf_a085130479ffc11d)"
+    },
+    {
+      "id": "openai/F02",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "openai/openai-node",
+            "operationKey": "POST /organization/certificates/deactivate"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json openai F02 (verdict F): /organization/certificates/deactivate: openai-python sends POST, openai-node sends GET"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json openai F02 (lsf_e48b263d208739e8)"
+    },
+    {
+      "id": "openai/F03",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "openai/openai-node",
+            "operationKey": "POST /organization/projects/{}/certificates/activate"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json openai F03 (verdict F): /organization/projects/{projectID}/certificates/activate: openai-python sends POST, openai-node sends GET"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json openai F03 (lsf_4a5115da0769b751)"
+    },
+    {
+      "id": "openai/F04",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "openai/openai-node",
+            "operationKey": "POST /organization/projects/{}/certificates/deactivate"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json openai F04 (verdict F): /organization/projects/{projectID}/certificates/deactivate: openai-python sends POST, openai-node sends GET"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json openai F04 (lsf_085eaba84dc8e2ef)"
+    },
+    {
+      "id": "openai/F05",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "openai/openai-node",
+            "operationKey": "POST /vector_stores/{}/search"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json openai F05 (verdict F): /vector_stores/{vectorStoreID}/search: openai-python sends POST, openai-node sends GET"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json openai F05 (lsf_ec59052b0b0785c8)"
+    },
+    {
+      "id": "easypost/F02",
+      "org": "easypost",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json easypost"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "EasyPost/easypost-ruby",
+            "operationKey": "PATCH /users/{}"
+          },
+          "class": "defect",
+          "kind": "verb-drift",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json easypost F02 (verdict T): /users/{id}: easypost-node sends DELETE and GET and PATCH, easypost-ruby sends DELETE and GET and PUT"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json easypost F02 (lsf_a94097c0704ae030)"
+    }
+  ]
+}

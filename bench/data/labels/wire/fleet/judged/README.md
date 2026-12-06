@@ -1,0 +1,54 @@
+# Judged fleet labels (claim-keyed)
+
+These files hold rulings on claims about the pinned world, not on one build's output. A row says "at the
+shas pinned in `bench/data/corpus/fleets.lock.json`, SDK X does not send operation Y, and that is a defect"
+(or true-not-defect, or false). Because a row is keyed by the claim, it keeps matching when the engine
+that makes the finding changes. Design PR 10, section 7.4.
+
+## Classes
+
+- `defect`: the statement is true at the pinned shas, and a maintainer of the blamed artifact would change it.
+- `true-not-defect`: the statement is true and the artifact is left as it is on purpose. The `note` gives the
+  reason, in words a maintainer would accept (for example "the SDK omits admin endpoints by design, see
+  README line 40").
+- `false`: the statement is not true. A statement that is true for a different surface than the one it names
+  is false.
+
+## Key
+
+Each judged row has `match`, a `FindingMatch` (`bench/truth/types.ts`), compared by `bench/truth/match.ts`:
+
+- `kind`: the producer kind (`missing-in-sdk`, `verb-drift`, `path-drift`, `prefix-drift`, `param-drift`,
+  `undocumented`, `sdk-only`, ...), not the judged kind.
+- `subject`: `<owner>/<repo>` of the pinned source the claim is about, with `#<dir>` when the lock pins a
+  folder. A finding whose subject is `docs` or `spec` stands for the surface it was seen in (its
+  `seen-in:<surface>` anchor).
+- `operationKey`: `VERB /path` with every path hole written `{}`.
+
+Bench maps a finding to this key before it compares (`bench/truth/tools/org-judged.ts`, `claimOf`).
+
+## Files
+
+- `<judged kind>.json`, one per judged kind (`src/org/judged/kinds.ts`; the list is `JUDGED_KINDS` in
+  `bench/truth/tools/org-judged.ts`): `bench.labels/v1`, `cases[]`, each case with `org`, `input`
+  (`{ kind: "org", ref: "bench/data/corpus/fleets.lock.json <org>" }`), `judged[]`, `stratum` and `heldOut`.
+  Stratum and held-out are read from the lock when the org is pinned there.
+- Carried cases: `bench/truth/import/fleet-judged.mjs` restates every row of `../findings.json` that names
+  exactly one SDK surface and one operation (75 of 200). A verb-drift row names two operations of one path and
+  is keyed by the reference operation. `carriedFrom` names the old row; the old file is not edited.
+- `five-orgs.json` (G10-04): same shape as a kind file. Every endpoint candidate on Stripe, Twilio, GitHub,
+  Cloudflare and OpenAI, with the ruling, and in `note` the vendor source that settles it (for Stripe,
+  `openapi.spec3.sdk.json`).
+- `known-drift-artifacts.json` (G10-06): `{ "items": [{ "id", "artifact": { "role", "surface" }, "kind" }] }`,
+  one per known-drift item that has an operation (`../known-drift.json`, 53). `id` is the known-drift id;
+  `artifact.role` is `sdk`, `docs`, `spec`, `cli` or `mcp`; `artifact.surface` is `<owner>/<repo>[#dir]`,
+  `docs` or `spec`, the artifact a correct report names as behind; `kind` is the judged kind.
+- `abstain-orgs.json` (G10-07): `{ "orgs": [{ "org", "codes": ["<NotJudgedCode>", ...] }] }`, orgs with no SDK or
+  no readable source, and the not-judged codes a correct report gives as its reason.
+
+## Who labels
+
+Labeling agents write new cases from candidates drawn by `stratifiedSample` over orgs, shown or hidden. A second
+agent re-derives 20 percent of every file without seeing the first labels. The founder signs a sample of 50.
+A row written by an agent says so in `labeledBy` ("PR 10 agent, for founder review"); no row is attributed to
+the founder unless the founder wrote it.

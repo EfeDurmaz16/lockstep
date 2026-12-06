@@ -1,0 +1,141 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/drift-matrix/fix-cells",
+  "level": "wire",
+  "tool": "fix",
+  "source": "regrade/drift-matrix.md (the matrix, Fix new column, 10 drift pairs, change impact excluded) at 9338690; plants from wire/drift-matrix/plants.json; pair ids as drift-matrix/DM-12 names them",
+  "provenance": "planted",
+  "labeledBy": "PR 10 agent, for founder review (stage c0-bench)",
+  "labeledAt": "2026-12-06",
+  "rule": "Decision D7: a cell is yes when a pull request opened against FakeGitHub (or a --write run) either turns the detect command green when applied (proofRule applied), or adds a test that is red on the plant and green after the plant is reverted (proofRule test). A printed plan or a dry run is partial; nothing is no. Read by gate G10-11 (bench/data/gates/pr10.json).",
+  "fixKinds": "expectedFix is the FixPlan kind design PR 10 3.9 names: regeneratePr, failingTest, wireRepro, edit",
+  "counts": {
+    "cells": 10,
+    "todayFix": {
+      "No": 3,
+      "Partial": 7
+    }
+  },
+  "todaySkeptic": "the skeptic pass of regrade/drift-matrix.md corrects the tally to 0 yes, 6 partial, 4 no (sdk-vs-sdk is No)",
+  "cells": [
+    {
+      "id": "spec-vs-api",
+      "pair": "Spec vs API (wire)",
+      "plant": "toggle-rename",
+      "plantFrom": "wire/drift-matrix/plants.json toggle-rename",
+      "detect": "lockstep check <harbor-spec> --against <harbor-proxy with the rename toggle> --token <harbor-token>",
+      "expectedFix": "wireRepro",
+      "proofRule": "test",
+      "todayFix": "No",
+      "note": "the live API is not the vendor's to patch from the spec side; the fix is a repro the API team runs (DM-01, DM-12 pair spec-vs-api)"
+    },
+    {
+      "id": "spec-vs-kit",
+      "pair": "Spec vs generated kit",
+      "plant": "tamper-pypath",
+      "plantFrom": "wire/drift-matrix/plants.json tamper-pypath",
+      "detect": "lockstep verify --json (in the tampered kit)",
+      "expectedFix": "regeneratePr",
+      "proofRule": "applied",
+      "todayFix": "Partial",
+      "note": "generate restores; the bump loop leaves verify red (regrade R2); DM-02, DM-12 pair spec-vs-kit"
+    },
+    {
+      "id": "spec-vs-hand-sdk",
+      "pair": "Spec vs hand-written SDK",
+      "plant": "hand-ts-put-for-patch",
+      "plantFrom": "wire/drift-matrix/plants.json hand-ts-put-for-patch",
+      "detect": "lockstep adapt harbor-node --from-dir <harbor-node> --spec <harbor-spec> --language ts",
+      "expectedFix": "failingTest",
+      "proofRule": "test",
+      "todayFix": "Partial",
+      "note": "sync writes one issue with file:line checkboxes, dry run only (regrade R3); DM-03, DM-12 pair spec-vs-hand-sdk"
+    },
+    {
+      "id": "types-only",
+      "pair": "Spec vs hand-written SDK, types only",
+      "plant": "hand-dts-lacks-phone",
+      "plantFrom": "wire/drift-matrix/plants.json hand-dts-lacks-phone",
+      "detect": "lockstep fleet node=<harbor-node> --spec <harbor-spec> --no-registry",
+      "expectedFix": "failingTest",
+      "proofRule": "test",
+      "todayFix": "No",
+      "note": "the .d.ts Customer lacks phone; caught by nothing at 9338690 (regrade R3); DM-04, DM-12 pair types-only"
+    },
+    {
+      "id": "sdk-vs-sdk",
+      "pair": "SDK vs SDK",
+      "plant": "sdk-put-vs-patch",
+      "plantFrom": "wire/drift-matrix/plants.json sdk-put-vs-patch",
+      "detect": "lockstep fleet node=<harbor-node> python=<harbor_py> --spec <harbor-spec> --no-registry",
+      "expectedFix": "failingTest",
+      "proofRule": "test",
+      "todayFix": "Partial",
+      "note": "the regrade marks it Partial; the skeptic pass says No (no cross-SDK fix, the sync issue is the spec-vs-hand-sdk one counted twice). DM-05 plants created vs created_at (sdk-created-vs-created-at); DM-12 pair sdk-vs-sdk",
+      "alsoPlants": [
+        "sdk-created-vs-created-at"
+      ]
+    },
+    {
+      "id": "docs-vs-api",
+      "pair": "Docs vs API",
+      "plant": "docs-api-removed",
+      "plantFrom": "wire/drift-matrix/plants.json docs-api-removed",
+      "detect": "lockstep docs-check <harbor docs/api> --spec <harbor-spec> --host api.harbor.test --base-url <harbor-proxy with the removed toggle>",
+      "expectedFix": "edit",
+      "proofRule": "applied",
+      "todayFix": "No",
+      "note": "0 of 3 plants detected at 9338690 (regrade R5); DM-06, DM-12 pair docs-vs-api"
+    },
+    {
+      "id": "docs-vs-sdk",
+      "pair": "Docs vs SDK (and docs vs spec)",
+      "plant": "docs-sdk-method",
+      "plantFrom": "wire/drift-matrix/plants.json docs-sdk-method",
+      "detect": "lockstep docs-check <harbor docs/buyer> --spec <harbor-spec> --host api.harbor.test --sdk ts:<harbor-node> --sdk py:<harbor_py>",
+      "expectedFix": "edit",
+      "proofRule": "applied",
+      "todayFix": "Partial",
+      "note": "a corrected example is printed for spec-level drift, none for SDK method drift, no write mode (regrade R5); DM-07, DM-12 pair docs-vs-sdk",
+      "alsoPlants": [
+        "docs-spec-enum"
+      ]
+    },
+    {
+      "id": "cli-vs-sdk",
+      "pair": "CLI vs SDK",
+      "plant": "cli-hand-wrong-path",
+      "plantFrom": "wire/drift-matrix/plants.json cli-hand-wrong-path",
+      "detect": "lockstep fleet cli=<hand-written harbor cli> node=<harbor-node> --spec <harbor-spec> --no-registry",
+      "expectedFix": "wireRepro",
+      "proofRule": "test",
+      "todayFix": "Partial",
+      "note": "generate fixes the kit CLI; nothing for a hand-written CLI (regrade R6); DM-08 plants the unsampled carrier drift (cli-drops-carrier-unsampled)",
+      "alsoPlants": [
+        "cli-drops-carrier-unsampled"
+      ]
+    },
+    {
+      "id": "mcp-vs-sdk",
+      "pair": "MCP vs SDK",
+      "plant": "mcp-drops-email",
+      "plantFrom": "wire/drift-matrix/plants.json mcp-drops-email",
+      "detect": "lockstep check <harbor-spec> --json (planted build), then lockstep verify --json",
+      "expectedFix": "regeneratePr",
+      "proofRule": "applied",
+      "todayFix": "Partial",
+      "note": "generate restores the kit server (regrade R7); DM-09"
+    },
+    {
+      "id": "published-vs-generated",
+      "pair": "Published vs generated",
+      "plant": "published-ts-put",
+      "plantFrom": "wire/drift-matrix/plants.json published-ts-put",
+      "detect": "lockstep fleet published=<published harbor-node copy> generated=<generated harbor-node> --no-registry",
+      "expectedFix": "regeneratePr",
+      "proofRule": "applied",
+      "todayFix": "Partial",
+      "note": "sync plans a fix PR with regenerated files, version bump and changelog, dry run only (regrade R8)"
+    }
+  ]
+}
