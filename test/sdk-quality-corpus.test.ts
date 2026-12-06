@@ -63,7 +63,8 @@ describe("tracked SDK quality corpus", () => {
     // Since design-pr7 7.1 step 9: five kits of 426 files and the two Harbor kits of 500, with agent/
     // (the kit table and the runtime with the MCP server package), examples/, mcp/tools.snapshot.json
     // and cli-surface.json in place of cli.ts, mcp.ts, mcp-server.ts, their dist files and the v1
-    // surface-manifest.json.
-    expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(3130);
+    // surface-manifest.json. The kit runtime's text coercion (core/coerce) and CLI session (cli/session) modules
+    // add their .ts and .mjs files under agent/runtime: five kits of 430 and the two Harbor kits of 504.
+    expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(3158);
   }, 900_000);
 });
