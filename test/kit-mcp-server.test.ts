@@ -183,6 +183,7 @@ describe("generated MCP server: output schemas carry $defs (design-pr3 G4.9)", (
 
   it("MCP.md says which tools declare one by default: none without contract evidence, the verified ones with it", () => {
     const none = kitFiles(mcpKit(HARBOR))["MCP.md"]!;
+    expect(none).toContain("least-privilege key");
     expect(none).toContain("By default no tool declares an output schema");
     expect(none).toContain("`--output-schemas always`");
     const contracts = { schema: "lockstep.contracts/1" as const, graph: "sha256:0", operations: { "GET /v1/orders/{id}": { status: "verified" as const, evidence: [] } } };
@@ -381,6 +382,7 @@ paths:
     expect(help.status).toBe(0);
     expect(help.stdout).toBe("");
     expect(help.stderr).toContain(`Usage: ${mcpBin.replace(/\.mjs$/, "")}`);
+    expect(help.stderr).toContain("least-privilege key");
     const names = [...help.stderr.matchAll(/\b([A-Z_][A-Z0-9_]*_MCP_[A-Z_]+)\b/g)].map((match) => match[1]!);
     expect(names.length).toBeGreaterThan(0);
     for (const name of names) expect(name, name).toMatch(/^[A-Z_][A-Z0-9_]*$/);

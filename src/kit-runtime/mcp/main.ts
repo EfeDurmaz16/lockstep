@@ -17,7 +17,7 @@ import { createTsBridge, type TsClientLike } from "../core/ts-bridge.js";
 import { createApprovalDesk } from "./approval.js";
 import { unmatchedSelector } from "./gate.js";
 import { createMcpApp, type McpApp } from "./app.js";
-import { MCP_OPTIONS, resolveMcpConfig, type McpConfig, type McpKitDefaults } from "./config.js";
+import { KEY_SCOPE, MCP_OPTIONS, resolveMcpConfig, type McpConfig, type McpKitDefaults } from "./config.js";
 import { conformanceFixtures } from "./conformance.js";
 import { metaToolNames } from "./search.js";
 import { serve, type HttpAuth, type ServerHandle, type ServerInfo } from "./server.js";
@@ -55,6 +55,8 @@ function usage(identity: IdentityRow): string {
     "",
     "Environment:",
     `  ${identity.credentialEnv}  the API credential, read from this name only`,
+    "",
+    KEY_SCOPE,
     "",
   ].join("\n");
 }
