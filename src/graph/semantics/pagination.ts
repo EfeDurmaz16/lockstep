@@ -328,8 +328,9 @@ const slotPointer = (node: Node, input: Input): JsonPointer => input.param?.poin
  *   has-more boolean; `idPath` is the items path then `id` (medium).
  * - nextUrl: a `next`, `next_url` or `next_page_url` field typed as a URI (medium).
  * - cursor with `nextPath: []`: any other cursor input (low). v1 paged these
- *   and its runtimes look the cursor up by key; `[]` stands for that until the
- *   contract names it.
+ *   and its runtimes look the cursor up by key, then follow a Link header's
+ *   next on the same origin (GitHub's after, cursor and since lists); `[]`
+ *   stands for that until the contract names it.
  * - page: a page input; the terminal pair when the page declares one (medium),
  *   else `emptyPage` (low).
  * - offset: an offset input; `totalPath` when a total or count integer exists (medium).

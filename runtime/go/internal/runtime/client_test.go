@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -627,6 +628,44 @@ func TestACursorWhoseNextIsALinkFollowsTheLinkQueryAndAnotherPathEnds(t *testing
 	// The link's whole query replaces the query (Go encodes it in key order).
 	if strings.Join(sent, " ") != "/v1/items?limit=2 /v1/items?cursor=B&limit=1&snapshot=xyz /v1/items?" {
 		t.Fatalf("sent %v", sent)
+	}
+}
+
+// GitHub's after, cursor and since lists name a cursor input and no response
+// field; their next page is in the Link header, followed on this origin only.
+func TestACursorWithNoNamedFieldGoesOnInTheLinkHeaderOnThisOriginOnly(t *testing.T) {
+	other := server(t, json200(`[{"id":99}]`))
+	s := server(t,
+		status(200, `[{"id":1}]`, "Link", `</v1/items?since=46>; rel="next"`),
+		json200(`[{"id":46}]`),
+		status(200, `[{"id":2}]`, "Link", "<"+other.URL+`/v1/items?since=2>; rel="next"`),
+	)
+	op := &Operation{ID: "users.list", Method: "get", Path: "/v1/items", Response: "json", Retry: "safe",
+		Fields: []Param{{Wire: "since", In: "query"}},
+		Page:   &PageSpec{Items: []any{}, Step: PageStep{Kind: "cursor", Param: &Slot{In: "query", Name: "since"}, Next: []any{}}}}
+	c := client(t, testConstants(s.URL))
+	walk := func() []string {
+		var ids []string
+		for item, err := range Paginate[map[string]any](context.Background(), c, op, Input{}).All() {
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, fmt.Sprint(item["id"]))
+		}
+		return ids
+	}
+	if ids := walk(); strings.Join(ids, ",") != "1,46" {
+		t.Fatalf("walked %v", ids)
+	}
+	if ids := walk(); strings.Join(ids, ",") != "2" {
+		t.Fatalf("walked %v", ids)
+	}
+	var sent []string
+	for _, r := range s.Requests() {
+		sent = append(sent, r.Path+"?"+r.RawQuery)
+	}
+	if strings.Join(sent, " ") != "/v1/items? /v1/items?since=46 /v1/items?" || len(other.Requests()) != 0 {
+		t.Fatalf("sent %v, other origin saw %d", sent, len(other.Requests()))
 	}
 }
 
