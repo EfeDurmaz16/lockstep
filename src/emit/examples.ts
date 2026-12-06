@@ -86,6 +86,13 @@ export function isBinary(ctx: EmitContext, use: Use): boolean {
   return scalar?.kind === "binary";
 }
 
+/** Whether a multipart field is a file ("one"), a list of files ("many"), or neither. */
+export function fileField(ctx: EmitContext, use: Use): "one" | "many" | undefined {
+  if (isBinary(ctx, use)) return "one";
+  const shape = ctx.index.resolve(use).decl?.shape;
+  return shape?.kind === "array" && isBinary(ctx, shape.items) ? "many" : undefined;
+}
+
 function sampleScalar(scalar: Scalar): JsonValue {
   switch (scalar.kind) {
     case "string": return scalar.format === "date-time" ? "2024-01-01T00:00:00Z" : scalar.format === "date" ? "2024-01-01" : "string";

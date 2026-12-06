@@ -42,7 +42,7 @@ function region(ctx: EmitContext, entry: ExampleEntry, client: string): Region {
   const method = methodOf(ctx, entry.operation);
   if (!method) throw new Error(`go examples: ${entry.operation} has no Go method, and the catalog lists a Go example of it (${entry.id})`);
   const pkg = ctx.model.identity.packages.goPackage;
-  const imports = method.body?.encoding === "bytes" ? ["strings"] : [];
+  const imports: string[] = [];
   const pager = entry.purpose === "page" ? method.pager : undefined;
   let body: string[];
   if (pager) {
@@ -53,6 +53,8 @@ function region(ctx: EmitContext, entry: ExampleEntry, client: string): Region {
   } else {
     body = goPack.example(ctx, entry.operation).split("\n");
   }
+  // A raw bytes body and a multipart file are read from a string.
+  if (body.some((line) => line.includes("strings.NewReader("))) imports.push("strings");
   const name = pager ? undefined : declared(method);
   return {
     imports,

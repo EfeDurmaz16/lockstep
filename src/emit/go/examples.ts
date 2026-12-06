@@ -64,7 +64,10 @@ export function goValue(type: GoType, value: JsonValue, pkg: string): string | u
     }
     case "any":
       return plainLiteral(value);
-    case "union": case "file":
+    // A multipart file field's text: a file of that text, named after the field by the runtime.
+    case "file":
+      return typeof value === "string" ? `${pkg}.File{Reader: strings.NewReader(${goString(value)})}` : undefined;
+    case "union":
       return undefined;
   }
 }

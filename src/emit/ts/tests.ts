@@ -54,7 +54,7 @@ function fieldValue(ctx: EmitContext, method: MethodPlan, field: WireField): Val
     : field.in === "query" ? examples.query[field.wire]
     : field.in === "header" ? examples.headers[field.wire]
     : field.id === "body" ? examples.body : body?.[field.wire];
-  return inputValue(ctx, field.type, example);
+  return inputValue(ctx, field.type, example, field.wire);
 }
 
 interface Invocation { readonly call: Code; readonly sent: readonly { field: WireField; value: Value }[] }

@@ -87,7 +87,7 @@ function fits(scalar: Scalar, example: JsonValue | undefined): boolean {
   }
 }
 
-function scalarValue(scalar: Scalar, example: JsonValue | undefined): Value {
+function scalarValue(scalar: Scalar, example: JsonValue | undefined, name?: string): Value {
   if (fits(scalar, example)) return json(example!);
   switch (scalar.kind) {
     case "string": return json(scalar.format === "date-time" ? "2024-01-01T00:00:00Z" : scalar.format === "date" ? "2024-01-01" : "example");
@@ -95,7 +95,8 @@ function scalarValue(scalar: Scalar, example: JsonValue | undefined): Value {
     case "number": return json(1.5);
     case "boolean": return json(true);
     case "literal": return json(scalar.value);
-    case "binary": return { code: code`new Blob(["example"], { type: "text/plain" })`, json: undefined, file: true };
+    // The example's text as a file named after its field, the part the contract sends for a binary field's text.
+    case "binary": return { code: code`new File([${writer.string(typeof example === "string" ? example : "example")}], ${writer.string(name ?? "upload")})`, json: undefined, file: true };
     case "null": return json(null);
     case "unknown": return json("example");
   }
@@ -110,16 +111,16 @@ function scalarValue(scalar: Scalar, example: JsonValue | undefined): Value {
  * the nullable `null`, or a fallback that cannot type-check is avoided by the
  * caller: an array takes `[]`, a union tries its next variant.
  */
-export function inputValue(ctx: EmitContext, use: Use, example?: JsonValue): Value {
-  return valueOf(ctx, use, example, 0, new Set(), "input") ?? json("example");
+export function inputValue(ctx: EmitContext, use: Use, example?: JsonValue, name?: string): Value {
+  return valueOf(ctx, use, example, 0, new Set(), "input", name) ?? json("example");
 }
 
-function valueOf(ctx: EmitContext, use: Use, example: JsonValue | undefined, depth: number, seen: ReadonlySet<TypeId>, variant: TypeVariant): Value | undefined {
-  if (!isTypeRef(use)) return scalarValue(use.scalar, example);
+function valueOf(ctx: EmitContext, use: Use, example: JsonValue | undefined, depth: number, seen: ReadonlySet<TypeId>, variant: TypeVariant, name?: string): Value | undefined {
+  if (!isTypeRef(use)) return scalarValue(use.scalar, example, name);
   const decl = ctx.graph.types.get(use.id);
   if (!decl || seen.has(use.id) || depth > MAX_DEPTH) return use.nullable ? json(null) : undefined;
   const planned = ctx.types.types.get(`${use.id}|${variant}`) ?? ctx.types.types.get(`${use.id}|${variant === "input" ? "output" : "input"}`);
-  const built = declValue(ctx, decl, example, depth, new Set([...seen, use.id]), planned?.variant ?? variant);
+  const built = declValue(ctx, decl, example, depth, new Set([...seen, use.id]), planned?.variant ?? variant, name);
   return built ?? (use.nullable || decl.nullable ? json(null) : undefined);
 }
 
@@ -127,7 +128,8 @@ function fieldKept(field: Field, variant: TypeVariant): boolean {
   return variant === "input" ? field.access !== "readOnly" : field.access !== "writeOnly";
 }
 
-function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefined, depth: number, seen: ReadonlySet<TypeId>, variant: TypeVariant): Value | undefined {
+/** `name` is the field the value fills: a file is named after it. */
+function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefined, depth: number, seen: ReadonlySet<TypeId>, variant: TypeVariant, name?: string): Value | undefined {
   const shape = decl.shape;
   switch (shape.kind) {
     case "object": {
@@ -140,7 +142,7 @@ function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefi
         // A required field always; an optional one when the example gives it, so the call sends what the example says.
         const shown = given?.[field.wire];
         if (!field.required && (shown === undefined || shown === null)) continue;
-        const value = valueOf(ctx, fieldTypeOf(ctx.graph, ctx.types.tags, decl.id, field), shown ?? field.examples?.[0], depth + 1, seen, variant);
+        const value = valueOf(ctx, fieldTypeOf(ctx.graph, ctx.types.tags, decl.id, field), shown ?? field.examples?.[0], depth + 1, seen, variant, field.wire);
         if (!value) {
           if (field.required) return undefined;
           continue;
@@ -169,7 +171,7 @@ function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefi
       const shown = Array.isArray(example) && example.length ? example.slice(0, MAX_ITEMS) : [undefined];
       const items: Value[] = [];
       for (const entry of shown) {
-        const item = valueOf(ctx, shape.items, entry, depth + 1, seen, variant);
+        const item = valueOf(ctx, shape.items, entry, depth + 1, seen, variant, name);
         if (!item) return items.length ? undefined : json([]);
         items.push(item);
       }
@@ -193,13 +195,13 @@ function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefi
     }
     case "union": {
       for (const item of byFit(ctx, shape.variants, example)) {
-        const value = valueOf(ctx, item, example, depth + 1, seen, variant);
+        const value = valueOf(ctx, item, example, depth + 1, seen, variant, name);
         if (value) return value;
       }
       return undefined;
     }
-    case "scalar": return scalarValue(shape.scalar, example ?? decl.examples?.[0]);
-    case "alias": return valueOf(ctx, shape.target, example, depth + 1, seen, variant);
+    case "scalar": return scalarValue(shape.scalar, example ?? decl.examples?.[0], name);
+    case "alias": return valueOf(ctx, shape.target, example, depth + 1, seen, variant, name);
   }
 }
 

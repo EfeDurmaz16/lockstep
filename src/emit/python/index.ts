@@ -22,7 +22,7 @@ import { PROFILES } from "../../client/targets/registry.js";
 import type { KitFile } from "../../kit/generate.js";
 import { isolatedPythonEnv, pythonArgv } from "../../python-floor.js";
 import type { JsonValue } from "../../source/json.js";
-import { exampleCall } from "../examples.js";
+import { exampleCall, fileField } from "../examples.js";
 import type { EmitContext, EmitResult, EmitStats, LanguagePack, PackGate } from "../pack.js";
 import { vendorRuntime } from "../vendor.js";
 import { bodyOptionsTypeOf, emitClient, optionsTypeOf } from "./client.js";
@@ -132,10 +132,17 @@ function exampleOf(ctx: EmitContext, key: Parameters<LanguagePack["example"]>[1]
       if (whole) args.push(`${whole}=${literal(example.body)}`);
     } else if (example.body && typeof example.body === "object" && !Array.isArray(example.body)) {
       const body = example.body as Readonly<Record<string, JsonValue>>;
+      // A multipart file field's text is a file named after the field, the part the contract sends for it.
+      const file = (wire: string, value: JsonValue): string => (typeof value === "string" ? `Upload(${literal(value)}.encode(), ${literal(wire)})` : literal(value));
       for (const field of contract.fields) {
         const name = field.symbols.python?.name;
         const value = body[field.wire];
-        if (field.in === "body" && name && value !== undefined) args.push(`${name}=${literal(value)}`);
+        if (field.in !== "body" || !name || value === undefined) continue;
+        const files = contract.body.encoding === "multipart" ? fileField(ctx, field.type) : undefined;
+        const text = files === "one" ? file(field.wire, value)
+          : files === "many" && Array.isArray(value) ? `[${value.map((item) => file(field.wire, item)).join(", ")}]`
+          : literal(value);
+        args.push(`${name}=${text}`);
       }
     }
   }

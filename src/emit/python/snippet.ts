@@ -43,6 +43,8 @@ function flavorPack(ctx: EmitContext, flavor: Flavor): ExamplePack {
         `${awaited ? "async def" : "def"} example_${index + 1}(client: ${clientClass}) -> object:`,
         ...body(pythonPack.example(ctx, entry.operation), entry, flavor),
       ]);
+      // A multipart file is an Upload, named after its field.
+      const names = functions.some((line) => line.includes("Upload(")) ? `${clientClass}, Upload` : clientClass;
       return [
         HEADER,
         `"""The ${page} examples. \`lockstep parity\` runs each one; the docs include the lines between its tags."""`,
@@ -51,7 +53,7 @@ function flavorPack(ctx: EmitContext, flavor: Flavor): ExamplePack {
         "",
         `from typing import ${awaited ? "Awaitable, " : ""}Callable, Dict`,
         "",
-        `from ${identity.packages.pyImport} import ${clientClass}`,
+        `from ${identity.packages.pyImport} import ${names}`,
         ...functions,
         "",
         "",

@@ -81,6 +81,38 @@ describe.skipIf(!go || !uv)("lockstep parity on the Harbor kit", () => {
     expect(recordings.entries["getCustomer#minimal"]).toMatchObject({ request: { method: "GET", path: "/v1/customers/id_123" }, status: 200 });
   }, 240_000);
 
+  // Resend's POST /contacts/imports: the example's text for a binary field went out as a Blob named "blob" (ts), a
+  // str (python) and an empty file (go), and the CLI and MCP refused it, against the spec's file part named "file".
+  it("sends a multipart file field's example as the same file part on every surface", async () => {
+    const spec = join(root, "imports.yaml");
+    writeFileSync(spec, `openapi: 3.0.3
+info: { title: Imports, version: "1.0.0" }
+servers: [{ url: "https://api.imports.test" }]
+paths:
+  /imports:
+    post:
+      operationId: createImport
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                note: { type: string }
+      responses: { "201": { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }
+`);
+    const dir = join(root, "imports");
+    const text = readFileSync(spec, "utf8");
+    const view = legacyApi(spec, { text });
+    writeKit(generateKit(graphOfView(view), inputsOf({}, { cwd: ROOT, project: null, specOverride: spec, specText: text }), { view }), dir);
+    const report = await run(dir, {});
+    expect(report.cells.filter((row) => row.status !== "match").map((row) => `${row.example} ${row.surface} ${row.status} ${row.detail}`)).toEqual([]);
+    expect(report.totals.match).toBe(6);
+  }, 240_000);
+
   it("gives wire-diff on cli for a CLI that drops a query parameter", async () => {
     const dir = copyKit();
     // The example passes ?status=paid: in its values, and on its CLI line.
