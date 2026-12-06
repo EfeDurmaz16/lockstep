@@ -79,6 +79,9 @@ describe("the result normal form", () => {
     const plain = normalResult(value(items), { surface: "http" });
     expect(resultDifference(plain, normalResult(value({ data: items, complete: true }), { surface: "cli" }))).toBeUndefined();
     expect(resultDifference(plain, normalResult(value({ data: items, complete: true }), { surface: "ts" }))).toBe('/: [{"id":1}] against {"data":[{"id":1}],"complete":true}');
+    // An API answer that is only {data} (Adyen's Apple Pay session) is the value on every surface, the CLI's too.
+    const session = normalResult(value({ data: "s_1" }), { surface: "http" });
+    expect(resultDifference(session, normalResult(value({ data: "s_1" }), { surface: "cli" }))).toBeUndefined();
   });
 
   it("compares an example that printed the items it walked on the wire only, and treats no content as one value", () => {

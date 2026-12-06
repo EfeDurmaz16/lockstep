@@ -18,7 +18,7 @@
  *                      Where the spec declares none for the operation, it goes where the kit's curl example puts
  *                      it: the kit's own auth fallback, which every surface of the kit shares.
  * - cli-envelope:      the CLI's `{data, next}` page envelope (`{data, complete}` when it walks every page) is
- *                      unwrapped to `data`.
+ *                      unwrapped to `data`; an API answer that is only `{data}` is not the envelope.
  * - mcp-envelope:      the MCP tool result is unwrapped to its `result` (the wirekit MCP host does it, in
  *                      src/wirekit/hosts/mcp.ts; this module names the rule).
  * - items:             a paged operation's result is compared as its items: a list, or the list at the
@@ -244,7 +244,8 @@ export function normalResult(outcome: Outcome, context: ResultContext): NormalRe
   }
   let value: unknown = outcome.value;
   // cli-envelope
-  if (context.surface === "cli" && value !== null && typeof value === "object" && !Array.isArray(value) && "data" in value && Object.keys(value).every((key) => CLI_ENVELOPE_KEYS.has(key))) {
+  // The envelope always carries next or complete beside data: an API answer that is only {data: ...} is compared whole.
+  if (context.surface === "cli" && value !== null && typeof value === "object" && !Array.isArray(value) && "data" in value && ("next" in value || "complete" in value) && Object.keys(value).every((key) => CLI_ENVELOPE_KEYS.has(key))) {
     value = (value as { data: unknown }).data;
   }
   if (context.itemsPath) {
