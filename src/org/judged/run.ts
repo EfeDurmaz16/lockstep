@@ -1,7 +1,7 @@
 // The judged pipeline for one inventory (design PR 10 section 4.1), up to the dispositions: read each surface once,
 // choose a reference per family, run the probes, wrap the candidates, apply annotations, the omission prior, the
-// cause groups, the evidence check, the ledger, the baseline and the severity floor. buildJudgedReport (stage X)
-// adds fix plans, proofs, checks, the score and the report model on top of the JudgedCore this returns.
+// cause groups, the evidence check, the ledger, the baseline and the severity floor. buildJudgedReport adds fix
+// plans, proofs, checks, the score and the report model on top of the JudgedCore judgeInventory returns.
 import { readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import type { Evidence, Finding } from "../../findings/index.js";
@@ -18,8 +18,11 @@ import { applyBaseline } from "../../suppress/index.js";
 import type { NotCompared, OrgFact } from "../facts.js";
 import { cloneUrl, localRepoView, type RepoView } from "../repo-view.js";
 import type { OrgFactsReport } from "../report/facts.js";
-import type { Correction } from "../report/method.js";
+import { planFixes, trainTargets, type FixContext, type FixPlan } from "../fix/plan.js";
+import { buildMethod, type Correction } from "../report/method.js";
+import { buildReportModel, type JudgedReport, type ReportedReference } from "../report/model.js";
 import type { ApiFamily, OrgInventory, OrgSurface } from "../types.js";
+import { evaluateChecks } from "./checks.js";
 import { annotationActive, applyAnnotations, loadAnnotations, SCOPE_REASONS, type AnnotationFile } from "./annotations.js";
 import { groupByCause } from "./cause.js";
 import { checkEvidence } from "./evidence-check.js";
@@ -27,6 +30,7 @@ import { judgedKindOf, kindRow } from "./kinds.js";
 import { openLedger, type Ledger } from "./ledger.js";
 import { omissionRulingFor } from "./omission.js";
 import { byText, compareJudged, compareNotJudged, severityRank, undecided } from "./order.js";
+import { score, SCORE_ALGORITHM } from "./score.js";
 import { PROBES, runProbes, type ProbeDef } from "./probes.js";
 import { chooseReference, referenceKeyOf, type FamilyReference } from "./reference.js";
 import { loadDocsReference, type DocsReference } from "./sources/docs.js";
@@ -549,4 +553,101 @@ export function ledgerSummary(ledger: Ledger): JudgedLedgerSummary {
     reliable: summary.reliable.map(({ kind, best, at }) => ({ kind, at, n: best.n, defect: best.defect, lowerBound: best.lowerBound })),
     notYetReliable: summary.notYetReliable.map(({ kind, have, need }) => ({ kind, n: have?.n ?? 0, need })),
   };
+}
+
+/* ------------------------------------------------------------------------------------------------ the report */
+
+/** Seams of buildJudgedReport: tests inject probes and a docs loader; the commands pass the train manifest's targets. */
+export interface JudgedReportOptions {
+  probes?: readonly ProbeDef[];
+  docs?: DocsLoader;
+  /** Kits Lockstep generates, from PR 8's train manifest of the working directory (fix/plan.ts trainTargets). Default: none. */
+  generatedTarget?: FixContext["generatedTarget"];
+  /** Told once, before the first proof on this machine, that published code runs here (--prove-on host). */
+  warn?: (message: string) => void;
+}
+
+/** Proof run limits (design 4.1): each proof may take this long. */
+const PROOF_TIMEOUT_MS = 120_000;
+
+/** The reference as the report keeps it: no in-memory model, no markers, no line map; the deprecation count instead. */
+function reported(reference: FamilyReference): ReportedReference {
+  const { model: _model, markers: _markers, deprecated, lines: _lines, ...rest } = reference;
+  void _model;
+  void _markers;
+  void _lines;
+  return { ...rest, deprecatedCount: deprecated.size };
+}
+
+/**
+ * Which probes ran, for the method page: a probe ran when it ran for some family. One that ran and only answered
+ * upstream-absent says so (the t0 seam note: ProbeRun.ran is true for such a probe).
+ */
+function probesRan(core: JudgedCore): Map<string, string | true> {
+  const out = new Map<string, string | true>();
+  for (const run of core.probes) {
+    if (out.get(run.probe) === true) continue;
+    if (!run.ran) {
+      if (!out.has(run.probe) && run.why) out.set(run.probe, run.why);
+      continue;
+    }
+    const absent = core.notJudged.filter((row) => row.probe === run.probe && row.family === run.family && row.code === "upstream-absent");
+    out.set(run.probe, run.candidates === 0 && absent.length > 0 && absent.length === run.notJudged ? `ran; the layer it reads answered nothing it could judge (${absent[0]!.detail})` : true);
+  }
+  return out;
+}
+
+/**
+ * The whole judged report (design 3.11 and 4.1): judgeInventory, then a fix plan per shown finding, proofs with
+ * --prove only, the checks, the score and the report model with the corrections. Never throws for a source that
+ * cannot be read. Throws only for a broken precision file or a malformed annotation file.
+ */
+export async function buildJudgedReport(inputs: JudgedInputs, runtime: RuntimeContext, options: JudgedReportOptions = {}): Promise<JudgedReport> {
+  const judged = inputs.options;
+  const core = await judgeInventory(inputs, runtime, { ...(options.probes ? { probes: options.probes } : {}), ...(options.docs ? { docs: options.docs } : {}) });
+  const ledger = openLedger(judged.precision);
+  const limits: JudgedLimits = { ...core.limits };
+
+  // One plan per shown finding, each family with its own reference.
+  const generatedTarget = options.generatedTarget ?? trainTargets(undefined);
+  let plans = new Map<string, FixPlan>();
+  for (const family of inputs.inventory.apis) {
+    const reference = core.references.find((row) => row.family === family.id);
+    const ctx: FixContext = { inventory: inputs.inventory, reads: core.reads, ...(reference ? { reference } : {}), generatedTarget };
+    for (const [print, plan] of planFixes(core.findings.filter((finding) => finding.family === family.id), ctx)) plans.set(print, plan);
+  }
+  if (judged.prove) {
+    const { proveTests, DEFAULT_PROVE_IMAGE } = await import("../fix/prove.js");
+    plans = await proveTests(plans, runtime, { where: judged.proveWhere ?? "container", image: DEFAULT_PROVE_IMAGE, timeoutMs: PROOF_TIMEOUT_MS, maxProofs: judged.budget.maxProofs, ...(options.warn ? { warn: options.warn } : {}) });
+  }
+  const findings: JudgedFinding[] = core.findings.map((finding) => {
+    const fix = plans.get(finding.finding.fingerprint);
+    if (!fix) return finding;
+    if (fix.kind === "failingTest" && fix.proof.state !== "not-run") limits.proofs += 1;
+    // A proof test that passed on the published SDK is a measured false positive: the finding is hidden (4.1).
+    if (fix.kind === "failingTest" && fix.proof.state === "passed-unexpectedly") {
+      limits.passedUnexpectedly += 1;
+      return { ...hide(finding, "contradicted-by-execution"), fix };
+    }
+    return { ...finding, fix };
+  });
+
+  const checks = evaluateChecks({ inventory: inputs.inventory, findings, notJudged: core.notJudged, ledger, facts: inputs.facts.facts, probes: core.probes });
+  return buildReportModel(
+    {
+      tool: { name: "lockstep", version: runtime.version, judgeVersion: core.judgeVersion, scoreAlgorithm: SCORE_ALGORITHM },
+      generatedAt: runtime.now().toISOString(),
+      facts: inputs.factsReport,
+      references: core.references.map(reported),
+      findings,
+      notJudged: core.notJudged,
+      matrix: core.matrix,
+      checks,
+      score: score(checks, SCORE_ALGORITHM),
+      ledger: core.ledger,
+      method: buildMethod(options.probes ?? PROBES, probesRan(core), ledger),
+      limits,
+    },
+    { corrections: inputs.corrections ?? [] },
+  );
 }
