@@ -36,6 +36,13 @@ Bench maps a finding to this key before it compares (`bench/truth/tools/org-judg
 - Carried cases: `bench/truth/import/fleet-judged.mjs` restates every row of `../findings.json` that names
   exactly one SDK surface and one operation (75 of 200). A verb-drift row names two operations of one path and
   is keyed by the reference operation. `carriedFrom` names the old row; the old file is not edited.
+- Sampled cases (stage l1, ids `l1/<org>/<nn>`, labeled 2026-12-06 by the PR 10 agent for founder review): drawn
+  with `stratifiedSample` over orgs from the claims of `read <clone> --claims` on every judged source of the lock,
+  against the pinned spec or the org's docs snapshot, plus consensus candidates for held-out orgs with no pinned
+  reference. Each kind file's `additions` entry holds the seeds, the draw per org and the class counts. Each case
+  adds `evidence` (the pinned source sha, the file and line or the search that settles it, the reference pointer)
+  and `sampled` (seed and part). They have no `carriedFrom`, so `bench/truth/import/fleet-judged.mjs` refuses to
+  rewrite a kind file that holds them.
 - `five-orgs.json` (G10-04): same shape as a kind file. Every endpoint candidate on Stripe, Twilio, GitHub,
   Cloudflare and OpenAI, with the ruling, and in `note` the vendor source that settles it (for Stripe,
   `openapi.spec3.sdk.json`).
