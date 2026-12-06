@@ -54,9 +54,10 @@ describe("budgets and the recorded result", () => {
     const generate = file.budgets.filter((budget) => budget.id.startsWith("generate-"));
     expect(generate.map((budget) => budget.id).sort()).toEqual(["generate-github", "generate-petstore", "generate-polar"]);
     for (const budget of generate) expect(budget.anchor.maxRatio).toBe(1.15);
-    // PR 5 adds the three check budgets (design-pr5.md gate G5-10): absolute limits, no slack against the anchor.
+    // PR 5 adds the three check budgets (design-pr5.md gate G5-10) and PR 7 adds parity-github and kit-generate-stripe
+    // (design-pr7.md 9.3, 9.4): absolute limits, no slack against the anchor.
     const check = file.budgets.filter((budget) => !budget.id.startsWith("generate-"));
-    expect(check.map((budget) => budget.id).sort()).toEqual(["check-stripe", "check-stripe-control", "check-whop"]);
+    expect(check.map((budget) => budget.id).sort()).toEqual(["check-stripe", "check-stripe-control", "check-whop", "kit-generate-stripe", "parity-github"]);
     for (const budget of check) expect(budget.anchor.maxRatio).toBe(1);
   });
 
