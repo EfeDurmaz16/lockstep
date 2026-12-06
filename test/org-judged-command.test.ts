@@ -88,8 +88,7 @@ describe("lockstep org --depth judged", () => {
       [["--prove", "--prove-on", "host"], /unknown flag --prove-on/],
       [["--min-severity", "urgent"], /--min-severity/],
       [["--spec", join(root, "missing.yaml")], /does not exist/],
-      [["--sandbox-token-env", "HARBOR_KEY"], /give the URL too/],
-      [["--sandbox-base-url", "ftp://sandbox.harbor.test"], /http or https/],
+      [["--sandbox-base-url", "https://sandbox.harbor.test"], /unknown flag --sandbox-base-url/],
     ];
     for (const [flags, message] of cases) {
       const run = await org(["harbor", "--depth", "judged", ...flags]);

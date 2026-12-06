@@ -292,6 +292,9 @@ export const FLEET_FLAGS: readonly FlagSpec[] = [
   { name: "--out", kind: "value", summary: "write fleet.json (the view), report.json and report.html to this folder" },
   { name: "--prove", kind: "boolean", summary: "run each generated test against the published SDK, in a container with no network" },
   { name: "--baseline", kind: "value", summary: "a lockstep-baseline.json whose entries are hidden" },
+  { name: "--min-severity", kind: "value", summary: "high, medium or low (default low); shown findings under it are hidden" },
+  { name: "--sandbox-base-url", kind: "value", summary: "run the evidence engine read-only against this sandbox or staging URL (local folder sources only)" },
+  { name: "--sandbox-token-env", kind: "value", summary: "env name of the sandbox credential (never a value on the command line)" },
 ];
 
 /** lockstep fix (design PR 10 section 4.14): src/commands/fix.ts parses argv against this list. */

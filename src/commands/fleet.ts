@@ -104,7 +104,7 @@ export async function generatedTargets(runtime: RuntimeContext, io: CommandIo): 
   }
 }
 
-const USAGE = "usage: lockstep fleet <label=source>... [--spec file]... [--docs url|dir] [--title text] [--no-registry] [--json] [--out dir] [--prove] [--baseline file]";
+const USAGE = "usage: lockstep fleet <label=source>... [--spec file]... [--docs url|dir] [--title text] [--no-registry] [--json] [--out dir] [--prove] [--baseline file] [--min-severity level] [--sandbox-base-url url [--sandbox-token-env NAME]]";
 
 /** The library entry: runs the fleet door and writes through `io`. Returns the exit code. */
 export async function runFleet(argv: readonly string[], runtime: RuntimeContext, io: CommandIo): Promise<number> {
@@ -120,6 +120,9 @@ export async function runFleet(argv: readonly string[], runtime: RuntimeContext,
         ...(last("--docs") !== undefined ? { docs: last("--docs")! } : {}),
         prove: parsed.booleans.has("--prove"),
         ...(last("--baseline") !== undefined ? { baseline: last("--baseline")! } : {}),
+        ...(last("--min-severity") !== undefined ? { minSeverity: last("--min-severity")! } : {}),
+        ...(last("--sandbox-base-url") !== undefined ? { sandboxBaseUrl: last("--sandbox-base-url")! } : {}),
+        ...(last("--sandbox-token-env") !== undefined ? { sandboxTokenEnv: last("--sandbox-token-env")! } : {}),
       },
       runtime,
     );

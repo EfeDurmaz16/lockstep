@@ -26,8 +26,6 @@ export const ORG_FLAGS: readonly FlagSpec[] = [
   { name: "--record", kind: "value", summary: "write this run's fact store snapshot (.json.gz)" },
   // --depth judged only (design PR 10 section 3.11).
   { name: "--spec", kind: "value", summary: "judged: a reference spec file (repeatable); default a spec found in the org" },
-  { name: "--sandbox-base-url", kind: "value", summary: "judged: run the evidence engine read-only against this sandbox or staging URL" },
-  { name: "--sandbox-token-env", kind: "value", summary: "judged: env name of the sandbox credential (never a value on the command line)" },
   { name: "--prove", kind: "boolean", summary: "judged: run each generated test against the published SDK, in a container with no network" },
   { name: "--baseline", kind: "value", summary: "judged: a lockstep-baseline.json whose entries are hidden" },
   { name: "--corrections", kind: "value", summary: "judged: the correction log to print (lockstep.corrections/v1)" },
@@ -37,7 +35,7 @@ export const ORG_FLAGS: readonly FlagSpec[] = [
 ];
 
 /** Flags only --depth judged reads: given with another depth they are refused, before any request. */
-const JUDGED_ONLY = ["--spec", "--sandbox-base-url", "--sandbox-token-env", "--prove", "--baseline", "--corrections", "--min-severity", "--show-score", "--emit-labels"] as const;
+const JUDGED_ONLY = ["--spec", "--prove", "--baseline", "--corrections", "--min-severity", "--show-score", "--emit-labels"] as const;
 
 const USAGE = "usage: lockstep org <name | domain | npm:pkg | pypi:pkg | maven:group:artifact | https://docs-url> [--json] [--out dir] [--probe] [--also login]";
 
@@ -76,8 +74,6 @@ interface OrgFlags {
   record?: string;
   /** --depth judged only. */
   spec: string[];
-  sandboxBaseUrl?: string;
-  sandboxTokenEnv?: string;
   prove: boolean;
   baseline?: string;
   corrections?: string;
@@ -125,7 +121,7 @@ export function parseOrgFlags(argv: readonly string[]): OrgFlags {
   if (count !== undefined && (!Number.isInteger(count) || count <= 0)) throw new UsageError("--max-repos must be a positive integer");
   const pick = (
     name: string,
-    key: "out" | "apiBaseUrl" | "docs" | "probeContact" | "githubTokenEnv" | "store" | "record" | "sandboxBaseUrl" | "sandboxTokenEnv" | "baseline" | "corrections" | "minSeverity" | "emitLabels",
+    key: "out" | "apiBaseUrl" | "docs" | "probeContact" | "githubTokenEnv" | "store" | "record" | "baseline" | "corrections" | "minSeverity" | "emitLabels",
   ): Partial<OrgFlags> => {
     const value = last(name);
     return value === undefined ? {} : { [key]: value };
@@ -148,8 +144,6 @@ export function parseOrgFlags(argv: readonly string[]): OrgFlags {
     spec: values.get("--spec") ?? [],
     prove: booleans.has("--prove"),
     showScore: booleans.has("--show-score"),
-    ...pick("--sandbox-base-url", "sandboxBaseUrl"),
-    ...pick("--sandbox-token-env", "sandboxTokenEnv"),
     ...pick("--baseline", "baseline"),
     ...pick("--corrections", "corrections"),
     ...pick("--min-severity", "minSeverity"),
@@ -190,8 +184,6 @@ export async function runOrg(argv: readonly string[], runtime: RuntimeContext, i
           prove: flags.prove,
           ...(flags.baseline !== undefined ? { baseline: flags.baseline } : {}),
           ...(flags.minSeverity !== undefined ? { minSeverity: flags.minSeverity } : {}),
-          ...(flags.sandboxBaseUrl !== undefined ? { sandboxBaseUrl: flags.sandboxBaseUrl } : {}),
-          ...(flags.sandboxTokenEnv !== undefined ? { sandboxTokenEnv: flags.sandboxTokenEnv } : {}),
         },
         runtime,
       );

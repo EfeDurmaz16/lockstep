@@ -233,7 +233,16 @@ in its basis line), 2 when none were or the source could not be read.
 
 ```
 lockstep fleet <label=source>... [--spec file]... [--docs url|dir] [--title text] [--no-registry] [--json] [--out dir] [--prove] [--baseline file]
+              [--min-severity high|medium|low] [--sandbox-base-url url [--sandbox-token-env NAME]]
 ```
+
+`--min-severity` hides shown findings under it (default low). `--sandbox-base-url`
+runs the evidence engine read-only against a sandbox or staging URL, with the
+credential named by `--sandbox-token-env` (never a value on the command line).
+Only a local folder source is run against the sandbox; a source Lockstep
+fetched (`github:`, `npm:`, `pypi:`) is listed as not judged for that probe,
+because a fetched SDK never runs on this machine. The sandbox run needs a
+`--spec` file on disk.
 
 Each source is a local folder, `github:org/repo` (with `#ref`), `npm:pkg` or
 `pypi:pkg`, optionally written `label=source`. The label names the column; with

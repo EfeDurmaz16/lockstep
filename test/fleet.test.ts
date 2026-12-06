@@ -103,6 +103,27 @@ describe("fleet: verdicts and exit codes", () => {
     }
   });
 
+  it("passes --min-severity and the sandbox flags to the judged run, and refuses a wrong value with exit 2", async () => {
+    for (const [argv, message] of [
+      [["--min-severity", "urgent"], /--min-severity is high, medium or low/],
+      [["--sandbox-token-env", "SANDBOX_KEY"], /give the URL too/],
+      [["--sandbox-base-url", "ftp://sandbox.example.test"], /http or https/],
+    ] as Array<[string[], RegExp]>) {
+      const bad = await fleet(["node=node", "python=python", "--no-registry", ...argv]);
+      expect(bad.code, argv.join(" ")).toBe(2);
+      expect(bad.err).toMatch(message);
+    }
+    const plain = temp("fleet-plain-");
+    await fleet(["node=node", "python=python", "--no-registry", "--out", plain]);
+    expect(readReport(plain).notJudged.find((row) => row.probe === "sandbox-evidence")).toMatchObject({ code: "needs-sandbox" });
+    // Given a sandbox, the evidence probe runs: with no --spec file it says so instead of asking for a sandbox. No request is sent.
+    const out = temp("fleet-sandbox-");
+    const run = await fleet(["node=node", "python=python", "--no-registry", "--min-severity", "high", "--sandbox-base-url", "http://127.0.0.1:9", "--out", out]);
+    const report = readReport(out);
+    expect(run.code).toBe(judgedExit(report));
+    expect(report.notJudged.find((row) => row.probe === "sandbox-evidence")).toMatchObject({ code: "no-reference", detail: expect.stringMatching(/no --spec file/) });
+  });
+
   it("writes one self-contained HTML report", async () => {
     const out = temp("fleet-html-");
     await fleet(["node=node", "python=python", "go=go", "php=php", "--docs", "docs", "--no-registry", "--out", out]);

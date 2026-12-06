@@ -225,13 +225,14 @@ These flags are read only with `--depth judged`; given at another depth, they ar
 | Flag | What it does |
 | --- | --- |
 | `--spec <file>` | The reference spec (repeatable). Default: a spec found in the org |
-| `--sandbox-base-url <url>`, `--sandbox-token-env <NAME>` | Run the evidence engine read-only against a sandbox or staging URL, with the credential named by the env variable (never a value on the command line) |
 | `--prove` | Run each generated failing test against the published SDK, in a container with no network (docs/fix.md) |
 | `--baseline <file>` | A `lockstep-baseline.json` whose entries are hidden |
 | `--corrections <file>` | The correction log printed under the method (`lockstep.corrections/v1`) |
 | `--min-severity high\|medium\|low` | Shown findings under it are hidden (default low) |
 | `--show-score` | Print the score in the HTML and the text. It is always in the JSON, never a letter or a band |
 | `--emit-labels <file>` | Write the matched owner annotations as label rows |
+
+The sandbox flags (`--sandbox-base-url`, `--sandbox-token-env`) belong to `lockstep fleet`: every SDK of an org run is a clone Lockstep fetched, and a fetched SDK is never run on this machine (decision D4), so an org run could only list each one as not judged.
 
 ### Judged output
 
