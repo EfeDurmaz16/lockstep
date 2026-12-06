@@ -31,10 +31,13 @@ import { refsOfShape, scalarRow, shapeRows, useRow } from "./shapes.js";
  * How much consent an operation needs before a front sends it (design-pr7 5.3): none for reads and writes, the
  * typed last path segment for a destructive call on a whole collection, a yes for money and other destructive calls.
  */
-export function confirmLevel(contract: Pick<OperationContract, "safety" | "route">): ConfirmLevel {
+export function confirmLevel(contract: Pick<OperationContract, "safety" | "route"> & { readonly fields?: OperationContract["fields"]; readonly body?: OperationContract["body"] }): ConfirmLevel {
   const safety: Safety["class"] = contract.safety.class;
   if (safety === "read" || safety === "write") return "none";
-  if (safety === "destructive" && !/\{[^}]+\}/.test(contract.route.path)) return "typed";
+  // A typed name only when the call acts on a whole collection: no path parameter and no required input that names
+  // what it acts on. GitHub's POST /credentials/revoke and Adyen's POST /cancels name their items in a required body.
+  const narrowed = contract.body?.required === true || (contract.fields ?? []).some((field) => field.required && field.in !== "header" && field.in !== "cookie");
+  if (safety === "destructive" && !/\{[^}]+\}/.test(contract.route.path) && !narrowed) return "typed";
   return "yes";
 }
 

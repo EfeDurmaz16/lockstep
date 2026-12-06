@@ -306,6 +306,11 @@ describe("confirmLevel and tool titles", () => {
     expect(confirmLevel({ safety: { class: "destructive", reason: "" }, route: route("/v1/x") })).toBe("typed");
     expect(confirmLevel({ safety: { class: "destructive", reason: "" }, route: route("/v1/x/{id}") })).toBe("yes");
     expect(confirmLevel({ safety: { class: "money", reason: "" }, route: route("/v1/refunds") })).toBe("yes");
+    // A required body or query input names what the call acts on, so it is not a whole collection.
+    const type = { scalar: { kind: "string" as const }, nullable: false, origin: "" as never };
+    expect(confirmLevel({ safety: { class: "destructive", reason: "" }, route: route("/v1/x"), body: { encoding: "json", required: true, type, mode: "fields" } })).toBe("yes");
+    expect(confirmLevel({ safety: { class: "destructive", reason: "" }, route: route("/v1/x"), fields: [{ id: "query:ids", in: "query", wire: "ids", type, required: true, symbols: {} as never }] })).toBe("yes");
+    expect(confirmLevel({ safety: { class: "destructive", reason: "" }, route: route("/v1/x"), fields: [{ id: "query:ids", in: "query", wire: "ids", type, required: false, symbols: {} as never }] })).toBe("typed");
   });
 
   it("gives unique titles of at most 80 characters", () => {
