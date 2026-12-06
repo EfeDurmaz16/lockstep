@@ -64,7 +64,7 @@ export function toolTitle(row: OperationRow, taken: ReadonlySet<string>): string
  * sentence a fact of this kit. The kit owner's own text (lockstep.yaml `mcp.instructions`) comes first; sentences
  * are dropped from the end when the whole would not fit.
  */
-export function serverInstructions(table: KitTable, own?: string): string {
+export function serverInstructions(table: KitTable, own?: string, listMode: "tools" | "search" = "tools"): string {
   const { rows, toolOf } = listedRows(table);
   const names = metaToolNames(table.identity);
   const gated = rows.filter((row) => isGated(row));
@@ -72,20 +72,26 @@ export function serverInstructions(table: KitTable, own?: string): string {
   const destructive = gated.some((row) => row.safety.class === "destructive");
   // A first call a model makes on its own: never one that needs a human's approval.
   const byKey = new Map(rows.map((row) => [row.key, row]));
+  // In search mode a first call goes through the read tool, so only a read qualifies.
   const first = table.goldenPath
-    .filter((key) => byKey.has(key) && !isGated(byKey.get(key)!))
+    .filter((key) => byKey.has(key) && !isGated(byKey.get(key)!) && (listMode === "tools" || byKey.get(key)!.safety.class === "read"))
     .map((key) => toolOf.get(key))
     .filter((tool): tool is string => tool !== undefined)
     .slice(0, 3);
+  const search = listMode === "search";
   const sentences = [
-    `Tools for the ${plainText(table.identity.product)} API: each tool is one API operation, and its description says what it returns and where valid ids come from.`,
+    search
+      ? `Tools for the ${plainText(table.identity.product)} API: the API has more operations than fit in one tool list, so ${names.search} finds an operation, ${names.describe} shows its arguments, what it returns and where valid ids come from, ${names.read} runs an operation that only reads, and ${names.write} runs one that changes data.`
+      : `Tools for the ${plainText(table.identity.product)} API: each tool is one API operation, and its description says what it returns and where valid ids come from.`,
     gated.length
       ? `Tools that ${[money ? "move money" : undefined, destructive ? "delete data" : undefined, !money && !destructive ? "change data" : undefined].filter(Boolean).join(" or ")} need a human's approval for each call: the server asks through the client, or returns a link for the user to open.`
       : undefined,
     "A result is JSON: the answer is under result (under unvalidated when it did not match the documented type), the next page under page, and a cut answer says so under truncated.",
     "A failed call says why, whether anything was sent, and which tool to call next.",
-    first.length ? `A good first call: ${first.join(", ")}.` : undefined,
-    `When the list holds ${names.search} instead of one tool per operation, search first, then ${names.describe}, then call through ${names.read} or ${names.write}.`,
+    first.length ? (search ? `A good first call: ${names.read} with tool set to ${first.join(", or ")}.` : `A good first call: ${first.join(", ")}.`) : undefined,
+    search
+      ? "When the list holds one tool per operation instead (the server started with --mode tools), call each tool directly."
+      : `When the list holds ${names.search} instead of one tool per operation, search first, then ${names.describe}, then call through ${names.read} or ${names.write}.`,
     `${names.whoami} shows the account and the API environment in use.`,
   ].filter((sentence): sentence is string => sentence !== undefined);
   const head = own !== undefined && own.trim() !== "" ? plainText(own) : undefined;

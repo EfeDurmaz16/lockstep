@@ -62,7 +62,7 @@ export function mcpPlan(table: KitTable, contracts: ContractEvidenceFile | undef
     ...(mode !== "auto" ? { mode } : {}),
     ...(config?.maxResultTokens !== undefined ? { maxResultTokens: config.maxResultTokens } : {}),
     ...(allow.length ? { allowUnapproved: allow } : {}),
-    instructions: serverInstructions(table, config?.instructions),
+    instructions: serverInstructions(table, config?.instructions, list.mode),
     listMode: list.mode,
     listTokens: list.tokens,
     toolChars: list.toolChars,
