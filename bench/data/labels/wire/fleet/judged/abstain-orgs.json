@@ -114,5 +114,30 @@
         "intuit/QuickBooks-V3-PHP-SDK@8bf471f"
       ]
     }
-  ]
+  ],
+  "skeptic": {
+    "by": "PR 10 agent, for founder review",
+    "at": "2026-12-06",
+    "design": "PR 10 design 7.4 skeptic pass (D15, X14)",
+    "method": "a second agent drew ceil(20 percent) of the file's PR 10 orgs with stratifiedSample (src/stats/sample.ts), seed \"pr10-s1-2026-12-06/abstain-orgs\", one stratum, copied only their keys, and settled each one from the pinned sources and specs (bench/data/corpus/fleets.lock.json) before reading the first label; disagreement is counted on the class (here: the not-judged reason, by meaning)",
+    "population": 7,
+    "rederived": 2,
+    "disagreements": 0,
+    "rate": 0,
+    "byKind": [
+      {
+        "kind": "not-judged",
+        "part": "org",
+        "rederived": 2,
+        "disagreements": 0,
+        "rate": 0
+      }
+    ],
+    "resolved": [],
+    "action": "none: the file and every judged kind in it are under 10 percent disagreement, and no first label was found wrong",
+    "sample": [
+      "calendly",
+      "activecampaign"
+    ]
+  }
 }

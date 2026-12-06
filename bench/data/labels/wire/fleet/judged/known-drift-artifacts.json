@@ -681,5 +681,75 @@
       ],
       "note": "the document download route is in none of the four SDKs"
     }
-  ]
+  ],
+  "skeptic": {
+    "by": "PR 10 agent, for founder review",
+    "at": "2026-12-06",
+    "design": "PR 10 design 7.4 skeptic pass (D15, X14)",
+    "method": "a second agent drew ceil(20 percent) of the file's PR 10 items with stratifiedSample (src/stats/sample.ts), seed \"pr10-s1-2026-12-06/known-drift-artifacts\", one stratum, copied only their keys, and settled each one from the pinned sources and specs (bench/data/corpus/fleets.lock.json) before reading the first label; disagreement is counted on the class (here: the artifact role and surface, which G10-06 scores)",
+    "population": 53,
+    "rederived": 11,
+    "disagreements": 1,
+    "rate": 0.091,
+    "byKind": [
+      {
+        "kind": "sdk-calls-undocumented",
+        "part": "artifact",
+        "rederived": 2,
+        "disagreements": 0,
+        "rate": 0
+      },
+      {
+        "kind": "endpoint-missing-in-sdk",
+        "part": "artifact",
+        "rederived": 5,
+        "disagreements": 0,
+        "rate": 0
+      },
+      {
+        "kind": "release-lag",
+        "part": "artifact",
+        "rederived": 1,
+        "disagreements": 0,
+        "rate": 0
+      },
+      {
+        "kind": "docs-sample-wrong",
+        "part": "artifact",
+        "rederived": 1,
+        "disagreements": 1,
+        "rate": 1
+      },
+      {
+        "kind": "verb-or-path-differs",
+        "part": "artifact",
+        "rederived": 2,
+        "disagreements": 0,
+        "rate": 0
+      }
+    ],
+    "resolved": [
+      {
+        "id": "corpus-messaging-04",
+        "first": "artifact role docs, kind docs-sample-wrong",
+        "blind": "artifact role sdk, any of the four SendGrid SDK repos (low confidence)",
+        "outcome": "first label kept",
+        "reason": "sendgrid-python is a generic client (sendgrid/base_interface.py wraps python_http_client.Client), so no SDK code names PATCH /mail_settings/spam_check; the route lives only in USAGE.md and examples/, which are documentation samples. That the endpoint was retired stays inferred, as the first label says"
+      }
+    ],
+    "action": "the judged kind docs-sample-wrong was over 10 percent (1 of 1), so every docs-sample-wrong item of the file was re-derived (1 item, corpus-messaging-04); its first label holds and no item changed. The file as a whole is 1 of 11 (9.1 percent)",
+    "sample": [
+      "corpus-infra-05",
+      "corpus-infra-06",
+      "corpus-messaging-03",
+      "corpus-payments-03",
+      "corpus-messaging-01",
+      "corpus-identity-02",
+      "corpus-identity-01",
+      "corpus-messaging-04",
+      "regrade-jotform-go-dead-route",
+      "regrade-jotform-node-history-verb",
+      "corpus-infra-02"
+    ]
+  }
 }

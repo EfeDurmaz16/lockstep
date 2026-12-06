@@ -750,5 +750,39 @@
       "method": "Candidates are the non-sends claims of `read <clone> --claims` on every judged source of the lock (stats.stratifiedSample over orgs, perStratum per org, seed per part), against the pinned spec (corpus/gate/manifest.json, test/support/pinned-specs.ts) or the org's docs snapshot. Held-out orgs with no pinned reference get consensus candidates: an operation one judged source of the org sends and another does not. Every row was ruled by opening the pinned clone and the reference; `evidence` names both, `note` gives the reason. Run under the no-egress wrapper; no live URL, vendor host or key.",
       "classRule": "defect: true at the pinned shas and a maintainer of the blamed artifact would change it. true-not-defect: true and kept on purpose, reason in note. false: not true, including true only for a different surface (another host, a WebSocket handshake, another operation)."
     }
-  ]
+  ],
+  "skeptic": {
+    "by": "PR 10 agent, for founder review",
+    "at": "2026-12-06",
+    "design": "PR 10 design 7.4 skeptic pass (D15, X14)",
+    "method": "a second agent drew ceil(20 percent) of the file's PR 10 cases (carried cases included) with stratifiedSample (src/stats/sample.ts), seed \"pr10-s1-2026-12-06/params-differ\", strata by part (carried, l1), copied only their keys, and settled each one from the pinned sources and specs (bench/data/corpus/fleets.lock.json) before reading the first label; disagreement is counted on the class",
+    "population": 19,
+    "rederived": 4,
+    "disagreements": 0,
+    "rate": 0,
+    "byKind": [
+      {
+        "kind": "param-drift",
+        "part": "carried",
+        "rederived": 1,
+        "disagreements": 0,
+        "rate": 0
+      },
+      {
+        "kind": "param-drift",
+        "part": "l1",
+        "rederived": 3,
+        "disagreements": 0,
+        "rate": 0
+      }
+    ],
+    "resolved": [],
+    "action": "none: the file and every judged kind in it are under 10 percent disagreement, and no first label was found wrong",
+    "sample": [
+      "jotform/F17",
+      "l1/elevenlabs/14",
+      "l1/elevenlabs/03",
+      "l1/resend/01"
+    ]
+  }
 }

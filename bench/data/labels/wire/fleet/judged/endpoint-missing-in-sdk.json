@@ -7289,5 +7289,91 @@
       "method": "Candidates are every held-out finding, shown or hidden, of the l2 corpus pass (node dist/src/cli.js fleet <label>=<pinned clone>... [--spec <pinned spec file>] --no-registry --json under the no-egress wrapper; the reference is the pinned spec for elevenlabs and consensus for messagebird and loops-so), read by key only, minus keys already labeled in any judged file. Drawn with stats.stratifiedSample over <org>/<judged kind> (total 300, which takes the whole population of 220). Every row was ruled by opening the pinned clone (elevenlabs-python and elevenlabs-js, the four bird-sdk repos, the four Loops SDKs) and, for elevenlabs, the pinned spec; evidence names the file and line, note gives the reason. No live URL, vendor host or key.",
       "classRule": "defect: true at the pinned shas and a maintainer of the blamed artifact would change it. true-not-defect: true and kept on purpose, reason in note. false: not true, including true only for a different surface (another host, a WebSocket handshake, another operation)."
     }
-  ]
+  ],
+  "skeptic": {
+    "by": "PR 10 agent, for founder review",
+    "at": "2026-12-06",
+    "design": "PR 10 design 7.4 skeptic pass (D15, X14)",
+    "method": "a second agent drew ceil(20 percent) of the file's PR 10 cases (carried cases included) with stratifiedSample (src/stats/sample.ts), seed \"pr10-s1-2026-12-06/endpoint-missing-in-sdk\", strata by part (carried, l1, l2), copied only their keys, and settled each one from the pinned sources and specs (bench/data/corpus/fleets.lock.json) before reading the first label; disagreement is counted on the class",
+    "population": 204,
+    "rederived": 41,
+    "disagreements": 1,
+    "rate": 0.024,
+    "byKind": [
+      {
+        "kind": "missing-in-sdk",
+        "part": "carried",
+        "rederived": 9,
+        "disagreements": 1,
+        "rate": 0.111
+      },
+      {
+        "kind": "missing-in-sdk",
+        "part": "l1",
+        "rederived": 31,
+        "disagreements": 0,
+        "rate": 0
+      },
+      {
+        "kind": "missing-in-sdk",
+        "part": "l2",
+        "rederived": 1,
+        "disagreements": 0,
+        "rate": 0
+      }
+    ],
+    "resolved": [
+      {
+        "id": "vonage/F10",
+        "first": "defect",
+        "blind": "true-not-defect (low confidence)",
+        "outcome": "first label kept",
+        "reason": "the blind ruling read vonage-java-sdk and vonage-kotlin-sdk as omitting the Conversion API; both send it (java src/main/java/com/vonage/client/conversion/ConversionClient.java, kotlin src/main/kotlin/com/vonage/client/kt/Conversion.kt), as do dotnet (Vonage/Conversions/ConversionClient.cs:45 POST /conversions/sms), python (sms/src/vonage_sms/sms.py:120) and ruby (lib/vonage/conversions.rb:13), so vonage-node-sdk is the odd one out"
+      }
+    ],
+    "action": "none: the file is 1 of 41 (2.4 percent) and its one judged kind is under 10 percent; the carried part is 1 of 9 (11.1 percent), a part and not a kind or file, and its one disagreement was the blind ruling's error, so no first label changed",
+    "sample": [
+      "stytchauth/F01",
+      "workos/F11",
+      "postmark/F10",
+      "easypost/F29",
+      "easypost/F25",
+      "clerk/F01",
+      "easypost/F26",
+      "vonage/F10",
+      "coinbase/F04",
+      "l1/github/03",
+      "l1/intercom/22",
+      "l1/cohere-ai/05",
+      "l1/stripe/19",
+      "l1/stripe/24",
+      "l1/github/21",
+      "l1/intercom/01",
+      "l1/intercom/16",
+      "l1/pagerduty/07",
+      "l1/jotform/21",
+      "l1/stripe/05",
+      "l1/pagerduty/10",
+      "l1/intercom/03",
+      "l1/github/04",
+      "l1/github/02",
+      "l1/pagerduty/08",
+      "l1/stripe/10",
+      "l1/jotform/19",
+      "l1/paypal/01",
+      "l1/pagerduty/24",
+      "l1/pagerduty/11",
+      "l1/github/23",
+      "l1/jotform/23",
+      "l1/livechat/02",
+      "l1/intercom/24",
+      "l1/livechat/05",
+      "l1/intercom/20",
+      "l1/jotform/22",
+      "l1/pagerduty/01",
+      "l1/stripe/23",
+      "l1/braintree/01",
+      "l2/elevenlabs/021"
+    ]
+  }
 }
