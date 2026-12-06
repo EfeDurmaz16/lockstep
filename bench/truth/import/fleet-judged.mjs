@@ -8,8 +8,9 @@
 // release rows (no operation) are left in the old file only. The old file is not edited (guard G6); the new cases
 // go to wire/fleet/judged/<judged kind>.json. Run from the repo root after `pnpm build:bench`:
 //   node bench/truth/import/fleet-judged.mjs [--check]
-// --check prints the counts and writes nothing.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// --check prints the counts and writes nothing. The kind files also hold sampled cases (stage l1) that this script did
+// not write; it refuses to overwrite a file that holds any, since rewriting it would drop them.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pinnedSourceOfLabel } from "../../../dist/bench/truth/tools/fleet-json.js";
 import { PRODUCER_KINDS, judgedLabelId, normalizeOperation } from "../../../dist/bench/truth/tools/org-judged.js";
@@ -122,6 +123,15 @@ for (const [kind, cases] of [...files].sort()) {
 for (const [why, rows] of [...skipped].sort((a, b) => b[1].length - a[1].length)) console.log(`  not restated, ${why}: ${rows.length}`);
 for (const line of [...new Set(moved)]) console.log(`  lock differs from the old org row: ${line}`);
 if (check) process.exit(0);
+
+for (const kind of files.keys()) {
+  const path = join(OUT, `${kind}.json`);
+  const kept = existsSync(path) ? readJson(path).cases.filter((item) => item.carriedFrom === undefined) : [];
+  if (kept.length) {
+    console.error(`${path} holds ${kept.length} cases this script did not write; rewriting it would drop them. Nothing written.`);
+    process.exit(1);
+  }
+}
 
 mkdirSync(OUT, { recursive: true });
 for (const [kind, cases] of files) {
