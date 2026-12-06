@@ -1,7 +1,7 @@
 // The contract CLI of a kit (design-pr7 4.6, 5.5, 5.6), end to end: Harbor and a small fixture API (Vault: a delete,
 // a refund and a deprecated read) generated with renderers { cli: "contract", docs: "contract" }, each command run as
 // a child process against wirekit's recording server. HTTP is the oracle: the tests count the requests that arrived.
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -493,6 +493,45 @@ describe("auth", () => {
     expect(rejected.requests.length).toBeGreaterThan(0);
     const valid = await runCli(vault, server, ["auth", "status"], { script: { steps: [{ match: {}, respond: [{ status: 200, body: { json: { data: [], next_cursor: null } } }] }] } });
     expect(valid.exit).toBe(0);
+  });
+
+  it("reads the project file after the flag and the variable: it picks the profile, and its base URL must be a spec server", async () => {
+    const home = mkdtempSync(join(tmpdir(), "kit-cli-project-"));
+    const project = join(home, "repo");
+    const nested = join(project, "src", "deep");
+    const bin = vault.identity.bins.cli;
+    const write = (body: Record<string, unknown>) => writeFileSync(join(project, `.${bin}`, "config.json"), JSON.stringify({ schema: "lockstep.config/1", ...body }));
+    try {
+      mkdirSync(nested, { recursive: true });
+      mkdirSync(join(project, `.${bin}`));
+      expect((await runCli(vault, server, ["auth", "login", "--token-stdin", "--profile", "work"], { home, credential: null, stdin: "sk_test_work_5\n" })).exit).toBe(0);
+      write({ profile: "work" });
+      // Found walking up from a folder inside the project; the stored profile it names carries the credential.
+      const picked = await runCli(vault, server, ["accounts", "get", "acc_1", "--debug"], { home, credential: null, cwd: nested, script: getAccount });
+      expect(picked.exit, picked.stderr).toBe(0);
+      expect(header(picked.requests[0]!.request, "authorization")).toBe("Bearer sk_test_work_5");
+      // Outside the project the default profile holds nothing: no credential, nothing sent.
+      const outside = await runCli(vault, server, ["accounts", "get", "acc_1"], { home, credential: null, cwd: home, script: getAccount });
+      expect([outside.exit, outside.requests.length]).toEqual([4, 0]);
+      // The variable wins over the project file.
+      const env = await runCli(vault, server, ["accounts", "get", "acc_1"], { home, credential: null, cwd: nested, env: { [vault.identity.cliEnv.profile]: "nope" }, script: getAccount });
+      expect([env.exit, env.requests.length]).toEqual([2, 0]);
+      // A base URL that is not one of the spec's servers is refused before anything is sent, even with the variable unset.
+      write({ baseUrl: server.url });
+      const elsewhere = await runCli(vault, server, ["accounts", "get", "acc_1"], { home, cwd: nested, baseUrl: null, script: getAccount });
+      expect(elsewhere.requests).toHaveLength(0);
+      expect(errorDoc(elsewhere.stderr)?.message).toMatch(/not one of the API's servers/);
+      // A credential never sits in a project file; an unknown key fails instead of being ignored.
+      write({ token: "sk_test_file_6" });
+      const secret = await runCli(vault, server, ["accounts", "get", "acc_1"], { home, cwd: nested, script: getAccount });
+      expect([secret.exit, secret.requests.length]).toEqual([2, 0]);
+      expect(`${secret.stdout}${secret.stderr}`).not.toContain("sk_test_file_6");
+      const help = await runCli(vault, server, ["help", "environment"], { home });
+      expect(help.stdout).toContain(`.${bin}/config.json`);
+      expect(help.stdout).toMatch(/project file/);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 
   it("never takes the credential as a flag value", async () => {

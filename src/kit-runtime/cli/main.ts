@@ -27,7 +27,7 @@ import { resolveContext, setContext } from "./context.js";
 import { builtinHelp, commandTree, environmentHelp, environmentRows, EXIT, EXIT_CODES, exitCodesHelp, GLOBAL_FLAGS, globalFlagsHelp, groupHelp, leafHelp, rootHelp } from "./help.js";
 import { emptyGlobals, globalTakesValue, isGlobalFlag, parseGlobals, parseLeaf, type GlobalFlags } from "./parse.js";
 import { commandLine, jsonText, listItems, outputMode, pickFields, renderResult, renderWarning, unmatchedFields } from "./render.js";
-import { consentOf, DEFAULT_TIMEOUT_MS, err, fail, failureOf, jsonMode, out, readStdinText, targetOf, unknownCommand, withUserAgent, type CliDeps, type CliIo, type Session } from "./session.js";
+import { consentOf, DEFAULT_TIMEOUT_MS, err, fail, failureOf, jsonMode, out, profileNameOf, projectOf, readStdinText, targetOf, unknownCommand, withUserAgent, type CliDeps, type CliIo, type Session } from "./session.js";
 import { trapSignals } from "./signals.js";
 import { closest, commandsFromTable, nodeAt, resolveCommand, treeOf, type GroupNode } from "./tree.js";
 
@@ -85,7 +85,7 @@ async function helpFor(s: Session, words: readonly string[], globals: GlobalFlag
 async function authCommand(s: Session, words: readonly string[], globals: GlobalFlags): Promise<number> {
   const sub = words[0];
   const configDir = configDirOf(s.identity, s.io.env);
-  const profile = globals.profile ?? s.io.env[s.identity.cliEnv.profile] ?? "default";
+  const profile = profileNameOf(s, globals);
   try {
     if (sub === "login") {
       const target = await targetOf(s, { ...globals, tokenStdin: false }, { noProfile: true });
@@ -140,7 +140,7 @@ async function contextCommand(s: Session, words: readonly string[], globals: Glo
   const sub = words[0] ?? "show";
   try {
     const profiles = readProfiles(configDirOf(s.identity, s.io.env));
-    const profileName = globals.profile ?? s.io.env[s.identity.cliEnv.profile] ?? "default";
+    const profileName = profileNameOf(s, globals);
     const values = resolveContext(rows, s.io.env, s.io.cwd, s.bin, profiles[profileName]);
     if (sub === "show") {
       const shown = rows.map((row) => ({ name: row.name, flag: row.flag, env: row.env, ...(values[row.name] ? { value: values[row.name]!.value, source: values[row.name]!.source } : {}) }));
@@ -207,7 +207,7 @@ function sourcesLine(s: Session, target: ResolvedTarget): string {
       : credential.source === "profile"
         ? `profile ${untrusted(target.profile ?? "default", "terminal")} (${s.identity.credentialEnv} not set)`
         : "stdin (--token-stdin)";
-  const base = { flag: "--base-url", env: s.identity.baseUrlEnv, profile: `profile ${untrusted(target.profile ?? "default", "terminal")}`, spec: "the spec's default" }[target.baseUrlSource];
+  const base = { flag: "--base-url", env: s.identity.baseUrlEnv, project: `the project file ${untrusted(projectOf(s)?.file ?? "", "terminal")}`, profile: `profile ${untrusted(target.profile ?? "default", "terminal")}`, spec: "the spec's default" }[target.baseUrlSource];
   return `debug: credential from ${from}; base URL ${untrusted(shownUrl(target.baseUrl), "terminal")} from ${base}\n`;
 }
 
@@ -224,7 +224,7 @@ async function runOperation(s: Session, row: OperationRow, rest: readonly string
   let contextValues;
   try {
     const profiles = readProfiles(configDirOf(s.identity, s.io.env));
-    const profileName = preGlobals.profile ?? s.io.env[s.identity.cliEnv.profile] ?? "default";
+    const profileName = profileNameOf(s, preGlobals);
     contextValues = resolveContext(s.deps.table.context, s.io.env, s.io.cwd, s.bin, profiles[profileName]);
   } catch (error) {
     return fail(s, failureOf(error), preGlobals, row, { warnings: aliasWarnings() });

@@ -259,7 +259,18 @@ export function environmentRows(identity: IdentityRow, context: TableSource["con
 }
 
 export function environmentHelp(identity: IdentityRow, context: TableSource["context"]): string {
-  return `${["Environment:", ...environmentRows(identity, context).map((row) => `  ${pad(row.name, 30)} ${untrusted(row.doc, "terminal")}`)].join("\n")}\n`;
+  const bin = identity.bins.cli;
+  return `${[
+    "Environment:",
+    ...environmentRows(identity, context).map((row) => `  ${pad(row.name, 30)} ${untrusted(row.doc, "terminal")}`),
+    "",
+    "Files:",
+    `  ${pad(`.${bin}/config.json`, 30)} the project file, found walking up from the working directory: {"schema": "lockstep.config/1", "profile": ..., "baseUrl": ...}. A flag or variable wins over it, and it wins over the stored profile. Its baseUrl must be one of the API's servers; it never holds a credential`,
+    ...(context.length ? [`  ${pad(`.${bin}/context.json`, 30)} context values for the project, written by ${bin} context set`] : []),
+    `  ${pad("<config dir>/profiles.json", 30)} stored profiles (${bin} auth login), readable by you only; the config dir is ${identity.cliEnv.configDir}, else ~/.config/${bin}`,
+    "",
+    "Order: flag, then variable, then the project file, then the stored profile, then the spec's default.",
+  ].join("\n")}\n`;
 }
 
 /** --help --all at the root: every global flag with what it does. */

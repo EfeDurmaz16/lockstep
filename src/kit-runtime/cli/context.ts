@@ -3,7 +3,7 @@
  * that takes it (an account id, a project). The order is the flag (parseLeaf), then the environment variable of the
  * context parameter, then the nearest .<bin>/context.json walking up from the working directory, then the active
  * profile. `context set` and `context clear` write only .<bin>/context.json; the CLI writes nothing else outside its
- * config directory.
+ * config directory. The project's settings (.<bin>/config.json, read here and never written) follow the same walk.
  *
  * Runs inside the customer's process: no import from the rest of src.
  */
@@ -63,6 +63,50 @@ export function resolveContext(
     else if (profile?.context?.[row.name] !== undefined) out[row.name] = { value: profile.context[row.name]!, source: "profile" };
   }
   return out;
+}
+
+export const PROJECT_CONFIG_SCHEMA = "lockstep.config/1";
+const PROJECT_KEYS = new Set(["schema", "baseUrl", "profile"]);
+
+/** The project folder's settings file: .<bin>/config.json. */
+export function projectConfigName(bin: string): string {
+  return join(`.${bin}`, "config.json");
+}
+
+/**
+ * The project layer of the settings (design-pr7 5.6 Config): the nearest .<bin>/config.json at or above `cwd`, read
+ * as { schema, baseUrl?, profile? }. It comes after the flag and the variable and before the stored profile. A file
+ * that is not that shape, or that holds a key it does not know, is config_invalid: a typo fails instead of being
+ * ignored, and a credential never sits in a file a repository can carry.
+ */
+export function readProjectConfig(cwd: string, bin: string): { file: string; baseUrl?: string; profile?: string } | undefined {
+  let file: string | undefined;
+  for (let dir = cwd; ; dir = dirname(dir)) {
+    const candidate = join(dir, projectConfigName(bin));
+    if (existsSync(candidate)) {
+      file = candidate;
+      break;
+    }
+    if (dirname(dir) === dir) return undefined;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    throw new FailureError(makeFailure("config_invalid", `${file} is not valid JSON`));
+  }
+  if (!isPlainObject(parsed) || parsed.schema !== PROJECT_CONFIG_SCHEMA) throw new FailureError(makeFailure("config_invalid", `${file} is not a ${PROJECT_CONFIG_SCHEMA} file`));
+  const unknown = Object.keys(parsed).filter((key) => !PROJECT_KEYS.has(key));
+  if (unknown.length) {
+    const secret = unknown.find((key) => /token|key|secret|credential|password/i.test(key));
+    throw new FailureError(makeFailure("config_invalid", secret
+      ? `${file} holds ${JSON.stringify(secret)}: a project file never holds a credential; use auth login or the environment`
+      : `${file} holds ${unknown.map((key) => JSON.stringify(key)).join(", ")}, which it does not know; it takes baseUrl and profile`));
+  }
+  for (const key of ["baseUrl", "profile"] as const) {
+    if (parsed[key] !== undefined && typeof parsed[key] !== "string") throw new FailureError(makeFailure("config_invalid", `${key} in ${file} is not a string`));
+  }
+  return { file, ...(typeof parsed.baseUrl === "string" ? { baseUrl: parsed.baseUrl } : {}), ...(typeof parsed.profile === "string" ? { profile: parsed.profile } : {}) };
 }
 
 /**
