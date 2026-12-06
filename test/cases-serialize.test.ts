@@ -197,6 +197,20 @@ describe("caseScript", () => {
     expect(byId.get("page-2")!.meta.pagination.next_page).toBeNull();
   });
 
+  // Resend's GET /inboxes/{inbox_id}/threads: an id of format uuid refused every page, so parity fell back to the
+  // spec's one answer, whose has_more is true, and each SDK walk met the same page twice.
+  it("an after-id page keeps a uuid id a uuid, unique on every row", () => {
+    const threads = openContract("test/fixtures/cases/uuid-after-pages.yaml");
+    const operation = threads.operation("GET /threads" as never)!;
+    expect(operation.node.pagination?.value.scheme).toMatchObject({ kind: "afterId" });
+    const made = caseScript(operation, input({}), 1, { kind: "pages", pages: 2, perPage: 2 });
+    if (!made.ok) throw new Error(made.reason);
+    const ids = made.value.steps.flatMap((step) => (jsonOf(step.respond[0]!) as { data: Array<{ id: string }> }).data.map((row) => row.id));
+    expect(ids).toHaveLength(4);
+    expect(new Set(ids).size).toBe(4);
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  });
+
   it("pages on an operation without a pagination fact is refused with the operation's pointer", () => {
     const made = caseScript(op("GET /orders/{id}"), input({ path: { id: "ord_abc123" } }), 1, { kind: "pages", pages: 3, perPage: 2 }, "/v1");
     expect(made).toMatchObject({ ok: false, pointer: "#/paths/~1orders~1{id}/get" });

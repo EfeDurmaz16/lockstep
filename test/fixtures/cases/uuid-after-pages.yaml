@@ -1,0 +1,27 @@
+openapi: 3.0.3
+info: { title: Threads, version: "1" }
+servers: [{ url: "https://api.threads.test" }]
+paths:
+  /threads:
+    get:
+      operationId: listThreads
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { name: after, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [object, has_more, data]
+                properties:
+                  object: { type: string }
+                  has_more: { type: boolean }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, subject]
+                      properties: { id: { type: string, format: uuid }, subject: { type: string } }

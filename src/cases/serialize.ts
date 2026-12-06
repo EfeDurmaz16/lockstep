@@ -424,6 +424,8 @@ function endsOnEmptyPage(scheme: PaginationFact["scheme"] | undefined): boolean 
 
 interface Page { match: Partial<StepMatch>; respond: Respond; /** Tried after every scripted page with a match of its own, before the first page. */ afterPages?: boolean }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function pagesFor(operation: ContractOperation, input: CaseInput, seed: number, fact: PaginationFact, pages: number, perPage: number, path: string): Page[] | { ok: false; reason: string; pointer: `#${string}` } {
   const base = successBody(operation, input, seed);
   if ("ok" in base) return base;
@@ -441,7 +443,11 @@ function pagesFor(operation: ContractOperation, input: CaseInput, seed: number, 
       let item: JsonValue = made ?? (Array.isArray(template) && template.length > 0 ? (JSON.parse(JSON.stringify(template[0])) as JsonValue) : {});
       if (scheme.kind === "afterId" && isRecord(item)) {
         const known = readPath(item, rowIdPath(scheme.idPath, fact.itemsPath));
-        const unique = typeof known === "number" ? page * perPage + index + 1 : `lockstep_item_${page * perPage + index + 1}`;
+        const row = page * perPage + index + 1;
+        // A unique id of the shape the schema gave: a number, a uuid (format uuid refuses any other text), or text.
+        const unique = typeof known === "number" ? row
+          : typeof known === "string" && UUID.test(known) ? `00000000-0000-4000-8000-${String(row).padStart(12, "0")}`
+          : `lockstep_item_${row}`;
         item = writePath(item, rowIdPath(scheme.idPath, fact.itemsPath), unique);
       }
       out.push(item);
