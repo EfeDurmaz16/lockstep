@@ -1,7 +1,10 @@
 /** The parity report as text for a person and as lockstep.parity/1 JSON, with the README fence check when it ran. */
 import type { FenceCheck } from "./fences.js";
 import { PARITY_STATUSES, PARITY_SURFACES } from "./matrix.js";
-import type { ParityCell, ParityReport } from "./types.js";
+import type { ParityAllowance, ParityCell, ParityReport } from "./types.js";
+
+/** What each counted rule says, for the text report. */
+const ALLOWANCE_TEXT: Readonly<Record<ParityAllowance, string>> = { "query-default": "a query parameter sent with the default the spec declares equals it left out" };
 
 export function parityJson(report: ParityReport, fences?: FenceCheck): string {
   return `${JSON.stringify(fences ? { ...report, fences } : report, null, 2)}\n`;
@@ -37,6 +40,13 @@ export function parityText(report: ParityReport, kitDir: string, jobs?: number, 
     `  compared with http, the spec's own request judged against the same contract (it matches by construction): ${control.map((status) => `${status} ${report.control[status]}`).join("  ")}`,
     ...ranLines(report),
   ];
+  for (const [rule, entry] of Object.entries(report.allowances ?? {}) as Array<[ParityAllowance, { cells: number; examples: Array<{ example: string }> }]>) {
+    const examples = new Set(entry.examples.map((item) => item.example)).size;
+    lines.push(`  match only under ${rule} (${ALLOWANCE_TEXT[rule]}): ${entry.cells} cell${entry.cells === 1 ? "" : "s"} of ${examples} example${examples === 1 ? "" : "s"}`);
+  }
+  // A case the stand-in answered with a fallback (evidence.ts emptyListAnswer) says so on its http cell.
+  const fallback = report.cells.filter((cell) => cell.surface === "http" && cell.status === "match" && cell.detail).length;
+  if (fallback) lines.push(`  the stand-in answered an empty list for ${fallback} example${fallback === 1 ? "" : "s"}: no other value of the schema could be made, so they compare the request and an empty answer`);
   const differences = report.cells.filter((cell) => cell.status !== "match" && cell.status !== "excluded");
   if (differences.length) lines.push("", "Not matching:", ...differences.map(row));
   if (report.excluded.length) lines.push("", "Excluded:", ...report.excluded.map((item) => `  ${item.example}  ${item.surface}  ${item.reason}`));

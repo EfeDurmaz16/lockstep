@@ -51,6 +51,14 @@ export interface GoType {
   readonly struct?: GoStructInfo;
   /** An enum: the values the API description lists. */
   readonly values?: readonly (string | number)[];
+  /** A declared union: the name its variants are recorded under (GoModels.unionVariants), its own or its alias target's. */
+  readonly union?: string;
+}
+
+/** One variant of a declared union: its Go type and the constructor that wraps a value of it (`<Union>From<Variant>`). */
+export interface GoUnionVariant {
+  readonly type: GoType;
+  readonly from: string;
 }
 
 export interface GoStructMember {
@@ -134,6 +142,7 @@ export class GoModels {
   private readonly structs = new Map<string, GoStructInfo>();
   private readonly aliasKinds = new Map<string, GoType>();
   private readonly resolving = new Set<string>();
+  private readonly unions = new Map<string, readonly GoUnionVariant[]>();
   /** The `Opt` and `File` spellings: the root re-export when it exists, else the runtime's own. */
   opt: Sym = rt("Opt", "type");
   file: Sym = rt("File", "type");
@@ -259,7 +268,7 @@ export class GoModels {
       return { ...this.named(target, variant), expr: entry.sym, text: name };
     }
     if (entry.as === "struct") return { expr: entry.sym, text: name, kind: "struct", struct: this.structInfo(entry, variant) };
-    if (entry.as === "union") return { expr: entry.sym, text: name, kind: "union" };
+    if (entry.as === "union") return { expr: entry.sym, text: name, kind: "union", union: name };
     if (entry.as === "enum") {
       const shape = this.enumOf(entry);
       return { expr: entry.sym, text: name, kind: "enum", scalar: shape.base === "string" ? "string" : shape.base === "integer" ? "int64" : "float64", values: shape.values };
@@ -361,6 +370,11 @@ export class GoModels {
       out[entry.sym.name] = entry.decl.shape.fields.filter((field) => goTagName(field.wire)).map((field) => field.wire);
     }
     return out;
+  }
+
+  /** The variants of every declared union by its name, once the models are emitted: what the examples spell a union value with. */
+  unionVariants(): ReadonlyMap<string, readonly GoUnionVariant[]> {
+    return this.unions;
   }
 
   /** The declared struct a type names, if any. */
@@ -474,6 +488,7 @@ export class GoModels {
       const from = this.kit.scope.derive(`${name}From${accessor.slice(2)}`, module, "value", `${name} constructor ${accessor}`);
       return { type, accessor, from: from.name };
     });
+    this.unions.set(name, variants.map((item) => ({ type: item.type, from: item.from })));
     const raw = rt("RawUnion", "type");
     const decode = rt("DecodeJSON", "value");
     const doc = this.typeDoc(entry, "one of several shapes");

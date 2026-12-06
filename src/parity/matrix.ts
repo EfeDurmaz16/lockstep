@@ -35,8 +35,8 @@ import { mcpPlan } from "./drivers/mcp.js";
 import { casesFromCatalog, judgeParity, wireContextOf, type ParityCase } from "./evidence.js";
 import { exampleFailedFinding, resultDiffFinding, wireDiffFinding, type CellFacts } from "./findings.js";
 import { openParityKit, ParityCannotRun, type ParityKit } from "./kit.js";
-import { curlAuth, normalResult, normalWire, resultDifference, wireDifference } from "./normalize.js";
-import type { ParityCell, ParityOptions, ParityReport, ParityStatus, ParitySurface } from "./types.js";
+import { curlAuth, normalResult, normalWire, queryDefaultsDropped, resultDifference, wireDifference, type NormalWire } from "./normalize.js";
+import type { ParityAllowance, ParityCell, ParityOptions, ParityReport, ParityStatus, ParitySurface } from "./types.js";
 
 export const PARITY_SURFACES: readonly ParitySurface[] = Object.freeze(["http", "ts", "python", "python-async", "go", "cli", "mcp"] as const);
 export const PARITY_STATUSES: readonly ParityStatus[] = Object.freeze(["match", "wire-diff", "result-diff", "error", "refused", "excluded", "not-run"] as const);
@@ -227,8 +227,9 @@ export async function runParity(kitDir: string, options: ParityOptions, runtime:
       if (answer.outcome.kind === "error") push({ ...base, surface: "http", status: "error", detail: `the stand-in answered the spec's own request with an error: ${answer.outcome.error.message}`, findings, ms: answer.ms });
       else {
         oracle = { example, outcome: answer };
-        oracles.set(id, oracle);
-        push({ ...base, surface: "http", status: "match", findings, ms: answer.ms });
+        // A fallback answer (an empty list) is not what the API answers: it is compared with, never recorded.
+        if (!example.answer) oracles.set(id, oracle);
+        push({ ...base, surface: "http", status: "match", ...(example.answer ? { detail: example.answer } : {}), findings, ms: answer.ms });
       }
     }
 
@@ -277,11 +278,24 @@ export async function runParity(kitDir: string, options: ParityOptions, runtime:
     ...parityTotals(cells),
     ran: Object.fromEntries(Object.entries(parityRan(kit.manifest.packages)).filter(([surface]) => surfaces.includes(surface as ParitySurface))),
     excluded: cells.filter((cell) => cell.status === "excluded").map((cell) => ({ example: cell.example, surface: cell.surface, reason: cell.detail ?? "" })),
+    ...parityAllowances(cells),
     ...(options.shard ? { shard: [options.shard[0], options.shard[1]] as [number, number] } : {}),
     wallMs: Math.round(performance.now() - started),
   };
   if (options.record) writeRecordings(kit, oracles);
   return report;
+}
+
+/** The cells that match only under a counted rule, by rule. */
+export function parityAllowances(cells: readonly ParityCell[]): Pick<ParityReport, "allowances"> {
+  const out: NonNullable<ParityReport["allowances"]> = {};
+  for (const cell of cells) {
+    if (!cell.allowance) continue;
+    const entry = (out[cell.allowance] ??= { cells: 0, examples: [] });
+    entry.cells += 1;
+    entry.examples.push({ example: cell.example, surface: cell.surface, detail: cell.detail ?? "" });
+  }
+  return Object.keys(out).length ? { allowances: out } : {};
 }
 
 function compare(
@@ -293,7 +307,7 @@ function compare(
   theirs: Parameters<typeof normalResult>[1],
   facts: (detail: string, seq?: number) => CellFacts,
   expectedAuth: ReturnType<typeof curlAuth> | undefined,
-): Pick<ParityCell, "status" | "detail" | "findings" | "ms"> {
+): Pick<ParityCell, "status" | "detail" | "allowance" | "findings" | "ms"> {
   const ms = ran.ms;
   const seq = ran.wire[0]?.seq;
   if (ran.outcome.kind === "error") {
@@ -308,10 +322,18 @@ function compare(
     const detail = "the example sent no request";
     return { status: "error", detail, findings: [exampleFailedFinding(facts(detail)), ...judged], ms };
   }
-  const wire = wireDifference(expected, sent);
+  // query-default, counted: the strict forms differ only by a query parameter sent with its declared default.
+  const dropped = queryDefaultsDropped(expected, sent, wireContext.queryDefaults);
+  const wire = dropped ? undefined : wireDifference(expected, sent);
   if (wire) return { status: "wire-diff", detail: wire, findings: [wireDiffFinding(facts(wire, seq)), ...judged], ms };
   const result = resultDifference(normalResult(oracle.outcome.outcome, theirs), normalResult(ran.outcome, mine));
   if (result) return { status: "result-diff", detail: result, findings: [resultDiffFinding(facts(result, seq)), ...judged], ms };
+  if (dropped) {
+    const allowance: ParityAllowance = "query-default";
+    const pairs = (side: NormalWire): string => dropped.filter(([name, value]) => side.query.some(([n, v]) => n === name && v === value)).map(([name, value]) => `${name}=${value}`).join(", ") || "nothing";
+    const detail = `equal under query-default (the spec's declared default): http sent ${pairs(expected)}, this surface sent ${pairs(sent)}`;
+    return { status: "match", detail, allowance, findings: judged, ms };
+  }
   return { status: "match", findings: judged, ms };
 }
 

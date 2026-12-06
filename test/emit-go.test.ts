@@ -78,16 +78,21 @@ async function run(command: string, args: string[], cwd: string): Promise<{ stat
   return { status: result.status, out: `${result.stdout}${result.stderr}`.trim() };
 }
 
-/** A test file that calls every example the pack renders, so `go vet` type-checks them. */
+/**
+ * A test file that calls every example the pack renders, so `go vet` type-checks them. Each sits in a function shaped
+ * as the example programs' (src/emit/go/snippet.ts: it returns a value and an error), so the lines that build a union
+ * value first may return their error.
+ */
 function examplesProgram(ctx: EmitContext, result: EmitResult): string {
   const pkg = ctx.model.identity.packages.goPackage;
   const bodies = result.emitted.operations.map((row, position) => {
     const source = goPack.example(ctx, row.key);
-    const names = source.split(":=")[0]!.split(",").map((name) => name.trim());
-    return `func lockstepExample${position}(ctx context.Context, client *${pkg}.Client) {\n\t${source}\n\t${names.map(() => "_").join(", ")} = ${names.join(", ")}\n}`;
+    const names = source.split("\n").at(-1)!.split(/:?=/)[0]!.split(",").map((name) => name.trim());
+    const lines = source.split("\n").map((line) => `\t${line}`).join("\n");
+    return `func lockstepExample${position}(ctx context.Context, client *${pkg}.Client) (any, error) {\n${lines}\n\t${names.map(() => "_").join(", ")} = ${names.join(", ")}\n\treturn nil, nil\n}`;
   });
-  // An example may read a raw bytes body from a string (strings.NewReader).
-  return `package ${pkg}_test\n\nimport (\n\t"context"\n\t"strings"\n\n\t${pkg} ${JSON.stringify(ctx.model.identity.packages.goModule)}\n)\n\nvar _ = context.Background\nvar _ = strings.NewReader\nvar _ = ${pkg}.NewClient\n\n${bodies.join("\n\n")}\n`;
+  // An example may read a raw bytes body from a string (strings.NewReader), and give a member a struct does not declare as its JSON.
+  return `package ${pkg}_test\n\nimport (\n\t"context"\n\t"encoding/json"\n\t"strings"\n\n\t${pkg} ${JSON.stringify(ctx.model.identity.packages.goModule)}\n)\n\nvar _ = context.Background\nvar _ = json.Marshal\nvar _ = strings.NewReader\nvar _ = ${pkg}.NewClient\n\n${bodies.join("\n\n")}\n`;
 }
 
 /** The resource files as bench gate G6-08.go counts them (bench/gates/pr6/kits.ts GO_NOT_RESOURCE). */
@@ -137,6 +142,26 @@ describe.skipIf(!hasGo)("the Go pack writes kits the Go toolchain accepts", () =
       expect(methods).toBeGreaterThanOrEqual(operations + extras);
     }, 600_000);
   }
+});
+
+describe.skipIf(!hasGo)("the Go example sends the members a struct does not declare", () => {
+  it("in ExtraFields, at the top, in a list item and in a union variant, and the examples vet", async () => {
+    const path = join(SCRATCH, "open-bodies.yaml");
+    mkdirSync(SCRATCH, { recursive: true });
+    writeFileSync(path, OPEN_BODIES);
+    const ctx = contextOf(path);
+    const result = goPack.emit(ctx);
+    const pkg = ctx.model.identity.packages.goPackage;
+    expect(goPack.example(ctx, "POST /publish")).toContain('ExtraFields: map[string]json.RawMessage{"repository": json.RawMessage(`"mona-hello"`)}');
+    expect(goPack.example(ctx, "PUT /spaces")).toContain('{ExtraFields: map[string]json.RawMessage{"id": json.RawMessage(`789`), "_destroy": json.RawMessage(`true`)}}');
+    // GitHub's check runs: members beside a oneOf on status ride in the variant's ExtraFields.
+    const check = goPack.example(ctx, "POST /checks");
+    expect(check).toMatch(new RegExp(`:= ${pkg}\\.\\w+From\\w+\\(${pkg}\\.\\w+\\{.*ExtraFields: map\\[string\\]json\\.RawMessage\\{"name": json\\.RawMessage\\(\`"readme"\`\\)`));
+    const go = join(writeKit("open-bodies", result), "go");
+    writeFileSync(join(go, "lockstep_examples_test.go"), examplesProgram(ctx, result));
+    const vet = await run("go", ["vet", "./..."], go);
+    expect(vet.status, vet.out.slice(0, 4000)).toBe(0);
+  }, 600_000);
 });
 
 describe.skipIf(!hasGo)("the kernel Go host drives a native kit through the pack's bindings", () => {
@@ -278,6 +303,16 @@ describe("the Go pack's files and settings", () => {
       ["gofmt", "offline", "/kit/go"], ["go-vet", "offline", "/kit/go"], ["go-build", "offline", "/kit/go"], ["go-test", "full", "/kit/go"],
     ]);
   });
+
+  it("example() builds a union value with its constructor first and names it in the call", () => {
+    const ctx = contextOf("test/fixtures/audit-corpus/resend.yaml");
+    const source = goPack.example(ctx, "POST /emails").split("\n");
+    // `to` is oneOf string or array of strings: the example's string goes through the string variant's constructor.
+    const built = source.findIndex((line) => /^sendEmailRequestTo, err := resend\.SendEmailRequestToFromString\("[^"]*"\)$/.test(line));
+    expect(built, source.join("\n")).toBeGreaterThanOrEqual(0);
+    expect(source.slice(built + 1, built + 4)).toEqual(["if err != nil {", "\treturn nil, err", "}"]);
+    expect(source.at(-1)).toMatch(/^result, err := client\.Emails\.Send\(ctx, &?resend\.SendEmailRequest\{.*To: sendEmailRequestTo[,}]/);
+  });
 });
 
 /** PATCH /v1/customers/{id} takes an optional body: nil must reach the server as no body at all. */
@@ -326,4 +361,54 @@ func TestLockstepConstantsEqualKitConstants(t *testing.T) {
 		t.Fatalf("constants.go holds\\n%s\\nwant\\n%s", got, data)
 	}
 }
+`;
+
+/** Open bodies from GitHub's examples: a codespace publish, a space's resource list, a check run's status oneOf. */
+const OPEN_BODIES = `openapi: 3.0.3
+info: { title: Open, version: "1" }
+servers: [{ url: "https://api.open.test" }]
+paths:
+  /publish:
+    post:
+      operationId: publishCodespace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { name: { type: string }, private: { type: boolean } } }
+            example: { repository: mona-hello, private: false }
+      responses: { "201": { description: ok } }
+  /spaces:
+    put:
+      operationId: updateSpace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                resources:
+                  type: array
+                  items: { type: object, properties: { resource_type: { type: string, enum: [file, text] } } }
+            example: { resources: [{ resource_type: file }, { id: 789, _destroy: true }] }
+      responses: { "200": { description: ok } }
+  /checks:
+    post:
+      operationId: createCheck
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                status: { type: string, enum: [queued, in_progress, completed] }
+              oneOf:
+                - { properties: { status: { enum: [completed] } }, required: [status] }
+                - { properties: { status: { enum: [queued, in_progress] } } }
+            example: { name: readme, status: in_progress }
+      responses: { "201": { description: ok } }
 `;

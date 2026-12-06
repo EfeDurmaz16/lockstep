@@ -91,8 +91,98 @@ function synthScalar(scalar: Scalar, name: string): JsonValue {
   }
 }
 
+const PATTERNS = new Map<string, RegExp | null>();
+
+/** Whether `text` matches `pattern`; a pattern JavaScript cannot compile holds any text. */
+function matches(pattern: string, text: string): boolean {
+  if (!PATTERNS.has(pattern)) {
+    let regex: RegExp | null = null;
+    for (const flags of ["u", ""]) {
+      try {
+        regex = new RegExp(pattern, flags);
+        break;
+      } catch {
+        regex = null;
+      }
+    }
+    PATTERNS.set(pattern, regex);
+  }
+  return PATTERNS.get(pattern)?.test(text) ?? true;
+}
+
+/**
+ * A spec example's scalar as its scalar type holds it: the same text in the type's JSON kind when it says the same
+ * thing (`"1296269"` for an integer is 1296269, `"true"` for a boolean is true, a number for a string is its text),
+ * else undefined. A string its pattern refuses is undefined too.
+ */
+function scalarFit(scalar: Scalar, value: JsonValue): JsonValue | undefined {
+  switch (scalar.kind) {
+    case "string": {
+      const text = typeof value === "string" ? value : typeof value === "number" || typeof value === "boolean" ? String(value) : undefined;
+      const pattern = scalar.constraints?.pattern;
+      return text !== undefined && (pattern === undefined || matches(pattern, text)) ? text : undefined;
+    }
+    case "integer":
+      if (typeof value === "number") return Number.isInteger(value) ? value : undefined;
+      return typeof value === "string" && /^-?[0-9]+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : undefined;
+    case "number":
+      if (typeof value === "number") return value;
+      return typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : undefined;
+    case "boolean":
+      if (typeof value === "boolean") return value;
+      return value === "true" ? true : value === "false" ? false : undefined;
+    case "literal": return value === scalar.value ? value : undefined;
+    default: return value;
+  }
+}
+
 class Synth {
   constructor(private readonly index: GraphIndex, readonly tracker: Tracker) {}
+
+  /**
+   * `value`, a spec example for `use`, with each value its own schema refuses made one it holds: a scalar of another
+   * JSON kind that says the same thing takes the type's kind (scalarFit), and a scalar that cannot, a string its
+   * pattern refuses or a value an enum does not list, is the synthesized one. GitHub's examples give repository ids
+   * as strings and an SSH key in its title's place; the kit's CLI and MCP server check their input against the schema
+   * and refuse those, and the SDKs drop what their types cannot hold, so the surfaces would send different requests.
+   * Members the schema does not declare, a null, and a union's value are kept as the spec gives them.
+   */
+  fitted(value: JsonValue, use: Use, name: string, depth = 0): JsonValue {
+    if (value === null || depth > MAX_DEPTH) return value;
+    if (!isTypeRef(use)) return this.scalarFitted(use.scalar, value, name);
+    const decl = this.index.graph.types.get(use.id);
+    const shape: Shape | undefined = decl?.shape;
+    if (!shape) return value;
+    const record = typeof value === "object" && !Array.isArray(value) ? value : undefined;
+    switch (shape.kind) {
+      case "object": {
+        if (!record) return value;
+        const fields = new Map(shape.fields.map((field) => [field.wire, field] as const));
+        return Object.fromEntries(Object.entries(record).map(([key, item]) => {
+          const field = fields.get(key);
+          return [key, field ? this.fitted(item, field.type, key, depth + 1) : item];
+        }));
+      }
+      case "map":
+        return record ? Object.fromEntries(Object.entries(record).map(([key, item]) => [key, this.fitted(item, shape.values, name, depth + 1)])) : value;
+      case "array":
+        return Array.isArray(value) ? value.map((item) => this.fitted(item, shape.items, name, depth + 1)) : value;
+      case "enum":
+        if (shape.values.some((member) => member === value) || !shape.values.length) return value;
+        this.tracker.note("synth");
+        return shape.values[0]!;
+      case "scalar": return this.scalarFitted(shape.scalar, value, name);
+      case "alias": return this.fitted(value, shape.target, name, depth + 1);
+      default: return value;
+    }
+  }
+
+  private scalarFitted(scalar: Scalar, value: JsonValue, name: string): JsonValue {
+    const fit = scalarFit(scalar, value);
+    if (fit !== undefined) return fit;
+    this.tracker.note("synth");
+    return synthScalar(scalar, name);
+  }
 
   /** A spec example or default when one is written on the use, else the type's own value. */
   value(use: Use | undefined, name: string, depth: number, seen: ReadonlySet<TypeId>, request: boolean): JsonValue {
@@ -283,11 +373,13 @@ export function exampleValues(node: OperationNode, index: GraphIndex): ExampleVa
   let body: JsonValue | undefined;
   const chosen = sentMedia(node.body);
   if (chosen) {
-    if (chosen.examples?.length) body = chosen.examples[0]!;
+    if (chosen.examples?.length) body = chosen.type ? synth.fitted(chosen.examples[0]!, chosen.type, "body") : chosen.examples[0]!;
     else body = synth.value(chosen.type, "body", 0, new Set(), true);
     body = scrubbed(body, tracker);
-    // An optional body the example puts nothing in is left out: no surface sends an empty object the call does not need.
-    if (!node.body!.required && !chosen.examples?.length && isEmptyObject(body)) body = undefined;
+    // An optional body the example puts nothing in is left out: no surface sends an empty object the call does not need,
+    // and an optional body whose spec example is null (GitHub's re-run calls) is the call without one, which is what
+    // the SDKs send for it; the CLI and MCP refuse a null body where the schema is an object.
+    if (!node.body!.required && ((!chosen.examples?.length && isEmptyObject(body)) || body === null)) body = undefined;
   }
   let response: JsonValue | undefined;
   if (node.success && !node.success.empty) {
