@@ -51,6 +51,9 @@ function cell(value: unknown, max: number): string {
   return untrusted(cellText(value), "terminal", { maxChars: max });
 }
 
+/** The most columns a list shows when its row chooses none. */
+const MAX_COLUMNS = 6;
+
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
 
 /** "3 hours ago", "in 2 days", for an ISO time on a terminal. */
@@ -96,18 +99,31 @@ export function unmatchedFields(items: readonly unknown[], fields: readonly stri
   return fields.filter((field) => !items.some((item) => has(item, field)));
 }
 
-/** The columns of a list: the row's chosen columns, else the scalar fields of the first items, at most 6. */
+/**
+ * The columns of a list: the row's chosen columns, else the scalar fields of the first items, at most 6. The chosen
+ * columns end with when a record was made; the fallback keeps that too: when none of its fields is a time, its last
+ * column is the items' first time field (gh's tables keep UPDATED the same way).
+ */
 function columnsOf(items: readonly unknown[], row: Pick<OperationRow, "cli">, fields: readonly string[] | undefined): string[] {
   if (fields?.length) return [...fields];
   const present = new Set<string>();
-  for (const item of items.slice(0, 20)) if (isPlainObject(item)) for (const [name, value] of Object.entries(item)) if (value === null || typeof value !== "object") present.add(name);
+  const times = new Set<string>();
+  for (const item of items.slice(0, 20)) {
+    if (!isPlainObject(item)) continue;
+    for (const [name, value] of Object.entries(item)) {
+      if (value === null || typeof value !== "object") present.add(name);
+      if (typeof value === "string" && ISO_TIME.test(value)) times.add(name);
+    }
+  }
   const chosen = (row.cli.columns ?? []).filter((name) => present.has(name) || !items.length);
   if (chosen.length >= 2) return chosen;
   const out = [...chosen];
   for (const name of present) {
-    if (out.length >= 6) break;
+    if (out.length >= MAX_COLUMNS) break;
     if (!out.includes(name)) out.push(name);
   }
+  const time = [...times][0];
+  if (time !== undefined && !out.some((name) => times.has(name))) out.splice(Math.min(out.length, MAX_COLUMNS - 1), 1, time);
   return out;
 }
 
