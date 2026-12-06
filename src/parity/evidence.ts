@@ -14,7 +14,7 @@ import type { OperationKey } from "../match/key.js";
 import type { SubjectSpec } from "../subjects/types.js";
 import type { Exchange } from "../wirekit/exchange.js";
 import type { Script } from "../wirekit/script.js";
-import type { WireContext } from "./normalize.js";
+import { defaultText, type WireContext } from "./normalize.js";
 
 /** One seed for every surface: each one gets the same answer. */
 export const PARITY_SEED = 1;
@@ -89,10 +89,16 @@ export function casesFromCatalog(catalog: ExampleCatalog, contract: Contract, ba
 
 /** What normalWire needs to know of an operation. */
 export function wireContextOf(operation: ContractOperation, credential: string): WireContext {
+  // query-default: only a default the spec itself declares on the parameter.
+  const queryDefaults = operation.params.flatMap((param): Array<[string, string]> => {
+    const text = param.decl.in === "query" ? defaultText(param.decl.default) : undefined;
+    return text === undefined ? [] : [[param.decl.wire, text]];
+  });
   return {
     credential,
     headers: operation.params.filter((param) => param.decl.in === "header").map((param) => param.decl.wire.toLowerCase()),
     idempotencyHeader: (operation.node.retry.idempotencyHeader?.value ?? DEFAULT_IDEMPOTENCY_HEADER).toLowerCase(),
+    ...(queryDefaults.length ? { queryDefaults } : {}),
   };
 }
 

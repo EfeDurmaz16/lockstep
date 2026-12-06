@@ -13,6 +13,11 @@
  * - query-order:       the query is compared as a multiset of pairs, as PR 5's expected request holds it.
  * - query-encoding:    query and form names and values are compared percent-decoded, with `+` read as a space
  *                      (the representation rule of DECISIONS 2026-12-01), so `a%20b` equals `a+b`.
+ * - query-default:     a query parameter sent once with exactly the value the spec declares as its default is the
+ *                      parameter left out (OpenAPI: the default is what the server assumes when the parameter is
+ *                      absent), so `page=1` under `default: 1` equals no `page`. Only a scalar default the operation
+ *                      declares counts, only after the strict forms differ, and the cell names the rule
+ *                      (queryDefaultsDropped). A name sent more than once (a list) is kept.
  * - idempotency-key:   an idempotency key header is compared as present or absent, never by value.
  * - credential:        the credential is compared by where it goes (bearer, basic, a header, a query, a cookie).
  *                      Where the spec declares none for the operation, it goes where the kit's curl example puts
@@ -66,6 +71,44 @@ export interface WireContext {
   headers: readonly string[];
   /** Lower-case name of the operation's idempotency key header. */
   idempotencyHeader: string;
+  /** query-default: the operation's query parameters with a declared scalar default, as [wire name, default text]. */
+  queryDefaults?: ReadonlyArray<readonly [string, string]>;
+}
+
+/** The text a scalar default is sent as, or undefined for a default that is not one string, number or boolean. */
+export function defaultText(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value === "boolean") return String(value);
+  return undefined;
+}
+
+/**
+ * query-default: the wire form without the query pairs that carry their declared default, and the pairs dropped. A
+ * pair is dropped only when its name is sent once and its decoded value is the default's text exactly.
+ */
+export function withoutQueryDefaults(form: NormalWire, defaults: ReadonlyArray<readonly [string, string]>): { form: NormalWire; dropped: Array<[string, string]> } {
+  const declared = new Map(defaults.map(([name, text]) => [name, text] as const));
+  const dropped: Array<[string, string]> = [];
+  const query = form.query.filter(([name, value]) => {
+    const text = declared.get(name);
+    if (text === undefined || value !== text || form.query.filter(([other]) => other === name).length !== 1) return true;
+    dropped.push([name, value]);
+    return false;
+  });
+  return { form: { ...form, query }, dropped };
+}
+
+/**
+ * The query-default pairs that make two wire forms equal, or undefined when the forms are equal without the rule or
+ * still differ with it.
+ */
+export function queryDefaultsDropped(oracle: NormalWire, other: NormalWire, defaults: ReadonlyArray<readonly [string, string]> | undefined): Array<[string, string]> | undefined {
+  if (!defaults?.length || wireDifference(oracle, other) === undefined) return undefined;
+  const a = withoutQueryDefaults(oracle, defaults);
+  const b = withoutQueryDefaults(other, defaults);
+  if (wireDifference(a.form, b.form) !== undefined) return undefined;
+  return [...a.dropped, ...b.dropped];
 }
 
 const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");

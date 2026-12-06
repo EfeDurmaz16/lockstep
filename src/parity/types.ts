@@ -15,9 +15,16 @@ export interface ParityCell {
   surface: ParitySurface;
   status: ParityStatus;
   detail?: string;
+  /**
+   * The named rule of src/parity/normalize.ts that made a matching cell equal after its strict wire forms differed
+   * (only "query-default" is applied that way); the detail names what the rule left out.
+   */
+  allowance?: ParityAllowance;
   findings: Finding[];
   ms: number;
 }
+/** A normalization rule that is applied only after the strict forms differ, and is counted when it decides a cell. */
+export type ParityAllowance = "query-default";
 export interface ParityReport {
   schema: "lockstep.parity/1";
   graph: Digest;
@@ -36,6 +43,8 @@ export interface ParityReport {
    */
   ran: Partial<Record<ParitySurface, { file: string; form: "compiled" | "source" }>>;
   excluded: Array<{ example: ExampleId; surface: ParitySurface; reason: string }>;
+  /** Cells that match only under a counted rule, by rule: how many, and which. Absent when no cell needed one. */
+  allowances?: Partial<Record<ParityAllowance, { cells: number; examples: Array<{ example: ExampleId; surface: ParitySurface; detail: string }> }>>;
   shard?: [index: number, of: number];
   wallMs: number;
 }

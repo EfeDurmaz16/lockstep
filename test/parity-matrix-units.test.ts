@@ -6,10 +6,12 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { parseParityArgs } from "../src/commands/parity.js";
 import { CATALOG_SCHEMA } from "../src/examples/catalog.js";
+import { openContract } from "../src/contract/doc.js";
+import { wireContextOf } from "../src/parity/evidence.js";
 import { checkFences } from "../src/parity/fences.js";
-import { inShard, parityOk, parityRan, parityTotals } from "../src/parity/matrix.js";
+import { inShard, parityAllowances, parityOk, parityRan, parityTotals } from "../src/parity/matrix.js";
 import { parityText } from "../src/parity/report.js";
-import { curlAuth, normalResult, normalWire, resultDifference, wireDifference, type WireContext } from "../src/parity/normalize.js";
+import { curlAuth, normalResult, normalWire, queryDefaultsDropped, resultDifference, wireDifference, type WireContext } from "../src/parity/normalize.js";
 import type { ParityReport } from "../src/parity/types.js";
 import type { Exchange, WireRequest } from "../src/wirekit/exchange.js";
 
@@ -55,6 +57,47 @@ describe("the wire normal form", () => {
     expect(wireDifference(wire({ headers: [["idempotency-key", "k1"]] }), wire({}))).toBe("idempotencyKey: true against false");
     const retried = normalWire([sent({}), sent({}, 1)], CONTEXT)!;
     expect(wireDifference(wire({}), retried)).toBe("attempts: 1 against 2");
+  });
+
+  it("query-default: a query parameter sent once with the spec's declared default equals it left out, and only then", () => {
+    const defaults = [["page", "1"]] as const;
+    const none = wire({});
+    // Hetzner's SDK pagers send the start page; the spec declares page's default as 1, so the server assumes it.
+    expect(wireDifference(none, wire({ query: "page=1" }))).toBe('query: [] against [["page","1"]]');
+    expect(queryDefaultsDropped(none, wire({ query: "page=1" }), defaults)).toEqual([["page", "1"]]);
+    // Another value, a list, a parameter with no declared default, and no rule at all still differ.
+    expect(queryDefaultsDropped(none, wire({ query: "page=2" }), defaults)).toBeUndefined();
+    expect(queryDefaultsDropped(none, wire({ query: "page=1&page=1" }), defaults)).toBeUndefined();
+    expect(queryDefaultsDropped(none, wire({ query: "per_page=1" }), defaults)).toBeUndefined();
+    expect(queryDefaultsDropped(none, wire({ query: "page=1" }), undefined)).toBeUndefined();
+    // The rule leaves every other part to the strict comparison, and is not used when the forms are already equal.
+    expect(queryDefaultsDropped(none, wire({ query: "page=1", method: "POST" }), defaults)).toBeUndefined();
+    expect(queryDefaultsDropped(wire({ query: "page=1" }), wire({ query: "page=1" }), defaults)).toBeUndefined();
+  });
+
+  it("query-default: takes only the scalar query defaults the operation's spec declares", () => {
+    const dir = mkdtempSync(join(tmpdir(), "parity-defaults-"));
+    try {
+      const spec = join(dir, "spec.yaml");
+      writeFileSync(spec, `openapi: 3.0.3
+info: { title: Pages, version: "1" }
+paths:
+  /items:
+    get:
+      operationId: listItems
+      parameters:
+        - { name: page, in: query, schema: { type: integer, default: 1, minimum: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, default: 25 } }
+        - { name: sort, in: query, schema: { type: string } }
+        - { name: tags, in: query, schema: { type: array, items: { type: string }, default: [a] } }
+        - { name: x-trace, in: header, schema: { type: string, default: t } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: string } } } } } }
+`);
+      const operation = openContract(spec).operation("GET /items" as never)!;
+      expect(wireContextOf(operation, "tok").queryDefaults).toEqual([["page", "1"], ["per_page", "25"]]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("reads the credential's place off a curl example", () => {
@@ -134,6 +177,16 @@ describe("the run's split and verdict", () => {
     expect(text[0]).toBe("lockstep parity kit: 100 examples on ts, 100 cells in 1.0 s");
     expect(text[1]).toBe("  match 98  wire-diff 0  result-diff 0  error 0  refused 0  excluded 2  not-run 0");
     expect(text[2]).toBe("  compared with http, the spec's own request judged against the same contract (it matches by construction): match 100");
+  });
+
+  it("counts and names the cells that match only under query-default, in the report and its text", () => {
+    const cell = (surface: ParityReport["cells"][number]["surface"], example: string, allowance?: "query-default") => ({ example, operation: "GET /a" as const, surface, status: "match" as const, ...(allowance ? { allowance, detail: "equal under query-default (the spec's declared default): http sent nothing, this surface sent page=1" } : {}), findings: [], ms: 1 });
+    const cells = [cell("http", "a#minimal"), cell("ts", "a#minimal", "query-default"), cell("go", "a#minimal", "query-default"), cell("http", "a#page"), cell("ts", "a#page", "query-default"), cell("cli", "a#page")];
+    const allowances = parityAllowances(cells);
+    expect(allowances.allowances?.["query-default"]).toMatchObject({ cells: 3, examples: [{ example: "a#minimal", surface: "ts" }, { example: "a#minimal", surface: "go" }, { example: "a#page", surface: "ts" }] });
+    expect(parityAllowances([cell("ts", "a#minimal")])).toEqual({});
+    const report: ParityReport = { schema: "lockstep.parity/1", graph: "sha256:0", surfaces: ["http", "ts", "go", "cli"], cells, ...parityTotals(cells), ran: {}, excluded: [], ...allowances, wallMs: 1 };
+    expect(parityText(report, "kit")).toContain("  match only under query-default (a query parameter sent with the default the spec declares equals it left out): 3 cells of 2 examples\n");
   });
 
   it("says which files each column ran: ts, cli and mcp compiled, python and go from source", () => {
