@@ -83,4 +83,4 @@ With no token check, the HTTP transport listens on a loopback address only. With
 ## Limits
 
 - No tool for an operation whose request body is raw text or bytes; use the SDK.
-- A large API makes a large table: GitHub's `agent/table` is about 7.6 MB.
+- A large API makes a large table: GitHub's `agent/table` is about 2.7 MB (packed; it was 7.6 MB as plain JSON rows).
