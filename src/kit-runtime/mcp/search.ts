@@ -209,6 +209,8 @@ export interface ListInputs {
   describe(row: OperationRow): string;
   contractOf(row: OperationRow): OutputContract;
   outputSchemas: OutputSchemas;
+  /** Tools listed beside the operation tools in tools mode (whoami): they count against the budget too. */
+  alwaysListed?: readonly object[];
 }
 
 /** The definitions of `rows` at a per-tool schema budget, and their estimated tokens as one tools/list result. */
@@ -217,12 +219,31 @@ export function measureList(inputs: ListInputs, toolChars: number): { definition
   for (const row of inputs.rows) {
     definitions.push(toolDefinition(row, inputs.typesFor(row), inputs.contractOf(row), RICHEST, { maxAdvertisedChars: toolChars, description: inputs.describe(row), outputSchemas: inputs.outputSchemas }));
   }
-  return { definitions, tokens: estimateTokens(JSON.stringify({ tools: definitions })) };
+  return { definitions, tokens: estimateTokens(JSON.stringify({ tools: [...definitions, ...(inputs.alwaysListed ?? [])] })) };
+}
+
+/** Steps of the search for the largest per-tool cap that fits; the cap found is within 1/2^8 of the best. */
+const CAP_SEARCH_STEPS = 8;
+
+/** The largest per-tool schema cap in [fits, GENEROUS_TOOL_CHARS) whose list is still within `maxListTokens`. */
+function largestFittingCap(inputs: ListInputs, fits: number, fitsTokens: number, maxListTokens: number): { toolChars: number; tokens: number } {
+  let best = { toolChars: fits, tokens: fitsTokens };
+  let low = fits;
+  let high = GENEROUS_TOOL_CHARS;
+  for (let step = 0; step < CAP_SEARCH_STEPS && high - low > 1; step += 1) {
+    const middle = Math.floor((low + high) / 2);
+    const tokens = measureList(inputs, middle).tokens;
+    if (tokens <= maxListTokens) {
+      best = { toolChars: middle, tokens };
+      low = middle;
+    } else high = middle;
+  }
+  return best;
 }
 
 /**
  * The plan for one list: tools mode at a generous schema budget when it fits; else tools mode with each tool's schema
- * cut to its share of the budget, when that share is still useful; else search. An explicit mode is kept, with the
+ * cut to the largest cap that keeps the list within the budget, when an even share is still useful; else search. An explicit mode is kept, with the
  * budget that serves it best.
  */
 export function planToolList(inputs: ListInputs, config: { mode: SurfaceMode | "auto"; maxListTokens: number }): ListPlan {
@@ -231,11 +252,17 @@ export function planToolList(inputs: ListInputs, config: { mode: SurfaceMode | "
   const generous = measureList(inputs, GENEROUS_TOOL_CHARS);
   if (generous.tokens <= config.maxListTokens) return { mode: "tools", tokens: generous.tokens, toolChars: GENEROUS_TOOL_CHARS, tools };
   // The share of the budget left for argument schemas once every tool's fixed parts are counted.
-  const fixed = estimateTokens(JSON.stringify({ tools: generous.definitions.map((definition) => ({ ...definition, inputSchema: {} })) }));
+  const fixed = estimateTokens(JSON.stringify({ tools: [...generous.definitions.map((definition) => ({ ...definition, inputSchema: {} })), ...(inputs.alwaysListed ?? [])] }));
   const share = Math.floor(((config.maxListTokens - fixed) * 4) / Math.max(1, tools));
   if (share >= MIN_TOOL_CHARS) {
     const fitted = measureList(inputs, share);
-    if (fitted.tokens <= config.maxListTokens || config.mode === "tools") return { mode: "tools", tokens: fitted.tokens, toolChars: share, tools };
+    if (fitted.tokens <= config.maxListTokens) {
+      // An even share leaves unused the budget of every tool whose schema is smaller than its share: raise the cap
+      // while the whole list still fits, so the largest schemas keep more of their fields.
+      const raised = largestFittingCap(inputs, share, fitted.tokens, config.maxListTokens);
+      return { mode: "tools", tokens: raised.tokens, toolChars: raised.toolChars, tools };
+    }
+    if (config.mode === "tools") return { mode: "tools", tokens: fitted.tokens, toolChars: share, tools };
   }
   if (config.mode === "tools") return { mode: "tools", tokens: generous.tokens, toolChars: GENEROUS_TOOL_CHARS, tools };
   return { mode: "search", tokens: generous.tokens, toolChars: GENEROUS_TOOL_CHARS, tools };

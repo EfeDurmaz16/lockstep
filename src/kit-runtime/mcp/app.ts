@@ -173,7 +173,7 @@ export function createMcpApp(options: AppOptions): McpApp {
     }
     const types = new Map<OpKey, TypeLookup>();
     for (const row of rows) types.set(row.key, await typesOf(table, row));
-    return planToolList({ rows, typesFor: (row) => types.get(row.key)!, describe: (row) => toolDescription(row, (key) => toolOf.get(key)), contractOf, outputSchemas: config.outputSchemas }, { mode: config.mode, maxListTokens: config.maxListTokens });
+    return planToolList({ rows, typesFor: (row) => types.get(row.key)!, describe: (row) => toolDescription(row, (key) => toolOf.get(key)), contractOf, outputSchemas: config.outputSchemas, alwaysListed: metaList().map(metaForList) }, { mode: config.mode, maxListTokens: config.maxListTokens });
   })());
 
   const definitionOf = async (row: OperationRow, era: EraFeatures, toolChars: number): Promise<ToolDefinition> =>

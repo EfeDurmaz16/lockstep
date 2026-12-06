@@ -90,6 +90,25 @@ describe("the Adyen Checkout spec committed under corpus/raw", () => {
     expect(Math.min(measured.legacy!, measured.modern!)).toBeGreaterThan(1000);
   }, 180_000);
 
+  it("gives the largest schemas the budget the small ones leave: a cut list fills at least 90% of it", async () => {
+    const { dir, bin } = kit("committedAdyen");
+    let tokens = 0;
+    let cut = 0;
+    await withServer(async (server) => {
+      const session = await openMcp(bin, [], envOf(dir, server.url, "fill"), "modern");
+      try {
+        const tools = await listTools(session);
+        tokens = estimateTokens(JSON.stringify(tools));
+        cut = (tools as Array<{ _meta?: Record<string, unknown> }>).filter((tool) => tool._meta?.["io.lockstep/cuts"] !== undefined).length;
+      } finally {
+        await session.close();
+      }
+    });
+    expect(cut).toBeGreaterThan(0);
+    expect(tokens).toBeLessThanOrEqual(MAX_LIST_TOKENS);
+    expect(tokens).toBeGreaterThan(MAX_LIST_TOKENS * 0.9);
+  }, 180_000);
+
   it("in search mode, runs only reads through the read tool, and gates money and deletes on the write tool", async () => {
     const { dir, bin } = kit("committedAdyen");
     const catalog = readCatalog(dir)!;
