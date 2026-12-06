@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startRecordingServer, type RecordingServer } from "../src/wirekit/server.js";
 import type { Exchange } from "../src/wirekit/exchange.js";
 import { NonceLog, seal, unseal } from "../src/kit-runtime/mcp/gate.js";
+import { createApprovalDesk, TooManyApprovals } from "../src/kit-runtime/mcp/approval.js";
 import { MAX_STREAM_EVENTS } from "../src/kit-runtime/mcp/app.js";
 import { HARBOR, writeMcpKit } from "./fixtures/kit-mcp/generate.js";
 import { jwt, signer, startAuthServer, type AuthServer } from "./fixtures/kit-mcp/issuer.js";
@@ -244,14 +245,94 @@ describe("approval: money and delete never run on the model's say-so", () => {
     }
   });
 
-  it("hands out the loopback approval page and still sends nothing until a human approves", async () => {
+  it("writes the approval link to its log, never into the result a model reads, and sends nothing until a human approves", async () => {
     const client = await vault();
     const { reply, sent } = await wire("page", () => call(client, "vault_items_delete", { id: "it_9" }));
     expect(reply.result?.isError).toBe(true);
-    expect(textOf(reply)).toMatch(/http:\/\/127\.0\.0\.1:\d+\//);
     expect(sent).toEqual([]);
+    // A model that holds the link can fetch the page and approve its own call (PR 7 review): the result names the id only.
+    const id = approvalIdOf(reply);
+    expect(textOf(reply)).toContain(id);
+    const url = approvalUrl(client, id);
+    expect(url).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:\\d+/[^/]+/${id}$`));
+    const { origin, pathname } = new URL(url);
+    expect(JSON.stringify(reply)).not.toContain(origin);
+    expect(JSON.stringify(reply)).not.toContain(pathname.split("/")[1]!);
+  });
+
+  it("the page refuses a wrong token and a foreign origin, and an approval runs only the exact arguments, once", async () => {
+    const client = await vault();
+    const asked = await call(client, "vault_items_delete", { id: "it_7" });
+    const id = approvalIdOf(asked);
+    const url = approvalUrl(client, id);
+    const page = await (await fetch(url)).text();
+    const token = /name="token" value="([^"]+)"/.exec(page)?.[1];
+    expect(token).toBeTruthy();
+    const post = (body: Record<string, string>, headers: Record<string, string> = {}) => fetch(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...headers }, body: new URLSearchParams(body).toString() });
+
+    expect((await post({ token: "not-the-token", decision: "approve" })).status).toBe(403);
+    expect((await post({ token: token!, decision: "approve" }, { origin: "http://evil.test" })).status).toBe(403);
+    // Neither refused POST approved anything.
+    const early = await wire("early", () => call(client, "vault_items_delete", { id: "it_7", approval_id: id }));
+    expect(textOf(early.reply)).toMatch(/still waiting/);
+    expect(early.sent).toEqual([]);
+
+    expect((await post({ token: token!, decision: "approve" })).status).toBe(200);
+    server.load({ steps: [{ match: { method: "DELETE", path: "/items/it_7" }, respond: [{ status: 204 }] }] });
+    const moved = await wire("moved", () => call(client, "vault_items_delete", { id: "it_8", approval_id: id }));
+    expect(moved.reply.result?.isError).toBe(true);
+    expect(moved.sent).toEqual([]);
+    const ran = await wire("ran", () => call(client, "vault_items_delete", { id: "it_7", approval_id: id }));
+    expect(ran.reply.result?.isError, textOf(ran.reply)).not.toBe(true);
+    expect(ran.sent.map((exchange) => `${exchange.request.method} ${exchange.request.path}`)).toEqual(["DELETE /items/it_7"]);
+    const again = await wire("again", () => call(client, "vault_items_delete", { id: "it_7", approval_id: id }));
+    expect(again.reply.result?.isError).toBe(true);
+    expect(again.sent).toEqual([]);
+    // A used approval is gone from the desk, page and all.
+    expect((await fetch(url)).status).toBe(404);
+    server.reset();
   });
 });
+
+describe("the approval desk stays bounded", () => {
+  const ask = (tool: string) => ({ tool, request: { class: "destructive" as const, reason: "DELETE method", confirm: "yes" as const, summary: "DELETE /items/1", argsDigest: `sha256:${tool}` }, arguments: "{}" });
+
+  it("refuses a new approval past its cap, and makes room as approvals expire or are used", async () => {
+    let clock = 1_000_000;
+    const desk = createApprovalDesk({ maxOpen: 2, ttlMs: 60_000, now: () => clock });
+    try {
+      const first = await desk.open(ask("a"));
+      await desk.open(ask("b"));
+      await expect(desk.open(ask("c"))).rejects.toBeInstanceOf(TooManyApprovals);
+      // A declined-by-expiry approval is dropped: the desk has room again.
+      clock += 60_001;
+      expect(desk.consume(first.id, "a", "sha256:a")).toBe("declined");
+      expect(desk.consume(first.id, "a", "sha256:a")).toBe("unknown");
+      await desk.open(ask("c"));
+      await desk.open(ask("d"));
+      await expect(desk.open(ask("e"))).rejects.toBeInstanceOf(TooManyApprovals);
+    } finally {
+      await desk.close();
+    }
+  });
+});
+
+/** The approval id an approval_required result hands the model. */
+function approvalIdOf(reply: Reply): string {
+  const id = (JSON.parse(textOf(reply)) as { error?: { approval?: { id?: string } } }).error?.approval?.id;
+  if (!id) throw new Error(`no approval id in ${textOf(reply)}`);
+  return id;
+}
+
+/** The approval link the server wrote to its log for one approval id. */
+function approvalUrl(client: KitClient, id: string): string {
+  for (const line of client.stderr().split("\n")) {
+    if (!line.startsWith("{")) continue;
+    const event = JSON.parse(line) as { event?: string; id?: string; url?: string };
+    if (event.event === "approval-requested" && event.id === id && event.url) return event.url;
+  }
+  throw new Error(`no approval-requested line for ${id} in: ${client.stderr()}`);
+}
 
 describe("sealed approval state", () => {
   const key = new Uint8Array(32).fill(7);

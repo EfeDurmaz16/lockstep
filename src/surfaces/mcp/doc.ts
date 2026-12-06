@@ -15,6 +15,7 @@ import { isGated } from "../../kit-runtime/core/safety.js";
 import { DEFAULT_MAX_LIST_TOKENS, metaToolNames } from "../../kit-runtime/mcp/search.js";
 import { exampleFence, staticFence } from "../docs/include.js";
 import type { McpPlan } from "./plan.js";
+import { SAFETY_CLASS_TEXT } from "../notices.js";
 
 export interface McpDocInput {
   readonly table: KitTable;
@@ -110,17 +111,19 @@ function approvalSection(input: McpDocInput): string[] {
     "",
     "`--read-only` lists and runs only the tools that read. Tool annotations say which tools change data; a client may show them, but the server does not rely on them.",
     "",
+    SAFETY_CLASS_TEXT,
+    "",
     gated.length
       ? `${gated.length} tool${gated.length === 1 ? "" : "s"} move money, delete something, or ask for confirmation. Each call of one needs a human's approval for exactly those arguments, and nothing is sent until it is given:`
-      : "No tool of this API moves money or deletes anything, so no call waits for approval.",
+      : "No tool of this API is classed as moving money or deleting anything, so no call waits for approval.",
     ...(gated.length
       ? [
         "",
         "1. A client that shows forms (elicitation) asks the human in its own window.",
-        "2. Otherwise, over stdio, the server returns a link to a page on 127.0.0.1. The human opens it and approves; the agent calls the tool again with the same arguments and the approval id. An approval is for one call, expires after 10 minutes, and is gone when the server restarts.",
+        "2. Otherwise, over stdio, the server writes a link to a page on 127.0.0.1 to its log (stderr, where the client keeps the server's log) and gives the agent only an approval id. The human opens the link and approves; the agent calls the tool again with the same arguments and the approval id. An approval is for one call, expires after 10 minutes, and is gone when the server restarts. At most 32 approvals wait at once. `--no-approval-page` turns this path off.",
         "3. Otherwise the call is refused. An operator can allow chosen operations at start with `--allow-unapproved <selector>`: a tool name, `toolset.*`, `METHOD /path`, or `*`. The allowed selectors are printed at start.",
         "",
-        "Nothing in a tool's arguments can approve a call.",
+        "Nothing in a tool's arguments can approve a call. The limit of path 2: it stops a model that can only call tools or fetch the links it is given. An agent that can read the server's log, or run commands as the user, can find the link and approve its own call; give such an agent `--no-approval-page`, or a client that shows forms.",
       ]
       : []),
   ];

@@ -4,12 +4,13 @@
  * Path B, the loopback page: when the client can show no form of its own and the server runs over stdio, the server
  * opens (once) an HTTP listener on 127.0.0.1 at a random port, under a random path secret. Each pending approval is a
  * page that shows the request summary and the redacted arguments; approving is a same-origin POST carrying the
- * page's own token. The model then calls the same tool again with the same arguments and the approval id; the server
- * runs it only when that id was approved on the page, the arguments' digest matches, it was not used and it has not
- * expired.
+ * page's own token. The page's link goes to the server's log (stderr), which the operator reads, and never into a
+ * tool result: a model that holds the link can fetch the page and approve its own call. The model gets the approval
+ * id only, then calls the same tool again with the same arguments and that id; the server runs it only when that id
+ * was approved on the page, the arguments' digest matches, it was not used and it has not expired.
  *
- * Honest limit: a local agent that can run shell commands can reach the page itself. Such an agent can also read the
- * API key from the environment, so this path does not claim to stop it; it stops a model that can only call tools.
+ * Honest limit: an agent that can read the server's log, or run commands as the user, can find the link and approve
+ * its own call. This path stops a model that can only call tools or fetch URLs it is given; it does not stop that.
  *
  * Runs inside the customer's process: no import from the rest of src.
  */
@@ -37,7 +38,10 @@ export function approvalText(ask: ApprovalAsk): { title: string; message: string
 export type ApprovalOutcome = "approved" | "declined" | "pending" | "mismatch" | "unknown";
 
 export interface ApprovalDesk {
-  /** Opens a pending approval and returns its id and page URL. */
+  /**
+   * Opens a pending approval and returns its id and page URL. The URL is for the operator's log only. Rejects with
+   * TooManyApprovals when `maxOpen` approvals are already waiting.
+   */
   open(ask: ApprovalAsk): Promise<{ id: string; url: string; expiresAt: number }>;
   /** Uses an approval for exactly this tool and digest. "approved" is returned once per id. */
   consume(id: string, tool: string, argsDigest: string): ApprovalOutcome;
@@ -49,17 +53,28 @@ interface Pending {
   ask: ApprovalAsk;
   token: string;
   exp: number;
-  status: "pending" | "approved" | "declined" | "used";
+  status: "pending" | "approved" | "declined";
 }
 
 export interface DeskOptions {
   /** 0 or absent: a random free port. */
   port?: number;
   ttlMs?: number;
+  /** How many approvals may wait at once (default 32). */
+  maxOpen?: number;
   now?: () => number;
 }
 
 const DEFAULT_TTL_MS = 10 * 60_000;
+const DEFAULT_MAX_OPEN = 32;
+
+/** open() when `maxOpen` approvals are already waiting: a model retrying a gated call cannot grow the desk. */
+export class TooManyApprovals extends Error {
+  constructor(readonly waiting: number) {
+    super(`${waiting} approvals are already waiting for a human`);
+    this.name = "TooManyApprovals";
+  }
+}
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
@@ -73,7 +88,7 @@ function same(a: string, b: string): boolean {
 
 function page(pending: Pending, action: string, note?: string): string {
   const text = approvalText(pending.ask);
-  const state = pending.status === "pending" ? "" : `<p class="state">This request is ${pending.status === "used" ? "approved and used" : pending.status}.</p>`;
+  const state = pending.status === "pending" ? "" : `<p class="state">This request is ${pending.status}.</p>`;
   const form = pending.status === "pending"
     ? `<form method="post" action="${escapeHtml(action)}"><input type="hidden" name="token" value="${escapeHtml(pending.token)}"><button name="decision" value="approve">Approve this call</button> <button name="decision" value="decline">Decline</button></form>`
     : "";
@@ -98,6 +113,7 @@ async function readForm(request: IncomingMessage, limit = 4096): Promise<URLSear
 export function createApprovalDesk(options: DeskOptions = {}): ApprovalDesk {
   const now = options.now ?? (() => Date.now());
   const ttl = options.ttlMs ?? DEFAULT_TTL_MS;
+  const maxOpen = options.maxOpen ?? DEFAULT_MAX_OPEN;
   const secret = randomBytes(24).toString("base64url");
   const pending = new Map<string, Pending>();
   let server: Server | undefined;
@@ -158,8 +174,16 @@ export function createApprovalDesk(options: DeskOptions = {}): ApprovalDesk {
     return listening;
   };
 
+  /** Drops every approval past its expiry: an expired one can be neither approved nor used. */
+  const prune = (): void => {
+    const at = now();
+    for (const [id, item] of pending) if (item.exp <= at) pending.delete(id);
+  };
+
   return {
     async open(ask) {
+      prune();
+      if (pending.size >= maxOpen) throw new TooManyApprovals(pending.size);
       await listen();
       const id = randomBytes(12).toString("base64url");
       const exp = now() + ttl;
@@ -169,13 +193,16 @@ export function createApprovalDesk(options: DeskOptions = {}): ApprovalDesk {
     consume(id, tool, argsDigest) {
       const item = pending.get(id);
       if (!item) return "unknown";
-      if (item.status === "pending" && item.exp <= now()) item.status = "declined";
-      if (item.ask.tool !== tool || item.ask.request.argsDigest !== argsDigest) return "mismatch";
-      if (item.status === "approved") {
-        item.status = "used";
-        return "approved";
+      if (item.exp <= now()) {
+        pending.delete(id);
+        return item.status === "pending" || item.status === "declined" ? "declined" : "unknown";
       }
-      if (item.status === "used") return "unknown";
+      if (item.ask.tool !== tool || item.ask.request.argsDigest !== argsDigest) return "mismatch";
+      if (item.status === "approved" || item.status === "declined") {
+        // Used or answered: the entry goes, so the page of it is gone too.
+        pending.delete(id);
+        return item.status;
+      }
       return item.status;
     },
     async close() {

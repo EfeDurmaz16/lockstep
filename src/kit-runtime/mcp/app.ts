@@ -23,7 +23,7 @@ import type { SdkBridge, SdkCallInput } from "../core/sdk-bridge.js";
 import { editDistance } from "../core/suggest.js";
 import type { TypeLookup } from "../core/shapes.js";
 import { typesOf, type RawArgs } from "../core/validate.js";
-import { approvalText, type ApprovalDesk } from "./approval.js";
+import { approvalText, TooManyApprovals, type ApprovalDesk } from "./approval.js";
 import type { McpConfig, McpKitDefaults } from "./config.js";
 import { toolDescription } from "./describe.js";
 import { resultForEra, toolForEra, type EraFeatures } from "./era.js";
@@ -329,14 +329,20 @@ export function createMcpApp(options: AppOptions): McpApp {
       const state = seal({ tool: row.mcp.tool, argsDigest: request.argsDigest, exp: now() + APPROVAL_TTL_MS, nonce: newNonce() }, sealKey);
       return { kind: "input", key: APPROVAL_INPUT, title: text.title, message: text.message, requestState: state };
     }
-    // Path B: the loopback page, on stdio only.
+    // Path B: the loopback page, on stdio only. Its link goes to the operator's log and never into the result: a model
+    // that holds the link can open the page and approve its own call.
     if (options.desk && options.transport === "stdio") {
       try {
         const opened = await options.desk.open(ask);
-        return textOf(makeFailure("approval_required", `${row.mcp.tool} needs a human's approval for this exact call. Ask the user to open ${opened.url} and approve it, then call ${row.mcp.tool} again with the same arguments and ${layout.approval ?? "approval_id"} set to ${opened.id}. Nothing was sent.`), {
-          approval: { id: opened.id, url: opened.url, expiresAt: new Date(opened.expiresAt).toISOString(), summary: request.summary },
-        }, [{ text: `ask the user to open ${opened.url} and approve, then call ${row.mcp.tool} again with ${layout.approval ?? "approval_id"}: "${opened.id}"` }]);
+        options.log({ event: "approval-requested", tool: row.mcp.tool, id: opened.id, summary: request.summary, url: opened.url, expiresAt: new Date(opened.expiresAt).toISOString() });
+        const argName = layout.approval ?? "approval_id";
+        return textOf(makeFailure("approval_required", `${row.mcp.tool} needs a human's approval for this exact call. The MCP server wrote an approval link to its log for the user; ask the user to open it and approve approval ${opened.id}, then call ${row.mcp.tool} again with the same arguments and ${argName} set to ${opened.id}. Nothing was sent.`), {
+          approval: { id: opened.id, expiresAt: new Date(opened.expiresAt).toISOString(), summary: request.summary },
+        }, [{ text: `ask the user to approve ${opened.id} on the approval page the MCP server's log links, then call ${row.mcp.tool} again with ${argName}: "${opened.id}"` }]);
       } catch (error) {
+        if (error instanceof TooManyApprovals) {
+          return textOf(makeFailure("approval_required", `${row.mcp.tool} needs a human's approval, and ${error.waiting} approvals are already waiting. Ask the user to answer them, or wait for them to expire, before asking again. Nothing was sent.`), { approval: { summary: request.summary } });
+        }
         options.log({ event: "approval-page-failed", message: error instanceof Error ? error.message : String(error) });
       }
     }
