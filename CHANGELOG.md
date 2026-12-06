@@ -101,6 +101,15 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 - A published oclif plugin (an `oclif` block that names commands, no bin of its own) is a CLI surface (`salesforcecli/plugin-api`). A repository name that joins the company's name and a language word (`datadogpy`) counts as the company's library.
 - Discovery finds more of a company's own surfaces from the name alone: a repository named for the company and a language (`cronofy-ruby`, `posthog-python`), a CLI the listing names (`netlify/cli`, `planetscale/cli`, a monorepo CLI package whose bin is the company's name), every package of a monorepo with no published package at its root in its own folder, and the SDK, CLI and MCP packages of a monorepo that is not itself a surface (`netlify/build`'s `packages/js-client`). Repositories named for the company rank first under the raw-read budget. An organization with two public repositories or fewer takes the login two or more registries' namesake packages lead to (`postmark` finds `ActiveCampaign`). README API origins are read only with `--probe`, a hand-written repository costs fewer raw reads, and a path the commit's tree does not list costs none. A Gradle or Maven build of modules stays one SDK; cookbook, playground and course repositories are examples; a `setup.py` that names the package through a module constant is read.
 
+### Judged report: fleet, org --depth judged, fix and dashboard (breaking)
+
+- `lockstep fleet` and `lockstep org --depth judged` are one pipeline that writes `report.json` (`lockstep.org-report/v2`) and `report.html`; fleet adds `fleet.json` (`lockstep.fleet/v1`). See `docs/fleet.md` and `docs/org.md`.
+- `fleet` no longer writes `fleet.md` and no longer takes `--stale-days`: it is an unknown flag (exit 2). Release lag is a release fact of `lockstep org`. Remove the flag from CI scripts.
+- A finding is shown only when its kind clears the show rule over `src/data/precision.json`; today every finding-basis kind is held back. A run that shows nothing while findings are held back is `cannot-judge` and exits 2, where it could not say "no drift".
+- `--prove` runs each generated test against the published SDK only in a container with no network. There is no `--prove-on host`.
+- `--sandbox-base-url`, `--sandbox-token-env` and `--min-severity` are `fleet` flags; `org` no longer takes the sandbox flags, because an org run reads only SDKs it fetched, and a fetched SDK is never run on this machine.
+- New: `lockstep fix` turns each shown finding into a plan (a failing test, a docs edit, a wire repro, a regeneration) and, with `--repo` and `--write`, one pull request or issue each; `lockstep dashboard` keeps one GitHub issue that lists them. See `docs/fix.md`.
+
 ### Start in one line
 
 - The start works now from a tarball: `npx --yes --package ./lockstep-0.2.0.tgz lockstep init`, then `generate` and `check`, with nothing installed first. README and `docs/install.md` lead with that line, and `docs/install.md` lists every prerequisite in one table.
