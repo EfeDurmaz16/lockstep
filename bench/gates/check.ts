@@ -40,6 +40,7 @@ import {
   type OrgReplays,
   type OrgStoreIndex,
 } from "../truth/tools/org.js";
+import { PR10_SCORERS } from "./pr10.js";
 import { PR9_SCORERS } from "./pr9.js";
 
 export type GateOp = ">=" | "<=" | "==";
@@ -202,6 +203,8 @@ export const SCORERS: Record<string, Scorer> = {
   install: async (ctx) => scoreInstall(ctx.inputs.smoke, ctx.inputs.repoRoot),
   // PR 9 (bench/gates/pr9.ts): one scorer per row name of bench/data/gates/pr9.json.
   ...PR9_SCORERS,
+  // PR 10 (bench/gates/pr10.ts): one scorer per row name of bench/data/gates/pr10.json.
+  ...PR10_SCORERS,
 };
 
 export function compare(op: GateOp, measured: number, value: number): boolean {
