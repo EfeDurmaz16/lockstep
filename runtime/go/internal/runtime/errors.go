@@ -42,7 +42,7 @@ const (
 const maxErrorBody = 1 << 20
 
 // APIError is every failure of a call except a missing credential: a
-// response outside 2xx (StatusCode set), a stream error event, and the
+// response of 400 or more (StatusCode set), a stream error event, and the
 // transport failures (connection, timeout, abort, a refused redirect, a body
 // that did not decode, an input the runtime refused). Read it with
 // [errors.As], or ask a predicate such as [IsNotFound]:
@@ -252,7 +252,7 @@ func IsRateLimited(err error) bool { return KindOf(err) == KindRateLimit }
 // IsServerError reports a 5xx.
 func IsServerError(err error) bool { return KindOf(err) == KindServer }
 
-// IsAPIError reports a status outside 2xx that has no kind of its own.
+// IsAPIError reports a status of 400 or more that has no kind of its own.
 func IsAPIError(err error) bool { return KindOf(err) == KindAPI }
 
 // IsConnectionError reports a request that never got a response.

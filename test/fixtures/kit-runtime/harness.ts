@@ -20,7 +20,7 @@ import type { InvokeContext } from "../../../src/kit-runtime/core/invoke.js";
 import type { KitTable, OperationRow, ScalarRow, ShapeRow, UseRow } from "../../../src/kit-runtime/core/row.js";
 import { tableFromMemory } from "../../../src/kit-runtime/core/row.js";
 import type { Consent } from "../../../src/kit-runtime/core/safety.js";
-import type { SdkBridge, SdkCallInput, SdkCallOptions, SdkFailure, SdkPage, SdkResponseMeta } from "../../../src/kit-runtime/core/sdk-bridge.js";
+import type { SdkBridge, SdkCallInput, SdkCallOptions, SdkFailure, SdkNext, SdkPage, SdkResponseMeta } from "../../../src/kit-runtime/core/sdk-bridge.js";
 import { resolveUse, typeLookup, type TypeLookup } from "../../../src/kit-runtime/core/shapes.js";
 import type { TsClientLike } from "../../../src/kit-runtime/core/ts-bridge.js";
 import { WarningLog } from "../../../src/kit-runtime/core/warnings.js";
@@ -144,7 +144,7 @@ export function contextOf(table: KitTable, sdk: SdkBridge, target: ResolvedTarge
 
 export type FakeStep =
   | { value: unknown; status?: number; headers?: Record<string, string>; attempts?: number }
-  | { page: unknown[]; hasNext: boolean; token?: string; attempts?: number }
+  | { page: unknown[]; hasNext: boolean; token?: string; next?: SdkNext; attempts?: number }
   | { failure: Partial<SdkFailure> & Pick<SdkFailure, "kind" | "sent"> };
 
 export interface FakeCall { kind: "call" | "page" | "stream"; key: string; input: SdkCallInput; options: SdkCallOptions & { token?: string; pageSize?: number } }
@@ -178,7 +178,7 @@ export function fakeBridge(steps: FakeStep[] = [{ value: { ok: true } }]): SdkBr
       const step = next();
       if ("failure" in step) return fail(step);
       if (!("page" in step)) return { items: [], body: step.value, meta: meta(step), hasNext: false };
-      return { items: step.page, body: { data: step.page }, meta: meta({ attempts: step.attempts ?? 1 }), hasNext: step.hasNext, ...(step.token !== undefined ? { token: step.token } : {}) };
+      return { items: step.page, body: { data: step.page }, meta: meta({ attempts: step.attempts ?? 1 }), hasNext: step.hasNext, ...(step.token !== undefined ? { token: step.token } : {}), ...(step.next ? { next: step.next } : {}) };
     },
     stream(key, input, options) {
       calls.push({ kind: "stream", key, input, options });

@@ -43,7 +43,11 @@ export interface ResultMeta {
   requestId?: string;
   attempts: number;
   waitedMs: number;
-  page?: { next: string | null; fetched: number; complete: boolean };
+  /**
+   * A collected list: `next` is this kit's token (`--next`). One page (an MCP call, `--raw`): `next` is the API's own
+   * value for the input `input` names (a cursor, a page number, an offset), null on the last page.
+   */
+  page?: { next: string | number | null; fetched: number; complete: boolean; input?: string };
   warnings: Warning[];
   drift?: DriftNote[];
   planned?: PlannedRequest;

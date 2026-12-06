@@ -18,7 +18,7 @@ import type { CommandResult, DriftNote, Failure, PlannedRequest, ResultMeta } fr
 import type { IdentityRow, OperationRow, TableSource } from "./row.js";
 import { gate, type Consent } from "./safety.js";
 import { redact } from "./sanitize.js";
-import type { AttemptInfo, SdkBridge, SdkCallInput, SdkCallOptions, SdkFailure } from "./sdk-bridge.js";
+import type { AttemptInfo, SdkBridge, SdkCallInput, SdkCallOptions, SdkFailure, SdkPage, SdkResponseMeta } from "./sdk-bridge.js";
 import { isPlainObject, validateValue } from "./shapes.js";
 import { driftOf, envelopeDrift, stripUndocumented, typesOf, validateInput, validateOutput, type RawArgs } from "./validate.js";
 import { warningsFor, type WarningLog } from "./warnings.js";
@@ -98,6 +98,23 @@ function planned(row: OperationRow, input: SdkCallInput, ctx: InvokeContext, key
 
 function first(fields: readonly { message: string }[]): string {
   return fields.length === 1 ? fields[0]!.message : `${fields[0]!.message} (and ${fields.length - 1} more)`;
+}
+
+/**
+ * One page as a call's answer. `meta.page` names the next page when a later call can ask for it: the value the SDK's
+ * page step sets on one of the row's inputs (string or number), or null on the last page. A next page reached only by
+ * a URL (a Link header, a next URL) has no input to take it, so no page is named.
+ */
+function onePage(row: OperationRow, page: SdkPage, meta: ResultMeta): { value: unknown; meta: SdkResponseMeta } {
+  const fetched = page.items.length;
+  if (!page.hasNext) {
+    meta.page = { next: null, fetched, complete: true };
+  } else if (page.next?.kind === "set" && (typeof page.next.value === "string" || (typeof page.next.value === "number" && Number.isFinite(page.next.value)))) {
+    const slot = page.next;
+    const target = row.inputs.find((spec) => spec.in === slot.in && spec.wire === slot.name);
+    if (target) meta.page = { next: slot.value as string | number, fetched, complete: false, input: target.id };
+  }
+  return { value: page.body, meta: page.meta };
 }
 
 /** The only function that reaches the network. Never throws for an API, validation, safety or network problem. */
@@ -272,7 +289,10 @@ export async function invoke(row: OperationRow, raw: RawArgs, ctx: InvokeContext
     reached = true;
     let value: unknown;
     try {
-      const answer = await ctx.sdk.call(row.key, input, options());
+      // One page of a list goes through the SDK's page step, so the result names the next page as the API's own value
+      // for the list's input. It is the list's first request as the SDK sends it: call()'s, except that a page list
+      // with a declared next page also sends its start page (firstRequest in runtime/ts/src/pagination.ts).
+      const answer = row.page ? onePage(row, await ctx.sdk.page(row.key, input, options()), meta) : await ctx.sdk.call(row.key, input, options());
       value = answer.value;
       meta.status = answer.meta.status;
       if (answer.meta.requestId !== undefined) meta.requestId = answer.meta.requestId;

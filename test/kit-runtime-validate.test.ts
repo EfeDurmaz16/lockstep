@@ -113,7 +113,15 @@ const ACCOUNT: TypeRow = {
 const STATUS: TypeRow = { id: "c:Status", name: "Status", shape: { k: "enum", base: "string", values: ["open", "closed"] } };
 const TAGS: TypeRow = { id: "c:Tags", name: "Tags", shape: { k: "array", items: { scalar: { k: "string", pattern: "^[a-z]+$" } }, uniqueItems: true, maxItems: 3 } };
 const TITLE: TypeRow = { id: "c:Title", name: "Title", shape: { k: "union", mode: "oneOf", variants: [{ scalar: { k: "string" } }, { scalar: { k: "integer" } }] } };
-const SMALL = lookup([NODE, NODES, PET, CAT, DOG, ACCOUNT, STATUS, TAGS, TITLE]);
+// GitHub's repos/get-content: a oneOf whose discriminator maps "array" to a member that is an array of entries.
+const CONTENT: TypeRow = {
+  id: "c:Content", name: "Content",
+  shape: { k: "union", mode: "oneOf", variants: [{ ref: "c:Directory" }, { ref: "c:File" }], discriminator: { property: "type", mapping: { array: "c:Directory", file: "c:File" } } },
+};
+const DIRECTORY: TypeRow = { id: "c:Directory", name: "Directory", shape: { k: "array", items: { ref: "c:Entry" } } };
+const ENTRY: TypeRow = { id: "c:Entry", name: "Entry", shape: { k: "object", extra: "open", fields: [{ wire: "type", type: { scalar: { k: "string" } }, required: true }] } };
+const FILE: TypeRow = { id: "c:File", name: "File", shape: { k: "object", extra: "open", fields: [{ wire: "type", type: { scalar: { k: "string" } }, required: true }, { wire: "size", type: { scalar: { k: "integer" } }, required: true }] } };
+const SMALL = lookup([NODE, NODES, PET, CAT, DOG, ACCOUNT, STATUS, TAGS, TITLE, CONTENT, DIRECTORY, ENTRY, FILE]);
 
 describe("rules of the kit validator", () => {
   const ok = (value: unknown, use: UseRow, direction: "request" | "response" = "response"): boolean => validateValue(value, use, SMALL, { direction }).length === 0;
@@ -142,6 +150,30 @@ describe("rules of the kit validator", () => {
     expect(ok({ kind: "cat", lives: 3 }, { ref: "c:Pet" })).toBe(true);
     expect(ok({ kind: "cat", good: true }, { ref: "c:Pet" })).toBe(false);
     expect(ok({ kind: "cow" }, { ref: "c:Pet" })).toBe(false);
+  });
+
+  it("takes a member of a discriminated union that is not an object, and the JSON Schema says the same", () => {
+    const content: UseRow = { ref: "c:Content" };
+    // The array member: it was refused with "the value should be object, got array".
+    expect(validateValue([{ type: "dir" }], content, SMALL, { direction: "response" })).toEqual([]);
+    expect(ok([], content)).toBe(true);
+    expect(ok({ type: "file", size: 1 }, content)).toBe(true);
+    // Still refused: an array whose entries break the member, a value no member takes, an object by its tag.
+    expect(validateValue([{ type: 5 }], content, SMALL, { direction: "response" }).map((violation) => violation.instancePath)).toEqual(["/0/type"]);
+    expect(ok("dir", content)).toBe(false);
+    expect(ok(null, content)).toBe(false);
+    expect(ok({ type: "array" }, content)).toBe(false);
+    expect(ok({ type: "file" }, content)).toBe(false);
+    expect(ok({ size: 1 }, content)).toBe(false);
+    const ajv = new Ajv2020({ strict: false });
+    for (const form of ["full", "advertised"] as const) {
+      const check = ajv.compile(toJsonSchema(content, SMALL, { direction: "response", form }).schema);
+      for (const value of [[{ type: "dir" }], [], { type: "file", size: 1 }, [{ type: 5 }], "dir", null, 3, { type: "array" }, { type: "file" }, { size: 1 }]) {
+        expect(check(value), `${form} ${JSON.stringify(value)}`).toBe(ok(value, content));
+      }
+    }
+    // A union whose members are all objects keeps the schema it had.
+    expect(toJsonSchema({ ref: "c:Pet" }, SMALL, { direction: "response", form: "full" }).schema.$defs).toMatchObject({ Pet: { type: "object", required: ["kind"] } });
   });
 
   it("writes a recursive decl as a $ref to its own def, once", () => {

@@ -70,6 +70,19 @@ paths:
             examples: { default: { value: null } }
       responses: { "204": { description: locked } }
 `;
+/** One operation that answers with a file (GitHub's GET /octocat has the same shape). */
+const FILES_SPEC = `openapi: 3.0.3
+info: { title: Files, version: "1.0.0" }
+servers: [{ url: "https://api.files.test" }]
+paths:
+  /files/{file_id}/content:
+    get:
+      operationId: downloadFile
+      parameters:
+        - { name: file_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: the file, content: { application/pdf: { schema: { type: string, format: binary } } } }
+`;
 const getAccount: Script = { steps: [{ match: { method: "GET", path: "/v1/accounts/acc_1" }, respond: [{ status: 200, body: { json: account("acc_1") } }] }] };
 
 describe("the command tree", () => {
@@ -213,6 +226,36 @@ describe("output", () => {
       expect(run.stdout.trim().split("\n").map((line) => (JSON.parse(line) as { id: string }).id)).toEqual(["ord_1", "ord_2", "ord_3"]);
     } finally {
       await gated.close();
+    }
+  });
+
+  it("writes a file answer as its bytes, and as {bytes, media} wherever the output is JSON", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kit-cli-files-"));
+    const spec = join(dir, "files.yaml");
+    writeFileSync(spec, FILES_SPEC);
+    const files = writeContractKit(spec);
+    try {
+      const surface = JSON.parse(readFileSync(join(files.dir, "cli-surface.json"), "utf8")) as { commands: Array<{ key: string; path: string[] }> };
+      const command = [...surface.commands.find((entry) => entry.key === "GET /files/{file_id}/content")!.path, "f_1"];
+      const answer = (text: string): Script => ({ steps: [{ match: { path: "/files/f_1/content" }, respond: [{ status: 200, headers: { "content-type": "application/pdf" }, body: { text } }] }] });
+      const plain = await runCli(files, server, command, { script: answer("ab") });
+      expect(plain.exit, plain.stderr).toBe(0);
+      expect(plain.stdout).toBe("ab");
+      // --raw is the API's own body: the bytes, not a JSON rendering of them.
+      const raw = await runCli(files, server, [...command, "--raw"], { script: answer("ab") });
+      expect(raw.stdout).toBe("ab");
+      // JSON cannot carry raw bytes; it was {"0":97,"1":98} for "ab" and {} for an empty file.
+      const json = await runCli(files, server, [...command, "--json"], { script: answer("ab") });
+      expect(json.exit, json.stderr).toBe(0);
+      expect(JSON.parse(json.stdout)).toEqual({ bytes: 2, media: "application/pdf" });
+      const empty = await runCli(files, server, [...command, "--json"], { script: answer("") });
+      expect(JSON.parse(empty.stdout)).toEqual({ bytes: 0, media: "application/pdf" });
+      const agent = await runCli(files, server, command, { script: answer("ab"), env: { CLAUDECODE: "1" } });
+      expect(JSON.parse(agent.stdout)).toEqual({ bytes: 2, media: "application/pdf" });
+      expect(readFileSync(join(files.dir, "CLI.md"), "utf8")).toContain("`--json` prints `{bytes, media}`");
+    } finally {
+      files.cleanup();
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 

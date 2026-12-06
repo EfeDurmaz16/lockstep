@@ -142,6 +142,18 @@ def _number(value: object, default: int) -> int:
     return default
 
 
+def _link_header_edit(headers: Mapping[str, str], request_url: str, warn: Callable[[str], None]) -> Optional[Edit]:
+    """The Link header's next: followed on this origin only, else None with a warning."""
+    target = link_next(next((value for key, value in headers.items() if key.lower() == "link"), None))
+    if not target:
+        return None
+    absolute = urljoin(request_url, target)
+    if origin(absolute) != origin(request_url):
+        warn(f"the next page link points at another origin ({origin(absolute)[1]}); the list stops here")
+        return None
+    return {"url": absolute}
+
+
 def next_edit(page: DescriptorPage, sent: Callable[[str, str], object], body: object, headers: Mapping[str, str], request_url: str, items: List[object], warn: Callable[[str], None]) -> Optional[Edit]:
     """The edit for the next request, or None on the last page. `sent(slot, name)` is the value that request sent."""
     step = page["step"]
@@ -162,7 +174,11 @@ def next_edit(page: DescriptorPage, sent: Callable[[str, str], object], body: ob
                 return None
             return {"url": absolute}
         cursor = value_at(body, step["next"]) if step["next"] else loose_cursor(body)
-        return _slot_edit(step["param"], cursor) if _continues(cursor) else None
+        if _continues(cursor):
+            return _slot_edit(step["param"], cursor)
+        # A cursor the spec names no field for (GitHub's after, cursor and since lists) may go on in the Link header,
+        # read as the linkHeader kind reads it: its next, on this origin only.
+        return None if step["next"] else _link_header_edit(headers, request_url, warn)
     if step["kind"] == "afterId":
         if value_at(body, step["hasMore"]) is not True or not items:
             return None
@@ -197,14 +213,7 @@ def next_edit(page: DescriptorPage, sent: Callable[[str, str], object], body: ob
             return None
         return _slot_edit(slot, offset + len(items))
     if step["kind"] == "linkHeader":
-        target = link_next(next((value for key, value in headers.items() if key.lower() == "link"), None))
-        if not target:
-            return None
-        absolute = urljoin(request_url, target)
-        if origin(absolute) != origin(request_url):
-            warn(f"the next page link points at another origin ({origin(absolute)[1]}); the list stops here")
-            return None
-        return {"url": absolute}
+        return _link_header_edit(headers, request_url, warn)
     if step["kind"] == "nextUrl":
         next_url = value_at(body, step["next"])
         if not isinstance(next_url, str) or not next_url:

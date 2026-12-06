@@ -15,7 +15,7 @@ import { JSON_SCHEMA_DIALECT, toJsonSchema, type JsonSchema } from "../core/json
 import type { CommandResult, DriftNote, Failure, Warning } from "../core/result.js";
 import type { OpKey, OperationRow, OutputContract, PathRow } from "../core/row.js";
 import { untrusted, untrustedDeep } from "../core/sanitize.js";
-import { isPlainObject, validateValue, valueAt, withValueAt, type TypeLookup } from "../core/shapes.js";
+import { bytesSummary, isPlainObject, validateValue, valueAt, withValueAt, type TypeLookup } from "../core/shapes.js";
 import type { RawArgs } from "../core/validate.js";
 import type { EraFeatures } from "./era.js";
 
@@ -25,7 +25,7 @@ export interface ResultEnvelope {
   result?: unknown;
   unvalidated?: unknown;
   drift?: DriftNote[];
-  page?: { next: string | null; fetched: number };
+  page?: { next: string | number | null; fetched: number };
   truncated?: { reason: "budget"; kept: number; total?: number; hint: string };
   warnings?: Warning[];
   idempotencyKey?: string;
@@ -220,16 +220,6 @@ function textResult(text: string, extra: Partial<ToolResult> = {}): ToolResult {
   return { content: [{ type: "text", text }], ...extra };
 }
 
-/** The value of a bytes response, summarized: its size and media type, never the bytes. */
-function bytesSummary(value: unknown, row: OperationRow): Record<string, unknown> {
-  let size: number | undefined;
-  if (value instanceof Uint8Array) size = value.byteLength;
-  else if (value instanceof ArrayBuffer) size = value.byteLength;
-  else if (typeof value === "string") size = value.length;
-  else if (value && typeof value === "object" && typeof (value as { size?: unknown }).size === "number") size = (value as { size: number }).size;
-  return { bytes: size ?? null, ...(row.response.media ? { media: row.response.media } : {}) };
-}
-
 /** A successful or failed CommandResult as a tool result. Failures go through failureResult. */
 export function shapeResult(result: CommandResult, row: OperationRow, era: EraFeatures, options: ShapeOptions): ToolResult {
   if (!result.ok) return failureResult(result.failure, result.meta.warnings);
@@ -245,7 +235,7 @@ export function shapeResult(result: CommandResult, row: OperationRow, era: EraFe
   const warnings = allWarnings.length ? allWarnings : undefined;
   if (row.response.kind === "empty" || row.response.kind === "bytes") {
     // An empty success still has a `result` (null), as every other success does, so a model reads one shape.
-    const value = row.response.kind === "bytes" ? bytesSummary(result.data, row) : { result: null, status: meta.status ?? null };
+    const value = row.response.kind === "bytes" ? bytesSummary(result.data, row.response.media) : { result: null, status: meta.status ?? null };
     const body: Record<string, unknown> = { ...value, ...(warnings ? { warnings } : {}), ...(meta.idempotencyKey !== undefined ? { idempotencyKey: meta.idempotencyKey } : {}) };
     return textResult(JSON.stringify(body), era.structuredContent ? { structuredContent: body } : {});
   }

@@ -47,7 +47,7 @@ Operations whose request body is raw text or bytes get no tool. The README's "No
 ## Result size
 
 - One result has a token budget (`--max-result-tokens`, `mcp.maxResultTokens`, default 6,000). A list over the budget loses trailing rows; the result stays valid JSON and says what was kept under `truncated`.
-- The answer is under `result` when it matched the documented type, else under `unvalidated` with the differences under `drift`; the next page is the API's own cursor under `page`. One tool call is one API request.
+- The answer is under `result` when it matched the documented type, else under `unvalidated` with the differences under `drift`; the next page is the API's own cursor under `page` (`next` is the value the list's cursor, page or offset argument takes back, null on the last page; a list that goes on by a URL, a Link header or a next URL, names none). One tool call is one API request.
 - `fields` keeps only the named fields of each row.
 - An event stream is read to its end, to 200 events or to the result budget, whichever comes first, and a cut says so.
 

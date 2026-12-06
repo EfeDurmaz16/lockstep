@@ -3,16 +3,18 @@
 // round trip and the filters hash; the one status map; next steps dropped when they cannot be filled; the bridge's
 // input mapping and its reading of the runtime's errors by brand.
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { createDeadline, deadlineReasonOf } from "../src/kit-runtime/core/deadline.js";
 import { fillFrom, nextSteps, reasonForStatus, STATUS_REASON } from "../src/kit-runtime/core/errors.js";
 import { decodePageToken, encodePageToken, filtersHash } from "../src/kit-runtime/core/paging.js";
 import { tableFromMemory } from "../src/kit-runtime/core/row.js";
-import { createTsBridge, toCallInput, type TsClientLike } from "../src/kit-runtime/core/ts-bridge.js";
+import { createTsBridge, nextOf, toCallInput, type TsClientLike } from "../src/kit-runtime/core/ts-bridge.js";
 import { WarningLog, warningsFor } from "../src/kit-runtime/core/warnings.js";
 import { FailureError } from "../src/kit-runtime/core/errors.js";
 import { invoke } from "../src/kit-runtime/core/invoke.js";
+import type { SdkNext } from "../src/kit-runtime/core/sdk-bridge.js";
 import { contextOf, fakeBridge, planTable, rowOf, specFor, targetOf } from "./fixtures/kit-runtime/harness.js";
 
 const CORE = "src/kit-runtime/core";
@@ -109,6 +111,25 @@ describe("the TypeScript bridge", () => {
     expect(toCallInput(list.sdk.descriptor, { path: {}, query: { status: "paid", cursor: "c1" }, headers: {}, cookies: {} }, 3)).toEqual({ path: [], params: { cursor: "c1", status: "paid", limit: 3 } });
     const items = rowOf(table, "POST /v1/orders/{id}/items");
     expect(toCallInput(items.sdk.descriptor, { path: { id: "ord_1" }, query: {}, headers: {}, cookies: {}, body: { sku: "s", quantity: 1 } })).toEqual({ path: ["ord_1"], params: {}, body: { sku: "s", quantity: 1 } });
+  });
+
+  it("reads the next request out of the SDK's page token: a value for one input, or a whole URL", async () => {
+    const runtime = (await import(pathToFileURL(resolve("runtime/ts/src/pagination.ts")).href)) as { encodePageToken(edit: unknown): string };
+    expect(nextOf(runtime.encodePageToken({ kind: "set", slot: { in: "query", name: "cursor" }, value: "c/2+é" }))).toEqual({ kind: "set", in: "query", name: "cursor", value: "c/2+é" });
+    expect(nextOf(runtime.encodePageToken({ kind: "set", slot: { in: "body", name: "page" }, value: 3 }))).toEqual({ kind: "set", in: "body", name: "page", value: 3 });
+    expect(nextOf(runtime.encodePageToken({ kind: "url", url: "https://api.test/v1/items?page=2" }))).toEqual({ kind: "url", url: "https://api.test/v1/items?page=2" });
+    expect(nextOf("not-a-token")).toBeUndefined();
+    expect(nextOf(runtime.encodePageToken({ kind: "set", slot: { in: "path", name: "id" }, value: 1 }))).toBeUndefined();
+  });
+
+  it("names no next page on one page whose next is a URL, since no input takes it", async () => {
+    const row = rowOf(table, "GET /v1/orders");
+    const page = (next: SdkNext) => fakeBridge([{ page: [{ id: "ord_1" }], hasNext: true, token: "t", next }]);
+    const byUrl = await invoke(row, { values: {} }, contextOf(table, page({ kind: "url", url: "https://api.example.com/v1/orders?after=1" }), targetOf("https://api.example.com"), { mode: "call" }));
+    expect(byUrl.ok).toBe(true);
+    expect(byUrl.meta.page).toBeUndefined();
+    const bySlot = await invoke(row, { values: {} }, contextOf(table, page({ kind: "set", in: "query", name: "cursor", value: "c2" }), targetOf("https://api.example.com"), { mode: "call" }));
+    expect(bySlot.meta.page).toEqual({ next: "c2", fetched: 1, complete: false, input: "query:cursor" });
   });
 
   it("reads a runtime error by its brand and fields, and calls nothing it was not asked to", () => {
