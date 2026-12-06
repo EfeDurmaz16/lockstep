@@ -58,7 +58,10 @@ class FileNodes {
   /** How many parents refer to the node (the roots are not counted). */
   readonly uses: number[] = [];
   readonly roots: number[][] = [];
-  private readonly ids = new Map<string, number>();
+  readonly strings = new Map<string, number>();
+  private readonly numbers = new Map<number, number>();
+  /** Objects and arrays by a hash of their kind, key list and children: the ids with that hash. */
+  private readonly composites = new Map<number, number[]>();
   private readonly lists: KeyLists;
 
   constructor(lists: KeyLists) {
@@ -69,60 +72,93 @@ class FileNodes {
     if (value === null || value === undefined || typeof value === "function" || typeof value === "symbol") return -1 - PACK_NULL;
     if (value === false) return -1 - PACK_FALSE;
     if (value === true) return -1 - PACK_TRUE;
-    if (typeof value === "string") return this.node(`s${value}`, STRING, value, -1, []);
-    if (typeof value === "number") return Number.isFinite(value) ? this.node(`n${JSON.stringify(value)}`, NUMBER, value, -1, []) : -1 - PACK_NULL;
+    if (typeof value === "string") {
+      let id = this.strings.get(value);
+      if (id === undefined) this.strings.set(value, (id = this.push(STRING, value, -1, [])));
+      return id;
+    }
+    if (typeof value === "number") {
+      if (!Number.isFinite(value)) return -1 - PACK_NULL;
+      // A Map key compares -0 equal to 0, and JSON writes both as 0.
+      let id = this.numbers.get(value);
+      if (id === undefined) this.numbers.set(value, (id = this.push(NUMBER, value, -1, [])));
+      return id;
+    }
     if (Array.isArray(value)) {
       // Array.from reads a hole as undefined, which JSON writes as null.
-      const kids = Array.from(value as unknown[], (item) => this.add(item));
-      return this.node(`a${kids.join(",")}`, ARRAY, kids, -1, kids);
+      return this.composite(ARRAY, -1, Array.from(value as unknown[], (item) => this.add(item)));
     }
     if (typeof value === "object") {
       const record = value as Record<string, unknown>;
-      // JSON.stringify leaves out a key whose value it cannot write.
-      const keys = Object.keys(record).filter((key) => {
+      const keys: string[] = [];
+      const kids: number[] = [];
+      for (const key of Object.keys(record)) {
         const item = record[key];
-        return item !== undefined && typeof item !== "function" && typeof item !== "symbol";
-      });
-      const list = this.lists.id(keys);
-      const kids = keys.map((key) => this.add(record[key]));
-      return this.node(`o${list}:${kids.join(",")}`, OBJECT, kids, list, kids);
+        // JSON.stringify leaves out a key whose value it cannot write.
+        if (item === undefined || typeof item === "function" || typeof item === "symbol") continue;
+        keys.push(key);
+        kids.push(this.add(item));
+      }
+      return this.composite(OBJECT, this.lists.id(keys), kids);
     }
     throw new Error(`pack: cannot write a ${typeof value}`);
   }
 
-  private node(key: string, kind: number, data: string | number | number[], keyList: number, kids: readonly number[]): number {
-    let id = this.ids.get(key);
-    if (id === undefined) {
-      id = this.kind.length;
-      this.ids.set(key, id);
-      this.kind.push(kind);
-      this.data.push(data);
-      this.keyList.push(keyList);
-      this.uses.push(0);
-      for (const kid of kids) if (kid >= 0) this.uses[kid]! += 1;
-      if (kind === OBJECT) this.lists.count(keyList);
+  private composite(kind: number, keyList: number, kids: number[]): number {
+    let hash = Math.imul(kind + 1, 0x9e3779b1) ^ keyList;
+    for (const kid of kids) hash = Math.imul(hash ^ kid, 0x01000193);
+    const same = this.composites.get(hash);
+    if (same) {
+      for (const id of same) {
+        const other = this.data[id] as number[];
+        if (this.kind[id] === kind && this.keyList[id] === keyList && other.length === kids.length && other.every((kid, at) => kid === kids[at])) return id;
+      }
     }
+    const id = this.push(kind, kids, keyList, kids);
+    if (same) same.push(id);
+    else this.composites.set(hash, [id]);
+    return id;
+  }
+
+  private push(kind: number, data: string | number | number[], keyList: number, kids: readonly number[]): number {
+    const id = this.kind.length;
+    this.kind.push(kind);
+    this.data.push(data);
+    this.keyList.push(keyList);
+    this.uses.push(0);
+    for (const kid of kids) if (kid >= 0) this.uses[kid]! += 1;
+    if (kind === OBJECT) this.lists.count(keyList);
     return id;
   }
 }
 
+interface KeyTrie {
+  id: number;
+  next: Map<string, KeyTrie>;
+}
+
 /** The key lists of every file's objects, most used first. */
 class KeyLists {
-  private readonly ids = new Map<string, number>();
+  /** A trie over the keys in order: the list ending at a node is its `id`, -1 for none. */
+  private readonly root: KeyTrie = { id: -1, next: new Map() };
   private readonly lists: string[][] = [];
   private readonly counts: number[] = [];
-  private order: number[] | undefined;
+  /** Per key list id, its position as token digits, once the order is fixed. */
+  private tokens: string[] | undefined;
 
   id(keys: string[]): number {
-    const text = keys.join("\u0000");
-    let id = this.ids.get(text);
-    if (id === undefined) {
-      id = this.lists.length;
-      this.ids.set(text, id);
+    let node = this.root;
+    for (const key of keys) {
+      let next = node.next.get(key);
+      if (!next) node.next.set(key, (next = { id: -1, next: new Map() }));
+      node = next;
+    }
+    if (node.id < 0) {
+      node.id = this.lists.length;
       this.lists.push(keys);
       this.counts.push(0);
     }
-    return id;
+    return node.id;
   }
 
   count(id: number): void {
@@ -133,14 +169,16 @@ class KeyLists {
   finish(): string[][] {
     const text = (id: number): string => this.lists[id]!.join("\u0000");
     const sorted = this.lists.map((_, id) => id).sort((a, b) => this.counts[b]! - this.counts[a]! || compareText(text(a), text(b)));
-    this.order = [];
-    sorted.forEach((id, position) => (this.order![id] = position));
+    const tokens: string[] = [];
+    sorted.forEach((id, position) => (tokens[id] = packNumber(position)));
+    this.tokens = tokens;
     return sorted.map((id) => this.lists[id]!);
   }
 
-  position(id: number): number {
-    if (!this.order) throw new Error("pack: key lists used before they were finished");
-    return this.order[id]!;
+  /** A key list's position in the finished order, as token digits. */
+  token(id: number): string {
+    if (!this.tokens) throw new Error("pack: key lists used before they were finished");
+    return this.tokens[id]!;
   }
 }
 
@@ -172,27 +210,29 @@ function packFile(nodes: FileNodes, lists: KeyLists): PackedFileParts {
     if (kind[id] === STRING) stringIds.push(id);
     else if (kind[id] === NUMBER || (uses[id]! > 1 && (data[id] as number[]).length > 0)) valueIds.push(id);
   }
-  stringIds.sort((a, b) => compareText(data[a] as string, data[b] as string));
+  // The default sort compares UTF-16 code units, as compareText does.
+  const sorted = stringIds.map((id) => data[id] as string).sort();
   // The most used values get the shortest references; ties keep the order the values first appeared in.
   valueIds.sort((a, b) => uses[b]! - uses[a]! || a - b);
-  const refOf = new Map<number, string>();
-  stringIds.forEach((id, position) => refOf.set(id, packNumber(PACK_REF + position)));
-  valueIds.forEach((id, position) => refOf.set(id, packNumber(PACK_REF + stringIds.length + position)));
+  /** Per node id, its reference as token digits, for the strings and the values. */
+  const refOf: Array<string | undefined> = new Array<string | undefined>(kind.length).fill(undefined);
+  sorted.forEach((text, position) => (refOf[nodes.strings.get(text)!] = packNumber(PACK_REF + position)));
+  valueIds.forEach((id, position) => (refOf[id] = packNumber(PACK_REF + sorted.length + position)));
 
   /** `whole`: an object or array written out even when it is one of the values (a root is always whole). */
   const token = (id: number, whole: boolean): string => {
     if (id < 0) return PACK_DIGITS[-1 - id]!;
     if (!whole || kind[id] === STRING || kind[id] === NUMBER) {
-      const ref = refOf.get(id);
+      const ref = refOf[id];
       if (ref !== undefined) return ref;
     }
     const kids = data[id] as number[];
-    let out = kind[id] === OBJECT ? PACK_DIGITS[PACK_OBJECT]! + packNumber(lists.position(keyList[id]!)) : PACK_DIGITS[PACK_ARRAY]! + packNumber(kids.length);
+    let out = kind[id] === OBJECT ? PACK_DIGITS[PACK_OBJECT]! + lists.token(keyList[id]!) : PACK_DIGITS[PACK_ARRAY]! + packNumber(kids.length);
     for (const kid of kids) out += token(kid, false);
     return out;
   };
   return {
-    strings: packStrings(stringIds.map((id) => data[id] as string)),
+    strings: packStrings(sorted),
     values: valueIds.map((id) => (kind[id] === NUMBER ? (data[id] as number) : token(id, true))),
     roots: nodes.roots.map((roots) => roots.map((id) => token(id, true))),
   };
