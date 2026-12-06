@@ -2959,3 +2959,37 @@ back and what it still needs) or waits for the labels.
 What would flip a choice here: labels that clear the show rule (then fix plans appear on real reports with no code
 change); PR 2's remote repo view in the judged run (then the org `.github` annotation file is read); a dependency
 cache for proofs (then SDKs with dependencies can be proven).
+
+### After the two adversarial reviews (fix-review, 2026-12-07)
+
+Defaults taken by the PR 10 agent, for founder review. Each has a test that fails without it.
+
+- A run that shows nothing while the show rule or the evidence check held findings back is `cannot-judge`, exit
+  2, on fleet and on `org --depth judged`. It exited 0 with "no drift" before. With today's precision table this
+  is every real run that finds a candidate, so CI that calls `fleet` goes from green to exit 2 until labels land.
+  The story and the page say how many were held back and why. The alternative (exit 0 with a held-back line) is the
+  founder's call; it would make "no drift" mean "nothing we may show".
+- An omission ruling ("left out on purpose") becomes a fact row only after the same finding, as a shown row,
+  clears the evidence check and the show rule; with today's table every such ruling is hidden. "Absent in all
+  siblings" needs two judged SDKs and every SDK of the family read and judged; "absent from the answer key" needs
+  no other judged SDK to send it. An owner annotation still decides alone.
+- The matrix says `lacks` only for an absence that is shown, a fact, or hidden by a root-cause group, the baseline
+  or the severity floor; every other candidate absence is "not confirmed absent".
+- `--prove-on host` is removed from fleet, fix and org (D4); proofs run only in the container. A package name or
+  version in `report.json` that its registry would not accept is refused before any request.
+- The sandbox flags and `--min-severity` are fleet flags; org no longer takes the sandbox flags, since every SDK of
+  an org run is fetched and a fetched SDK never runs on this machine.
+- `fix` and `dashboard` check every plan in `report.json` once, on read; a plan path that is absolute, has a `.` or
+  `..` part, or lies under `.git` or `.github` stops the run with exit 2, and `applyFix` skips such a path too.
+- A local folder with uncommitted changes under it stays `local/<label>` with no commit link.
+- `sdks-published` is unknown, not passed, for an SDK whose release state is "not published".
+- G10-04, G10-05 and G10-06-contradicted cannot score when no scored org shows a finding-basis finding (they were
+  met by a build that shows nothing), and G10-06 counts an omission fact as typed, not as drift shown right.
+  Stick-only commit with its stick-change ledger entry; no threshold, label or criterion version changed.
+- `--stale-days` stays refused (exit 2); the CHANGELOG now says so, under the judged report's breaking changes.
+
+Not done, with the reason: `recover` keeps its own comparison in `src/recover/compare.ts` (review S4). Porting
+it to PR 4's claims changes recover's output and needs its own fixture review, and a kernel-debt entry to track
+it is refused by guard G8 (kernel debt only shrinks). It stays a named follow-up. `parseArgs` stays in
+`src/commands/fleet.ts`: `src/commands/flags.ts` loads the help and spec modules on import, so moving it would
+make `fix` and `dashboard` start slower.
