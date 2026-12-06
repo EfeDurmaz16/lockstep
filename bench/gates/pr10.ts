@@ -70,7 +70,9 @@ const judgedDir = (ctx: ScorerContext): string => join(ctx.inputs.labelsDir, "wi
 
 /** Every claim-keyed judged label per org (the kind files under wire/fleet/judged/). */
 function judgedLabels(ctx: ScorerContext): Map<string, OrgLabels> {
-  const files = JUDGED_KINDS.map((kind) => readJson<JudgedLabelFile>(join(ctx.inputs.labelsDir, `${judgedLabelId(kind)}.json`)));
+  // The kind files and five-orgs.json (G10-04's endpoint candidates on five named orgs): both hold claim-keyed
+  // cases about the pinned world, so a shown finding on those orgs is read against either.
+  const files = [...JUDGED_KINDS.map((kind) => readJson<JudgedLabelFile>(join(ctx.inputs.labelsDir, `${judgedLabelId(kind)}.json`))), readJson<JudgedLabelFile>(join(judgedDir(ctx), "five-orgs.json"))];
   const labels = labelsByOrg(files, lockOf(ctx));
   if (!labels.size) throw new CannotScore("no claim-keyed judged label under bench/data/labels/wire/fleet/judged/ (bench/truth/import/fleet-judged.mjs writes the carried ones)");
   return labels;
