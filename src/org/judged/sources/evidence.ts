@@ -4,19 +4,32 @@
 // is never changed), the control sends what the spec says, and both go to the sandbox. Read-only by default (PR 5
 // policy): a write goes out only when the sandbox says writes are allowed, and only to the sandbox's own host. The
 // shown findings of PR 5's verdict become candidates unchanged, on the surface whose checkout sent them. This file
-// only reads PR 5's verdict; it never judges an exchange itself.
+// only reads PR 5's verdict; it never judges an exchange itself. PR 5 runs each subject on this machine, so an SDK
+// Lockstep fetched itself (a clone or a registry package) is never a subject: only a folder the user gave runs, until
+// the run happens in a container (founder limit D4).
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import type { CheckOptions } from "../../../engine/types.js";
 import type { OperationKey } from "../../../match/key.js";
+import type { ReadResult } from "../../../read/index.js";
 import type { PublishedRef } from "../../../subjects/types.js";
 import type { Verdict } from "../../../verdict/types.js";
 import type { OrgSurface } from "../../types.js";
 import { type ProbeContext, type ProbeDef, type SourceAdapter, upstreamAbsent } from "../probes.js";
 import { NOT_JUDGED_SIDE, type Candidate, type NotJudged, type NotJudgedCode } from "../types.js";
+import type { SurfaceRead } from "./reader.js";
 import { checkoutOf } from "./surface-audit.js";
 
 type Out = { candidates: Candidate[]; notJudged: NotJudged[] };
+
+/** A source Lockstep fetched itself, as the pipeline shows it: a clone (github:) or a registry package (npm:, pypi:). */
+const FETCHED = /^(github|npm|pypi):/;
+
+/** The source a read was taken from, as shown, when the pipeline kept it. A bare PR 4 read is a folder the caller gave. */
+function shownSourceOf(read: ReadResult | undefined): string | undefined {
+  const shown = (read as (ReadResult & Partial<Pick<SurfaceRead, "shownSource">>) | undefined)?.shownSource;
+  return typeof shown === "string" ? shown : undefined;
+}
 
 /** A family-level row for why the run judged nothing: missing input when it is about a credential, else the engine's. */
 function familyRow(at: { family: string; probe: string }, detail: string): NotJudged {
@@ -59,13 +72,19 @@ export async function sandboxEvidence(ctx: ProbeContext, probe: Pick<ProbeDef, "
 
   const { parsePublishedRef, publishedExtra } = await import("../../../subjects/published.js");
   const surfaceOf = new Map<PublishedRef, OrgSurface>();
+  const held: NotJudged[] = [];
   for (const surface of ctx.family.surfaces) {
     if (surface.kind !== "sdk") continue;
+    const shown = shownSourceOf(ctx.reads.get(surface.id));
+    if (shown && FETCHED.test(shown)) {
+      held.push({ family: ctx.family.id, surface: surface.id, probe: probe.id, code: "upstream-absent", side: NOT_JUDGED_SIDE["upstream-absent"], detail: `${surface.id} was fetched by Lockstep (${shown}), and a fetched SDK is not run on this machine; give its folder as a local source to run it against the sandbox`, evidence: [] });
+      continue;
+    }
     const root = checkoutOf(ctx.reads.get(surface.id));
     const ref = root ? parsePublishedRef(root, root) : undefined;
     if (ref && !("bad" in ref)) surfaceOf.set(ref, surface);
   }
-  if (!surfaceOf.size) return upstreamAbsent(ctx, probe, "no SDK of this API was read from a checkout with a package.json, pyproject.toml or setup.py, so none can be run against the sandbox");
+  if (!surfaceOf.size) return held.length ? { candidates: [], notJudged: held } : upstreamAbsent(ctx, probe, "no SDK of this API was read from a checkout with a package.json, pyproject.toml or setup.py, so none can be run against the sandbox");
 
   const [{ planCheck }, { runCheck }, { CONTROL_ID }] = await Promise.all([import("../../../engine/plan.js"), import("../../../engine/run.js"), import("../../../subjects/control.js")]);
   const refs = [...surfaceOf.keys()];
@@ -84,9 +103,10 @@ export async function sandboxEvidence(ctx: ProbeContext, probe: Pick<ProbeDef, "
     tool: "check",
   };
   const plan = await planCheck(options, ctx.runtime);
-  if ("cannotJudge" in plan) return { candidates: [], notJudged: [familyRow({ family: ctx.family.id, probe: probe.id }, `the sandbox run could not start: ${plan.cannotJudge}`)] };
+  if ("cannotJudge" in plan) return { candidates: [], notJudged: [...held, familyRow({ family: ctx.family.id, probe: probe.id }, `the sandbox run could not start: ${plan.cannotJudge}`)] };
   const verdict = await runCheck(plan, options, ctx.runtime);
-  return verdictToJudged(verdict, subjects, { family: ctx.family.id, probe: probe.id });
+  const out = verdictToJudged(verdict, subjects, { family: ctx.family.id, probe: probe.id });
+  return { candidates: out.candidates, notJudged: [...held, ...out.notJudged] };
 }
 
 export const adapter: SourceAdapter = (ctx, probe) => sandboxEvidence(ctx, probe);

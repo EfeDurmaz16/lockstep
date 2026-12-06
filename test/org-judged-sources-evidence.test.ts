@@ -96,6 +96,17 @@ describe("the sandbox-evidence adapter against a loopback sandbox", () => {
     ]);
   }, 120_000);
 
+  it("never runs an SDK Lockstep fetched itself: one row for it, no request sent", async () => {
+    server.reset();
+    for (const shownSource of ["github:harbor/harbor-node#0123abc", "npm:harbor-node", "pypi:harbor"]) {
+      const fetched = new Map([[node.id, { ...reads.get(node.id)!, shownSource } as ReadResult]]);
+      const out = await adapter({ ...context({ baseUrl: server.url, writes: true }), reads: fetched }, probe);
+      expect(out.candidates).toEqual([]);
+      expect(out.notJudged).toEqual([{ family: "", surface: "harbor/harbor-node", probe: "sandbox-evidence", code: "upstream-absent", side: "reader", detail: expect.stringContaining("not run on this machine"), evidence: [] }]);
+    }
+    expect(server.exchanges()).toEqual([]);
+  });
+
   it("without a sandbox runs nothing: one needs-sandbox row from the input side, 0 candidates", async () => {
     server.reset();
     const out = await adapter(context(undefined), probe);
