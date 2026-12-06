@@ -226,6 +226,9 @@ export function cliArgv(row: OperationRow, values: ExampleValues, extra: readonl
     }
     const value = inputValue(input, values);
     if (value === undefined || !input.flag) continue;
+    // A body value with a line break or another control character would split the example over lines (a zone
+    // file): it goes in --data, where JSON escapes it, so every example stays one line.
+    if (input.in === "body" && hasControl(value)) continue;
     if (input.in === "body") carried.add(input.bodyPath![0]!);
     flags.push(...flagWords(input.flag, value, input.in === "body"));
   }
@@ -240,6 +243,14 @@ export function cliArgv(row: OperationRow, values: ExampleValues, extra: readonl
   // A positional that starts with "-" follows "--", so the flags go first.
   const dashed = words.some((word) => word.startsWith("-"));
   return [...row.cli.path, ...extra, ...(dashed ? [...flags, "--", ...words] : [...words, ...flags])];
+}
+
+/** Whether a value holds a control character (a line break, a tab) anywhere in its text. */
+function hasControl(value: JsonValue): boolean {
+  // eslint-disable-next-line no-control-regex
+  if (typeof value === "string") return /[\u0000-\u001f\u007f]/.test(value);
+  if (Array.isArray(value)) return value.some(hasControl);
+  return value !== null && typeof value === "object" ? Object.values(value).some(hasControl) : false;
 }
 
 /** One argv word as a user types it: a `--flag=value` word quotes its value only. */

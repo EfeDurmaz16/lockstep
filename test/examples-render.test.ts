@@ -91,6 +91,13 @@ describe("the CLI line and the MCP call", () => {
     expect(cliArgv(whole, { ...values, path: { team: "-x" }, body: [1, 2] })).toEqual(["teams", "members", "add", "--data=[1,2]", "--", "-x"]);
   });
 
+  it("keeps an example on one line: a body value with a line break or a tab goes in --data, where JSON escapes it", () => {
+    const zone = { ...values, body: { user: "ada", profile: { city: "Ber\tlin" }, notes: "$ORIGIN example.com.\n$TTL 3600\n" } };
+    const argv = cliArgv(add, zone);
+    expect(argv).toEqual(["teams", "members", "add", "core team", "--notify=true", "--x-trace=t-1", "--user=ada", '--data={"profile":{"city":"Ber\\tlin"},"notes":"$ORIGIN example.com.\\n$TTL 3600\\n"}']);
+    expect(cliLine("acme", argv)).not.toMatch(/[\n\t]/);
+  });
+
   it("sends path, query and header values under their tool properties and the body whole under body", () => {
     expect(mcpCall(add, values)).toEqual({ tool: "acme_teams_members_add", arguments: { team: "core team", notify: true, "X-Trace": "t-1", body: values.body } });
   });
