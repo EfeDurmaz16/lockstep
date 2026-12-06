@@ -37,6 +37,7 @@ const contract: Array<true> = [
 
 const LABELS = join(import.meta.dirname, "..", "bench", "data", "labels");
 const JUDGED_DIR = join(LABELS, "wire", "fleet", "judged");
+const FOUNDER_SAMPLE = "founder-sample.json";
 const kindsWhere = (keep: (row: (typeof KINDS)[number]) => boolean): string[] => KINDS.filter(keep).map((row) => row.kind).sort();
 
 describe("judged report contract between src and bench", () => {
@@ -61,8 +62,9 @@ describe("judged report contract between src and bench", () => {
 
   it("keys every carried label by a producer kind of its file's judged kind, holes written {}", () => {
     // Beside the kind files sit the gate sets of design 7.4. five-orgs.json holds cases of one kind under its own id;
-    // known-drift-artifacts.json and abstain-orgs.json hold no cases. Any other file must be a kind file.
-    const SETS_WITHOUT_CASES = new Set(["known-drift-artifacts.json", "abstain-orgs.json"]);
+    // known-drift-artifacts.json and abstain-orgs.json hold no cases, and founder-sample.json holds rows that point at
+    // labels in the other files. Any other file must be a kind file.
+    const SETS_WITHOUT_CASES = new Set(["known-drift-artifacts.json", "abstain-orgs.json", FOUNDER_SAMPLE]);
     const files = readdirSync(JUDGED_DIR).filter((name) => name.endsWith(".json") && !SETS_WITHOUT_CASES.has(name));
     expect(files.length).toBeGreaterThan(0);
     for (const name of files) {
