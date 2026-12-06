@@ -5,9 +5,9 @@ import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { leakOf } from "../gates/pr7/cli-behavior.js";
+import { leakOf, oldGrammarTail } from "../gates/pr7/cli-behavior.js";
 import { readPr7GateFile } from "../gates/pr7/index.js";
-import { cleanup, dataRoot, FIXTURES, inputs, kitCopy, readJson, REPO, SPEC, status, temp, writeJson } from "./fixtures/gates-pr7/support.js";
+import { cleanup, dataRoot, FIXTURES, inputs, kitCopy, readJson, REPO, row, SPEC, status, temp, writeJson } from "./fixtures/gates-pr7/support.js";
 
 afterAll(cleanup);
 
@@ -247,6 +247,21 @@ describe("G7-21 aliases", () => {
 
   it("cannot run without the label", async () => {
     expect((await status("G7-21", inputs(kitCopy(), { repoRoot: dataRoot({}) }))).status).toBe("cannot-run");
+  });
+
+  it("leaves out a spelling the kit still uses as its own name, which warns by design", async () => {
+    const root = dataRoot({ "labels/surface/cli/aliases.json": { schema: "bench.labels.aliases/v1", base: "test", kits: { github: [{ key: "GET /widgets", cli: "widgets list-all", mcp: "fakeco_list_widgets" }, { key: "GET /widgets/{id}", cli: "widgets get", mcp: "fakeco_widgets_get" }] } } });
+    const result = await row("G7-21", inputs(kitCopy(), { repoRoot: root }));
+    expect(result).toMatchObject({ status: "met", measure: { value: 1 } });
+    expect(result.measure?.lines.find((line) => line.key === "github")).toMatchObject({ n: 2, successes: 2, detail: "1 cli and 1 mcp spellings unchanged, left out" });
+  }, SLOW);
+
+  it("replays the old grammar: every path parameter a word, in route order, and the other flags as they were", () => {
+    const command = { key: "GET /repos/{owner}/{repo}/issues/{number}", path: ["repos", "issues", "get"], positionals: [{ field: "path:number", name: "number" }], flags: [{ field: "path:owner", flag: "--owner" }, { field: "path:repo", flag: "--repo" }, { field: "query:state", flag: "--state" }] };
+    expect(oldGrammarTail(command, command.key, ["1", "--owner=example owner", "--repo", "example repo", "--state=open"])).toEqual(["example owner", "example repo", "1", "--state=open"]);
+    // A value that starts with "-" goes after "--", so the CLI reads it as a word.
+    expect(oldGrammarTail(command, command.key, ["--owner=o", "--repo=r", "--", "-1"])).toEqual(["--", "o", "r", "-1"]);
+    expect(oldGrammarTail(command, command.key, ["1", "--owner=o"])).toBeUndefined();
   });
 });
 
