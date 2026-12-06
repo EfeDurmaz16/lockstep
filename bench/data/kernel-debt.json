@@ -1,10 +1,7 @@
 {
   "schema": "bench.kernel-debt/v1",
   "pr1Count": 3,
-  "entries": [
-    { "symbol": "Finding", "file": "src/routes/fleet.ts", "ownerPr": 10, "why": "fleet's own finding shape; PR 10 moves the fleet report onto the kernel Finding" },
-    { "symbol": "evidenceLocation", "file": "src/routes/fleet.ts", "ownerPr": 10, "why": "fleet's own evidence location helper, a name clash with src/findings/evidence.ts" }
-  ],
+  "entries": [],
   "forTheRecord": [
     { "symbol": "DriftRow", "file": "src/verify.ts", "ownerPr": 8 },
     { "symbol": "Change", "file": "src/impact.ts", "ownerPr": 8 }
