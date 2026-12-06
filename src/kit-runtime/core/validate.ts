@@ -126,9 +126,14 @@ export function validateInput(row: OperationRow, raw: RawArgs, types: TypeLookup
       if (row.body.required || bodyHasRequired(row.body.type, types)) {
         const checked = row.body.mode === "value" ? undefined : {};
         if (checked === undefined) fields.push({ path: label("").label, message: "the request body is required", code: "required" });
-        else for (const violation of validateValue(checked, row.body.type, types, { direction: "request" })) {
-          const where = label(violation.instancePath);
-          fields.push(fieldError(where.label, where.rest, violation, surface));
+        else {
+          const violations = validateValue(checked, row.body.type, types, { direction: "request" });
+          for (const violation of violations) {
+            const where = label(violation.instancePath);
+            fields.push(fieldError(where.label, where.rest, violation, surface));
+          }
+          // A required body with no field given and none required is sent as {}, as every SDK sends it.
+          if (!violations.length && row.body.required) input.body = checked;
         }
       }
     } else {
