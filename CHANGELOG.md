@@ -104,7 +104,7 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 ### Judged report: fleet, org --depth judged, fix and dashboard (breaking)
 
 - `lockstep fleet` and `lockstep org --depth judged` are one pipeline that writes `report.json` (`lockstep.org-report/v2`) and `report.html`; fleet adds `fleet.json` (`lockstep.fleet/v1`). See `docs/fleet.md` and `docs/org.md`.
-- `fleet` no longer writes `fleet.md` and no longer takes `--stale-days`: it is an unknown flag (exit 2). Release lag is a release fact of `lockstep org`. Remove the flag from CI scripts.
+- `fleet` writes files only with `--out` (it wrote `lockstep-fleet/` by default before), no longer writes `fleet.md` or `fleet.html`, and no longer takes `--stale-days`: it is an unknown flag (exit 2). Release lag is a release fact of `lockstep org`. Add `--out` and remove `--stale-days` in CI scripts.
 - A finding is shown only when its kind clears the show rule over `src/data/precision.json`; today every finding-basis kind is held back. A run that shows nothing while findings are held back is `cannot-judge` and exits 2, where it could not say "no drift".
 - `--prove` runs each generated test against the published SDK only in a container with no network. There is no `--prove-on host`.
 - `--sandbox-base-url`, `--sandbox-token-env` and `--min-severity` are `fleet` flags; `org` no longer takes the sandbox flags, because an org run reads only SDKs it fetched, and a fetched SDK is never run on this machine.
