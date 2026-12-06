@@ -204,6 +204,10 @@ function operationRow(
   const limitId = limitSlot ? `${limitSlot.in === "graphqlVariable" ? "body" : limitSlot.in}:${limitSlot.name}` : undefined;
   const limitField = limitId && fieldIds.has(limitId) ? contract.fields.find((field) => field.id === limitId) : undefined;
   const response = contract.response;
+  // A success the spec declares with no content, under a status other than 200 (GitHub's 202 "still processing"),
+  // answers nothing: the row is empty, so every surface reads `{result: null, status}`. A 200 with no content stays
+  // the plan's read of unknown (DECISIONS: a GET with no declared content is a read of unknown).
+  const answersNothing = response.kind === "json" && node.success?.empty === true && node.success.status !== 200;
   const scopes = node.auth.requirements.map((requirement) => requirement.schemes.flatMap((scheme) => scheme.scopes));
   const links = model.links.get(contract.key);
   // Assigned, not cast: the descriptor PR 6 emits must fit the row's structural copy of it.
@@ -231,8 +235,8 @@ function operationRow(
       : {}),
     ...(contract.body ? { body: { encoding: contract.body.encoding, required: contract.body.required, type: useRow(contract.body.type), mode: contract.body.mode } } : {}),
     response: {
-      kind: response.kind,
-      ...(response.kind === "json" || response.kind === "jsonOrSse" ? { type: useRow(response.type) } : {}),
+      kind: answersNothing ? "empty" : response.kind,
+      ...(!answersNothing && (response.kind === "json" || response.kind === "jsonOrSse") ? { type: useRow(response.type) } : {}),
       ...((response.kind === "sse" || response.kind === "jsonOrSse") && response.event ? { event: useRow(response.event) } : {}),
       ...(response.kind === "bytes" && response.media !== undefined ? { media: response.media } : {}),
       ...(response.kind === "jsonOrSse" ? { flag: { in: response.flag.in, name: response.flag.name } } : {}),

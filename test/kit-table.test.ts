@@ -116,8 +116,12 @@ function checkOperation(row: OperationRow, contract: OperationContract, p: Plann
   }
 
   const response = contract.response;
-  expect(row.response.kind).toBe(response.kind);
-  sameUse(row.response.type, response.kind === "json" || response.kind === "jsonOrSse" ? response.type : undefined);
+  // The table's one departure from the plan: a success declared with no content under a status other than 200
+  // answers nothing, where the plan reads a GET's undeclared body as unknown.
+  const success = index.op(contract.key).success;
+  const nothing = response.kind === "json" && success?.empty === true && success.status !== 200;
+  expect(row.response.kind).toBe(nothing ? "empty" : response.kind);
+  sameUse(row.response.type, !nothing && (response.kind === "json" || response.kind === "jsonOrSse") ? response.type : undefined);
   sameUse(row.response.event, response.kind === "sse" || response.kind === "jsonOrSse" ? response.event : undefined);
   expect(row.response.status).toBe(contract.successStatus);
   expect(row.response.itemsPath).toEqual(contract.page ? [...contract.page.itemsPath] : undefined);
@@ -531,5 +535,41 @@ describe("a discriminator the table cannot follow to every member", () => {
     expect(tagsOf(body)).toEqual([{ property: "kind", mapping: { cat: "c:Cat", dog: "c:Dog" } }]);
     expect(holds({ kind: "cat", meow: true }, body)).toBe(true);
     expect(holds({ kind: "fish" }, body)).toBe(false);
+  });
+});
+
+describe("a success the spec declares with no content", () => {
+  // GitHub GET /repos/{owner}/{repo}/dependency-graph/sbom/fetch-report/{sbom_uuid}: a 302 to the report, or a 202
+  // with no content while it is still being made. The row said json of unknown, so the MCP result was `{}`.
+  const spec = join(scratch, "no-content.yaml");
+  writeFileSync(spec, [
+    "openapi: 3.0.3",
+    "info: {title: Reports, version: '1'}",
+    "servers: [{url: 'https://api.example.com'}]",
+    "paths:",
+    "  /reports/{id}:",
+    "    get:",
+    "      operationId: fetchReport",
+    "      parameters: [{name: id, in: path, required: true, schema: {type: string}}]",
+    "      responses:",
+    "        '302': {description: the report, headers: {Location: {schema: {type: string}}}}",
+    "        '202': {description: still being made, no content is returned}",
+    "  /health:",
+    "    get:",
+    "      operationId: health",
+    "      responses:",
+    "        '200': {description: ok}",
+    "",
+  ].join("\n"));
+  const p = planned(spec);
+  const rowOf = (key: string): OperationRow => p.table.operations.find((row) => row.key === key)!;
+
+  it("is an empty row under a 202, and a read of unknown under a 200", () => {
+    expect(rowOf("GET /reports/{id}").response).toEqual({ kind: "empty", status: 202 });
+    const health = rowOf("GET /health").response;
+    expect(health.kind).toBe("json");
+    expect(health.status).toBe(200);
+    expect(health.type).toBeDefined();
+    checkTable(p);
   });
 });
