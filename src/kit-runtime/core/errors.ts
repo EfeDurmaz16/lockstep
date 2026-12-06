@@ -215,7 +215,10 @@ export async function nextSteps(row: OperationRow, reason: FailureReason, input:
   const targets: OpKey[] = [];
   if (reason === "not_found") {
     for (const feed of links?.feeds ?? []) if (feed.input.startsWith("path:")) targets.push(feed.from);
-    if (links?.list) targets.push(links.list);
+    // The list holds the id of an item route (`/orders/{id}`). A route that ends in a word (a create, a collection or
+    // a sub-resource) was not found because a path input above it is wrong, and its own list sits under that same
+    // input, so it cannot help: the feeds name the lists that do.
+    if (links?.list && /\}$/.test(row.path)) targets.push(links.list);
   } else if (reason === "outcome_unknown") {
     if (links?.get) targets.push(links.get);
     if (links?.list) targets.push(links.list);
