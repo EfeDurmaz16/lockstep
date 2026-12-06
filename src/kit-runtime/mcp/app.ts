@@ -22,13 +22,13 @@ import { redact } from "../core/sanitize.js";
 import type { SdkBridge, SdkCallInput } from "../core/sdk-bridge.js";
 import { editDistance } from "../core/suggest.js";
 import type { TypeLookup } from "../core/shapes.js";
-import { typesOf } from "../core/validate.js";
+import { typesOf, type RawArgs } from "../core/validate.js";
 import { approvalText, type ApprovalDesk } from "./approval.js";
 import type { McpConfig, McpKitDefaults } from "./config.js";
 import { toolDescription } from "./describe.js";
 import { resultForEra, toolForEra, type EraFeatures } from "./era.js";
 import { consentFor, listed, newNonce, NonceLog, newSealKey, seal, unseal } from "./gate.js";
-import { failureResult, shapeResult, type RenderedStep, type ToolResult } from "./results.js";
+import { failureResult, reasonStep, shapeResult, type RenderedStep, type ToolResult } from "./results.js";
 import { DEFAULT_MAX_LIST_TOKENS, DEFAULT_SEARCH_LIMIT, metaToolNames, metaTools, planToolList, searchOperations, type ListPlan, type MetaToolDefinition, type SurfaceMode } from "./search.js";
 import { inSpan, traceContextOf, withTrace } from "./telemetry.js";
 import { argLayout, mcpCallable, rawArgsOf, toolDefinition, type ToolAnnotations, type ToolDefinition } from "./tools.js";
@@ -263,10 +263,11 @@ export function createMcpApp(options: AppOptions): McpApp {
     return redact(JSON.stringify(args ?? {}), secrets).slice(0, 4000);
   };
 
-  const finish = async (row: OperationRow, result: CommandResult, era: EraFeatures, fields: string[] | undefined): Promise<CallOutcome> => {
+  const finish = async (row: OperationRow, result: CommandResult, era: EraFeatures, fields: string[] | undefined, raw?: RawArgs): Promise<CallOutcome> => {
     if (!result.ok) {
       const steps = await renderSteps(result.failure.next);
-      return { kind: "result", result: failureResult(result.failure, result.meta.warnings, steps) };
+      const said = reasonStep(row, result.failure, raw);
+      return { kind: "result", result: failureResult(result.failure, result.meta.warnings, said ? [...steps, said] : steps) };
     }
     if (result.meta.drift?.length) {
       contradicted.add(row.key);
@@ -304,18 +305,18 @@ export function createMcpApp(options: AppOptions): McpApp {
       const content = typeof answer === "object" && answer !== null ? (answer as { action?: unknown; content?: unknown }) : undefined;
       const accepted = content?.action === "accept" && typeof content.content === "object" && content.content !== null && (content.content as Record<string, unknown>).approve === true;
       if (!accepted) return textOf(makeFailure("approval_declined", `The approval of ${row.mcp.tool} was declined. Nothing was sent.`));
-      return finish(row, await run(row, raw, info, { id: state.nonce, argsDigest: state.argsDigest }, alias), info.era, fields);
+      return finish(row, await run(row, raw, info, { id: state.nonce, argsDigest: state.argsDigest }, alias), info.era, fields, raw);
     }
 
     const first = await run(row, raw, info, undefined, alias);
-    if (first.ok || first.failure.reason !== "approval_required") return finish(row, first, info.era, fields);
+    if (first.ok || first.failure.reason !== "approval_required") return finish(row, first, info.era, fields, raw);
     const request = first.failure.detail?.request as ApprovalRequest | undefined;
-    if (!request) return finish(row, first, info.era, fields);
+    if (!request) return finish(row, first, info.era, fields, raw);
 
     // Path B, second round: an approval id the page approved for exactly these arguments.
     if (approvalId !== undefined) {
       const outcome = options.desk ? options.desk.consume(approvalId, row.mcp.tool, request.argsDigest) : "unknown";
-      if (outcome === "approved") return finish(row, await run(row, raw, info, { id: approvalId, argsDigest: request.argsDigest }, alias), info.era, fields);
+      if (outcome === "approved") return finish(row, await run(row, raw, info, { id: approvalId, argsDigest: request.argsDigest }, alias), info.era, fields, raw);
       if (outcome === "declined") return textOf(makeFailure("approval_declined", `A human declined this call of ${row.mcp.tool} on the approval page. Nothing was sent.`));
       if (outcome === "pending") return textOf(makeFailure("approval_required", `The approval ${approvalId} is still waiting for a human. Ask the user to open the approval page and approve, then call again. Nothing was sent.`));
       return textOf(makeFailure("approval_required", `The approval ${approvalId.slice(0, 40)} is not for these arguments, was already used, or does not exist. Call the tool without ${layout.approval ?? "approval_id"} to ask for a new approval. Nothing was sent.`));

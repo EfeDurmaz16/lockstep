@@ -16,6 +16,7 @@ import type { CommandResult, DriftNote, Failure, Warning } from "../core/result.
 import type { OperationRow, OutputContract, PathRow } from "../core/row.js";
 import { untrusted, untrustedDeep } from "../core/sanitize.js";
 import { isPlainObject, validateValue, type TypeLookup } from "../core/shapes.js";
+import type { RawArgs } from "../core/validate.js";
 import type { EraFeatures } from "./era.js";
 
 export type OutputSchemas = "verified" | "always" | "never";
@@ -257,6 +258,42 @@ export function shapeResult(result: CommandResult, row: OperationRow, era: EraFe
 
 /** A rendered next step: a tool call, or a sentence. */
 export interface RenderedStep { tool?: string; arguments?: Record<string, unknown>; text?: string }
+
+/** The longest value a not-found sentence repeats back. */
+const LOOKED_UP_CHARS = 120;
+
+/**
+ * The sentence that closes the next steps of an API failure, so the model always reads what to do (the row's links
+ * give tool steps for a few reasons only). A not-found names the path values it looked up; a failed write says it
+ * may have been applied. Undefined for a reason whose message already says what to do.
+ */
+export function reasonStep(row: OperationRow, failure: Failure, raw?: RawArgs): RenderedStep | undefined {
+  switch (failure.reason) {
+    case "not_found": {
+      const looked = row.inputs
+        .filter((input) => input.in === "path")
+        .map((input) => [input.arg, raw?.values[input.id]] as const)
+        .filter(([, value]) => value !== undefined && value !== null && value !== "")
+        .map(([arg, value]) => `${arg} ${JSON.stringify(value).slice(0, LOOKED_UP_CHARS)}`);
+      return { text: `Nothing was found${looked.length ? ` for ${looked.join(", ")}` : ""}. Check each value against a list call, or ask the user; do not guess an id.` };
+    }
+    case "forbidden":
+      return { text: "The credential is not allowed to do this. Check its scopes or permissions, or ask the user for access." };
+    case "conflict":
+      return { text: "The resource is not in a state that allows this call. Read its current state before you call again." };
+    case "rate_limited": {
+      const waitMs = failure.detail?.retryAfterMs;
+      return { text: typeof waitMs === "number" ? `Wait ${Math.max(1, Math.ceil(waitMs / 1000))} seconds, then call again.` : "Wait before you call again, and make fewer calls." };
+    }
+    case "api_error":
+      if (failure.status !== undefined && failure.status >= 500) {
+        return { text: row.safety.class === "read" ? "The API failed on its side. Try again later; if it keeps failing, tell the user." : "The API failed on its side, and the write may have been applied. Check before you call again; if it keeps failing, tell the user." };
+      }
+      return { text: "Fix the arguments the message names, then call again." };
+    default:
+      return undefined;
+  }
+}
 
 /** A failure as an isError result: the reason, the message, the field errors, the next steps, and whether anything was sent. */
 export function failureResult(failure: Failure, warnings: readonly Warning[] = [], steps?: RenderedStep[], extra: Record<string, unknown> = {}): ToolResult {
