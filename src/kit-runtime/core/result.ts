@@ -30,7 +30,7 @@ export interface Failure {
   detail?: Record<string, unknown>;
 }
 export interface Warning {
-  kind: "deprecated-operation" | "deprecation-header" | "sunset-header" | "alias" | "rate-limited" | "truncated" | "production-target" | "drift";
+  kind: "deprecated-operation" | "deprecation-header" | "sunset-header" | "alias" | "rate-limited" | "truncated" | "production-target" | "drift" | "unknown-fields";
   message: string;
 }
 /** Never a value. */

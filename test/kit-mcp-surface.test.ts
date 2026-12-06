@@ -11,6 +11,7 @@ import type { Exchange } from "../src/wirekit/exchange.js";
 import { NonceLog, seal, unseal } from "../src/kit-runtime/mcp/gate.js";
 import { createApprovalDesk, TooManyApprovals } from "../src/kit-runtime/mcp/approval.js";
 import { MAX_STREAM_EVENTS } from "../src/kit-runtime/mcp/app.js";
+import { applyFields } from "../src/kit-runtime/mcp/results.js";
 import { HARBOR, writeMcpKit } from "./fixtures/kit-mcp/generate.js";
 import { jwt, signer, startAuthServer, type AuthServer } from "./fixtures/kit-mcp/issuer.js";
 import { listAll, MODERN, startKit, textOf, type KitClient, type KitClientOptions, type Reply } from "./fixtures/kit-mcp/client.js";
@@ -506,5 +507,23 @@ describe("2025-era clients over HTTP keep a session", () => {
     } finally {
       child.kill();
     }
+  });
+});
+
+// Ported from the legacy test/mcp-server.test.ts ("fields on wrapped results").
+describe("fields on wrapped results", () => {
+  const server = { server: { id: 42, name: "web", status: "running", created: "2026-01-01T00:00:00Z" } };
+  const things = { items: [{ id: "a", name: "A", notes: "x" }, { id: "b", name: "B", notes: "y" }], total: 2 };
+
+  it("projects inside {server: {...}} and {items: [...], total}", () => {
+    expect(applyFields(server, ["id", "name"])).toEqual({ value: { server: { id: 42, name: "web" } }, unknown: [] });
+    expect(applyFields(server, ["server.name"])).toEqual({ value: { server: { name: "web" } }, unknown: [] });
+    expect(applyFields(things, ["id"], ["items"])).toEqual({ value: { items: [{ id: "a" }, { id: "b" }], total: 2 }, unknown: [] });
+  });
+
+  it("never answers an unknown field with an empty result: it names the field and keeps the rest", () => {
+    expect(applyFields(server, ["nope"])).toEqual({ value: server, unknown: ["nope"] });
+    expect(applyFields(things, ["id", "colour"], ["items"])).toEqual({ value: { items: [{ id: "a" }, { id: "b" }], total: 2 }, unknown: ["colour"] });
+    expect(applyFields({ items: [], total: 0 }, ["id"], ["items"])).toEqual({ value: { items: [], total: 0 }, unknown: [] });
   });
 });

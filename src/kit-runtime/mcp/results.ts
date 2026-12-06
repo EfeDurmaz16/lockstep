@@ -100,14 +100,42 @@ function pick(value: unknown, paths: readonly string[][]): unknown {
   return out;
 }
 
-/** Keep only `fields` (dotted paths): of each item when the response is a list with a known items path, else of the value. */
-export function applyFields(value: unknown, fields: readonly string[], itemsPath?: PathRow): unknown {
+/** What a `fields` argument kept, and the fields that no item (or the value) has. */
+export interface Projection { value: unknown; unknown: string[] }
+
+/**
+ * Keep only `fields` (dotted paths): of each item when the response is a list with a known items path, of the one
+ * object a single-key wrapper holds ({server: {...}}) when no field names the wrapper, else of the value. A field
+ * nothing has is reported, never answered with an empty value: when no field matches, the value stays whole.
+ */
+export function applyFields(value: unknown, fields: readonly string[], itemsPath?: PathRow): Projection {
   const paths = fields.map((field) => field.split(".").filter((part) => part !== ""));
-  if (itemsPath?.length) {
-    const items = valueAt(value, itemsPath);
-    if (Array.isArray(items)) return withValueAt(value, itemsPath, pick(items, paths));
+  let at: PathRow = [];
+  let target = value;
+  const items = itemsPath?.length ? valueAt(value, itemsPath) : undefined;
+  if (Array.isArray(items)) {
+    at = itemsPath!;
+    target = items;
+  } else if (isPlainObject(value)) {
+    const keys = Object.keys(value);
+    const inner = keys.length === 1 ? value[keys[0]!] : undefined;
+    if (isPlainObject(inner) && !paths.some((path) => path[0] === keys[0])) {
+      at = [keys[0]!];
+      target = inner;
+    }
   }
-  return pick(value, paths);
+  const rows = Array.isArray(target) ? target : [target];
+  if (!rows.length) return { value, unknown: [] };
+  const has = (row: unknown, path: readonly string[]): boolean => {
+    let inner = row;
+    for (const part of path) inner = isPlainObject(inner) ? inner[part] : undefined;
+    return inner !== undefined;
+  };
+  const known = paths.filter((path) => rows.some((row) => has(row, path)));
+  const unknown = fields.filter((_, index) => !known.includes(paths[index]!));
+  if (!known.length) return { value, unknown };
+  const picked = pick(target, known);
+  return { value: at.length ? withValueAt(value, at, picked) : picked, unknown };
 }
 
 /* ------------------------------------------------------------------------
@@ -194,7 +222,15 @@ function bytesSummary(value: unknown, row: OperationRow): Record<string, unknown
 export function shapeResult(result: CommandResult, row: OperationRow, era: EraFeatures, options: ShapeOptions): ToolResult {
   if (!result.ok) return failureResult(result.failure, result.meta.warnings);
   const meta = result.meta;
-  const warnings = meta.warnings.length ? meta.warnings : undefined;
+  let fieldWarning: Warning | undefined;
+  let projected: unknown = result.data;
+  if (options.fields?.length && row.response.kind !== "empty" && row.response.kind !== "bytes") {
+    const kept = applyFields(result.data, options.fields, row.response.itemsPath);
+    projected = kept.value;
+    if (kept.unknown.length) fieldWarning = { kind: "unknown-fields", message: `no ${row.response.itemsPath?.length ? "item" : "value"} has ${kept.unknown.map((field) => JSON.stringify(field)).join(", ")}; ${kept.unknown.length === options.fields.length ? "the whole result is returned" : "the other fields were kept"}` };
+  }
+  const allWarnings = fieldWarning ? [...meta.warnings, fieldWarning] : meta.warnings;
+  const warnings = allWarnings.length ? allWarnings : undefined;
   if (row.response.kind === "empty" || row.response.kind === "bytes") {
     // An empty success still has a `result` (null), as every other success does, so a model reads one shape.
     const value = row.response.kind === "bytes" ? bytesSummary(result.data, row) : { result: null, status: meta.status ?? null };
@@ -202,8 +238,7 @@ export function shapeResult(result: CommandResult, row: OperationRow, era: EraFe
     return textResult(JSON.stringify(body));
   }
   const drift = meta.drift?.length ? meta.drift : undefined;
-  let value = untrustedDeep(result.data, "model");
-  if (options.fields?.length) value = applyFields(value, options.fields, row.response.itemsPath);
+  const value = untrustedDeep(projected, "model");
   const base: ResultEnvelope = {
     ...(meta.page ? { page: { next: meta.page.next, fetched: meta.page.fetched } } : {}),
     ...(warnings ? { warnings } : {}),
