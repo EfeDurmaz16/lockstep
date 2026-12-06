@@ -1,0 +1,1 @@
+{"a":{"m":"GET","p":"/customers"},"b":{"m":"GET","p":"/customers/:id"},"c":{"m":"POST","p":"/customers"},"d":{"m":"GET","p":"/orders"}}

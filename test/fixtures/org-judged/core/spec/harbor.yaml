@@ -1,0 +1,118 @@
+openapi: 3.0.3
+info:
+  title: Harbor
+  version: 2026-08
+  description: Synthetic shop API for the judged-report tests. Not a customer.
+servers:
+  - url: http://127.0.0.1:8788
+paths:
+  /v1/customers:
+    get:
+      operationId: listCustomers
+      tags: [customers]
+      responses:
+        "200": { description: ok }
+    post:
+      operationId: createCustomer
+      tags: [customers]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string }
+                name: { type: string }
+                phone: { type: string }
+      responses:
+        "201": { description: created }
+  /v1/customers/{id}:
+    get:
+      operationId: getCustomer
+      tags: [customers]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+    patch:
+      operationId: updateCustomer
+      tags: [customers]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v1/orders:
+    get:
+      operationId: listOrders
+      tags: [orders]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+    post:
+      operationId: createOrder
+      tags: [orders]
+      responses:
+        "201": { description: created }
+  /v1/orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v1/orders/{id}/items:
+    get:
+      operationId: listOrderItems
+      tags: [orders]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+    post:
+      operationId: addOrderItem
+      tags: [orders]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "201": { description: created }
+  /v1/orders/{id}/receipt:
+    get:
+      operationId: getOrderReceipt
+      tags: [orders]
+      deprecated: true
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v1/shipments:
+    post:
+      operationId: createShipment
+      tags: [shipments]
+      responses:
+        "201": { description: created }
+  /v1/shipments/{id}:
+    get:
+      operationId: getShipment
+      tags: [shipments]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok }
+  /v1/metrics:
+    get:
+      operationId: getMetrics
+      tags: [ops]
+      x-internal: true
+      responses:
+        "200": { description: ok }
+  /v1/webhooks:
+    post:
+      operationId: createWebhook
+      tags: [webhooks]
+      x-stability: beta
+      responses:
+        "201": { description: created }

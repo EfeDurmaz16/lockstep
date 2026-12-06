@@ -3,9 +3,13 @@
 // is never counted as drift and never reaches the score.
 import type { Evidence } from "../../findings/index.js";
 import type { ReadResult } from "../../read/index.js";
+import { isJudged } from "../../read/model.js";
+import { isRecord } from "../../source/json.js";
 import type { OrgFact } from "../facts.js";
-import type { AnnotationFile } from "./annotations.js";
+import { annotationMatches, OMISSION_ANNOTATION_REASONS, type AnnotationFile } from "./annotations.js";
+import { judgedKindOf } from "./kinds.js";
 import type { FamilyReference } from "./reference.js";
+import { attemptsOperation } from "./sources/reader.js";
 import type { Candidate } from "./types.js";
 
 export type OmissionReason =
@@ -30,13 +34,115 @@ export interface OmissionRuling {
   evidence: Evidence[];
 }
 
+type Stability = NonNullable<SpecMarkers["stability"]>;
+
+const INTERNAL_FLAGS = ["x-internal", "x-hidden", "x-private"] as const;
+const AUDIENCE_KEYS = ["x-visibility", "x-audience"] as const;
+const STABILITY_FLAGS: ReadonlyArray<readonly [string, Stability]> = [
+  ["x-beta", "beta"],
+  ["x-preview", "preview"],
+  ["x-alpha", "alpha"],
+  ["x-experimental", "experimental"],
+];
+const STABILITY_KEYS = ["x-stability", "x-stability-level", "x-lifecycle", "x-maturity"] as const;
+const STABILITY_WORDS: ReadonlySet<string> = new Set<Stability>(["beta", "preview", "alpha", "experimental"]);
+/** Tag names that mark an operation; "internal" sets the internal flag, the others the stability. */
+const MARKER_TAGS: ReadonlySet<string> = new Set(["beta", "preview", "internal", "experimental", "alpha"]);
+/** Path segments that mark an operation (design 4.3 lists four words, plus the v1beta form below). */
+const MARKER_SEGMENTS: ReadonlySet<string> = new Set(["beta", "preview", "internal", "experimental"]);
+const VERSION_STABILITY = /^v\d+(alpha|beta)\d*$/i;
+
+/** An answer key read at least this well may say what the SDK leaves out on purpose. */
+const ANSWER_KEY_RECALL_MIN = 0.9;
+/** The PR 2 fact kinds that say a surface was built from an older input (the lag exception of 4.3). */
+const LAG_FACTS: ReadonlySet<string> = new Set(["generator-input-lag", "api-version-lag"]);
+
+
+/** true, or the string "true": both are how a vendor writes a flag. */
+function flagSet(value: unknown): boolean {
+  return value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+}
+
+function word(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim().toLowerCase() : undefined;
+}
+
 /** Reads the markers from the raw operation object and its path item. Pure. */
 export function specMarkers(operation: unknown, pathItem: unknown, path: string, tags: readonly string[]): SpecMarkers {
-  void operation;
-  void pathItem;
-  void path;
-  void tags;
-  throw new Error("PR 10 stage J1 not built: specMarkers");
+  const because: string[] = [];
+  let internal = false;
+  let stability: Stability | undefined;
+  let deprecated = false;
+  const setStability = (value: Stability, why: string): void => {
+    stability ??= value;
+    because.push(why);
+  };
+  // The operation object first, then its path item: the first value found for a flag wins, every match is listed.
+  for (const [where, node] of [
+    ["operation", operation],
+    ["path item", pathItem],
+  ] as const) {
+    if (!isRecord(node)) continue;
+    const at = where === "operation" ? "" : " (path item)";
+    for (const key of INTERNAL_FLAGS) {
+      if (!flagSet(node[key])) continue;
+      internal = true;
+      because.push(`${key}${at}`);
+    }
+    for (const key of AUDIENCE_KEYS) {
+      const value = word(node[key]);
+      if (value === undefined || value === "public") continue;
+      internal = true;
+      because.push(`${key}=${value}${at}`);
+    }
+    for (const [key, value] of STABILITY_FLAGS) if (flagSet(node[key])) setStability(value, `${key}${at}`);
+    for (const key of STABILITY_KEYS) {
+      const value = word(node[key]);
+      if (value !== undefined && STABILITY_WORDS.has(value)) setStability(value as Stability, `${key}=${value}${at}`);
+    }
+    if (flagSet(node.deprecated)) {
+      deprecated = true;
+      because.push(`deprecated${at}`);
+    }
+  }
+  for (const tag of tags) {
+    const name = tag.trim().toLowerCase();
+    if (!MARKER_TAGS.has(name)) continue;
+    if (name === "internal") {
+      internal = true;
+      because.push(`tag:${tag}`);
+    } else setStability(name as Stability, `tag:${tag}`);
+  }
+  for (const segment of path.split("/")) {
+    const name = segment.toLowerCase();
+    if (MARKER_SEGMENTS.has(name)) {
+      if (name === "internal") {
+        internal = true;
+        because.push(`path:${segment}`);
+      } else setStability(name as Stability, `path:${segment}`);
+      continue;
+    }
+    const version = VERSION_STABILITY.exec(segment);
+    if (version) setStability(version[1]!.toLowerCase() as Stability, `path:${segment}`);
+  }
+  return { internal, ...(stability ? { stability } : {}), deprecated, because };
+}
+
+/** Where the reference writes an operation, as an evidence item of the declared class. */
+function referenceLine(reference: FamilyReference, key: string, excerpt: string): Evidence {
+  const at = reference.lines?.get(key);
+  const source = reference.model.kind === "spec" ? "spec" : reference.model.kind === "docs-derived" ? "docs" : "consensus";
+  return { class: "declared", source, ...(at ? { file: at.file, ...(at.line > 0 ? { line: at.line } : {}) } : {}), excerpt };
+}
+
+/** A fact of a lag kind that names the surface: the surface was built from an older input. */
+export function lagFactFor(facts: readonly OrgFact[], surface: string): OrgFact | undefined {
+  return facts.find((fact) => {
+    if (!LAG_FACTS.has(fact.kind)) return false;
+    const detail = fact.detail;
+    if ("surface" in detail && detail.surface === surface) return true;
+    return "values" in detail && detail.values.some((value) => value.surface === surface);
+  });
 }
 
 /** Applies only to candidates of kind endpoint-missing-in-sdk. Returns a ruling, or undefined when none of the conditions holds. */
@@ -44,7 +150,62 @@ export function omissionRulingFor(
   candidate: Candidate,
   ctx: { reference: FamilyReference; siblings: ReadonlyMap<string, ReadResult>; facts: readonly OrgFact[]; annotations?: AnnotationFile },
 ): OmissionRuling | undefined {
-  void candidate;
-  void ctx;
-  throw new Error("PR 10 stage J1 not built: omissionRulingFor");
+  if (judgedKindOf(candidate.finding) !== "endpoint-missing-in-sdk") return undefined;
+  const key = candidate.operationKey ?? candidate.finding.operationKey;
+  if (!key) return undefined;
+  const { reference } = ctx;
+
+  // 1. The owner says so. The caller passes only annotations that have not expired.
+  if (ctx.annotations) {
+    const target = { surface: candidate.surface, operationKey: key, fingerprint: candidate.finding.fingerprint };
+    const hit = ctx.annotations.annotations.find((annotation) => OMISSION_ANNOTATION_REASONS.has(annotation.reason) && annotationMatches(annotation, target));
+    if (hit) {
+      return {
+        reason: "owner-annotation",
+        detail: `the owner's annotation says ${key} is left out on purpose (${hit.reason})${hit.note ? `: ${hit.note}` : ""}`,
+        evidence: [{ class: "declared", source: "annotation", ...(ctx.annotations.from ? { file: ctx.annotations.from } : {}), excerpt: `${hit.reason}${hit.operation ? ` ${hit.operation}` : ""}${hit.note ? `: ${hit.note}` : ""}` }],
+      };
+    }
+  }
+
+  // 2. The reference itself deprecates it (spec deprecated: true, or a deprecation note in the docs).
+  if (reference.deprecated.has(key)) {
+    return { reason: "deprecated-in-reference", detail: `the reference marks ${key} deprecated`, evidence: [referenceLine(reference, key, `${key} is deprecated`)] };
+  }
+
+  // 3 and 4. Raw spec markers.
+  const markers = reference.markers?.get(key);
+  if (markers?.internal) {
+    return { reason: "marked-internal", detail: `the spec marks ${key} internal (${markers.because.join(", ")})`, evidence: [referenceLine(reference, key, `${key}: ${markers.because.join(", ")}`)] };
+  }
+  if (markers?.stability) {
+    return { reason: "marked-beta-or-preview", detail: `the spec marks ${key} ${markers.stability} (${markers.because.join(", ")})`, evidence: [referenceLine(reference, key, `${key}: ${markers.because.join(", ")}`)] };
+  }
+
+  // 5. The SDK's own answer key omits it, unless the surface is known to be built from an older input: then the gap
+  //    is a consequence of the lag, not an omission, and groupByCause puts it under the lag finding (the lag exception).
+  const proof = candidate.detail?.kind === "absence" ? candidate.detail.proof : undefined;
+  const keyOmits = proof?.manifest === "omits-it";
+  if (keyOmits && lagFactFor(ctx.facts, candidate.surface)) return undefined;
+  const own = ctx.siblings.get(candidate.surface)?.model;
+  const key5 = own?.answerKey;
+  if (keyOmits && key5 && !key5.countOnly && (own?.answerKeyRecall ?? key5.recall) >= ANSWER_KEY_RECALL_MIN) {
+    return {
+      reason: "absent-from-answer-key",
+      detail: `the SDK's own ${key5.kind} (${key5.source}) omits ${key}, and no input lag is known for it`,
+      evidence: [{ class: "registry-fact", source: candidate.finding.subject, file: key5.source, excerpt: `${key5.kind} lists ${key5.operations} operations, read at recall ${key5.recall.toFixed(2)}; ${key} is not among them` }],
+    };
+  }
+
+  // 6. No judged SDK of the family sends it (or tries to, with another verb or path): at least two of them.
+  const judgedSdks = [...ctx.siblings.entries()].filter(([, read]) => read.model.kind === "sdk" && isJudged(read.model));
+  if (judgedSdks.length >= 2 && judgedSdks.every(([, read]) => !attemptsOperation(read, reference.model, key))) {
+    const names = judgedSdks.map(([surface]) => surface).sort();
+    return {
+      reason: "absent-in-all-siblings",
+      detail: `none of the ${names.length} judged SDKs of the family sends ${key}`,
+      evidence: [referenceLine(reference, key, `${key} is in the reference and in none of ${names.join(", ")}`)],
+    };
+  }
+  return undefined;
 }
