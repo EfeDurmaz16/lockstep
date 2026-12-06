@@ -236,11 +236,11 @@ export const OMISSION_GROUPS = Object.freeze({
 });
 
 const OMISSION_SENTENCES: Readonly<Record<OmissionReason, string>> = {
-  "absent-in-all-siblings": "No SDK of this API sends it, so it is taken as left out on purpose, not as a gap of one SDK.",
+  "absent-in-all-siblings": "Every SDK of this API was read, and none of them sends it, so it is listed as a gap of all of them, not of one SDK.",
   "marked-internal": "The spec marks it as internal.",
   "marked-beta-or-preview": "The spec marks it as beta or preview.",
   "deprecated-in-reference": "The reference marks it as deprecated.",
-  "absent-from-answer-key": "The SDK's own list of operations leaves it out, and no newer input is known.",
+  "absent-from-answer-key": "The SDK's own list of operations leaves it out, no other SDK of this API sends it, and no newer input is known.",
   "owner-annotation": "The owner's annotation file says it is left out on purpose.",
 };
 
@@ -358,14 +358,22 @@ export function storyConcentrated(input: { shown: number; surfaces: number; top:
   return `${head}, across ${counted(input.surfaces, "surface")}; ${surfaceName(input.top)} holds ${input.inTop} of them.`;
 }
 
-/** 4: nothing shown, and at least 60 percent of the checks measured. */
-export function storyNothingShown(input: { operations: number; sdks: number }): string {
-  return `We compared ${counted(input.operations, "operation")} across ${counted(input.sdks, "SDK")} and found no difference we can state with measured confidence.`;
+/** What a run that holds candidates back says about them: they exist, and the report does not say the surfaces agree. */
+function heldBackSentence(held: number): string {
+  return `${counted(held, "candidate difference")} ${held === 1 ? "is" : "are"} held back, because ${held === 1 ? "its kind is" : "their kinds are"} not measured well enough yet or the evidence could not be opened; each is in report.json with the reason, so this report does not say the surfaces agree.`;
 }
 
-/** 5: too little could be read. */
-export function storyTooLittle(input: { read: number; sources: number }): string {
-  return `We could read ${input.read} of ${counted(input.sources, "source")}, so this report states no difference. The section on what could not be read says why for each one.`;
+/** 4: nothing shown, and at least 60 percent of the checks measured. `held` counts the candidates the show rule or the evidence check held back. */
+export function storyNothingShown(input: { operations: number; sdks: number; held: number }): string {
+  const head = `We compared ${counted(input.operations, "operation")} across ${counted(input.sdks, "SDK")} and found no difference we can state with measured confidence.`;
+  return input.held ? `${head} ${heldBackSentence(input.held)}` : head;
+}
+
+/** 5: too little could be read or measured. Never says "no difference" for a run that held candidates back or left a source unread. */
+export function storyTooLittle(input: { read: number; sources: number; held: number }): string {
+  if (input.held) return `We could read ${input.read} of ${counted(input.sources, "source")}, and none of what was found is shown. ${heldBackSentence(input.held)}`;
+  if (input.read < input.sources) return `We could read ${input.read} of ${counted(input.sources, "source")}, so this report states no difference. The section on what could not be read says why for each one.`;
+  return `We read ${input.read} of ${counted(input.sources, "source")} and found no candidate difference, but too few checks could be measured to say the surfaces agree.`;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -394,7 +402,7 @@ export const JUDGED_LABELS = Object.freeze({
   notRead: "What could not be read",
   nothing: "Nothing.",
   notYetReliable: "Not yet reliable",
-  notYetReliableIntro: "These kinds of finding are not shown, because too few of them have been checked by hand. They are in the JSON report with the reason.",
+  notYetReliableIntro: "These findings are not shown: their kind is not measured well enough yet, or their evidence could not be opened. They are in the JSON report with the reason.",
   hiddenCount: "held back in this report",
   matrix: "Operations by surface",
   matrixSummary: "Show the table",
@@ -429,6 +437,11 @@ export function notYetReliableLine(kind: JudgedKind, need: string, hidden: numbe
   return `${JUDGED_KIND_TITLES[kind]}: ${counted(hidden, "finding")} ${JUDGED_LABELS.hiddenCount}.${why ? ` Needs ${why}.` : ""}`;
 }
 
+/** The line of a kind whose findings were held back because a side's evidence could not be opened at a file and line. */
+export function evidenceHeldLine(kind: JudgedKind, hidden: number): string {
+  return `${JUDGED_KIND_TITLES[kind]}: ${counted(hidden, "finding")} ${JUDGED_LABELS.hiddenCount}, because a side's evidence could not be opened at a file and line that carry the route.`;
+}
+
 export function measuredLine(share: number): string {
   return `${Math.round(share * 100)} percent of the check weight`;
 }
@@ -438,8 +451,11 @@ export function scoreLine(value: number | null, share: number, nullBecause: stri
   return `${value.toFixed(1)} of 100, based on ${measuredLine(share)}.`;
 }
 
-export function completeLine(complete: boolean, stoppedBy: string | undefined): string {
-  return complete ? "Every source the run chose was read." : `The run stopped early (${stoppedBy ?? "incomplete"}); this report is partial.`;
+/** The run's status line. `judged` of `sources` were read and judged; a run that finished may still have left some unjudged. */
+export function completeLine(complete: boolean, stoppedBy: string | undefined, counts?: { judged: number; sources: number }): string {
+  if (!complete) return `The run stopped early (${stoppedBy ?? "incomplete"}); this report is partial.`;
+  if (counts && counts.judged < counts.sources) return `The run finished, and ${counts.judged} of ${counted(counts.sources, "source")} could be read and judged; the section on what could not be read says why for each other one.`;
+  return "Every source the run chose was read and judged.";
 }
 
 /** The method page's rule lines. Numbers are passed in from the ledger and the score so they cannot drift. */
@@ -455,8 +471,8 @@ export function showRuleLines(rules: { high: { minLabels: number; minPoint?: num
 }
 
 export const OMISSION_RULE_LINES: readonly string[] = [
-  "An operation an SDK does not send is not counted as a difference when the spec marks it internal, beta or preview, or deprecated; when no SDK of the API sends it; when the SDK's own list of operations leaves it out and no newer input is known; or when the owner's annotation file says so.",
-  "Each such operation is listed under the facts with the reason, and never reaches the score.",
+  "An operation an SDK does not send is not counted as a difference when the spec marks it internal, beta or preview, or deprecated; when every SDK of the API was read and none sends it; when the SDK's own list of operations leaves it out, no other SDK sends it and no newer input is known; or when the owner's annotation file says so.",
+  "Each such operation never reaches the score. It is listed under the facts with the reason only when a missing operation of that kind clears the bar for being shown; otherwise it is held back like any other finding, with the reason in the JSON report.",
 ];
 
 export const SCORE_RULE_LINES: readonly string[] = [
@@ -525,9 +541,14 @@ export function evidenceText(row: Evidence): string {
 // The fleet view's summary and notes (lockstep.fleet/v1).
 // ------------------------------------------------------------------------------------------------
 
-export function verdictReason(input: { verdict: "no-drift" | "drift" | "cannot-judge"; complete: boolean; stoppedBy?: string; shown: number; high: number; held: number; unread?: readonly string[] }): string {
+/**
+ * The view's one-line reason. `held` counts every hidden candidate; `heldBack` those the show rule or the evidence check
+ * held back (not the user's baseline or floor): with nothing shown they keep the run from saying the surfaces agree.
+ */
+export function verdictReason(input: { verdict: "no-drift" | "drift" | "cannot-judge"; complete: boolean; stoppedBy?: string; shown: number; high: number; held: number; heldBack?: number; unread?: readonly string[] }): string {
   if (input.verdict === "cannot-judge" && !input.complete) return `The run stopped early (${input.stoppedBy ?? "incomplete"}); the report is partial.`;
   if (input.verdict === "cannot-judge" && input.unread?.length) return `No difference clears the measured bar, but ${listed(input.unread.map(surfaceName))} could not be judged, so the run cannot say the surfaces agree. Fix or drop ${input.unread.length === 1 ? "that source" : "those sources"} and run again.`;
+  if (input.verdict === "cannot-judge" && input.heldBack) return `No difference clears the measured bar, but ${heldBackSentence(input.heldBack)}`;
   if (input.verdict === "cannot-judge") return "No surface could be read and compared with a reference.";
   if (input.verdict === "drift") return `${counted(input.shown, "difference")} can be stated with measured confidence; ${input.high} at high.`;
   return `No difference clears the measured bar; ${counted(input.held, "candidate")} ${input.held === 1 ? "is" : "are"} held back with the reason in report.json.`;

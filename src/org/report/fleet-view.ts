@@ -5,7 +5,7 @@
 import { makeFinding, SEVERITIES, type Evidence, type Finding, type Severity } from "../../findings/index.js";
 import { parseOperationKey } from "../../match/key.js";
 import { pathShape } from "../../match/route.js";
-import { byText, listedSeverity, worstSeverity } from "../judged/order.js";
+import { byText, isHeldBack, listedSeverity, worstSeverity } from "../judged/order.js";
 import type { JudgedFinding, MatrixColumn, NotJudged } from "../judged/types.js";
 import type { OrgSurface, ReleaseState } from "../types.js";
 import { findingSentence, notJudgedSentence, verdictReason, VIEW_NOTES } from "./judged-wording.js";
@@ -108,11 +108,15 @@ function judgedFamilies(report: Pick<JudgedReport, "matrix" | "references">): Se
 
 /**
  * The exit code of `org --depth judged` and `fleet` (design 3.11): 2 when the run is incomplete or no family could be
- * judged, 1 when a shown finding is at high or above, else 0.
+ * judged, 1 when a shown finding is at high or above, else 0. Also 2 when nothing is shown and a candidate was held back
+ * by the show rule or the evidence check (review S1): the run declined to judge those, so it cannot say "no drift"
+ * and a CI job that gates on 0 does not pass on a judgment that was never made.
  */
 export function judgedExit(report: Pick<JudgedReport, "limits" | "matrix" | "references" | "findings">): 0 | 1 | 2 {
   if (!report.limits.complete || judgedFamilies(report).size === 0) return 2;
-  return report.findings.some((row) => row.disposition === "shown" && AT_HIGH.has(listedSeverity(row))) ? 1 : 0;
+  if (report.findings.some((row) => row.disposition === "shown" && AT_HIGH.has(listedSeverity(row)))) return 1;
+  const shown = report.findings.some((row) => row.disposition === "shown");
+  return !shown && report.findings.some(isHeldBack) ? 2 : 0;
 }
 
 /**
@@ -298,6 +302,8 @@ export function toFleetV1(report: JudgedReport): FleetV1 {
   // cannot-judge): with nothing shown, the view says cannot-judge and the command exits 2.
   const unreadIds = [...unread.values()].map((group) => group.id);
   const judged = judgedExit(report);
+  // A stop or a missing reference keeps its own reason; otherwise an unread source, then the held-back count, says why.
+  const undecidable = !report.limits.complete || judgedFamilies(report).size === 0;
   const exit = fleetExitOf(judged, shown.length, unreadIds.length);
   const verdict = exit === 2 ? "cannot-judge" : shown.length ? "drift" : "no-drift";
   const counts = Object.fromEntries(SEVERITIES.map((severity) => [severity, findings.filter((row) => row.severity === severity).length])) as Record<Severity, number>;
@@ -327,8 +333,9 @@ export function toFleetV1(report: JudgedReport): FleetV1 {
         shown: report.findings.filter((row) => row.disposition === "shown").length,
         high: report.findings.filter((row) => row.disposition === "shown" && AT_HIGH.has(listedSeverity(row))).length,
         held: report.findings.filter((row) => row.disposition === "hidden").length,
+        heldBack: report.findings.filter(isHeldBack).length,
         // Named only when they are why the run cannot judge; a stop or a missing reference keeps its own reason.
-        ...(judged !== exit ? { unread: unreadIds } : {}),
+        ...(exit === 2 && !undecidable && !shown.length && unreadIds.length ? { unread: unreadIds } : {}),
       }),
       exit,
       operations: report.matrix.rows.length,

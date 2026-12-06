@@ -27,8 +27,11 @@ function missing(surface: string, key: string): Candidate {
   return found;
 }
 
-const ruling = (candidate: Candidate, extra: { annotations?: AnnotationFile; facts?: OrgFact[]; siblings?: ReadonlyMap<string, SurfaceRead> } = {}) =>
-  omissionRulingFor(candidate, { reference, siblings: extra.siblings ?? reads, facts: extra.facts ?? [], ...(extra.annotations ? { annotations: extra.annotations } : {}) });
+const ruling = (candidate: Candidate, extra: { annotations?: AnnotationFile; facts?: OrgFact[]; siblings?: ReadonlyMap<string, SurfaceRead>; familySdks?: string[] } = {}) =>
+  omissionRulingFor(candidate, { reference, siblings: extra.siblings ?? reads, facts: extra.facts ?? [], ...(extra.annotations ? { annotations: extra.annotations } : {}), ...(extra.familySdks ? { familySdks: extra.familySdks } : {}) });
+
+/** The two judged Harbor SDKs, without the opaque one the reader cannot judge. */
+const judgedPair = (): Map<string, SurfaceRead> => new Map([...reads].filter(([surface]) => surface !== "local/opaque"));
 
 /** The node read with an answer key that lists every operation it sends, at recall 1, and a proof that the key omits the operation. */
 function keyed(candidate: Candidate): { candidate: Candidate; siblings: Map<string, SurfaceRead> } {
@@ -64,14 +67,35 @@ describe("omissionRulingFor", () => {
     expect(ruling(candidate, { siblings })).toMatchObject({ reason: "absent-from-answer-key" });
   });
 
+  it("5. no ruling when a judged sibling SDK sends it: the key is older than the reference, and lag is a defect", () => {
+    const { candidate, siblings } = keyed(missing("local/node", "POST /v1/shipments"));
+    siblings.set("local/python", reads.get("local/python")!);
+    expect(ruling(candidate, { siblings })).toBeUndefined();
+  });
+
   it("lag exception: the key omits it but the surface is built from an older input, so it is no omission", () => {
     const { candidate, siblings } = keyed(missing("local/node", "POST /v1/shipments"));
     const lag = { kind: "generator-input-lag", detail: { kind: "generator-input-lag", family: "", generator: "stainless", field: "specHash", values: [{ surface: "local/node", value: "aa", link: "https://example.test/a" }, { surface: "local/python", value: "bb", link: "https://example.test/b" }] } } as unknown as OrgFact;
     expect(ruling(candidate, { siblings, facts: [lag] })).toBeUndefined();
   });
 
-  it("6. absent-in-all-siblings: neither judged SDK sends the order items", () => {
-    expect(ruling(missing("local/node", "GET /v1/orders/{id}/items"))).toMatchObject({ reason: "absent-in-all-siblings" });
+  it("6. absent-in-all-siblings: every SDK of the family is judged and none sends the order items", () => {
+    const result = ruling(missing("local/node", "GET /v1/orders/{id}/items"), { siblings: judgedPair(), familySdks: ["local/node", "local/python"] });
+    expect(result).toMatchObject({ reason: "absent-in-all-siblings", detail: "none of the 2 SDKs of the family sends GET /v1/orders/{id}/items, and all 2 were read" });
+  });
+
+  it("6. no ruling while an SDK of the family was read and not judged: it may send the operation", () => {
+    expect(reads.get("local/opaque")).toBeDefined();
+    expect(ruling(missing("local/node", "GET /v1/orders/{id}/items"))).toBeUndefined();
+  });
+
+  it("6. no ruling with one SDK: a single SDK that lacks an operation is that SDK's gap", () => {
+    const single = new Map([["local/node", reads.get("local/node")!]]);
+    expect(ruling(missing("local/node", "GET /v1/orders/{id}/items"), { siblings: single, familySdks: ["local/node"] })).toBeUndefined();
+  });
+
+  it("6. no ruling while an SDK of the family was not read at all", () => {
+    expect(ruling(missing("local/node", "GET /v1/orders/{id}/items"), { siblings: judgedPair(), familySdks: ["local/node", "local/python", "local/gone"] })).toBeUndefined();
   });
 
   it("no ruling when a sibling sends the operation", () => {

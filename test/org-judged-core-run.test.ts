@@ -8,8 +8,8 @@ import { emptyTable, harborFleet, judgedOptions, NO_FACTS_REPORT, testRuntime } 
 
 const probes = PROBES.filter((probe) => ["sdk-sends-reference", "generator-input-current", "surface-pins-current-sdk", "release-state"].includes(probe.id));
 
-async function run(options = judgedOptions()): Promise<JudgedCore> {
-  const { inventory, sources } = harborFleet();
+async function run(options = judgedOptions(), labels: Parameters<typeof harborFleet>[0] = undefined): Promise<JudgedCore> {
+  const { inventory, sources } = harborFleet(labels);
   return judgeInventory({ inventory, facts: { facts: [], notCompared: [] }, factsReport: NO_FACTS_REPORT, options, sources }, testRuntime(), { probes });
 }
 
@@ -70,7 +70,13 @@ describe("judgeInventory on the Harbor fleet", () => {
     expect(reasons("GET /v1/metrics")).toEqual(["marked-internal", "marked-internal"]);
     expect(reasons("POST /v1/webhooks")).toEqual(["marked-beta-or-preview", "marked-beta-or-preview"]);
     expect(reasons("GET /v1/orders/{id}/receipt")).toEqual(["deprecated-in-reference", "deprecated-in-reference"]);
-    expect(reasons("GET /v1/orders/{id}/items")).toEqual(["absent-in-all-siblings", "absent-in-all-siblings"]);
+    // The opaque SDK of the family was read and not judged, so "no SDK sends it" cannot be said (review T2).
+    expect(reasons("GET /v1/orders/{id}/items")).toEqual([undefined, undefined]);
+    const pair = await run(judgedOptions(), ["node", "python"]);
+    expect(pair.findings.filter((row) => row.finding.operationKey === "GET /v1/orders/{id}/items" && row.kind === "endpoint-missing-in-sdk").map((row) => [row.omission?.reason, row.disposition])).toEqual([
+      ["absent-in-all-siblings", "fact"],
+      ["absent-in-all-siblings", "fact"],
+    ]);
     const shipments = core.findings.find((row) => row.finding.operationKey === "POST /v1/shipments" && row.kind === "endpoint-missing-in-sdk");
     expect(shipments).toMatchObject({ surface: "local/node", disposition: "shown" });
   });

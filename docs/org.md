@@ -171,7 +171,7 @@ Every candidate finding ends in one of four rows. The JSON keeps all of them.
 | Disposition | Meaning |
 | --- | --- |
 | shown | The finding passed every rule below and is printed |
-| fact | A statement two links prove, with no judgment: the fact-basis kinds (release lag, a registry and repository version that differ, a package that points to a repository that answers 404), and a finding an owner annotation or the omission prior calls true but intended. Printed as a fact row, never counted against anyone |
+| fact | A statement two links prove, with no judgment: the fact-basis kinds (release lag, a registry and repository version that differ, a package that points to a repository that answers 404), a finding an owner annotation calls true but intended, and a finding the omission prior calls left out on purpose once it has cleared the evidence check and the show rule (an operation every read SDK of the family lacks counts only when every SDK of the family was read and judged). Printed as a fact row, never counted against anyone |
 | hidden | Kept in the JSON with the reason in `hiddenBecause`: the show rule (`kind-not-reliable`), `--min-severity`, a proof test that passed on the published SDK (`contradicted-by-execution`), a member of a root-cause group whose head is shown, the baseline, an owner's `false-positive`, or a side with no file and line (`evidence-incomplete`) |
 | not-judged | A source or a family the run could not judge, with its reason |
 
@@ -186,7 +186,7 @@ A finding is shown only when the labeled corpus measured its kind well enough at
 
 Labels pool over the evidence class asked for and every weaker one, never a stronger one. When the asked class's own cell holds 20 labels or more and less than 0.8 of them were defects, the kind is hidden there even if the pool passes. A kind that clears only the medium bar is shown at medium.
 
-**Today every finding-basis kind is held back.** `src/data/precision.json` holds no kind that clears either bar, so every finding of the finding basis (the eleven kinds from `endpoint-missing-in-sdk` to `params-differ`) is hidden with `kind-not-reliable`, and the report says how many each kind held back and what it still needs. Fact rows are not affected. The labels arrive with the bench lane, in stick-only commits; this command changes no count.
+**Today every finding-basis kind is held back.** `src/data/precision.json` holds no kind that clears either bar, so every finding of the finding basis (the eleven kinds from `endpoint-missing-in-sdk` to `params-differ`) is hidden with `kind-not-reliable`, and the report says how many each kind held back and what it still needs. Fact rows are not affected. A run that shows no finding while the show rule or the evidence check held some back cannot say the surfaces agree: its verdict is `cannot-judge` and it exits 2. The labels arrive with the bench lane, in stick-only commits; this command changes no count.
 
 ### Owner annotations: `.lockstep/annotations.yml`
 
@@ -249,7 +249,7 @@ No model is called anywhere in the path that makes a finding, a disposition, a s
 | 1 | `--depth judged` only: the report is complete and a shown finding is high or critical |
 | 2 | The report is partial (a rate limit, the run's budget or wall clock, a repository a network error kept out); a partial report is still written and the reason is on stderr |
 | 2 | Nothing was reported: the input is none of the four doors or names no login, a flag is wrong, a `--github-token-env` name holds no token, or an offline run needed an answer the store does not hold |
-| 2 | `--depth judged` only: no family could be judged, or a judged-only flag was given at another depth |
+| 2 | `--depth judged` only: no family could be judged, no finding is shown while the show rule or the evidence check held some back, or a judged-only flag was given at another depth |
 
 A replay of a partial run exits 2 again, as the recorded run did.
 

@@ -117,7 +117,9 @@ describe("lockstep org --depth judged", () => {
 
   it("prints the text report without --json and keeps the facts depth's own exit when judged is not asked", async () => {
     const judged = await org(["harbor", "--depth", "judged", "--spec", SPEC]);
-    expect([0, 1]).toContain(judged.code);
+    // The shipped precision table holds every candidate back: nothing is shown, so the run cannot say "no drift" (review S1).
+    expect(judged.code).toBe(2);
+    expect(judged.out).toMatch(/held back/);
     expect(judged.out).not.toMatch(/^\{/);
     const facts = await org(["harbor", "--json"]);
     expect(facts.code).toBe(0);

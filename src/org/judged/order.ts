@@ -32,6 +32,18 @@ export function undecided(finding: JudgedFinding): boolean {
   return finding.disposition === "shown" && finding.hiddenBecause === undefined;
 }
 
+/** Hidden by Lockstep's own measurement: the kind is not measured well enough, or a side's evidence could not be opened. */
+const HELD_BACK: ReadonlySet<string> = new Set(["kind-not-reliable", "evidence-incomplete"]);
+
+/**
+ * A candidate the show rule or the evidence check held back. Not the user's baseline, floor or annotation, not a
+ * member under a shown head, not a finding a proof contradicted: those are decisions, these are doubts. With nothing
+ * shown, one of these keeps a run from saying the surfaces agree.
+ */
+export function isHeldBack(finding: JudgedFinding): boolean {
+  return finding.disposition === "hidden" && HELD_BACK.has(finding.hiddenBecause ?? "");
+}
+
 const DISPOSITIONS: readonly Disposition[] = ["shown", "fact", "hidden", "not-judged"];
 /** The order of the kind table: headline kinds first. */
 const KIND_ORDER: readonly string[] = KINDS.map((row) => row.kind);

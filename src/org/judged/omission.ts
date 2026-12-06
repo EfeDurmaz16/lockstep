@@ -1,6 +1,7 @@
 // The intentional-omission prior (design PR 10 sections 3.5 and 4.3): deterministic, applied to every
-// endpoint-missing-in-sdk candidate before the ledger. A candidate it catches becomes a fact row with the reason; it
-// is never counted as drift and never reaches the score.
+// endpoint-missing-in-sdk candidate. A candidate it catches is never counted as drift and never reaches the score; it
+// becomes a fact row with the reason only when its absence clears the evidence check and the show rule (run.ts), and
+// otherwise stays hidden with the ruling kept, so no unmeasured absence is printed as a fact.
 import type { Evidence } from "../../findings/index.js";
 import type { ReadResult } from "../../read/index.js";
 import { isJudged } from "../../read/model.js";
@@ -13,7 +14,7 @@ import { attemptsOperation } from "./sources/reader.js";
 import type { Candidate } from "./types.js";
 
 export type OmissionReason =
-  | "absent-in-all-siblings" // no judged sibling SDK of the family sends it (needs at least 2 judged siblings)
+  | "absent-in-all-siblings" // every SDK of the family was read and judged (at least 2), and none sends it
   | "marked-internal" // x-internal: true, x-hidden, x-private, x-visibility other than "public"
   | "marked-beta-or-preview" // x-beta, x-preview, x-stability beta|preview|alpha|experimental, a tag or path segment named so
   | "deprecated-in-reference" // deprecated: true, or the docs say deprecated
@@ -145,10 +146,16 @@ export function lagFactFor(facts: readonly OrgFact[], surface: string): OrgFact 
   });
 }
 
-/** Applies only to candidates of kind endpoint-missing-in-sdk. Returns a ruling, or undefined when none of the conditions holds. */
+/**
+ * Applies only to candidates of kind endpoint-missing-in-sdk. Returns a ruling, or undefined when none of the conditions
+ * holds. `familySdks` lists every SDK surface of the family by id, read or not (run.ts passes it): case 6 needs each of
+ * them read and judged, so an SDK that could not be read never counts as one that does not send the operation.
+ * The ruling says why an absence is not one SDK's gap; run.ts turns it into a fact row only when the absence itself
+ * clears the evidence check and the show rule.
+ */
 export function omissionRulingFor(
   candidate: Candidate,
-  ctx: { reference: FamilyReference; siblings: ReadonlyMap<string, ReadResult>; facts: readonly OrgFact[]; annotations?: AnnotationFile },
+  ctx: { reference: FamilyReference; siblings: ReadonlyMap<string, ReadResult>; facts: readonly OrgFact[]; annotations?: AnnotationFile; familySdks?: readonly string[] },
 ): OmissionRuling | undefined {
   if (judgedKindOf(candidate.finding) !== "endpoint-missing-in-sdk") return undefined;
   const key = candidate.operationKey ?? candidate.finding.operationKey;
@@ -184,12 +191,17 @@ export function omissionRulingFor(
 
   // 5. The SDK's own answer key omits it, unless the surface is known to be built from an older input: then the gap
   //    is a consequence of the lag, not an omission, and groupByCause puts it under the lag finding (the lag exception).
+  //    A judged sibling SDK that sends it says the same: the key is older than the reference, and a generation lag is
+  //    a defect by the label class rule, so the key's silence is not taken as intent.
   const proof = candidate.detail?.kind === "absence" ? candidate.detail.proof : undefined;
   const keyOmits = proof?.manifest === "omits-it";
   if (keyOmits && lagFactFor(ctx.facts, candidate.surface)) return undefined;
+  const sdkReads = [...ctx.siblings.entries()].filter(([, read]) => read.model.kind === "sdk");
+  const judgedSdks = sdkReads.filter(([, read]) => isJudged(read.model));
+  const sentBySibling = judgedSdks.some(([surface, read]) => surface !== candidate.surface && attemptsOperation(read, reference.model, key));
   const own = ctx.siblings.get(candidate.surface)?.model;
   const key5 = own?.answerKey;
-  if (keyOmits && key5 && !key5.countOnly && (own?.answerKeyRecall ?? key5.recall) >= ANSWER_KEY_RECALL_MIN) {
+  if (keyOmits && !sentBySibling && key5 && !key5.countOnly && (own?.answerKeyRecall ?? key5.recall) >= ANSWER_KEY_RECALL_MIN) {
     return {
       reason: "absent-from-answer-key",
       detail: `the SDK's own ${key5.kind} (${key5.source}) omits ${key}, and no input lag is known for it`,
@@ -197,13 +209,15 @@ export function omissionRulingFor(
     };
   }
 
-  // 6. No judged SDK of the family sends it (or tries to, with another verb or path): at least two of them.
-  const judgedSdks = [...ctx.siblings.entries()].filter(([, read]) => read.model.kind === "sdk" && isJudged(read.model));
-  if (judgedSdks.length >= 2 && judgedSdks.every(([, read]) => !attemptsOperation(read, reference.model, key))) {
+  // 6. No SDK of the family sends it (or tries to, with another verb or path): at least two, and every SDK of the
+  //    family read and judged. An SDK that was not read, or read and not judged, may send it, so then no ruling.
+  const judgedIds = new Set(judgedSdks.map(([surface]) => surface));
+  const everyJudged = sdkReads.length === judgedSdks.length && (ctx.familySdks ?? []).every((surface) => judgedIds.has(surface));
+  if (judgedSdks.length >= 2 && everyJudged && !judgedSdks.some(([, read]) => attemptsOperation(read, reference.model, key))) {
     const names = judgedSdks.map(([surface]) => surface).sort();
     return {
       reason: "absent-in-all-siblings",
-      detail: `none of the ${names.length} judged SDKs of the family sends ${key}`,
+      detail: `none of the ${names.length} SDKs of the family sends ${key}, and all ${names.length} were read`,
       evidence: [referenceLine(reference, key, `${key} is in the reference and in none of ${names.join(", ")}`)],
     };
   }

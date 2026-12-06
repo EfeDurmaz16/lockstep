@@ -120,9 +120,19 @@ describe("fleet view (lockstep.fleet/v1)", () => {
     expect(held.summary).toMatchObject({ verdict: "cannot-judge", exit: 2 });
     expect(held.summary.reason).toMatch(/opaque could not be judged/);
     const empty = emptyLedgerReport();
-    const quiet = toFleetV1({ ...empty, notJudged: empty.notJudged.filter((row) => row.surface !== "local/opaque"), matrix: { ...empty.matrix, columns: empty.matrix.columns.filter((column) => column.surface !== "local/opaque") } });
-    expect(quiet.summary).toMatchObject({ verdict: "no-drift", exit: 0 });
-    expect(quiet.summary.reason).toMatch(/held back/);
+    const judgedOnly = { ...empty, notJudged: empty.notJudged.filter((row) => row.surface !== "local/opaque"), matrix: { ...empty.matrix, columns: empty.matrix.columns.filter((column) => column.surface !== "local/opaque") } };
+    // Every source judged, nothing shown, and candidates the show rule held back: the run declined to judge them, so it
+    // cannot say "no drift" either (review S1), and says how many it held back.
+    const quiet = toFleetV1(judgedOnly);
+    expect(quiet.summary).toMatchObject({ verdict: "cannot-judge", exit: 2 });
+    expect(judgedExit(judgedOnly)).toBe(2);
+    expect(quiet.summary.reason).toMatch(/^No difference clears the measured bar, but \d+ candidate differences are held back/);
+    // No candidate at all: "no drift" and 0. Candidates the user's own baseline hid are a decision, not a doubt: also 0.
+    const clean = { ...judgedOnly, findings: judgedOnly.findings.filter((row) => row.disposition !== "hidden") };
+    expect(toFleetV1(clean).summary).toMatchObject({ verdict: "no-drift", exit: 0 });
+    const baselined = { ...judgedOnly, findings: judgedOnly.findings.map((row) => (row.disposition === "hidden" ? { ...row, hiddenBecause: "baseline" as const } : row)) };
+    expect(toFleetV1(baselined).summary).toMatchObject({ verdict: "no-drift", exit: 0 });
+    expect(toFleetV1(baselined).summary.reason).toMatch(/held back with the reason in report.json/);
     const partial = buildHarbor({ limits: harborLimits({ complete: false, stoppedBy: "budget" }) });
     expect(toFleetV1(partial).summary).toMatchObject({ verdict: "cannot-judge", exit: 2 });
     const unread = buildHarbor({ columns: harborColumns().map((column) => (column.kind === "sdk" ? { ...column, judged: false } : column)), findings: [] });
@@ -192,7 +202,10 @@ describe("fleet door: small fleets (ported from test/fleet.test.ts)", () => {
     const run = await judgeDoor(root, ["one=one", "two=two", "three=three"]);
     expect(run.view.reference).toBe("majority");
     expect(run.report.references[0]!.from).toEqual({ kind: "consensus", link: "one, three, two" });
-    expect(run.view.matrix.find((row) => row.shape === "GET /b")).toMatchObject({ presentIn: ["sdk:one", "sdk:two"], missingIn: ["sdk:three"] });
+    // three's absence has no file and line on its side, so the evidence check holds it back, and the matrix says
+    // "not confirmed" instead of "lacks" (review T1): the table states no absence the findings do not.
+    expect(run.report.findings.find((row) => row.surface === "local/three" && row.finding.operationKey === "GET /b")).toMatchObject({ disposition: "hidden", hiddenBecause: "evidence-incomplete" });
+    expect(run.view.matrix.find((row) => row.shape === "GET /b")).toMatchObject({ presentIn: ["sdk:one", "sdk:two"], missingIn: [], notConfirmed: ["sdk:three"] });
   });
 
   it("keeps docs it could not read a page of as a column that is not judged, and says why", async () => {

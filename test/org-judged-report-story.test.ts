@@ -52,7 +52,11 @@ describe("judged report story", () => {
     expect(report.story.template).toBe(4);
     expect(report.score.value).not.toBeNull();
     const sdks = report.matrix.columns.filter((column) => column.kind === "sdk" && column.judged).length;
-    expect(numbers(report.story.paragraph)).toEqual([report.matrix.rows.length, sdks]);
+    // The candidates the show rule held back are counted too, so "no difference" never reads as agreement (review T3).
+    const held = report.findings.filter((row) => row.disposition === "hidden" && (row.hiddenBecause === "kind-not-reliable" || row.hiddenBecause === "evidence-incomplete")).length;
+    expect(held).toBeGreaterThan(0);
+    expect(numbers(report.story.paragraph)).toEqual([report.matrix.rows.length, sdks, held]);
+    expect(report.story.paragraph).toMatch(/so this report does not say the surfaces agree/);
     expect(report.story.basedOn).toEqual([]);
   });
 
@@ -61,8 +65,17 @@ describe("judged report story", () => {
     expect(report.story.template).toBe(5);
     expect(report.score.value).toBeNull();
     const read = report.facts.surfaces.filter((id) => report.matrix.columns.some((column) => column.surface === id && column.judged)).length;
-    expect(numbers(report.story.paragraph)).toEqual([read, report.facts.surfaces.length]);
+    const held = report.findings.filter((row) => row.disposition === "hidden" && (row.hiddenBecause === "kind-not-reliable" || row.hiddenBecause === "evidence-incomplete")).length;
+    expect(numbers(report.story.paragraph)).toEqual(held ? [read, report.facts.surfaces.length, held] : [read, report.facts.surfaces.length]);
     expect(report.story.basedOn).toEqual(["not-judged:dynamic-dispatch", "not-judged:unsupported-language"]);
+  });
+
+  it("template 5 never says the report states no difference while candidates are held back (review T3)", () => {
+    const empty = fromJson(emptyLedgerReport());
+    const story = buildStory({ ...empty, score: { ...empty.score, value: null } });
+    expect(story.template).toBe(5);
+    expect(story.paragraph).not.toMatch(/states no difference/);
+    expect(story.paragraph).toMatch(/held back/);
   });
 
   it("is the same paragraph when rebuilt from the JSON", () => {

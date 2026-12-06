@@ -15,6 +15,7 @@ import { CSS, linked, meta } from "./html.js";
 import {
   causeLine,
   completeLine,
+  evidenceHeldLine,
   evidenceText,
   findingSentence,
   fixLines,
@@ -32,6 +33,7 @@ import {
   staleSentence,
 } from "./judged-wording.js";
 import type { JudgedReport } from "./model.js";
+import { judgedSourceCount } from "./story.js";
 import { reportView, type Cell } from "./view.js";
 import { LABELS, SECTION_TITLES } from "./wording.js";
 
@@ -182,8 +184,14 @@ function judgedView(report: JudgedReport, options: PageOptions): JudgedView {
   const shown = new Map<string, ShownItem[]>();
   for (const row of report.findings.filter((finding) => finding.disposition === "shown")) shown.set(row.kind, [...(shown.get(row.kind) ?? []), shownItem(row, find)]);
 
+  // Every candidate held back, so the page's count equals the JSON's: by the show rule per kind, then by the evidence check.
   const hiddenByKind = new Map<string, number>();
-  for (const row of report.findings) if (row.disposition === "hidden" && row.hiddenBecause === "kind-not-reliable") hiddenByKind.set(row.kind, (hiddenByKind.get(row.kind) ?? 0) + 1);
+  const evidenceByKind = new Map<JudgedFinding["kind"], number>();
+  for (const row of report.findings) {
+    if (row.disposition !== "hidden") continue;
+    if (row.hiddenBecause === "kind-not-reliable") hiddenByKind.set(row.kind, (hiddenByKind.get(row.kind) ?? 0) + 1);
+    if (row.hiddenBecause === "evidence-incomplete") evidenceByKind.set(row.kind, (evidenceByKind.get(row.kind) ?? 0) + 1);
+  }
 
   return {
     banner: JUDGED_LABELS.privateBanner,
@@ -197,14 +205,17 @@ function judgedView(report: JudgedReport, options: PageOptions): JudgedView {
     ],
     repositories: [...repositories.values()],
     references: report.references.map((reference) => `${reference.family ? `${reference.family}: ` : ""}${reference.from.kind.replace(/-/g, " ")} ${reference.from.link}${reference.from.sha ? ` at ${reference.from.sha.slice(0, 7)}` : ""} (${reference.operations} operations${reference.deprecatedCount ? `, ${reference.deprecatedCount} marked deprecated` : ""})`),
-    status: [completeLine(report.limits.complete, report.limits.stoppedBy), ...found.status.slice(1)],
+    status: [completeLine(report.limits.complete, report.limits.stoppedBy, judgedSourceCount(report)), ...found.status.slice(1)],
     ...(options.showScore ? { score: scoreLine(report.score.value, report.score.measuredShare, report.score.nullBecause) } : {}),
     story: report.story.paragraph,
     found,
     factGroups,
     shown: [...shown.entries()].map(([kind, items]) => ({ title: JUDGED_KIND_TITLES[kind as keyof typeof JUDGED_KIND_TITLES], items })),
     notRead: notReadBlocks(report.notJudged),
-    notYetReliable: report.ledger.notYetReliable.map((row) => notYetReliableLine(row.kind, row.need, hiddenByKind.get(row.kind) ?? 0)),
+    notYetReliable: [
+      ...report.ledger.notYetReliable.map((row) => notYetReliableLine(row.kind, row.need, hiddenByKind.get(row.kind) ?? 0)),
+      ...[...evidenceByKind.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([kind, count]) => evidenceHeldLine(kind, count)),
+    ],
     matrix: matrixTables(report),
     method: report.method,
     probes: report.method.probes.map((probe) => [probe.question, probe.needs, probe.ran ? JUDGED_LABELS.ran : `${JUDGED_LABELS.notRan}: ${probe.why ?? ""}`.replace(/: $/, "")]),

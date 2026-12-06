@@ -321,6 +321,30 @@ function matrixOf(
   return [...rows.values()];
 }
 
+/** Hidden for a reason that is not a doubt about the claim: the head of its cause is shown, or the user's baseline or floor hid it. */
+const CONFIRMED_WHEN_HIDDEN: ReadonlySet<string> = new Set(["grouped-under-cause", "baseline", "severity-demoted-below-floor"]);
+
+/**
+ * The matrix says "lacks" only where the absence is stated elsewhere in the report: an endpoint-missing-in-sdk finding
+ * on that surface and operation that is shown, a fact row, or hidden only because its cause head is shown or the
+ * user's baseline or severity floor hid it. Every other absence claim moves to notConfirmed, so the table never states
+ * an absence the evidence check or the show rule held back (review T1). Pure; the rows keep their order.
+ */
+export function confirmAbsences(rows: readonly JudgedMatrixRow[], findings: readonly JudgedFinding[]): JudgedMatrixRow[] {
+  const confirmed = new Set<string>();
+  for (const finding of findings) {
+    if (finding.kind !== "endpoint-missing-in-sdk" || !finding.finding.operationKey) continue;
+    const stated = finding.disposition === "shown" || finding.disposition === "fact" || (finding.disposition === "hidden" && CONFIRMED_WHEN_HIDDEN.has(finding.hiddenBecause ?? ""));
+    if (stated) confirmed.add(`${finding.family}\0${finding.surface}\0${finding.finding.operationKey}`);
+  }
+  return rows.map((row) => {
+    const keep = row.missingIn.filter((surface) => confirmed.has(`${row.family}\0${surface}\0${row.key}`));
+    if (keep.length === row.missingIn.length) return row;
+    const moved = row.missingIn.filter((surface) => !keep.includes(surface));
+    return { ...row, missingIn: keep, notConfirmed: [...row.notConfirmed, ...moved].sort(byText) };
+  });
+}
+
 /* ------------------------------------------------------------------------------------------------ pipeline */
 
 /**
@@ -525,13 +549,16 @@ export async function judgeInventory(inputs: JudgedInputs, runtime: RuntimeConte
   }
   if (active) findings = applyAnnotations(findings, active, today).findings;
 
-  // The omission prior (4.3): a missing endpoint it explains becomes a fact row with the reason.
+  // The omission prior (4.3): a missing endpoint it explains is set apart as a fact row with the reason, out of the
+  // cause groups; below, it stays a fact only when its absence clears the evidence check and the show rule.
   findings = findings.map((finding) => {
     if (!undecided(finding) || finding.kind !== "endpoint-missing-in-sdk") return finding;
     const candidate = byPrint.get(finding.finding.fingerprint);
     const scope = familyOf.get(finding.family);
     if (!candidate || !scope?.reference) return finding;
-    const ruling = omissionRulingFor(candidate, { reference: scope.reference, siblings: scope.reads, facts: inputs.facts.facts, ...(active ? { annotations: active } : {}) });
+    // Every SDK of the family the owner did not scope out, read or not: an SDK that was not read may send it.
+    const familySdks = scope.family.surfaces.filter((surface) => surface.kind === "sdk" && !scoped.has(surface.id)).map((surface) => surface.id);
+    const ruling = omissionRulingFor(candidate, { reference: scope.reference, siblings: scope.reads, facts: inputs.facts.facts, familySdks, ...(active ? { annotations: active } : {}) });
     return ruling ? { ...finding, disposition: "fact", omission: ruling } : finding;
   });
 
@@ -570,6 +597,15 @@ export async function judgeInventory(inputs: JudgedInputs, runtime: RuntimeConte
     .filter((finding) => !dropped.has(finding.finding.fingerprint))
     .map((finding) => decided.get(finding.finding.fingerprint) ?? (undecided(finding) ? decide(finding, { ledger, operations: operationsOf(finding), lineText }) : finding));
 
+  // An omission row states an absence ("<sdk> does not send <op>"), so the absence must clear the same evidence check
+  // and show rule as a finding of its kind. One that does not stays hidden with its reason and keeps the ruling: the
+  // page never prints an absence the ledger would not show. The owner's own annotation is the owner's word and stays.
+  findings = findings.map((finding) => {
+    if (finding.disposition !== "fact" || !finding.omission || finding.omission.reason === "owner-annotation" || finding.basis !== "finding") return finding;
+    const ruled = decide({ ...finding, disposition: "shown" }, { ledger, operations: operationsOf(finding), lineText });
+    return ruled.disposition === "shown" ? finding : ruled;
+  });
+
   // The baseline (src/suppress) on shown findings, then the severity floor.
   if (judged.baseline) {
     const shown = findings.filter((finding) => finding.disposition === "shown").map((finding) => finding.finding);
@@ -592,7 +628,7 @@ export async function judgeInventory(inputs: JudgedInputs, runtime: RuntimeConte
   notJudged.sort(compareNotJudged);
   const matrix: JudgedMatrix = {
     columns: columns.sort((a, b) => byText(a.family, b.family) || byText(a.surface, b.surface)),
-    rows: matrixRows.sort((a, b) => byText(a.family, b.family) || byText(a.path, b.path) || byText(a.verb, b.verb)),
+    rows: confirmAbsences(matrixRows, findings).sort((a, b) => byText(a.family, b.family) || byText(a.path, b.path) || byText(a.verb, b.verb)),
   };
   limits.clones = checkouts.clones;
   limits.wallMs = Date.now() - started;
@@ -703,7 +739,8 @@ export async function buildJudgedReport(inputs: JudgedInputs, runtime: RuntimeCo
       references: core.references.map(reported),
       findings,
       notJudged: core.notJudged,
-      matrix: core.matrix,
+      // A proof that passed hides its finding, so its absence is no longer stated either.
+      matrix: { columns: core.matrix.columns, rows: confirmAbsences(core.matrix.rows, findings) },
       checks,
       score: score(checks, SCORE_ALGORITHM),
       ledger: core.ledger,

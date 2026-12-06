@@ -108,4 +108,15 @@ describe("judged report page with an empty ledger", () => {
     const reliable = section(html, "not-yet-reliable");
     expect(reliable).toContain("1 finding held back in this report");
   });
+
+  it("counts the findings the evidence check held back too, so the page total equals the JSON's (review T7)", () => {
+    const first = report.findings.findIndex((row) => row.disposition === "hidden" && row.hiddenBecause === "kind-not-reliable");
+    const mixed: JudgedReport = { ...report, findings: report.findings.map((row, index) => (index === first ? { ...row, hiddenBecause: "evidence-incomplete" as const } : row)) };
+    const held = mixed.findings.filter((row) => row.hiddenBecause === "kind-not-reliable" || row.hiddenBecause === "evidence-incomplete").length;
+    const reliable = section(renderJudgedHtml(mixed), "not-yet-reliable");
+    const counted = [...reliable.matchAll(/(\d+) findings? held back in this report/g)].reduce((sum, match) => sum + Number(match[1]), 0);
+    expect(counted).toBe(held);
+    expect(reliable).toContain("because a side&#39;s evidence could not be opened");
+    expect(reliable).toContain(escapeHtml(JUDGED_LABELS.notYetReliableIntro));
+  });
 });

@@ -47,8 +47,13 @@ describe("fleet --out and the digest", () => {
     const runtime = createRuntimeContext({ processEnv: {}, cwd: work, cacheDir: join(work, "cache"), now: () => new Date("2026-12-06T12:00:00Z") });
     const argv = [`node=${SDK.node}`, `python=${SDK.python}`, "--spec", SPEC, "--no-registry", "--json", "--out", out];
     const code = await runFleet(argv, runtime, { out: () => undefined, err: () => undefined });
-    expect(code).not.toBe(2);
-    return JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as JudgedReport;
+    const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as JudgedReport;
+    // The shipped precision table holds every candidate back, so the run cannot say the surfaces agree (exit 2, review
+    // S1); it judged both sources and wrote its report all the same.
+    expect(code).toBe(2);
+    expect(report.findings.some((row) => row.disposition === "hidden" && row.hiddenBecause === "kind-not-reliable")).toBe(true);
+    expect(report.matrix.columns.filter((column) => column.kind === "sdk").every((column) => column.judged)).toBe(true);
+    return report;
   }
 
   it("gives the same digest when only the --out folder differs", async () => {

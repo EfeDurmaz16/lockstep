@@ -31,8 +31,10 @@ Read this first.
   listed with the reason.
 - **An absence is stated only when it is proven.** An SDK lacks an operation
   only when no request for it was read and no string in its source names the
-  route. Otherwise the operation is "not confirmed absent", counted in the
-  matrix, and never a finding.
+  route, and the matrix says `lacks` only when that finding is shown or a fact
+  row (or hidden only by a root-cause group, the baseline or `--min-severity`).
+  Otherwise the operation is "not confirmed absent", counted in the matrix,
+  and never a finding.
 - **Thin docs are not a reference.** Docs that name fewer than 20 operations do
   not decide what is documented. With no spec, the reference is the operations
   at least two judged SDKs send (the consensus); one SDK alone is compared with
@@ -293,7 +295,7 @@ each local folder or checkout.
 | --- | --- |
 | 0 | no shown finding is high or critical, and the run could judge every source or shows a finding |
 | 1 | a shown finding is high or critical |
-| 2 | a source could not be read, no family could be judged (one SDK and no reference), a source is not judged and no finding is shown (the run cannot say "no drift"), or a flag is wrong |
+| 2 | a source could not be read, no family could be judged (one SDK and no reference), a source is not judged and no finding is shown, no finding is shown while the show rule or the evidence check held some back (in both cases the run cannot say "no drift"), or a flag is wrong |
 
 The exit code is the one `fleet.json` states in `summary.exit`, and the verdict
 matches it: `cannot-judge` for exit 2. A typed source that cannot be read is a

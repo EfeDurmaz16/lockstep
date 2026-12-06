@@ -3,6 +3,7 @@
 // The sentences are fixed templates in judged-wording.ts; this file only counts. Every number in the paragraph is a
 // count over the report's own lists, and test/org-judged-report-story.test.ts recomputes each one from the JSON.
 import type { JudgedKind } from "../judged/kinds.js";
+import { isHeldBack } from "../judged/order.js";
 import type { JudgedFinding } from "../judged/types.js";
 import type { JudgedReport } from "./model.js";
 import { storyConcentrated, storyDeprecation, storyInputLag, storyNothingShown, storyTooLittle } from "./judged-wording.js";
@@ -32,6 +33,11 @@ const distinct = (values: Iterable<string>): string[] => [...new Set(values)].so
 /** The SDK surfaces of one family, as the inventory lists them. */
 export function familySdks(report: Pick<JudgedReport, "facts">, family: string): number {
   return report.facts.inventory.apis.find((api) => api.id === family)?.surfaces.filter((surface) => surface.kind === "sdk").length ?? 0;
+}
+
+/** How many of the report's sources were read and judged, against the surface index: the story and the page's status line both say it. */
+export function judgedSourceCount(report: Pick<JudgedReport, "facts" | "matrix">): { judged: number; sources: number } {
+  return { judged: report.facts.surfaces.filter((id) => report.matrix.columns.some((column) => column.surface === id && column.judged)).length, sources: report.facts.surfaces.length };
 }
 
 /** The operations an input-lag head's surface lacks: endpoint findings on it that are shown or grouped under the head. */
@@ -96,13 +102,16 @@ export function buildStory(report: StoryInput): Story {
     return { template: 3, paragraph: storyConcentrated({ shown: shown.length, surfaces: bySurface.size, top, inTop }), basedOn: distinct(shown.map((row) => row.finding.fingerprint)) };
   }
 
+  // Candidates the show rule or the evidence check held back: templates 4 and 5 say they exist (review T3).
+  const held = report.findings.filter(isHeldBack).length;
+
   // 4. Nothing shown, the score measured (at least 60 percent of the weight), and at least one SDK judged.
   const judgedSdks = report.matrix.columns.filter((column) => column.kind === "sdk" && column.judged).length;
   if (report.score.value !== null && judgedSdks > 0 && report.matrix.rows.length > 0) {
-    return { template: 4, paragraph: storyNothingShown({ operations: report.matrix.rows.length, sdks: judgedSdks }), basedOn: [] };
+    return { template: 4, paragraph: storyNothingShown({ operations: report.matrix.rows.length, sdks: judgedSdks, held }), basedOn: [] };
   }
 
   // 5. Too little could be read.
-  const read = report.facts.surfaces.filter((id) => report.matrix.columns.some((column) => column.surface === id && column.judged)).length;
-  return { template: 5, paragraph: storyTooLittle({ read, sources: report.facts.surfaces.length }), basedOn: distinct(report.notJudged.map((row) => `not-judged:${row.code}`)) };
+  const { judged: read, sources } = judgedSourceCount(report);
+  return { template: 5, paragraph: storyTooLittle({ read, sources, held }), basedOn: distinct(report.notJudged.map((row) => `not-judged:${row.code}`)) };
 }

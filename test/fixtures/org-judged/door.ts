@@ -5,6 +5,7 @@
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { PrecisionTable } from "../../../src/findings/index.js";
 import { deriveFacts } from "../../../src/org/facts.js";
 import { explicitInventory, parseSources } from "../../../src/org/judged/explicit.js";
 import { buildJudgedReport } from "../../../src/org/judged/run.js";
@@ -24,12 +25,12 @@ export interface DoorRun {
 }
 
 /** Judges `sources` (label=path, relative to `cwd`) as `lockstep fleet` would, with no registry. */
-export async function judgeDoor(cwd: string, sources: readonly string[], options: { spec?: string[]; docs?: string; runtime?: RuntimeContext } = {}): Promise<DoorRun> {
+export async function judgeDoor(cwd: string, sources: readonly string[], options: { spec?: string[]; docs?: string; runtime?: RuntimeContext; precision?: PrecisionTable } = {}): Promise<DoorRun> {
   const runtime = options.runtime ?? createRuntimeContext({ processEnv: {}, cwd, cacheDir: mkdtempSync(join(tmpdir(), "lockstep-door-cache-")), now: () => NOW });
   const { inventory, sources: local } = await explicitInventory(parseSources(sources), runtime, { registry: false, store: memoryFactStore(() => NOW), ...(options.docs ? { docs: options.docs } : {}) });
   const facts = deriveFacts(inventory);
   const factsReport = buildFactsReport(inventory, facts, { version: runtime.version, now: NOW, command: "lockstep fleet" });
-  const judged = { ...(options.spec ? { spec: options.spec } : {}), ...(options.docs ? { docs: options.docs } : {}), prove: false, budget: { ...DEFAULT_JUDGED_BUDGET }, precision: passingTable() };
+  const judged = { ...(options.spec ? { spec: options.spec } : {}), ...(options.docs ? { docs: options.docs } : {}), prove: false, budget: { ...DEFAULT_JUDGED_BUDGET }, precision: options.precision ?? passingTable() };
   const report = await buildJudgedReport({ inventory, facts, factsReport, options: judged, sources: local }, runtime);
   return { report, view: toFleetV1(report) };
 }
