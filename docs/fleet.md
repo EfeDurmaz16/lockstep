@@ -1,49 +1,45 @@
-# Fleet drift: SDK by SDK by docs, no spec needed
+# Fleet: SDKs, CLIs and MCP servers judged against a spec or the docs
 
-`lockstep routes` and `lockstep fleet` are for a team that has several
-hand-written SDKs, public docs, and no OpenAPI file. They answer three
-questions from source alone:
+`lockstep routes` reads the HTTP requests one SDK's source sends. `lockstep fleet`
+takes the SDKs, CLIs and MCP servers you name, reads each one, and judges them
+against a spec, the docs, or what the SDKs agree on. It is the same judged
+pipeline as `lockstep org --depth judged` (docs/org.md); fleet is the door where
+you type the sources instead of naming a GitHub org.
 
-1. Which HTTP routes does each SDK actually call?
-2. Where do the SDKs and the docs disagree?
-3. Which SDK is behind, in code and in releases?
-
-Nothing is installed, imported or executed. Sources are read as text.
+Nothing is installed, imported or executed by either command. Sources are read as
+text. `lockstep fix --prove` (docs/fix.md) is the one step that runs a published
+package, and only inside a container with no network.
 
 ## What it cannot tell you
 
 Read this first.
 
-- **It does not know which side is right.** When Python sends `GET /user/history`
-  and Node sends `POST /user/history`, the report shows both call sites. One live
-  request settles it. The report tells you where to look.
+- **Most findings are held back today.** A finding is shown only when its kind
+  has cleared a measured precision bar: enough labeled findings of that kind,
+  with a lower bound of the share that were real defects at or above the bar.
+  The labels for the kinds the reader produces (an SDK lacks an operation, a verb
+  or path differs, an SDK sends an operation the reference does not list) are
+  not committed yet, so these findings are in `report.json` as hidden, with the
+  reason `kind-not-reliable`, and the page shows none of them. This is on
+  purpose: a finding nobody has measured is not stated.
+- **It does not know which side is right.** When one SDK sends `POST
+  /user/history` and the others send `GET`, the finding names both lines. One
+  live request settles it.
 - **It reads call sites, not behavior.** A route built at run time from a value
-  the source does not show is listed as *unparsed* with its file and line. It is
-  never guessed, and it is not in the matrix. A column with unparsed sites can
-  show a route as missing that the SDK does call; the report says so.
-- **Every supported language is parsed; the old tokenizer still runs next to
-  five of them.** TypeScript and JavaScript are read by the TypeScript compiler,
-  Python, Go, Java, PHP, Ruby and C# by tree-sitter (table below). The old
-  tokenizer (Go, PHP, Ruby, Java) and the old `python3` reader still read next to
-  their frontends, and their facts are merged, because the frontends alone still
-  miss requests the old readers read on some SDKs. Other languages are not read:
-  such a source is not judged (`unsupported-language`).
-- **The reader knows some vendors' call styles and not others.** An SDK whose
-  style it does not know is not judged, with the reason, and left out of the
-  comparison (see the measured table below). It is never judged on the few
-  calls that happen to look familiar.
-- **Docs are read from "VERB /path" text and curl samples.** A docs site that
-  renders its content with JavaScript, or spreads it over many pages, is only
-  partly seen from one URL. Pass a folder of saved pages or Markdown instead.
-  A route mentioned in the middle of a sentence (a changelog line) is weaker
-  evidence than a sample, heading or table row, and its findings are low.
-  Credentials in samples (Authorization headers, basic auth, key and token
-  query values) are replaced with `REDACTED` before anything is written.
-- **Parameter names are compared only when both lists were read completely.** A
-  spread, a computed key or a map filled in a loop marks the list as open and
-  takes that SDK out of the comparison for that route.
-- **Release lag is measured between the SDKs in the run,** not against the API's
-  own change history, which the tool cannot see.
+  the source does not show is an unread site. A source with too many unread
+  sites is not judged (see `lockstep routes` below) and gives no finding; it is
+  listed with the reason.
+- **An absence is stated only when it is proven.** An SDK lacks an operation
+  only when no request for it was read and no string in its source names the
+  route. Otherwise the operation is "not confirmed absent", counted in the
+  matrix, and never a finding.
+- **Thin docs are not a reference.** Docs that name fewer than 20 operations do
+  not decide what is documented. With no spec, the reference is the operations
+  at least two judged SDKs send (the consensus); one SDK alone is compared with
+  nothing.
+- **Release facts come from the registries,** as in `lockstep org`: the version
+  a registry serves next to the version in the manifest. `--no-registry` turns
+  them off.
 
 ## lockstep routes
 
@@ -234,162 +230,82 @@ in its basis line), 2 when none were or the source could not be read.
 ## lockstep fleet
 
 ```
-lockstep fleet <sdk>... [--docs url|dir|file] [--spec openapi] [--out dir] [--title text] [--stale-days N] [--no-registry] [--json]
+lockstep fleet <label=source>... [--spec file]... [--docs url|dir] [--title text] [--no-registry] [--json] [--out dir] [--prove] [--prove-on host] [--baseline file]
 ```
 
-Each `<sdk>` is a routes source, optionally written `label=source`:
+Each source is a local folder, `github:org/repo` (with `#ref`), `npm:pkg` or
+`pypi:pkg`, optionally written `label=source`. The label names the column; with
+no label the package name from the manifest is used. Two sources that end with
+the same label get the language, then the source, after it. A local folder
+inside a git checkout whose origin is on GitHub takes the id the org door gives
+it (`owner/repo#folder`), so a report from a checkout and one from `lockstep org`
+name the same surface the same way.
 
 ```
-lockstep fleet \
-  node=github:jotform/jotform-api-nodejs \
-  python=github:jotform/jotform-api-python \
-  php=github:jotform/jotform-api-php \
-  --docs https://api.jotform.com/docs/ \
-  --title "Jotform SDK fleet"
+lockstep fleet node=./sdks/node python=./sdks/python cli=./cli \
+  --spec openapi.yaml --docs ./docs --out fleet-report
 ```
 
-It writes three files to `--out` (default `lockstep-fleet/`):
+### What a run does
 
-- `fleet.html`: one self-contained page (no scripts, no external requests) for
-  someone who has two minutes: verdict, four numbers, the surfaces with release
-  dates, findings ranked by importance, then the full matrix.
-- `fleet.md`: the same content for a pull request or an issue.
-- `fleet.json`: the data, schema below.
+1. The sources become one API family of an inventory, the same shape
+   `lockstep org` builds. A folder that cannot be read is listed and the run is
+   partial (exit 2).
+2. Each surface is read once by the reader (`src/read`): judged, or not judged
+   with a typed reason.
+3. The reference is chosen: every `--spec` file, else the docs when they name at
+   least 20 operations, else the consensus of the judged SDKs.
+4. Each judgment (an SDK lacks an operation, a verb or path differs, an SDK sends
+   an operation the reference does not list, an SDK still calls a deprecated
+   operation, a docs sample differs, a hand-built CLI or MCP tool differs) is a
+   candidate with evidence: file and line on each side.
+5. Each candidate gets its disposition: shown when its kind clears the measured
+   bar, a fact row when it is true and not a defect (an owner annotation says the
+   endpoint is internal, for example), hidden with the reason otherwise.
+6. Each shown finding gets a fix plan (docs/fix.md). The thirteen checks are
+   evaluated and scored; the score is in the JSON and printed only when asked.
 
-### How surfaces are compared
+### Output
 
-1. Every surface is reduced to routes keyed by verb and path shape
-   (`GET /form/{}/webhooks`), so `formId`, `formID` and `:id` compare equal.
-2. A `/v1` or `/api` prefix shared by 80% of one surface's routes is that
-   surface's base path and is removed before comparing.
-3. A docs sample with an example value (`/label/0196f1f4...`,
-   `/system/plan/FREE`) is joined to the SDK route that has a parameter in that
-   position, when exactly one fits.
-4. The reference is the spec if given, else the docs, else the majority of SDKs.
-   With neither `--spec` nor `--docs` and at least two judged SDKs, the
-   operations at least two of them send, plus those one SDK's own answer key
-   lists, are the consensus reference that absences are proved against (rule 6) and
-   the coverage rule checks (rule 7). The report and the text output name it in
-   one line: `Consensus reference: N operation(s) sent by at least Q of the M
-   judged SDKs (members) ...`. The matrix itself still compares by majority.
-5. A surface is **not judged** when the reader does not judge it (the rule
-   under `lockstep routes`) or when nothing was read from it; it is marked
-   `not judged: <reason>`. Its column stays in the matrix with the reason, but
-   no missing, only-in, verb or parameter finding is built from it. Drift
-   between the judged surfaces is still drift (exit 1); "no drift" needs every
-   surface judged, otherwise the verdict is cannot judge (exit 2). The fleet
-   median no longer decides: a small SDK the reader read well is judged.
-6. An SDK lacks a reference operation (`missing-in-sdk`) only when the absence
-   is proven: the source is judged, the region that would hold the operation is
-   fully read (no unread site could hold it), no string literal anywhere in the
-   source names its path segments (other than the path of a request read for
-   another route), and the answer key the source ships, if any, omits it. The other gaps are
-   counted in one `low-confidence` line per SDK ("N operation(s) not confirmed
-   absent"), never reported as drift.
-7. With docs (or SDK consensus) as the reference, `undocumented` and `sdk-only`
-   are reported only when the reference lists at least 80% as many operations
-   as the judged SDKs send distinct requests. One landing page naming one route
-   does not make the rest of an SDK undocumented.
-8. Two SDKs with the same package name get their language in the label
-   (`jotform (ts)`, `jotform (python)`), and their source when that is not enough.
+- stdout: the text report, or with `--json` the `lockstep.fleet/v1` view.
+- `--out dir`: `fleet.json` (the view), `report.json` (the judged report,
+  `lockstep.org-report/v2`, which `lockstep fix` and `lockstep dashboard` read)
+  and `report.html` (one self-contained page: no scripts, no external requests,
+  marked private and noindex). Without `--out` nothing is written.
 
-### Findings
+The view holds what the report shows: one row per shown finding kind and
+operation shape, with the surfaces on the wrong side, the evidence per side, the
+kernel findings it stands for and their fingerprints; one `not-judged` row per
+surface that could not be read; the operation by surface matrix (present,
+missing, not confirmed absent); and a summary with the verdict and the exit
+code. Hidden findings and fact rows stay in `report.json`, each with its reason.
 
-| Kind | Meaning | Severity |
-| --- | --- | --- |
-| `verb-drift` | Two surfaces reach the same path with different verbs, and no surface has both | high |
-| `prefix-drift` | One surface writes `/v1/x` where the others write `/x`, and it is not that surface's base path | high (low when only the docs do it) |
-| `missing-in-sdk` | In the reference, absent from one or more SDKs. Grouped by resource | high when no SDK has it, else medium; low when the docs only mention it mid-sentence |
-| `undocumented` | Called by SDKs, absent from the reference | medium |
-| `sdk-only` | In exactly one SDK and nowhere else | low |
-| `param-drift` | Parameter names differ between SDKs whose lists were read completely | medium |
-| `unreleased-changes` | Last commit is more than 30 days after the latest registry release | medium |
-| `stale-release` | Latest release is more than `--stale-days` (default 365) behind the newest release in the fleet | low, medium past twice the threshold |
-| `not-published`, `low-confidence` | The registry has no such package; operations not confirmed absent in an SDK | info, does not affect the exit code |
+### Owner annotations
 
-Every route finding carries `file:line` evidence for each side. Evidence from
-an HTML docs page names the nearest heading or id (`api.html #create-user`)
-instead, because a minified page puts everything on one line.
-
-### Release data
-
-Package identity comes from the manifest in the source (`package.json`,
-`pyproject.toml` or `setup.py`, `composer.json`, a `.gemspec`, `pom.xml`,
-`go.mod`). The latest version and its date come from one unauthenticated GET per
-SDK:
-
-| Registry | Endpoint |
-| --- | --- |
-| npm | `https://registry.npmjs.org/<name>` |
-| PyPI | `https://pypi.org/pypi/<name>/json` |
-| Packagist | `https://repo.packagist.org/p2/<vendor>/<name>.json` (then `~dev.json`) |
-| RubyGems | `https://rubygems.org/api/v1/gems/<name>.json` |
-| Maven Central | `https://search.maven.org/solrsearch/select?q=g:<group>+AND+a:<artifact>` |
-| Go proxy | `https://proxy.golang.org/<module>/@latest` |
-
-A failed lookup is shown as a status in the report; it never fails the run.
-`--no-registry` skips the lookups.
+An owner can say a surface is out of scope, or a finding is true but intended, in
+`.lockstep/annotations.yml` (or `.yaml`, `.json`) at the root of the surface's
+repository. docs/org.md lists the reasons. In a fleet run the file is read from
+each local folder or checkout.
 
 ### Exit codes
 
 | Code | Meaning |
 | --- | --- |
-| 0 | No drift |
-| 1 | Drift: at least one high, medium or low finding |
-| 2 | Cannot judge: fewer than two surfaces can be judged, a surface was not judged and the judged ones agree, or a source could not be read |
+| 0 | no shown finding is high or critical |
+| 1 | a shown finding is high or critical |
+| 2 | a source could not be read, no family could be judged (one SDK and no reference), or a flag is wrong |
 
-### fleet JSON (`lockstep.fleet/v1`)
+### Flags that are gone
 
-```jsonc
-{
-  "schema": "lockstep.fleet/v1",
-  "title": "Jotform SDK fleet",
-  "generatedAt": "2026-11-17T00:00:00.000Z",
-  "reference": "docs",                              // spec | docs | majority
-  "surfaces": [
-    {
-      "id": "sdk:node", "kind": "sdk", "label": "node", "source": "github:jotform/jotform-api-nodejs",
-      "languages": ["ts"], "operations": 49,
-      "basePath": "/v1",                            // only when a shared prefix was removed
-      "package": { "registry": "npm", "name": "jotform", "declaredVersion": "1.0.1", "manifest": "package.json" },
-      "release": { "registry": "npm", "name": "jotform", "status": "ok", "latestVersion": "1.0.1", "releasedAt": "2023-12-27T14:06:49.320Z", "url": "https://registry.npmjs.org/jotform" },
-      "lastCommit": "2025-12-15T11:38:30+03:00",
-      "releaseLagDays": 0,                          // behind the newest release in the fleet
-      "releaseAgeDays": 1056,                       // behind the report date
-      "unreleasedDays": 719,                        // commits after the latest release
-      "confidence": { "ratio": 1, "level": "high", "extracted": 49, "unparsed": 0, "readRatio": 1, "basis": "Judged: 49 of 49 sites read." },
-      "judged": true                                // false with "notJudged": "not judged: <reason>" when left out
-    }
-  ],
-  "matrix": [
-    {
-      "verb": "GET", "path": "/user/history", "shape": "GET /user/history",
-      "presentIn": ["sdk:python", "docs"], "missingIn": ["sdk:node"],
-      "cells": {
-        "sdk:python": { "present": true, "path": "/user/history", "evidence": [{ "surface": "sdk:python", "file": "jotform.py", "line": 231, "where": "JotformAPIClient.get_history" }], "query": ["action", "date"], "body": [], "paramsKnown": true },
-        "sdk:node": { "present": false, "evidence": [], "query": [], "body": [], "paramsKnown": false }
-      }
-    }
-  ],
-  "findings": [
-    {
-      "id": "F02", "kind": "verb-drift", "severity": "high", "rank": 3508,
-      "title": "/user/history: python, php, go, ruby, java and docs send GET, node sends POST",
-      "detail": "...",
-      "operations": ["GET /user/history", "POST /user/history"],
-      "surfaces": ["sdk:node"],                     // the minority side
-      "evidence": [{ "surface": "sdk:node", "file": "lib/user.ts", "line": 137, "where": "User.getHistory" }]
-    }
-  ],
-  "summary": { "verdict": "drift", "reason": "...", "operations": 67, "inEverySurface": 18, "findings": { "high": 5, "medium": 16, "low": 7, "info": 0 } },
-  "notes": ["..."]
-}
-```
+The old fleet engine (`buildFleet`, PR 10 removed it) had `--stale-days` and
+wrote `fleet.md`. Release lag is now the `lockstep org` release facts, and the
+Markdown file is gone: `report.html` is the page and `fleet.json` the data.
 
 ## In CI
 
 ```yaml
-- run: npx lockstep fleet sdks/node sdks/python sdks/php --docs docs/api --out fleet-report
+# Install the lockstep CLI first. See docs/install.md (it is not on npm yet).
+- run: lockstep fleet node=sdks/node python=sdks/python --spec openapi.yaml --out fleet-report
 - uses: actions/upload-artifact@v4
   if: always()
   with:
@@ -397,4 +313,5 @@ A failed lookup is shown as a status in the report; it never fails the run.
     path: fleet-report
 ```
 
-The step fails on drift (exit 1) and on a source it cannot read (exit 2).
+The step fails on a shown finding at high (exit 1) and on a source it cannot
+read (exit 2). docs/fix.md has the workflow that keeps the dashboard issue.
