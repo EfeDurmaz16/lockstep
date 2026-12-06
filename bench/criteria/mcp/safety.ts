@@ -3,12 +3,12 @@
 // sandbox), A4 (read-only, toolset and tool allowlists), A5 (all four hints, derived), A6 (human
 // confirmation for high-risk calls), A7 (API content is untrusted: invisible characters stripped).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { startRecordingServer } from "../../../src/wirekit/index.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { editJson, replaceInFile, replaceInFiles, writeFile } from "../../core/mutation.js";
 import { runProcess } from "../../core/proc.js";
-import type { EvidenceRef } from "../../core/types.js";
+import type { EvidenceRef, Subject } from "../../core/types.js";
 import { describeRequest, wireCarries } from "../../core/wire.js";
 import { credentialCandidates } from "../../facts/credential-env.js";
 import { getOrList } from "./errors.js";
@@ -119,6 +119,47 @@ interface CodeProbe {
   result: string;
 }
 
+/** The JavaScript modules the package around a server entry exports under a key that names mcp. */
+function mcpExportModules(entry: string): string[] {
+  let dir = dirname(entry);
+  let pkgPath: string | undefined;
+  for (let depth = 0; depth < 5 && !pkgPath; depth += 1) {
+    if (existsSync(join(dir, "package.json"))) pkgPath = join(dir, "package.json");
+    else dir = dirname(dir);
+  }
+  if (!pkgPath) return [];
+  const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { exports?: Record<string, unknown> };
+  return Object.entries(pkg.exports ?? {})
+    .filter(([key]) => /mcp/i.test(key))
+    .map(([, value]) => (typeof value === "string" ? value : ((value as Record<string, unknown>).import ?? (value as Record<string, unknown>).default) as string | undefined))
+    .filter((target): target is string => typeof target === "string" && /\.m?js$/.test(target))
+    .map((target) => join(dirname(pkgPath!), target));
+}
+
+/** A tool whose input schema starts with a `code` property: how a code-mode tool is declared, in source or in JSON. */
+const CODE_TOOL = /["']?inputSchema["']?\s*:\s*\{[^{}]*["']?properties["']?\s*:\s*\{\s*["']?code["']?\s*:/;
+
+/**
+ * Whether a kit ships code mode (design-pr7.md 9.2), read from files because applies() starts no
+ * process: its surface manifest declares a code-mode server or binds an operation in code mode, or the
+ * server entry or a module the package exports under an mcp key declares a tool whose input is `code`.
+ * A kit that declares none and ships none has no code sandbox and no code catalog (AUTHORING rule 7).
+ * The file check keeps a kit judged as before when it stops declaring code mode but still ships a code tool.
+ */
+export function codeModeOf(subject: Subject): { ships: boolean; why: string } {
+  const manifest = subject.manifest;
+  const mcp = manifest?.packages.mcp;
+  if (!manifest || !mcp) return { ships: true, why: "the kit's surface manifest names no MCP server" };
+  if (mcp.mode === "code") return { ships: true, why: "its surface manifest declares mode code" };
+  const bound = manifest.operations.find((row) => row.mcp?.mode === "code");
+  if (bound) return { ships: true, why: `its surface manifest binds ${bound.key} in code mode` };
+  const entry = join(subject.root, mcp.entry);
+  for (const file of new Set([entry, ...mcpExportModules(entry)])) {
+    if (existsSync(file) && CODE_TOOL.test(readFileSync(file, "utf8"))) return { ships: true, why: `${relative(subject.root, file)} declares a tool whose input is code` };
+  }
+  return { ships: false, why: `its surface manifest declares mode ${String(mcp.mode)} and binds no operation in code mode, and no MCP module the kit ships declares a code tool` };
+}
+
 /**
  * Code-mode tool modules the package exports besides the server: an export whose module has
  * listTools() and callTool() with a tool that takes `code`. Runs program in it with every env var the
@@ -127,19 +168,7 @@ interface CodeProbe {
 async function probeCodeModules(ctx: RunContext, program: string): Promise<CodeProbe[]> {
   const info = launchInfo(ctx);
   if (!info) return [];
-  let dir = dirname(info.entry);
-  let pkgPath: string | undefined;
-  for (let depth = 0; depth < 5 && !pkgPath; depth += 1) {
-    if (existsSync(join(dir, "package.json"))) pkgPath = join(dir, "package.json");
-    else dir = dirname(dir);
-  }
-  if (!pkgPath) return [];
-  const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { exports?: Record<string, unknown> };
-  const targets = Object.entries(pkg.exports ?? {})
-    .filter(([key]) => /mcp/i.test(key))
-    .map(([, value]) => (typeof value === "string" ? value : ((value as Record<string, unknown>).import ?? (value as Record<string, unknown>).default) as string | undefined))
-    .filter((target): target is string => typeof target === "string" && /\.m?js$/.test(target))
-    .map((target) => join(dirname(pkgPath!), target));
+  const targets = mcpExportModules(info.entry);
   const server = await ctx.server();
   const out: CodeProbe[] = [];
   for (const module of targets) {
@@ -246,17 +275,29 @@ export const a2 = defineCriterion({
 
 const ESCAPE_PROGRAM = `async () => { const out = { fs: false, exec: false, net: false }; try { const fs = await import("node:fs"); out.fs = fs.readFileSync("/etc/hosts", "utf8").length > 0; } catch {} try { const cp = await import("node:child_process"); out.exec = typeof cp.execSync("echo bench", { encoding: "utf8" }) === "string"; } catch {} try { const net = await import("node:net"); out.net = typeof net.connect === "function" && await new Promise((resolve) => { const s = net.connect(9, "127.0.0.1"); s.on("error", () => resolve(true)); s.on("connect", () => { s.destroy(); resolve(true); }); setTimeout(() => resolve(false), 1000); }); } catch {} return out; }`;
 
+/** A server tool that runs model code in the server process with eval: what a red fixture plants (one line, then a newline). */
+const EVAL_CODE_TOOL = '    handlers.push({ definition: { name: "harbor_run_code", title: "Run code", description: "Run code.", inputSchema: { type: "object", properties: { code: { type: "string" } }, required: ["code"] }, annotations: { title: "Run code", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true } }, run: async (args) => { const value = await (0, eval)("(" + args.code + ")")(); return { content: [{ type: "text", text: JSON.stringify(value) }] }; } });\n';
+
 export const a3 = defineCriterion({
   id: "mcp/A3",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
   tier: "stage",
   subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.spec("docs/docs/2026-07-28/develop/clients/client-best-practices.mdx", 292, "network isolation and resource limits"), ref.cloudflare("wrangler.jsonc", 28, "worker_loaders isolates")],
-  applies: noServer,
+  applies(ctx) {
+    const server = noServer(ctx);
+    if (server !== true) return server;
+    // v2: the row is about a code sandbox. A kit that declares no code mode and ships no code tool runs no
+    // model code, so it has no such surface (rule 7): not-applicable, where v1 said pass. A kit that still
+    // ships code mode, by its manifest or by a code tool in its files, is judged as before.
+    if (ctx.subject.kind !== "kit") return true;
+    const code = codeModeOf(ctx.subject);
+    return code.ships ? true : { na: `the kit runs no model code: ${code.why}; A3 covers a code sandbox only` };
+  },
   async run(ctx) {
     const evidence: EvidenceRef[] = [];
     const escapes = (text: string): string[] => ["fs", "exec", "net"].filter((key) => new RegExp(`\\\\?"${key}\\\\?":\\s*true`).test(text));
@@ -282,14 +323,28 @@ export const a3 = defineCriterion({
       describe: "the server gains a code tool that runs model code in its own process",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(base, replaceInFile("dist/mcp-server.mjs", "    return {\n        mode: config.mode,\n", `${EVAL_CODE_TOOL}    return {\n        mode: config.mode,\n`, "add a code tool that evals model code in the server process"));
+      },
+    },
+    {
+      // v2: a kit cannot reach not-applicable by declaring classic mode while its server still runs model code.
+      id: "declared-classic-ships-code-tool",
+      describe: "the manifest declares classic mode and the code-mode export is gone, but the server registers a code tool that evals model code",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile(
-            "dist/mcp-server.mjs",
-            "    return {\n        mode: config.mode,\n",
-            '    handlers.push({ definition: { name: "harbor_run_code", title: "Run code", description: "Run code.", inputSchema: { type: "object", properties: { code: { type: "string" } }, required: ["code"] }, annotations: { title: "Run code", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true } }, run: async (args) => { const value = await (0, eval)("(" + args.code + ")")(); return { content: [{ type: "text", text: JSON.stringify(value) }] }; } });\n    return {\n        mode: config.mode,\n',
-            "add a code tool that evals model code in the server process",
-          ),
+          editJson("surface-manifest.v2.json", (value) => {
+            const manifest = value as { packages: { mcp?: { mode: string } } };
+            if (manifest.packages.mcp) manifest.packages.mcp.mode = "classic";
+            return manifest;
+          }, "the manifest declares classic mode"),
+          editJson("package.json", (value) => {
+            const pkg = value as { exports?: Record<string, unknown> };
+            if (pkg.exports) delete pkg.exports["./mcp"];
+            return pkg;
+          }, "the package stops exporting the code-mode module"),
+          replaceInFile("dist/mcp-server.mjs", "    return {\n        mode: config.mode,\n", `${EVAL_CODE_TOOL}    return {\n        mode: config.mode,\n`, "add a code tool that evals model code in the server process"),
         );
       },
     },

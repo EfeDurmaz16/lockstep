@@ -1,13 +1,14 @@
 // mcp section 4.4, types and schemas: T1 (input schemas keep every constraint the spec declares), T2
 // (outputSchema plus conforming structuredContent, documented fields only), T3 (arguments checked
-// before any request), T4 (a typed catalog for code or search mode).
+// before any request), T4 (a typed catalog for code or search mode; not-applicable to a kit with no code mode).
 import { parse } from "yaml";
 import { defineCriterion } from "../../core/criterion.js";
-import { replaceInFile } from "../../core/mutation.js";
+import { editJson, replaceInFile } from "../../core/mutation.js";
 import type { RoleBinding } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { kitSpec } from "./regen.js";
 import { ref } from "./refs.js";
+import { codeModeOf } from "./safety.js";
 import { noServer } from "./shape.js";
 import type { Script } from "../../../src/wirekit/index.js";
 import { anyRequestScript, argsWithExtra, helpText, isMetaTool, listedWrites, searchOption, modelVisible, operationSurface, resultJson, resultText, routeFor, schemaProblems, unboundNote, valueKeys, withMcp, type JsonSchema, type McpTool } from "./support.js";
@@ -323,7 +324,7 @@ export const t3 = defineCriterion({
 export const t4 = defineCriterion({
   id: "mcp/T4",
   area: "mcp",
-  version: 3,
+  version: 4,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -334,9 +335,16 @@ export const t4 = defineCriterion({
     if (!ctx.has("mcp")) return { na: "the subject ships no MCP server" };
     // v3: the row's rule starts "In code mode". An exemplar whose bindings declare a server with one
     // tool per operation and no code mode has no such surface (rule 7): not-applicable, where v2 said
-    // unknown. A kit always has the surface, and an exemplar bound as code mode is run.
+    // unknown. An exemplar bound as code mode is run.
     const mode = ctx.subject.manifest?.packages.mcp?.mode as string | undefined;
     if (ctx.subject.kind === "exemplar" && mode !== undefined && mode !== "code") return { na: `the server has no code mode (its bindings declare mode ${mode}: one tool per operation); T4 covers code mode only` };
+    // v4: the same for a kit (design-pr7.md 9.2). A kit whose surface manifest declares no code mode and
+    // binds no operation in code mode, and that ships no code tool, has no code surface; a kit that still
+    // ships code mode is judged as before.
+    if (ctx.subject.kind === "kit") {
+      const code = codeModeOf(ctx.subject);
+      if (!code.ships) return { na: `the kit has no code mode: ${code.why}; T4 covers code mode only` };
+    }
     return true;
   },
   async run(ctx) {
@@ -398,6 +406,23 @@ export const t4 = defineCriterion({
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "resend" });
         return fx.mutate(base, replaceInFile("dist/mcp-server.mjs", "export function shapeDescription(full, config) {\n", "export function shapeDescription(full, config) {\n    return { operation: full.operation };\n", "the catalog returns only the name"));
+      },
+    },
+    {
+      // v4: declaring classic mode does not make a kit not-applicable while it still exports its code-mode module.
+      id: "declared-classic-catalog-loses-types",
+      describe: "the manifest declares classic mode while the code-mode module still ships, and the describe tool stops returning the input schema",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "resend" });
+        return fx.mutate(
+          base,
+          editJson("surface-manifest.v2.json", (value) => {
+            const manifest = value as { packages: { mcp?: { mode: string } } };
+            if (manifest.packages.mcp) manifest.packages.mcp.mode = "classic";
+            return manifest;
+          }, "the manifest declares classic mode"),
+          replaceInFile("dist/mcp-server.mjs", "export function shapeDescription(full, config) {\n", "export function shapeDescription(full, config) {\n    return { operation: full.operation };\n", "the catalog returns only the name"),
+        );
       },
     },
   ],
