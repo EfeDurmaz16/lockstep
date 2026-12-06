@@ -2574,11 +2574,8 @@ What a kit says differently, and why:
 
 Not met here, each for its owner:
 
-- `lockstep publish` refuses every kit generated now: `publishGate` in `src/publish.ts` (PR 8) still requires
-  `cli.ts` and `mcp.ts`. It fails closed. The fix is two lists, the file check and the strict-compile list, with
-  `agent/cli.ts` and `agent/mcp-server.ts`; until it lands, three cases of `test/publish-toolchain.test.ts` and
-  five of `test/publish.test.ts` fail. `src/github/kit.ts` still classifies the
-  old paths, and `src/impact.ts` names the MCP surface by the TypeScript method, not the tool.
+- `src/impact.ts` names the MCP surface by the TypeScript method, not the tool. (The publish gate and
+  `src/github/kit.ts` paths listed here before were fixed in the review fixes of 2026-12-06.)
 - A secret-named field's declared default still reaches `agent/table`, `cli-surface.json`, `surface-contract.json`
   and the MCP input schema.
 - `ExampleValues` carries no cookies, so a required cookie is missing from the Python, Go and CLI examples.
