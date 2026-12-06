@@ -236,8 +236,14 @@ function sdkRouteEvidence(claim: Exclude<RequestClaim, { kind: "sends" }>, findi
 /** The judged reads of a family by model label, with their lines: a consensus row names `<label>:<file>`. */
 type Members = ReadonlyMap<string, { model: SdkModel; lines: Lines }>;
 
+/** nearestOperation's answers per reference model: every finding of a family asks it, often the same key. */
+const NEAREST = new WeakMap<ReferenceModel, Map<string, RefOperation | undefined>>();
+
 /** The nearest operation of the reference to `key`: the most leading static segments in common, the same template first. */
-function nearestOperation(reference: FamilyReference, key: string): RefOperation | undefined {
+export function nearestOperation(reference: FamilyReference, key: string): RefOperation | undefined {
+  let known = NEAREST.get(reference.model);
+  if (!known) NEAREST.set(reference.model, (known = new Map()));
+  if (known.has(key)) return known.get(key);
   let best: { operation: RefOperation; score: number } | undefined;
   const holes = (path: string): string => path.replace(/\{[^}]*\}/g, "{}").toLowerCase();
   for (const operation of referenceOperations(reference.model)) {
@@ -245,7 +251,38 @@ function nearestOperation(reference: FamilyReference, key: string): RefOperation
     const score = sharedPrefix(pathOf(key), operation.path) * 2 + (holes(operation.path) === holes(pathOf(key)) ? 1 : 0);
     if (score > 0 && (!best || score > best.score)) best = { operation, score };
   }
+  known.set(key, best?.operation);
   return best?.operation;
+}
+
+/** The first reference operation per key, per reference model: a finding's operation looked up without a scan. */
+const BY_KEY = new WeakMap<ReferenceModel, Map<string, RefOperation>>();
+
+function operationOf(reference: ReferenceModel, key: string): RefOperation | undefined {
+  let byKey = BY_KEY.get(reference);
+  if (!byKey) {
+    byKey = new Map();
+    for (const operation of referenceOperations(reference)) if (!byKey.has(operation.key)) byKey.set(operation.key, operation);
+    BY_KEY.set(reference, byKey);
+  }
+  return byKey.get(key);
+}
+
+/** The first judged fact per "VERB shape" (the shape lowercased), per model: the consensus side asks every member for every finding. */
+const FIRST_BY_SHAPE = new WeakMap<SdkModel, Map<string, RequestFact>>();
+
+/** The first judged fact of `model` whose verb and lowercased pathShape make `shape`, as a scan of judgedRequests finds it. */
+export function firstFactOfShape(model: SdkModel, shape: string): RequestFact | undefined {
+  let byShape = FIRST_BY_SHAPE.get(model);
+  if (!byShape) {
+    byShape = new Map();
+    for (const row of judgedRequests(model)) {
+      const at = `${row.verb} ${pathShape(row.pathTemplate).toLowerCase()}`;
+      if (!byShape.has(at)) byShape.set(at, row);
+    }
+    FIRST_BY_SHAPE.set(model, byShape);
+  }
+  return byShape.get(shape);
 }
 
 /**
@@ -277,13 +314,13 @@ function consensusRouteEvidence(claim: Exclude<RequestClaim, { kind: "sends" }>,
     return place ? members.get(place.label)?.lines.text(place.at) : undefined;
   };
   if (finding.evidence.some((item) => item.source === "consensus" && (memberText(item) ?? "").includes(segment))) return undefined;
-  const operation = claim.kind === "undocumented" ? nearestOperation(reference, key) : referenceOperations(reference.model).find((row) => row.key === claim.operationKey);
+  const operation = claim.kind === "undocumented" ? nearestOperation(reference, key) : operationOf(reference.model, claim.operationKey);
   if (!operation) return undefined;
   // Another member that sends the operation first (the row names only its first voter, which may be this surface).
   const shape = `${operation.method} ${pathShape(operation.path).toLowerCase()}`;
   for (const [label, member] of [...members].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     if (label === own) continue;
-    const fact = judgedRequests(member.model).find((row) => `${row.verb} ${pathShape(row.pathTemplate).toLowerCase()}` === shape);
+    const fact = firstFactOfShape(member.model, shape);
     const found = fact ? routeLine(fact, segment, member.lines) : undefined;
     if (found) return consensusItem(finding, claim, operation, key, label, found);
   }
@@ -399,11 +436,11 @@ function candidateOf(claim: Exclude<RequestClaim, { kind: "sends" }>, finding: F
     case "absent":
       return { ...base, detail: { kind: "absence", proof: claim.proof } };
     case "verbDiffers": {
-      const operation = referenceOperations(reference.model).find((row) => row.key === claim.operationKey);
+      const operation = operationOf(reference.model, claim.operationKey);
       return { ...base, detail: { kind: "request", fact: claim.fact, referenceVerbs: [...claim.referenceVerbs], ...(operation ? { referencePath: operation.path } : {}) } };
     }
     case "pathDiffers": {
-      const operation = referenceOperations(reference.model).find((row) => row.key === claim.operationKey);
+      const operation = operationOf(reference.model, claim.operationKey);
       return { ...base, detail: { kind: "request", fact: claim.fact, ...(operation ? { referencePath: operation.path } : {}) } };
     }
     case "paramDiffers":
