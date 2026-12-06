@@ -275,7 +275,7 @@
       "id": "G7-21",
       "dataset": "labels/surface/cli/aliases.json: the old CLI and tool spellings of the four gate kits, from the pinned locks at the wave base",
       "scorer": "aliases",
-      "metric": "old spellings that dispatch to their operation with exactly one warning, over all old spellings (CLI: a request to the label's route; MCP: a result that is not an unknown-tool error)",
+      "metric": "old spellings that dispatch to their operation with exactly one warning, over all old spellings the kit no longer uses as its own name (CLI: the old words with the example's arguments in the old grammar, every path parameter a word in route order, and a request to the label's route; MCP: a result that is not an unknown-tool error). A spelling equal to the kit's current command or tool name is left out and counted in the line",
       "op": ">=",
       "value": 1,
       "today": "not measured (design 9.3)",

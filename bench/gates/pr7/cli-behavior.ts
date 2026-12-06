@@ -8,7 +8,7 @@ import { CannotScore, type MeasureLine, type OrgMeasure } from "../../truth/tool
 import { count, proportion } from "../pr6/context.js";
 import { failedKitLine, type KitHandle, type Pr7Context } from "./context.js";
 import { inWorkers, kitEnv, onPty, openMcp, runKitCli, windowed, type McpSession } from "./drive.js";
-import { binOf, cliExampleArgv, entriesFor, identityOf, isRecord, mcpExample, readCatalog, readCliSurface, requireKitFile, routeOf, type CatalogEntry, type CliCommandView } from "./kit.js";
+import { binOf, cliExampleArgv, entriesFor, identityOf, isRecord, mcpExample, readCatalog, readCliSurface, readSnapshot, readTable, requireKitFile, routeOf, toolOperation, type CatalogEntry, type CliCommandView } from "./kit.js";
 
 
 /** Flags a paging probe replaces: the global paging flags and the output flags. */
@@ -290,6 +290,44 @@ export function resultWarnings(result: Record<string, unknown> | undefined, old:
   return text.split("\n").filter((line) => /\b(alias|renamed|deprecated)\b/i.test(line)).length;
 }
 
+/**
+ * The new example's arguments in the CLI grammar before PR 7, which every old spelling was typed with: every path
+ * parameter a word, in the order the route names them, then the other flags as the example has them. PR 7 made some
+ * path parameters context flags (GitHub's owner and repo), so the new example's own tail is not an old command line.
+ * Undefined when the example gives a path parameter no value.
+ */
+export function oldGrammarTail(command: CliCommandView, key: string, tail: readonly string[]): string[] | undefined {
+  const pathFlags = new Map((command.flags ?? []).filter((flag) => flag.field?.startsWith("path:")).map((flag) => [flag.flag, flag.field!.slice("path:".length)] as [string, string]));
+  const positionalNames = (command.positionals ?? []).map((positional) => (positional.field?.startsWith("path:") ? positional.field.slice("path:".length) : positional.name ?? ""));
+  const values = new Map<string, string>();
+  const rest: string[] = [];
+  const words: string[] = [];
+  for (let at = 0; at < tail.length; at += 1) {
+    const word = tail[at]!;
+    if (word === "--") {
+      words.push(...tail.slice(at + 1));
+      break;
+    }
+    if (!word.startsWith("--")) {
+      words.push(word);
+      continue;
+    }
+    const eq = word.indexOf("=");
+    const wire = pathFlags.get(eq < 0 ? word : word.slice(0, eq));
+    if (wire === undefined) rest.push(word);
+    else if (eq >= 0) values.set(wire, word.slice(eq + 1));
+    else if (at + 1 < tail.length) values.set(wire, tail[(at += 1)]!);
+  }
+  words.forEach((word, at) => {
+    const name = positionalNames[at];
+    if (name) values.set(name, word);
+  });
+  const order = [...key.slice(key.indexOf(" ") + 1).matchAll(/\{([^}]+)\}/g)].map((match) => match[1]!);
+  if (order.some((name) => !values.has(name))) return undefined;
+  const ordered = order.map((name) => values.get(name)!);
+  return ordered.some((word) => word.startsWith("-")) ? [...rest, "--", ...ordered] : [...ordered, ...rest];
+}
+
 export async function aliases(ctx: Pr7Context): Promise<OrgMeasure> {
   const labels = ctx.label<AliasLabels>(ctx.gate.labels.aliases, "bench.labels.aliases/v1");
   const lines: MeasureLine[] = [];
@@ -316,8 +354,24 @@ export async function aliases(ctx: Pr7Context): Promise<OrgMeasure> {
       const template = key.slice(key.indexOf(" ") + 1);
       return wire.some((exchange) => exchange.request.method === method && pathFits(template, exchange.request.path, model?.basePaths ?? []));
     };
-    // One probe per old spelling and surface.
-    const probes = spellings.flatMap((spelling) => [...(spelling.cli ? [{ spelling, surface: "cli" as const }] : []), ...(spelling.mcp ? [{ spelling, surface: "mcp" as const }] : [])]);
+    // One probe per old spelling and surface. A spelling the kit still uses as its own name is not an old one: it
+    // runs with no alias warning by design, so it is left out of the rate and counted in the line.
+    const table = readTable(kit.dir);
+    const tools = new Map((readSnapshot(kit.dir) ?? []).map((tool) => [routeOf(toolOperation(tool, table) ?? ""), tool.name] as [string, string]));
+    const oldWords = (spelling: AliasLabels["kits"][string][number]): string[] => (Array.isArray(spelling.cli) ? spelling.cli : String(spelling.cli).split(/\s+/).filter(Boolean));
+    const unchanged = { cli: 0, mcp: 0 };
+    const probes = spellings.flatMap((spelling) => {
+      const out: Array<{ spelling: typeof spelling; surface: "cli" | "mcp" }> = [];
+      if (spelling.cli) {
+        if (commands.get(routeOf(spelling.key))?.path.join(" ") === oldWords(spelling).join(" ")) unchanged.cli += 1;
+        else out.push({ spelling, surface: "cli" });
+      }
+      if (spelling.mcp) {
+        if (tools.get(routeOf(spelling.key)) === spelling.mcp) unchanged.mcp += 1;
+        else out.push({ spelling, surface: "mcp" });
+      }
+      return out;
+    });
     let kitOk = 0;
     const misses: string[] = [];
     await inWorkers(probes, CLI_JOBS, {
@@ -333,14 +387,19 @@ export async function aliases(ctx: Pr7Context): Promise<OrgMeasure> {
       },
       work: async (state, server, { spelling, surface }, index) => {
         if (surface === "cli") {
-          const old = Array.isArray(spelling.cli) ? spelling.cli : String(spelling.cli).split(/\s+/).filter(Boolean);
+          const old = oldWords(spelling);
           const command = commands.get(routeOf(spelling.key));
           const argv = exampleArgv(kit, catalog, spelling.key);
           if (!command || !argv || !command.path.every((word, at) => argv[at] === word)) {
             misses.push(`cli ${old.join(" ")}: ${!command ? "no new command" : "no example line on the new path"}`);
             return;
           }
-          const run = [...old, ...withoutFlags(argv.slice(command.path.length), new Set(["--yes", "-y", "--json"])), "--yes", "--json"];
+          const tail = oldGrammarTail(command, spelling.key, argv.slice(command.path.length));
+          if (!tail) {
+            misses.push(`cli ${old.join(" ")}: the example gives a path parameter no value`);
+            return;
+          }
+          const run = [...old, ...withoutFlags(tail, new Set(["--yes", "-y", "--json"])), "--yes", "--json"];
           const { value, wire } = await windowed(server, `alias-${index}`, () => runKitCli(bin, run, state.env, { cwd: state.scratch }));
           const warnings = warningLines(value.stderr, old.join(" "));
           if (hit(wire, spelling.key) && warnings === 1) kitOk += 1;
@@ -364,7 +423,8 @@ export async function aliases(ctx: Pr7Context): Promise<OrgMeasure> {
     ok += kitOk;
     total += probes.length;
     misses.sort();
-    lines.push({ key: specId, n: probes.length, successes: kitOk, ...(misses.length ? { detail: misses.slice(0, 3).join("; ") } : {}) });
+    const left = unchanged.cli + unchanged.mcp ? `${unchanged.cli} cli and ${unchanged.mcp} mcp spellings unchanged, left out` : "";
+    lines.push({ key: specId, n: probes.length, successes: kitOk, ...(misses.length || left ? { detail: [left, ...misses.slice(0, 3)].filter(Boolean).join("; ") } : {}) });
   }
   if (!total && !failed) throw new CannotScore(`${ctx.gate.labels.aliases} names no old spelling for these kits`);
   const measure = proportion(ok, total, lines, [`labels from the locks at ${labels.base}`, ...ctx.subsetNotes()]);
