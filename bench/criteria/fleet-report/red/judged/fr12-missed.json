@@ -1,0 +1,113 @@
+{
+ "describe": "of 5 known-drift items with an operation the judged report carries 2 (one shown, one not judged)",
+ "files": {
+  "labels/corpus-fleets.json": {
+   "orgs": [
+    {
+     "org": "harbor",
+     "stratum": "buyer",
+     "heldOut": false,
+     "sources": [
+      {
+       "label": "python",
+       "repo": "harbor-labs/harbor-python",
+       "sha": "0000000000000000000000000000000000000000"
+      }
+     ]
+    }
+   ]
+  },
+  "labels/wire/fleet/known-drift.json": {
+   "items": [
+    {
+     "id": "K1",
+     "org": "harbor",
+     "operation": "POST /campaings/template"
+    },
+    {
+     "id": "K2",
+     "org": "harbor",
+     "operation": "GET /contacts/{identifier}"
+    },
+    {
+     "id": "K3",
+     "org": "harbor",
+     "operation": "PUT /senders/{senderId}"
+    },
+    {
+     "id": "K4",
+     "org": "harbor",
+     "operation": "DELETE /webhooks/{webhookId}"
+    },
+    {
+     "id": "K5",
+     "org": "harbor",
+     "operation": "GET /account"
+    },
+    {
+     "id": "K6",
+     "org": "harbor"
+    }
+   ]
+  },
+  "tool/fleet.json": {
+   "exit": 1,
+   "stdout": {
+    "schema": "lockstep.fleet/v1",
+    "surfaces": [
+     {
+      "id": "sdk:python",
+      "label": "python",
+      "source": "github:harbor-labs/harbor-python#0000000000000000000000000000000000000000",
+      "judged": true
+     }
+    ],
+    "findings": []
+   },
+   "stderr": ""
+  },
+  "reports/harbor/report.json": {
+   "schema": "lockstep.org-report/v2",
+   "findings": [
+    {
+     "finding": {
+      "code": "LS-FLEET-PATH-DRIFT",
+      "tool": "fleet",
+      "kind": "path-drift",
+      "claim": "sdk:python path-drift on POST /campaings/template",
+      "blame": "sdk",
+      "subject": "local/python",
+      "operationKey": "POST /campaings/template",
+      "evidence": [
+       {
+        "class": "static-lexical",
+        "source": "sdk:python",
+        "file": "lib/client.py",
+        "line": 10
+       }
+      ],
+      "evidenceClass": "static-lexical",
+      "severity": "medium",
+      "confidence": "medium",
+      "fingerprint": "fp-path-drift-python-0"
+     },
+     "kind": "verb-or-path-differs",
+     "surface": "sdk:python",
+     "basis": "finding",
+     "disposition": "shown",
+     "shownSeverity": "high"
+    }
+   ],
+   "notJudged": [
+    {
+     "family": "endpoint",
+     "surface": "sdk:ruby",
+     "probe": "operations",
+     "code": "language-not-read",
+     "side": "sdk",
+     "detail": "GET /contacts/{id} not read: ruby is not judged"
+    }
+   ]
+  }
+ }
+}
