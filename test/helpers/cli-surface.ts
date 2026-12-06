@@ -2,6 +2,8 @@
  * The contract CLI's command table as the kit ships it (cli-surface.json), for tests that check what the CLI offers.
  * It replaced reading the SPEC literal out of the legacy cli.ts (readCliSpec) at stage x1-switch-cut.
  */
+import { kitTableOfFiles } from "./kit-table.js";
+
 export interface SurfaceFlag {
   /** "<in>:<wire>", as the kit table names the input. */
   field: string;
@@ -43,7 +45,7 @@ export function commandAt(surface: CliSurface, path: string): SurfaceCommand | u
   return surface.commands.find((command) => command.path.join(" ") === path);
 }
 
-/** One operation of the kit table (agent/table/*.json), the fields the CLI and the MCP server read. */
+/** One operation of the kit table (agent/table), the fields the CLI and the MCP server read. */
 export interface TableRow {
   key: string;
   operationId?: string;
@@ -54,8 +56,5 @@ export interface TableRow {
 
 /** Every operation of the kit table, in table order. The MCP server lists its tools from these rows. */
 export function tableRows(files: Readonly<Record<string, string>>): TableRow[] {
-  return Object.entries(files)
-    .filter(([path]) => path.startsWith("agent/table/") && path.endsWith(".json") && path !== "agent/table/index.json")
-    .sort(([a], [b]) => a.localeCompare(b))
-    .flatMap(([, text]) => (JSON.parse(text) as { operations: TableRow[] }).operations);
+  return kitTableOfFiles(files).operations;
 }

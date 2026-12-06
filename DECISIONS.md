@@ -2797,3 +2797,44 @@ founder default (D1 to D11 above).
   for the deleted `cli.ts` and `mcp.ts` and refused every new kit); the GitHub release files `agent/` and `mcp/` under
   the CLI and MCP surfaces, so a change there bumps the kit; in search mode the server instructions name the four
   search tools, and a test covers the read tool refusing writes.
+
+## The kit table's files are packed: format lockstep.kit-table/2 (2026-12-06)
+
+G7-14 allows GitHub's table and MCP entry 3 MB. Format 1 wrote the rows as plain JSON: 7,634,204 bytes in 50 files
+for GitHub's 1,281 operations and 4,835 types. Measured on that kit before choosing: 41% of the bytes were strings
+written more than once, 25% were JSON keys, and only 2,795 of 4,835 type shapes, 1,672 of 4,974 inputs and 4,952 of
+19,381 type uses were distinct. Prose (summaries, descriptions, field docs) was 28% and almost all of it distinct, so
+no scheme that only drops repeats shrinks it much.
+
+Format 2 keeps the rows and the loader's API as they were (`tableFromFiles`, `TableSource` and every row type) and
+changes the bytes. index.json is the same but for `keys`, the key list of every packed object. A group file holds
+`strings` (every string its rows and types use, sorted and front coded), `values` (numbers, and each object or array
+the file uses twice or more, written once), one token per row in `rows` and one per type in `types`. A token is
+base-64 digits naming null, a boolean, an object (its key list, then a token per key), an array, or a reference into
+`strings` or `values`. The decoder (`Unpacker` in `src/kit-runtime/core/row.ts`) builds new objects on every read, as
+JSON.parse does, so no caller changes one row through another; it decodes a row or a type the first time it is asked
+for, and refuses a file whose rows are not where index.json says. The encoder is `src/kit-table/pack.ts`, pure and
+deterministic.
+
+A group file also keeps a plain JSON copy of each operation's key, MCP tool name and inputs (`in`, `wire`, `arg`).
+Readers outside the kit runtime read those fields as plain JSON (`readTable` in bench/gates/pr7/kit.ts, which G7-12
+and G7-13 use for argument names), and the copy costs 413,894 bytes on GitHub. Tests read and rewrite a kit's table
+through `readKitTable` and `test/helpers/kit-table.ts`, never as text.
+
+GitHub after: 2,724,975 bytes in 50 files (index 391,899; groups 2,284,245; shared 48,831), and G7-14 measures 2.73
+MB with the MCP entry. Paired against format 1 on GitHub, interleaved, 10 rounds at load 7.7 to 8.3: CLI `--help`
+(+0.2 ms), the MCP server's time to tools/list (-1.9 ms in search mode, +4.2 ms in tools mode, inside a spread of
+-34 to +21 ms) and tools mode RSS (+0.8 MB) did not move. Search mode RSS is 2.3 MB higher (2.3 to 3.5 MB over four
+runs) although its heap after GC is 1.2 MB lower: V8 grows its young generation for the decoder's allocations, and
+with the young generation held at 1 MB the new kit uses 7.4 MB less. Our reading, not measured inside V8: JSON.parse
+of a file over 100 KB allocates its objects in old space, the decoder in the young generation. `lockstep generate`
+on GitHub, 4 interleaved pairs at load 7.5 to 9.1: wall time 7.66 s before and 7.56 s after (medians, paired
+difference -0.2 s), peak RSS 1,305 MB before and 1,270 MB after. The table write is about 75 ms against 31 ms, and
+the same table gives the same bytes in two generate runs.
+
+Not taken: compressing the files with node:zlib (no dependency, but the bytes depend on the zlib Node bundles, so the
+same table could give different files on two machines, and every plain JSON reader would have to inflate); dropping
+fields the runtime does not read today (the rows are the contract, and the tests compare them field by field);
+moving prose out of agent/table (that passes the gate by moving bytes, not by removing them). What would flip this:
+a reader outside the kit runtime that needs more than the plain copy holds. It reads through `readKitTable`, or the
+copy grows.
