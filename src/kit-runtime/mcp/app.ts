@@ -273,7 +273,8 @@ export function createMcpApp(options: AppOptions): McpApp {
   const finish = async (row: OperationRow, result: CommandResult, era: EraFeatures, fields: string[] | undefined, raw?: RawArgs): Promise<CallOutcome> => {
     if (!result.ok) {
       const steps = await renderSteps(result.failure.next);
-      const said = reasonStep(row, result.failure, raw);
+      const { toolOf } = await loadIndex();
+      const said = reasonStep(row, result.failure, raw, (key) => toolOf.get(key));
       return { kind: "result", result: failureResult(result.failure, result.meta.warnings, said ? [...steps, said] : steps) };
     }
     if (result.meta.drift?.length) {
