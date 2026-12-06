@@ -170,6 +170,11 @@ function decodedPairs(list: Array<[string, string]>): Array<[string, string]> {
   return list.map(([name, value]): [string, string] => [decodedPart(name), decodedPart(value)]).sort(byPair);
 }
 
+/** A content type without a multipart boundary: each sender picks its own, and the body is compared part by part. */
+function typeForm(type: string): string {
+  return /^\s*multipart\//i.test(type) ? type.split(";").filter((param, at) => at === 0 || !/^\s*boundary=/i.test(param)).join(";") : type;
+}
+
 function requestForm(request: WireRequest, context: WireContext): Omit<NormalWire, "attempts"> {
   const query = pairs(request.query);
   const auth = authOf(request, query, context.credential);
@@ -188,7 +193,7 @@ function requestForm(request: WireRequest, context: WireContext): Omit<NormalWir
     path: request.path,
     query: decodedPairs(kept),
     headers,
-    ...(contentType !== undefined ? { contentType } : {}),
+    ...(contentType !== undefined ? { contentType: typeForm(contentType) } : {}),
     ...(body ? { body } : {}),
     auth,
     idempotencyKey: headerValue(request, context.idempotencyHeader) !== undefined,
