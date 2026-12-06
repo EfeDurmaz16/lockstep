@@ -57,7 +57,7 @@ describe("shipped proof-scope documentation", () => {
     expect(verification).toContain("Schema tag `lockstep.check/v3`");
     expect(verification).not.toContain("generated reference server votes only");
     expect(cli).toContain("nothing answers at the URL, every answer is 401 or 403, or the spec declares a credential and none is set");
-    expect(changeImpact).toContain("the MCP server's tool for the operation (listed under the TypeScript method name, not the tool name)");
+    expect(changeImpact).toContain("the MCP tool and its properties (the tool the kit's MCP server lists for the operation)");
     expect(changeImpact).not.toContain("mcp.ts");
   });
 

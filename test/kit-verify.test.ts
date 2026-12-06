@@ -98,9 +98,11 @@ describe("verify v2", () => {
     { plant: "tamper-spec", file: "openapi.yaml", kind: "edit", find: PHONE, replace: PHONE.replace("        created_at", "        tier: { type: string }\n        created_at"), state: "stale", path: "*" },
     { plant: "tamper-pypath", file: "src/harbor/resources/customers.py", kind: "edit", find: '"/v1/customers"', replace: '"/v1/customer"', state: "edited" },
     { plant: "tamper-pysame", file: "src/harbor/resources/customers.py", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
-    { plant: "tamper-cli", file: "cli.ts", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
-    { plant: "tamper-mcpserver", file: "mcp-server.ts", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
-    { plant: "tamper-mcpts", file: "mcp.ts", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
+    // PR 7: the CLI and the MCP server are entries over the route table agent/table (DM-02 v3, PR 7); the code-mode
+    // mcp.ts is gone and its plant edits the route table both fronts read.
+    { plant: "tamper-cli", file: "agent/cli.ts", kind: "edit", find: 'join(kit, "agent", "table")', replace: 'join(kit, "agent", "tablz")', state: "edited" },
+    { plant: "tamper-mcpserver", file: "agent/mcp-server.ts", kind: "edit", find: '"../agent/table/"', replace: '"../agent/tablz/"', state: "edited" },
+    { plant: "tamper-mcpts", file: "agent/table/customers.json", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
     { plant: "tamper-readme", file: "README.md", kind: "edit", find: "customers", replace: "customerz", state: "edited" },
     { plant: "tamper-gopath", file: "go/customers.go", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
     { plant: "tamper-dist", file: "dist/sdk/resources/customers.mjs", kind: "edit", find: "/v1/customers", replace: "/v1/customerz", state: "edited" },
@@ -297,11 +299,11 @@ describe("verify v2", () => {
 
   it("writes findings the legacy adapter reads as they are", () => {
     const kit = copyOfClean("findings");
-    edit(kit, "cli.ts", "/v1/customers", "/v1/customerz");
+    edit(kit, "agent/cli.ts", 'join(kit, "agent", "table")', 'join(kit, "agent", "tablz")');
     const report = check(kit);
     expect(fromVerifyJson(JSON.parse(JSON.stringify(report)))).toEqual(report.findings);
-    expect(report.findings[0]).toMatchObject({ code: "LS-VERIFY-EDITED", kind: "edited", subject: "kit:cli", anchors: ["file:cli.ts"], fix: { command: "lockstep generate" } });
-    expect(formatVerifyMarkdown(report)).toContain("| `cli.ts` | edited |");
+    expect(report.findings[0]).toMatchObject({ code: "LS-VERIFY-EDITED", kind: "edited", subject: "kit:cli", anchors: ["file:agent/cli.ts"], fix: { command: "lockstep generate" } });
+    expect(formatVerifyMarkdown(report)).toContain("| `agent/cli.ts` | edited |");
   });
 
   it("keeps the generator version inside artifact-manifest.json only", () => {
