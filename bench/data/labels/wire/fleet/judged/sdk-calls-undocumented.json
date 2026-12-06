@@ -1,0 +1,470 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/fleet/judged/sdk-calls-undocumented",
+  "level": "wire",
+  "tool": "fleet",
+  "judgedKind": "sdk-calls-undocumented",
+  "source": "wire/fleet/findings.json (regrade-evidence/fleet-report/<org>/fleet/fleet.json at 9338690, verdicts in regrade/fleet-report.md section 4 (T to defect, T-weak to true-not-defect, Partial and F to false) and its verification (Postmark F01 Partial); imported by bench/truth/import/fleet.mjs; plus the fleet hand-check tables of campaign2/corpus-*.md matched to the corpus agents' recorded fleet.json runs by bench/truth/import/corpus-fleet.mjs), rows naming exactly one SDK surface and one operation, restated claim-keyed (design PR 10 7.4)",
+  "provenance": "observed-live",
+  "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+  "labeledAt": "2026-11-17",
+  "classRule": "T: defect. T-weak: true-not-defect. Partial: false (the claim as stated does not hold in full). F: false.",
+  "match": "FindingMatch { kind: producer kind, subject: <owner>/<repo>[#dir] of the pinned source the row names, operationKey with path holes written {} }; a verb-drift row is keyed by the reference operation",
+  "counts": {
+    "cases": 16,
+    "byClass": {
+      "defect": 3,
+      "false": 13
+    }
+  },
+  "cases": [
+    {
+      "id": "jotform/F27",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "jotform/jotform-api-go",
+            "operationKey": "GET /generatePDF"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json jotform F27 (verdict T): GET /generatePDF only in go"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json jotform F27 (lsf_cb0713640391caa5)"
+    },
+    {
+      "id": "jotform/F28",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "jotform/jotform-api-go",
+            "operationKey": "GET /pdf-converter/{}/fill-pdf"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json jotform F28 (verdict T): GET /pdf-converter/{formID}/fill-pdf only in go"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "buyer",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json jotform F28 (lsf_0cc90312f1e1f7bc)"
+    },
+    {
+      "id": "clerk/F02",
+      "org": "clerk",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json clerk"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "clerk/clerk-sdk-python",
+            "operationKey": "GET /{}/jwks"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json clerk F02 (verdict F): GET /{api_version}/jwks called by py, not in the spec"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json clerk F02 (lsf_b1eeb4da0a1abadd)"
+    },
+    {
+      "id": "stripe/F15",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "stripe/stripe-node",
+            "operationKey": "GET /basePath"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F15 (verdict F): GET /basePath called by node, not in the spec"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F15 (lsf_827b5dc98956b628)"
+    },
+    {
+      "id": "stripe/F16",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "stripe/stripe-node",
+            "operationKey": "GET /host"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F16 (verdict F): GET /host called by node, not in the spec"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F16 (lsf_16f72f0c28e190a6)"
+    },
+    {
+      "id": "stripe/F17",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "stripe/stripe-node",
+            "operationKey": "GET /httpClient"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F17 (verdict F): GET /httpClient called by node, not in the spec"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F17 (lsf_4073c9155cfb8028)"
+    },
+    {
+      "id": "stripe/F18",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "stripe/stripe-node",
+            "operationKey": "GET /maxNetworkRetries"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F18 (verdict F): GET /maxNetworkRetries called by node, not in the spec"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F18 (lsf_2a16bdd57966e3d9)"
+    },
+    {
+      "id": "stripe/F19",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "stripe/stripe-node",
+            "operationKey": "GET /path/123"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F19 (verdict F): GET /path/123 called by node, not in the spec"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F19 (lsf_1dc8700cdf4d753f)"
+    },
+    {
+      "id": "stripe/F20",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "stripe/stripe-node",
+            "operationKey": "GET /port"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F20 (verdict F): GET /port called by node, not in the spec"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F20 (lsf_008f4414d00af629)"
+    },
+    {
+      "id": "stripe/F21",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "stripe/stripe-node",
+            "operationKey": "GET /protocol"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F21 (verdict F): GET /protocol called by node, not in the spec"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F21 (lsf_54bf9bcd465c7991)"
+    },
+    {
+      "id": "stripe/F22",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "stripe/stripe-node",
+            "operationKey": "GET /stripeAccount"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F22 (verdict F): GET /stripeAccount called by node, not in the spec"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F22 (lsf_4e88a8651b61121b)"
+    },
+    {
+      "id": "stripe/F23",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "stripe/stripe-node",
+            "operationKey": "GET /stripeContext"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F23 (verdict F): GET /stripeContext called by node, not in the spec"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F23 (lsf_4469984a44b9c7d8)"
+    },
+    {
+      "id": "stripe/F24",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "stripe/stripe-node",
+            "operationKey": "GET /timeout"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F24 (verdict F): GET /timeout called by node, not in the spec"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F24 (lsf_6bad52082518f56f)"
+    },
+    {
+      "id": "stripe/F25",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "stripe/stripe-node",
+            "operationKey": "GET /version"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F25 (verdict F): GET /version called by node, not in the spec"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F25 (lsf_1f22c030e8bcbe8f)"
+    },
+    {
+      "id": "stripe/F26",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "stripe/stripe-node",
+            "operationKey": "POST /api.stripe.com"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json stripe F26 (verdict F): POST /api.stripe.com called by node, not in the spec"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json stripe F26 (lsf_f90bb47e91299ecf)"
+    },
+    {
+      "id": "coinbase/F08",
+      "org": "coinbase",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json coinbase"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "coinbase/prime-sdk-py",
+            "operationKey": "POST /portfolios/{}/wallets/{}/transactions"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-lexical",
+          "note": "carried from wire/fleet/findings.json coinbase F08 (verdict T): POST /portfolios/{portfolio_id}/wallets/{wallet_id}/transactions only in prime-py"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "labeledAt": "2026-11-17",
+      "stratum": "well-known",
+      "heldOut": false,
+      "carriedFrom": "wire/fleet/findings.json coinbase F08 (lsf_c71a56312eecca00)"
+    }
+  ]
+}
