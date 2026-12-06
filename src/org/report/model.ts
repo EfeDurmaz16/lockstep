@@ -69,8 +69,9 @@ export function buildReportModel(parts: Omit<JudgedReport, "schema" | "digest" |
 }
 
 /**
- * Paths left out of the digest: when the report was made, by which build, and how long it took (design 4.1: no
- * timestamp and no duration enters the digest). Design 3.10 names the first three; the embedded facts report and the
+ * Paths left out of the digest: when the report was made, by which build, how long it took, and the command line
+ * (design 4.1: no timestamp, no duration and no path of the local machine enters the digest; the command line holds
+ * --out and the source folders as typed). Design 3.10 names the first three; the embedded facts report and the
  * proofs carry the same kinds of value, so they are left out too. `[]` walks every item of an array.
  */
 export const DIGEST_EXCLUDED: readonly string[] = Object.freeze([
@@ -80,6 +81,7 @@ export const DIGEST_EXCLUDED: readonly string[] = Object.freeze([
   "limits.wallMs",
   "facts.generatedAt",
   "facts.tool.version",
+  "facts.command",
   "facts.inventory.scannedAt",
   "facts.inventory.limits.wallMs",
   "facts.inventory.limits.restRemaining",

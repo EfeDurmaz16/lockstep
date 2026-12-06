@@ -1,13 +1,17 @@
 // buildJudgedReport is a function of its inputs (design PR 10 section 4.1): the same fleet judged in two processes,
 // at two different clocks, gives the same digest and the same findings, plans and score. Each run is its own child
 // process (test/fixtures/org-judged/core/judge-once.mjs over dist/src), so no module state is shared between them.
+// The digest also leaves out where the run writes: gate G10-13 runs each variant with its own --out, and the facts
+// report's command line carries that folder.
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { runFleet } from "../src/commands/fleet.js";
 import type { JudgedReport } from "../src/org/report/model.js";
-import { CORE } from "./fixtures/org-judged/core/harbor.js";
+import { createRuntimeContext } from "../src/runtime/index.js";
+import { CORE, SDK, SPEC } from "./fixtures/org-judged/core/harbor.js";
 
 const work = mkdtempSync(join(tmpdir(), "lockstep-judged-determinism-"));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
@@ -36,4 +40,21 @@ describe("buildJudgedReport in two processes", () => {
     expect(shown.length).toBeGreaterThan(0);
     expect(shown.every((row) => row.fix !== undefined)).toBe(true);
   }, 300_000);
+});
+
+describe("fleet --out and the digest", () => {
+  async function fleetTo(out: string): Promise<JudgedReport> {
+    const runtime = createRuntimeContext({ processEnv: {}, cwd: work, cacheDir: join(work, "cache"), now: () => new Date("2026-12-06T12:00:00Z") });
+    const argv = [`node=${SDK.node}`, `python=${SDK.python}`, "--spec", SPEC, "--no-registry", "--json", "--out", out];
+    const code = await runFleet(argv, runtime, { out: () => undefined, err: () => undefined });
+    expect(code).not.toBe(2);
+    return JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as JudgedReport;
+  }
+
+  it("gives the same digest when only the --out folder differs", async () => {
+    const first = await fleetTo(join(work, "out-a"));
+    const second = await fleetTo(join(work, "out-b"));
+    expect(second.findings).toEqual(first.findings);
+    expect(second.digest).toBe(first.digest);
+  }, 120_000);
 });
