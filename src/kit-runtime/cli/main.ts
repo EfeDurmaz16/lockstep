@@ -382,8 +382,9 @@ async function runOperation(s: Session, row: OperationRow, rest: readonly string
     if (!(onRows && mode === "collect" && streamed === (Array.isArray(result.data) ? result.data.length : -1))) {
       out(s, renderResult(result, row, outputKind, globals, s.now, { pretty: s.stdoutIsTty }));
     }
-    const next = result.meta.page?.next;
-    if (next && (outputKind === "table" || outputKind === "tsv") && !globals.quiet) {
+    // A collected list's next is this kit's token, which --next takes; one page (--raw) prints the API's body as it came.
+    const next = result.meta.page?.input === undefined ? result.meta.page?.next : undefined;
+    if (typeof next === "string" && next && (outputKind === "table" || outputKind === "tsv") && !globals.quiet) {
       err(s, `more rows: ${commandLine(s.bin, row, {}, ["--next", next])}\n`);
     }
     return signals.code ?? EXIT.ok;

@@ -17,7 +17,7 @@
 import { deadlineReasonOf } from "./deadline.js";
 import { redact, untrusted, urlSecrets } from "./sanitize.js";
 import type { OperationRow, OpKey, SdkDescriptorRow, TableSource } from "./row.js";
-import type { AttemptInfo, SdkBridge, SdkCallInput, SdkCallOptions, SdkFailure, SdkPage, SdkResponseMeta } from "./sdk-bridge.js";
+import type { AttemptInfo, SdkBridge, SdkCallInput, SdkCallOptions, SdkFailure, SdkNext, SdkPage, SdkResponseMeta } from "./sdk-bridge.js";
 import { isPlainObject } from "./shapes.js";
 
 /* ------------------------------------------------------------------------
@@ -197,6 +197,27 @@ function withFileParts(descriptor: SdkDescriptorRow, body: unknown): unknown {
 }
 
 /** The neutral input as the runtime's CallInput: path values in descriptor path-field order, params by wire name. */
+const SLOT_PLACES = new Set(["query", "body", "header"]);
+
+/**
+ * The edit an SDK page token stands for. The token is base64url JSON of the page step's edit (encodePageToken in
+ * runtime/ts/src/pagination.ts); the SDK runtime and this runtime ship in the same kit, so this reads our own format.
+ * Undefined for anything else.
+ */
+export function nextOf(token: string): SdkNext | undefined {
+  let edit: unknown;
+  try {
+    edit = JSON.parse(Buffer.from(token, "base64url").toString("utf8"));
+  } catch {
+    return undefined;
+  }
+  if (!isPlainObject(edit)) return undefined;
+  if (edit.kind === "url") return typeof edit.url === "string" ? { kind: "url", url: edit.url } : undefined;
+  const slot = edit.slot;
+  if (edit.kind !== "set" || !isPlainObject(slot) || typeof slot.name !== "string" || typeof slot.in !== "string" || !SLOT_PLACES.has(slot.in)) return undefined;
+  return { kind: "set", in: slot.in as "query" | "body" | "header", name: slot.name, value: edit.value };
+}
+
 export function toCallInput(descriptor: SdkDescriptorRow, input: SdkCallInput, pageSize?: number): TsCallInput {
   const path = descriptor.fields.filter((field) => field.in === "path").map((field) => input.path[field.wire]);
   const params: Record<string, unknown> = {};
@@ -404,7 +425,8 @@ export function createTsBridge(client: TsClientLike, table: Pick<TableSource, "o
         const descriptor = await descriptorOf(key);
         const page = await clientFor(call, track).list(descriptor, toCallInput(descriptor, input, call.pageSize), requestOptions(call, call.token !== undefined ? { pageToken: call.token } : {}));
         const token = page.nextPageToken();
-        return { items: [...page.items], body: page.body, meta: metaOf(page.response, page.requestId, track), hasNext: page.hasNextPage(), ...(token !== null ? { token } : {}) };
+        const next = token !== null ? nextOf(token) : undefined;
+        return { items: [...page.items], body: page.body, meta: metaOf(page.response, page.requestId, track), hasNext: page.hasNextPage(), ...(token !== null ? { token } : {}), ...(next ? { next } : {}) };
       } catch (error) {
         throw new TsBridgeError(error, track);
       }

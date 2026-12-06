@@ -29,7 +29,13 @@ export interface SdkCallOptions {
   onAttempt?(info: AttemptInfo): void;
 }
 export interface SdkResponseMeta { status: number; headers: Record<string, string>; requestId?: string; attempts: number; waitedMs: number }
-export interface SdkPage { items: unknown[]; body: unknown; meta: SdkResponseMeta; hasNext: boolean; token?: string }
+/**
+ * The next request as the SDK's page step made it: the value it sets on one input of the list (a cursor, a page
+ * number, an offset), or a whole URL (a Link header, a next URL, a cursor that is a link).
+ */
+export type SdkNext = { kind: "set"; in: "query" | "body" | "header"; name: string; value: unknown } | { kind: "url"; url: string };
+/** `next` is the edit `token` stands for, when the bridge can read it. */
+export interface SdkPage { items: unknown[]; body: unknown; meta: SdkResponseMeta; hasNext: boolean; token?: string; next?: SdkNext }
 export interface SdkFailure {
   status?: number;
   code?: string;

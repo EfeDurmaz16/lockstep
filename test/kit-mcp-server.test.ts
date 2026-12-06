@@ -235,6 +235,22 @@ describe("generated MCP server: result size and paging", () => {
     expect(truncated?.hint).toContain("--max-result-tokens");
   });
 
+  it("names the next page under page as the API's own cursor, and null on the last page", async () => {
+    const client = await harbor();
+    server.load({
+      steps: [
+        { match: { method: "GET", path: "/v1/orders", query: { cursor: "^c2$" } }, respond: [{ status: 200, body: { json: { data: [order("ord_3")], next_cursor: null } } }] },
+        { match: { method: "GET", path: "/v1/orders" }, respond: [{ status: 200, body: { json: { data: [order("ord_1"), order("ord_2")], next_cursor: "c2" } } }] },
+      ],
+    });
+    const first = await call(client, "harbor_orders_list", {});
+    const next = (first.result?.structuredContent as { page?: { next?: unknown } }).page?.next;
+    const last = await call(client, "harbor_orders_list", { cursor: next });
+    server.reset();
+    expect(first.result?.structuredContent).toMatchObject({ page: { next: "c2", fetched: 2 } });
+    expect(last.result?.structuredContent).toMatchObject({ page: { next: null, fetched: 1 } });
+  });
+
   it("lets a caller reach every row by following the API's own next_cursor", async () => {
     // A list tool returns one page of the API's body as it came, cursor included; the tool takes that cursor back.
     const client = await harbor();

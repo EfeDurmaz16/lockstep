@@ -25,7 +25,7 @@ export interface ResultEnvelope {
   result?: unknown;
   unvalidated?: unknown;
   drift?: DriftNote[];
-  page?: { next: string | null; fetched: number };
+  page?: { next: string | number | null; fetched: number };
   truncated?: { reason: "budget"; kept: number; total?: number; hint: string };
   warnings?: Warning[];
   idempotencyKey?: string;

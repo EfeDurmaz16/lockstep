@@ -187,7 +187,7 @@ describe("paging", () => {
     expect(server.exchanges().map((exchange) => new URLSearchParams(exchange.request.query).get("limit"))).toEqual(["2", "2", "1"]);
     expect(first.meta.page).toMatchObject({ fetched: 5, complete: false });
     server.reset();
-    const second = await list({ paging: { limit: 2, pageSize: 2, next: first.meta.page!.next!, maxAll: 10_000 } });
+    const second = await list({ paging: { limit: 2, pageSize: 2, next: String(first.meta.page!.next!), maxAll: 10_000 } });
     expect(second.ok ? (second.data as Array<{ id: string }>).map((row) => row.id) : []).toEqual(["ord_6", "ord_7"]);
   });
 
@@ -197,8 +197,20 @@ describe("paging", () => {
     expect(first.ok ? (first.data as unknown[]).length : -1).toBe(5);
     expect(server.exchanges()).toHaveLength(2);
     server.reset();
-    const second = await list({ paging: { limit: 3, next: first.meta.page!.next!, maxAll: 10_000 } });
+    const second = await list({ paging: { limit: 3, next: String(first.meta.page!.next!), maxAll: 10_000 } });
     expect(second.ok ? (second.data as Array<{ id: string }>).map((row) => row.id) : []).toEqual(["ord_6", "ord_7", "ord_8"]);
+  });
+
+  it("names the API's own next cursor on one page (an MCP call, --raw), and null on the last page", async () => {
+    // One request, through the SDK's page step: the next value is the one the list's cursor input takes back.
+    respond = orders(false);
+    const row = rowOf(table, "GET /v1/orders");
+    const first = await invoke(row, { values: { "query:limit": 4 } }, context({ mode: "call" }));
+    expect(first.ok ? (first.data as { data: unknown[] }).data.length : -1).toBe(4);
+    expect(first.meta.page).toEqual({ next: "4", fetched: 4, complete: false, input: "query:cursor" });
+    const last = await invoke(row, { values: { "query:limit": 10, "query:cursor": "8" } }, context({ mode: "call" }));
+    expect(last.meta.page).toEqual({ next: null, fetched: 4, complete: true });
+    expect(server.exchanges()).toHaveLength(2);
   });
 
   it("refuses a token made with other filters and sends nothing", async () => {
@@ -206,7 +218,7 @@ describe("paging", () => {
     const first = await list({ paging: { limit: 2, maxAll: 10_000 } }, { values: { "query:status": "paid" } });
     expect(first.ok).toBe(true);
     server.reset();
-    const other = await list({ paging: { limit: 2, next: first.meta.page!.next!, maxAll: 10_000 } }, { values: { "query:status": "shipped" } });
+    const other = await list({ paging: { limit: 2, next: String(first.meta.page!.next!), maxAll: 10_000 } }, { values: { "query:status": "shipped" } });
     expect(other.ok ? undefined : other.failure).toMatchObject({ reason: "usage", sent: "none" });
     expect(other.ok ? "" : other.failure.message).toBe("this cursor was made with other filters");
     expect(server.exchanges()).toHaveLength(0);
