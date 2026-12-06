@@ -81,10 +81,22 @@ function referenceName(reference: FamilyReference): string {
   return reference.model.kind === "spec" ? "spec" : reference.model.kind === "docs-derived" ? "docs" : "other SDKs";
 }
 
+/** staticSegments per path, kept for the run: nearestFact and the reference side compare one path with every other. */
+const SEGMENTS = new Map<string, readonly string[]>();
+
+function segmentsOf(path: string): readonly string[] {
+  let found = SEGMENTS.get(path);
+  if (!found) {
+    if (SEGMENTS.size >= 50_000) SEGMENTS.clear();
+    SEGMENTS.set(path, (found = staticSegments(path)));
+  }
+  return found;
+}
+
 /** Static segments a path shares with another from the start, holes ignored. */
 function sharedPrefix(a: string, b: string): number {
-  const left = staticSegments(a);
-  const right = staticSegments(b);
+  const left = segmentsOf(a);
+  const right = segmentsOf(b);
   let count = 0;
   while (count < left.length && count < right.length && left[count] === right[count]) count += 1;
   return count;

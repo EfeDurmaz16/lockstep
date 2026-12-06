@@ -59,11 +59,18 @@ export const STUB_SPEC_SHARE = 0.3;
  * PR 1's template match: exact or a hole standing for a literal. undefined when the reference has no such operation.
  */
 export function referenceKeyOf(reference: ReferenceModel, key: string): string | undefined {
+  let known = REFERENCE_KEYS.get(reference);
+  if (!known) REFERENCE_KEYS.set(reference, (known = new Map()));
+  if (known.has(key)) return known.get(key);
   const parsed = parseOperationKey(key);
-  if (!parsed) return undefined;
-  const best = matchTemplate(referenceTable(reference), parsed.method, parsed.path, { basePaths: referenceBasePaths(reference) })[0];
-  return best && (best.kind === "exact" || best.kind === "hole-literal") ? best.value.key : undefined;
+  const best = parsed ? matchTemplate(referenceTable(reference), parsed.method, parsed.path, { basePaths: referenceBasePaths(reference) })[0] : undefined;
+  const mapped = best && (best.kind === "exact" || best.kind === "hole-literal") ? best.value.key : undefined;
+  known.set(key, mapped);
+  return mapped;
 }
+
+/** referenceKeyOf's answers per reference: the matrix and the evidence ask it the same keys once per SDK. */
+const REFERENCE_KEYS = new WeakMap<ReferenceModel, Map<string, string | undefined>>();
 
 /** Distinct request shapes a model sends, judged facts only. */
 function shapesOf(model: SdkModel): Map<string, { verb: string; path: string }> {
