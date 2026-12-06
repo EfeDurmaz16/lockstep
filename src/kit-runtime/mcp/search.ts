@@ -24,9 +24,12 @@ export function chooseMode(advertisedListTokens: number, config: { mode?: Surfac
   return advertisedListTokens <= config.maxListTokens ? "tools" : "search";
 }
 
-/** The prefix of the meta tools: the kit's slug as a tool name may spell it. */
+/**
+ * The prefix of the meta tools: the kit's slug in the snake case the operation tools use ("adyen-checkout" gives
+ * adyen_checkout_search), so one server never lists two case styles.
+ */
 export function toolPrefix(identity: Pick<IdentityRow, "slug">): string {
-  const slug = identity.slug.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
+  const slug = identity.slug.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
   return (slug || "api").slice(0, 100);
 }
 
