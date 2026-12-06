@@ -246,6 +246,10 @@ function clientOwnedHeaders(index: GraphIndex): Set<string> {
   return out;
 }
 
+function isEmptyObject(value: JsonValue | undefined): boolean {
+  return value !== null && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0;
+}
+
 export function exampleValues(node: OperationNode, index: GraphIndex): ExampleValues {
   const tracker = new Tracker();
   const synth = new Synth(index, tracker);
@@ -279,6 +283,8 @@ export function exampleValues(node: OperationNode, index: GraphIndex): ExampleVa
     if (chosen.examples?.length) body = chosen.examples[0]!;
     else body = synth.value(chosen.type, "body", 0, new Set(), true);
     body = scrubbed(body, tracker);
+    // An optional body the example puts nothing in is left out: no surface sends an empty object the call does not need.
+    if (!node.body!.required && !chosen.examples?.length && isEmptyObject(body)) body = undefined;
   }
   let response: JsonValue | undefined;
   if (node.success && !node.success.empty) {
