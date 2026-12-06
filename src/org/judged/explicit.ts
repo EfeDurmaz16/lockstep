@@ -16,14 +16,11 @@ import { createRegistryClient, githubRepoOf, type RegistryClient } from "../regi
 import { cloneUrl, localRepoView } from "../repo-view.js";
 import type { FactStore } from "../store.js";
 import type { ApiFamily, OrgInventory, OrgSurface, PackageRef, PackageSystem, RepoRef, Skipped } from "../types.js";
+import type { ExplicitSource } from "./labels.js";
 import type { LocalSource } from "./run.js";
 
-export interface ExplicitSource {
-  label?: string;
-  /** path | github:o/r[#sha] | npm:pkg | pypi:pkg */
-  source: string;
-  kind?: "sdk" | "cli" | "mcp";
-}
+// The source arguments live in labels.ts, a module with no imports, so the fleet door can start reads before this one loads.
+export { parseSources, splitLabel, type ExplicitSource } from "./labels.js";
 
 export interface ExplicitOptions {
   title?: string;
@@ -40,14 +37,6 @@ export interface ExplicitInventory {
   sources: Map<string, LocalSource>;
 }
 
-/**
- * "node=./sdk" gives label "node" and source "./sdk"; a source with no leading "name=" has no label. npm:pkg and
- * C:\path hold no "=", so a leading name= is unambiguous. The semantics of src/routes/command.ts splitLabel.
- */
-export function splitLabel(source: string): { label?: string; source: string } {
-  const match = /^([A-Za-z0-9 ._-]+)=(.+)$/.exec(source);
-  return match ? { label: match[1]!.trim(), source: match[2]! } : { source };
-}
 
 /**
  * Labels made distinct: every label two sources share gets its languages, and when that still collides, its source.
@@ -60,13 +49,6 @@ export function distinctLabels(rows: ReadonlyArray<{ label: string; languages: r
   return rows.map((row, index) => (count(withLanguage, withLanguage[index]!) > 1 ? `${row.label} (${row.source})` : withLanguage[index]!));
 }
 
-/** `label=source` arguments as typed on the command line. */
-export function parseSources(args: readonly string[], kind?: ExplicitSource["kind"]): ExplicitSource[] {
-  return args.map((arg) => {
-    const { label, source } = splitLabel(arg);
-    return { ...(label ? { label } : {}), source, ...(kind ? { kind } : {}) };
-  });
-}
 
 const SYSTEM_LANGUAGE: Readonly<Record<PackageSystem, string>> = { npm: "javascript", pypi: "python", go: "go", maven: "java", rubygems: "ruby", nuget: "csharp", packagist: "php" };
 
@@ -95,10 +77,11 @@ async function gitOrigin(root: string, runtime: RuntimeContext): Promise<{ repo:
       return undefined;
     }
   };
-  const origin = await git(["remote", "get-url", "origin"]);
+  // Two git calls at once: the origin, and the top level, commit and branch in one rev-parse.
+  const [origin, revParse] = await Promise.all([git(["remote", "get-url", "origin"]), git(["rev-parse", "--show-toplevel", "HEAD", "--abbrev-ref", "HEAD"])]);
   const slug = origin ? githubRepoOf(origin) : undefined;
   if (!slug) return undefined;
-  const [top, sha, branch] = await Promise.all([git(["rev-parse", "--show-toplevel"]), git(["rev-parse", "HEAD"]), git(["rev-parse", "--abbrev-ref", "HEAD"])]);
+  const [top, sha, branch] = (revParse ?? "").split(/\r?\n/);
   if (!top || !sha) return undefined;
   // git prints the top level with links resolved (/private/var on macOS); the folder is compared the same way.
   const real = (path: string): string => {
@@ -177,26 +160,36 @@ export async function explicitInventory(sources: readonly ExplicitSource[], runt
   const skipped: Skipped[] = [];
   const built: Built[] = [];
   let clones = 0;
-  for (const source of sources) {
-    let resolved: Resolved;
-    try {
-      resolved = await resolveSource(source, runtime, registry);
-      if (/^(github|npm|pypi):/.test(source.source)) clones += 1;
-    } catch (error) {
-      skipped.push({ repo: source.label ? `${source.label}=${source.source}` : source.source, reason: "unreadable", detail: error instanceof Error ? error.message : String(error) });
+  // Every source at once (git calls, clones and file walks wait on I/O); the rows keep the order they were typed in.
+  const settled = await Promise.all(
+    sources.map(async (source): Promise<{ built: Built } | { skipped: Skipped }> => {
+      let resolved: Resolved;
+      try {
+        resolved = await resolveSource(source, runtime, registry);
+      } catch (error) {
+        return { skipped: { repo: source.label ? `${source.label}=${source.source}` : source.source, reason: "unreadable", detail: error instanceof Error ? error.message : String(error) } };
+      }
+      const view = localRepoView(resolved.root, resolved.repo);
+      const files = (await view.list()).filter((entry) => entry.type === "blob").map((entry) => entry.path);
+      const hits = await manifestsIn(view);
+      const hit = hits.find((row) => !row.private && !row.tooling && row.name) ?? hits[0];
+      const generator = await detectGenerator(view);
+      const { manifests } = await readManifests(view, generator);
+      return { built: { source, resolved, ...(hit ? { hit } : {}), language: languageOf(hit, files), generator, manifests } };
+    }),
+  );
+  for (const row of settled) {
+    if ("skipped" in row) {
+      skipped.push(row.skipped);
       continue;
     }
-    const view = localRepoView(resolved.root, resolved.repo);
-    const files = (await view.list()).filter((entry) => entry.type === "blob").map((entry) => entry.path);
-    const hits = await manifestsIn(view);
-    const hit = hits.find((row) => !row.private && !row.tooling && row.name) ?? hits[0];
-    const generator = await detectGenerator(view);
-    const { manifests } = await readManifests(view, generator);
-    built.push({ source, resolved, ...(hit ? { hit } : {}), language: languageOf(hit, files), generator, manifests });
+    if (/^(github|npm|pypi):/.test(row.built.source.source)) clones += 1;
+    built.push(row.built);
   }
   const labels = distinctLabels(built.map((row) => ({ label: row.source.label ?? row.hit?.name ?? row.resolved.defaultLabel, languages: row.language === "other" ? [] : [row.language], source: row.source.source })));
   const surfaces: OrgSurface[] = [];
   const local = new Map<string, LocalSource>();
+  const facts = await Promise.all(built.map((row) => (row.hit?.name && registry ? registry.lookupPackage({ system: row.hit.system, name: row.hit.name }) : Promise.resolve(undefined))));
   for (const [index, row] of built.entries()) {
     const label = labels[index]!;
     const repo = row.resolved.repo;
@@ -205,7 +198,7 @@ export async function explicitInventory(sources: readonly ExplicitSource[], runt
     for (let suffix = 2; local.has(id); suffix += 1) id = `local/${label}-${suffix}`;
     const { provenance, because } = generatorProvenance(row.generator);
     const ref: PackageRef | undefined = row.hit?.name ? { system: row.hit.system, name: row.hit.name } : undefined;
-    const fact = ref && registry ? await registry.lookupPackage(ref) : undefined;
+    const fact = facts[index];
     surfaces.push({
       id,
       kind: row.source.kind ?? "sdk",
