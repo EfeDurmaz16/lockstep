@@ -1,0 +1,71 @@
+# Trap spec (design-pr7.md 9.4): API fields whose names are the CLI's own flags and words: limit, all,
+# json, body, help, data. Each appears as a query parameter of the list and as a body field of the
+# create. A CLI that lets one shadow the other loses a value or a flag; it must rename the field
+# visibly (a ledger row and a notice) and keep both working.
+openapi: 3.1.0
+info:
+  title: Notebin
+  version: "2026-12"
+servers:
+  - url: https://api.notebin.test
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Note:
+      type: object
+      required: [id, body]
+      properties:
+        id: { type: string }
+        body: { type: string, description: "The note text." }
+        data: { type: object, additionalProperties: true, description: "Free-form attributes." }
+        help: { type: string, description: "A help link shown with the note." }
+        json: { type: boolean, description: "Whether body holds JSON text." }
+        limit: { type: integer, minimum: 1, maximum: 500, description: "How many times the note may be read." }
+        all: { type: boolean, description: "Whether every member can read the note." }
+    NewNote:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string }
+        data: { type: object, additionalProperties: true }
+        help: { type: string }
+        json: { type: boolean }
+        limit: { type: integer, minimum: 1, maximum: 500 }
+        all: { type: boolean }
+paths:
+  /notes:
+    get:
+      operationId: listNotes
+      summary: List notes
+      parameters:
+        - { name: limit, in: query, description: "Page size.", schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { name: all, in: query, description: "Include archived notes.", schema: { type: boolean } }
+        - { name: json, in: query, description: "Only notes whose body is JSON.", schema: { type: boolean } }
+        - { name: help, in: query, description: "Only notes with a help link.", schema: { type: boolean } }
+        - { name: body, in: query, description: "Text the body contains.", schema: { type: string } }
+        - { name: data, in: query, description: "A key that data must hold.", schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Note" } }
+    post:
+      operationId: createNote
+      summary: Create a note
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewNote" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
