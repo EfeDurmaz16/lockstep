@@ -177,6 +177,25 @@ function sleepFor(ms: number, signal: AbortSignal | undefined): Promise<void> {
  * Input mapping
  * --------------------------------------------------------------------- */
 
+/**
+ * A multipart body with each file field given as text made a file: the SDK refuses text for a file part, and JSON
+ * (an MCP tool's arguments, the CLI's --data) carries no bytes. The part holds the text as UTF-8 under the field's
+ * name, typed application/octet-stream, the part lockstep check expects of the CLI and the MCP server.
+ */
+function withFileParts(descriptor: SdkDescriptorRow, body: unknown): unknown {
+  const files = descriptor.body?.encoding === "multipart" ? descriptor.body.files : undefined;
+  if (!files?.length || !isPlainObject(body)) return body;
+  const asFile = (name: string, value: unknown): unknown => (typeof value === "string" ? new File([new TextEncoder().encode(value)], name) : value);
+  let out: Record<string, unknown> | undefined;
+  for (const name of files) {
+    const value = body[name];
+    if (!(typeof value === "string" || (Array.isArray(value) && value.some((item) => typeof item === "string")))) continue;
+    out ??= { ...body };
+    out[name] = Array.isArray(value) ? value.map((item) => asFile(name, item)) : asFile(name, value);
+  }
+  return out ?? body;
+}
+
 /** The neutral input as the runtime's CallInput: path values in descriptor path-field order, params by wire name. */
 export function toCallInput(descriptor: SdkDescriptorRow, input: SdkCallInput, pageSize?: number): TsCallInput {
   const path = descriptor.fields.filter((field) => field.in === "path").map((field) => input.path[field.wire]);
@@ -187,7 +206,7 @@ export function toCallInput(descriptor: SdkDescriptorRow, input: SdkCallInput, p
     const value = from[field.wire];
     if (value !== undefined) params[field.wire] = value;
   }
-  let body = input.body;
+  let body = withFileParts(descriptor, input.body);
   const limit = descriptor.page?.limit;
   if (pageSize !== undefined && limit) {
     if (limit.in === "body") body = { ...(isPlainObject(body) ? body : {}), [limit.name]: pageSize };

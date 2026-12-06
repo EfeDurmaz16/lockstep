@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startRecordingServer, type RecordingServer } from "../src/wirekit/server.js";
-import type { Exchange } from "../src/wirekit/exchange.js";
+import { bodyText, type Exchange } from "../src/wirekit/exchange.js";
 import { NonceLog, seal, unseal } from "../src/kit-runtime/mcp/gate.js";
 import { createApprovalDesk, TooManyApprovals } from "../src/kit-runtime/mcp/approval.js";
 import { MAX_STREAM_EVENTS } from "../src/kit-runtime/mcp/app.js";
@@ -128,6 +128,47 @@ describe("calls", () => {
     const { reply, sent } = await wire("notes", () => call(client, "vault_notes_create", { body: "hello" }));
     expect(reply.error?.code).toBe(-32602);
     expect(sent).toEqual([]);
+  });
+
+  // lockstep check on Resend: the tool took a file field's text and the SDK refused it, so nothing was sent.
+  it("sends a multipart file field given as text as a file part", async () => {
+    const dir = join(scratch, "imports");
+    const spec = join(scratch, "imports.yaml");
+    writeFileSync(spec, `openapi: 3.0.3
+info: { title: Imports, version: "1.0.0" }
+servers: [{ url: "https://api.imports.test" }]
+paths:
+  /imports:
+    post:
+      operationId: createImport
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                note: { type: string }
+      responses: { "201": { description: ok, content: { application/json: { schema: { type: object } } } } }
+`);
+    writeMcpKit(spec, dir);
+    const bin = join(dir, "bin", readdirSync(join(dir, "bin")).find((name) => name.endsWith("-mcp.mjs"))!);
+    const client = await startKit(bin, { version: MODERN, env: { IMPORTS_BASE_URL: server.url, HOME: join(scratch, "home") } });
+    open.push(client);
+    const tool = (await listAll(client)).find((entry) => entry.name.includes("create"))!.name;
+    server.load({ steps: [{ match: { method: "POST", path: "/imports" }, respond: [{ status: 201, body: { json: { id: "imp_1" } } }] }] });
+    try {
+      const { reply, sent } = await wire("imports", () => call(client, tool, { body: { file: "email\nada@example.com", note: "first" } }));
+      expect(reply.result?.isError, textOf(reply)).not.toBe(true);
+      expect(sent).toHaveLength(1);
+      const text = bodyText(sent[0]!.request);
+      expect(text).toMatch(/Content-Disposition: form-data; name="file"; filename="file"\r\nContent-Type: application\/octet-stream\r\n\r\nemail\nada@example.com\r\n/);
+      expect(text).toMatch(/name="note"\r\n\r\nfirst\r\n/);
+    } finally {
+      server.reset();
+    }
   });
 
   it("refuses an argument past a bound with its path and sends nothing", async () => {
