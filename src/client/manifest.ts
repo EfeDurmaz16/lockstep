@@ -190,6 +190,8 @@ function surfaceRow(
           positionals,
           flags,
           ...(sendsBody ? { bodyFlag: "--data" } : {}),
+          // Under --json a list command prints its {data, next} envelope; --raw prints the value one call returned.
+          callFlag: "--raw",
         },
       }
       : {}),

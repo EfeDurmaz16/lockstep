@@ -118,7 +118,11 @@ export type OpBinding =
       params?: { type: string; byValue: boolean };
       pager?: string;
     }
-  | { kind: "cli"; argv: string[]; positionals: string[]; flags: Record<string, string>; bodyFlag?: string }
+  /**
+   * callFlag: the flag that prints one call's value as the API sent it (`--raw` on a kit from PR 7 on). Absent on an
+   * older kit, whose CLI prints one call's value under `--json` and refuses `--raw` as an unknown flag.
+   */
+  | { kind: "cli"; argv: string[]; positionals: string[]; flags: Record<string, string>; bodyFlag?: string; callFlag?: string }
   | { kind: "mcp"; mode: "tool"; tool: string }
   | { kind: "mcp"; mode: "code"; call: string[] }
   /** The adapter module resolves the operation itself. */

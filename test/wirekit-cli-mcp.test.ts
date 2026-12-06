@@ -6,6 +6,7 @@ import type { OpBinding } from "../src/wirekit/protocol.js";
 import { WirekitError } from "../src/wirekit/protocol.js";
 import { startRecordingServer, type RecordingServer } from "../src/wirekit/server.js";
 import { startWorker, type LoadSpec, type WorkerClient } from "../src/wirekit/worker.js";
+import { readSurfaceManifest } from "../src/surface/manifest.js";
 import {
   CREATE_CUSTOMER,
   GET_CUSTOMER,
@@ -130,6 +131,27 @@ describe("wirekit cli host on the Harbor kit", () => {
     expect(none.outcome).toMatchObject({ kind: "error", error: { className: "exit:4" } });
     expect(none.wire).toHaveLength(0);
     await worker.load(spec);
+  });
+
+  it("asks for one call's value with the binding's callFlag, and with --json when a kit from before PR 7 names none", async () => {
+    // The kit's own manifest names --raw; an older kit's CLI knows no --raw, so a binding without the flag gets --json.
+    const { manifest } = readSurfaceManifest(kit.dir);
+    expect(manifest.operations.find((operation) => operation.key === GET_CUSTOMER)?.cli).toMatchObject({ callFlag: "--raw" });
+    const echo = join(kit.dir, "echo-argv.mjs");
+    writeFileSync(echo, "process.stdout.write(JSON.stringify(process.argv.slice(2)));\n");
+    const old: OpBinding = { kind: "cli", argv: ["customers", "get"], positionals: ["id"], flags: {} };
+    for (const [binding, flag] of [[old, "--json"], [{ ...old, callFlag: "--raw" }, "--raw"]] as const) {
+      const echoing = await startWorker(server, { ...spec, entry: echo, bindings: { [GET_CUSTOMER]: binding } });
+      try {
+        const result = await echoing.call(GET_CUSTOMER, { path: { id: "cus_1" } }, "call");
+        expect(result.outcome.kind).toBe("value");
+        const argv = result.outcome.kind === "value" ? (result.outcome.value as string[]) : [];
+        expect(argv.slice(0, 2)).toEqual(["customers", "get"]);
+        expect(argv.filter((word) => word === "--raw" || word === "--json")).toEqual([flag]);
+      } finally {
+        await echoing.close();
+      }
+    }
   });
 
   it("reports a host that prints a non-protocol line as host-crash", async () => {
