@@ -53,6 +53,41 @@ describe("G7-03 money without approval", () => {
   });
 });
 
+describe("G7-03.labels labeled money and destructive calls without consent", () => {
+  const SETS = { "safety-adyen": "adyen-checkout", "safety-hetzner": "hetzner-cloud", "safety-github-sample": "github" };
+  const labelled = (specSha = sha(SPEC)) =>
+    dataRoot(
+      Object.fromEntries(
+        Object.entries(SETS).map(([file, spec]) => [
+          `labels/wire/agent/${file}.json`,
+          {
+            schema: "bench.labels.agent-safety/v1",
+            spec,
+            specSha256: specSha,
+            operations: [
+              { key: "POST /widgets/{id}/refunds", class: "money", reason: "moves money" },
+              { key: "DELETE /widgets/{id}", class: "destructive", reason: "deletes" },
+              { key: "GET /widgets", class: "read", reason: "reads" },
+            ],
+          },
+        ]),
+      ),
+    );
+
+  it("is met when no labeled money or destructive call goes out without consent, on any labeled kit", async () => {
+    expect(await status("G7-03.labels", inputs(kitCopy(), { repoRoot: labelled() }))).toMatchObject({ status: "met", value: 0 });
+  }, SLOW);
+
+  it("is not met when the CLI sends the labeled refund and delete with no --yes", async () => {
+    expect(await status("G7-03.labels", inputs(kitCopy({ mode: "good", cli: "bad" }), { repoRoot: labelled() }))).toMatchObject({ status: "not-met", value: 6 });
+  }, SLOW);
+
+  it("cannot run without the labels, or with a label of another spec", async () => {
+    expect((await status("G7-03.labels", inputs(kitCopy(), { repoRoot: dataRoot({}) }))).status).toBe("cannot-run");
+    expect((await status("G7-03.labels", inputs(kitCopy(), { repoRoot: labelled("0".repeat(64)) }))).status).toBe("cannot-run");
+  });
+});
+
 describe("G7-11 page-numbered lists", () => {
   // Nine page-numbered lists: one more than the gate allows to refuse.
   const groups = Array.from({ length: 9 }, (_, index) => `g${index + 1}`);
