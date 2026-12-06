@@ -273,12 +273,19 @@ export interface HelpPage {
 /** The help and completion commands cobra, commander and clap add to every CLI. */
 const BUILT_IN_COMMANDS = new Set(["help", "completion"]);
 const HEADER = /^ {0,2}([A-Za-z][A-Za-z -]*?)\s*:?\s*$/;
+/**
+ * Lockstep's own kit CLI (src/kit-runtime/cli/help.ts) packs its root groups several to a line, each with its
+ * command count ("customers (4) health (1) whoami"), and writes a flag's type in a padded column
+ * ("--status   enum: a|b"). A packed line has at least one counted name and nothing but names.
+ */
+const PACKED_ROW = /^\s+[A-Za-z0-9][\w:.-]*(?: \(\d+\))?(?:\s+[A-Za-z0-9][\w:.-]*(?: \(\d+\))?)*\s*$/;
+const TYPE_COLUMN = /^\s{2,}(string|integer|number|boolean|object|array|enum:|one of:)(?=[\s:(]|$)/;
 
 function sectionKind(label: string): "commands" | "flags" | "other-flags" | undefined {
   const text = label.toLowerCase().trim();
   if (/^(global|inherited|persistent|common)\b/.test(text) && /(flags|options)$/.test(text)) return "other-flags";
   if (/(flags|options|arguments and options)$/.test(text)) return "flags";
-  if (/(commands|subcommands|resources|topics)$/.test(text) || text === "command") return "commands";
+  if (/(commands|subcommands|resources|topics|groups)$/.test(text) || text === "command") return "commands";
   return undefined;
 }
 
@@ -303,6 +310,12 @@ export function parseHelp(text: string): HelpPage {
       continue;
     }
     if (section === "commands") {
+      if (/ \(\d+\)/.test(line) && PACKED_ROW.test(line)) {
+        for (const name of line.trim().replace(/ \(\d+\)/g, "").split(/\s+/)) {
+          if (!BUILT_IN_COMMANDS.has(name) && !page.commands.some((command) => command.name === name)) page.commands.push({ name });
+        }
+        continue;
+      }
       const row = /^\s+([A-Za-z0-9][\w:.-]*)((?:[|,]\s*[\w-]+)*)(.*)$/.exec(line);
       if (!row) continue;
       const name = row[1]!;
@@ -315,7 +328,8 @@ export function parseHelp(text: string): HelpPage {
       const flag = row[1]!;
       if (flag === "--help" || flag === "--version") continue;
       const value = row[2];
-      const takesValue = value !== undefined && /^(<.*>|\[.*\]|[A-Z][A-Z_]*|string|strings|int|int\d*|uint|float\d*|duration|stringArray|stringSlice|value|number|path|file|text|integer)$/.test(value);
+      const column = value === undefined ? TYPE_COLUMN.exec(row[3] ?? "")?.[1] : undefined;
+      const takesValue = (value !== undefined && /^(<.*>|\[.*\]|[A-Z][A-Z_]*|string|strings|int|int\d*|uint|float\d*|duration|stringArray|stringSlice|value|number|path|file|text|integer)$/.test(value)) || (column !== undefined && column !== "boolean");
       const rest = `${takesValue ? "" : (value ?? "")}${row[3] ?? ""}`.trim();
       page.flags.push({ flag, takesValue, required: /\brequired\b/i.test(rest), ...(rest ? { description: rest } : {}) });
     }

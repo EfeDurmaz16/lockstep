@@ -38,6 +38,19 @@ describe("parseHelp", () => {
     expect(parseHelp(help("oclif.txt")).commands.map((command) => command.name)).toEqual(["notes", "notes:create"]);
   });
 
+  it("reads Lockstep's own kit CLI: groups packed on one line with their counts, a Groups section, a type column", () => {
+    const root = parseHelp("Groups and commands:\n  customers (4) orders (5) whoami\n\nAlso:\n  search <words>             find a command\n");
+    expect(root.commands.map((command) => command.name)).toEqual(["customers", "orders", "whoami"]);
+    const group = parseHelp("Groups:\n  items                      2 commands\n\nCommands:\n  create                     Create an order\n");
+    expect(group.commands.map((command) => command.name)).toEqual(["items", "create"]);
+    const leaf = parseHelp("Flags:\n  --status                   enum: draft|paid\n  --pinned                   boolean\n  --name                     string (required)  the name\n\nGlobal flags: --help --all\n");
+    expect(leaf.flags.map(({ flag, takesValue, required }) => ({ flag, takesValue, required }))).toEqual([
+      { flag: "--status", takesValue: true, required: false },
+      { flag: "--pinned", takesValue: false, required: false },
+      { flag: "--name", takesValue: true, required: true },
+    ]);
+  });
+
   it("a help text with no commands or flags section is not recognized", () => {
     expect(parseHelp(help("unknown.txt")).recognized).toBe(false);
   });
@@ -95,9 +108,12 @@ describe("Lockstep's own generated MCP server and CLI, as a black box", () => {
     if (!crawled.ok) return;
     const names = crawled.listed.entries.map((entry) => entry.name).sort();
     expect(names).toEqual(["customers create", "customers get", "customers list", "customers update", "health get", "orders add-item", "orders create", "orders get", "orders list", "orders list-items", "shipments create", "shipments get"]);
+    // The command's own flags, each with its type in a column; --all and --limit are global flags, left out.
     const list = crawled.listed.entries.find((entry) => entry.name === "orders list");
-    expect(list?.inputs.map((input) => input.flag)).toEqual(expect.arrayContaining(["--status", "--page-size", "--all"]));
-    expect(list?.inputs.find((input) => input.flag === "--all")?.type).toBe("boolean");
+    expect(list?.inputs.map((input) => input.flag)).toEqual(["--cursor", "--page-size", "--status", "--sort"]);
+    expect(list?.inputs.every((input) => input.type === undefined)).toBe(true);
+    const create = crawled.listed.entries.find((entry) => entry.name === "orders create");
+    expect(create?.inputs.find((input) => input.flag === "--customer-id")).toMatchObject({ required: true });
   });
 
   it("a binary that does not start is blackbox-failed, with the reason", async () => {
