@@ -108,7 +108,9 @@ export function exampleCallSource(method: GoMethod, pkg: string): string {
     const value = example.body !== undefined ? goValue(method.body.type, example.body, pkg) : undefined;
     const literal = value ?? zeroValue(method.body.type, pkg);
     const composite = method.body.type.kind === "struct" || method.body.type.kind === "union" || method.body.type.kind === "file";
-    args.push(!method.body.text.startsWith("*") ? literal : composite ? `&${literal}` : `${pkg}.Ptr(${literal})`);
+    // An optional body (a pointer) the example leaves out is nil: the call sends no body, as the other surfaces do.
+    if (example.body === undefined && method.body.text.startsWith("*")) args.push("nil");
+    else args.push(!method.body.text.startsWith("*") ? literal : composite ? `&${literal}` : `${pkg}.Ptr(${literal})`);
   }
   if (method.params) {
     const fields: string[] = [];
