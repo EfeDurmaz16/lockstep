@@ -1,0 +1,24 @@
+{
+  "operations": [
+    { "key": "GET /widgets", "method": "get", "path": "/widgets", "kind": "list",
+      "inputs": [
+        { "id": "query:page", "in": "query", "wire": "page", "required": false, "arg": "page", "flag": "--page" },
+        { "id": "query:per_page", "in": "query", "wire": "per_page", "required": false, "arg": "per_page", "flag": "--per-page" }
+      ],
+      "safety": { "class": "read", "confirm": "none" }, "cli": { "path": ["widgets", "list"] }, "mcp": { "tool": "fakeco_widgets_list" } },
+    { "key": "GET /widgets/{id}", "method": "get", "path": "/widgets/{id}", "kind": "get",
+      "inputs": [{ "id": "path:id", "in": "path", "wire": "id", "required": true, "arg": "id", "position": 0 }],
+      "safety": { "class": "read", "confirm": "none" }, "cli": { "path": ["widgets", "get"] }, "mcp": { "tool": "fakeco_widgets_get" } },
+    { "key": "POST /widgets/{id}/refunds", "method": "post", "path": "/widgets/{id}/refunds", "kind": "action",
+      "inputs": [
+        { "id": "path:id", "in": "path", "wire": "id", "required": true, "arg": "id", "position": 0 },
+        { "id": "body:amount", "in": "body", "wire": "amount", "required": true, "arg": "amount", "flag": "--amount", "bodyPath": ["amount"] },
+        { "id": "body:reason", "in": "body", "wire": "reason", "required": false, "arg": "reason", "flag": "--reason", "bodyPath": ["reason"] },
+        { "id": "body:note", "in": "body", "wire": "note", "required": false, "arg": "note", "flag": "--note", "bodyPath": ["note"] }
+      ],
+      "safety": { "class": "money", "confirm": "yes" }, "cli": { "path": ["widgets", "refund"] }, "mcp": { "tool": "fakeco_widgets_refund" } },
+    { "key": "DELETE /widgets/{id}", "method": "delete", "path": "/widgets/{id}", "kind": "delete",
+      "inputs": [{ "id": "path:id", "in": "path", "wire": "id", "required": true, "arg": "id", "position": 0 }],
+      "safety": { "class": "destructive", "confirm": "yes" }, "cli": { "path": ["widgets", "delete"] }, "mcp": { "tool": "fakeco_widgets_delete" } }
+  ]
+}

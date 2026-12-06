@@ -1,0 +1,8 @@
+{
+  "name": "fakeco",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "fakeco": "bin/fakeco.mjs", "fakeco-mcp": "bin/fakeco-mcp.mjs" },
+  "scripts": { "build": "node -e \"process.exit(0)\"" }
+}

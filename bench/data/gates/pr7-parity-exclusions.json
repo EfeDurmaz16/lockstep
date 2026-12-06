@@ -1,0 +1,23 @@
+{
+  "schema": "bench.parity-exclusions/v1",
+  "pr": 7,
+  "source": "design-pr7.md 5.10 and 5.12, 9.3 (G7-06): excluded at most 1 percent of cells, each named",
+  "rule": "An excluded cell of lockstep parity --json is allowed only when its reason is one of the reasons below and, where the reason names a check, the check holds. A missing toolchain is cannot-run for the whole row, never an exclusion: an excluded cell whose reason names a toolchain, an interpreter or a compiler is not allowed. Any other excluded cell counts in G7-06.cells as a difference.",
+  "reasons": [
+    {
+      "id": "ledger-omission",
+      "describe": "the kit's capability ledger marks the operation omitted on that surface's target (python-async reads the python row)",
+      "check": "ledger",
+      "surfaces": ["ts", "python", "python-async", "go", "cli", "mcp"],
+      "unverified": "when the kit ships no ledger file the reason text must name the ledger or an omission; such cells are counted and printed as accepted by text only"
+    },
+    {
+      "id": "cli-stream",
+      "describe": "streams are not shown as a CLI example",
+      "check": "text",
+      "text": "streams are not shown as a CLI example",
+      "surfaces": ["cli"]
+    }
+  ],
+  "neverExcluded": ["toolchain", "interpreter", "compiler", "not installed", "not found on PATH", "missing go", "missing python", "missing uv"]
+}
