@@ -197,8 +197,9 @@ export { refsOfShape, refsOfUse };
  * type's display name (the model's TypeScript name); the component's authored name, then the id, otherwise.
  */
 export function shapeRows(index: GraphIndex, roots: Iterable<TypeId>, nameOf?: (id: TypeId) => string | undefined): TypeRow[] {
+  const rootList = [...roots];
   const reached = new Set<TypeId>();
-  for (const root of roots) {
+  for (const root of rootList) {
     if (reached.has(root)) continue;
     for (const id of index.closure(root)) reached.add(id);
   }
@@ -218,5 +219,18 @@ export function shapeRows(index: GraphIndex, roots: Iterable<TypeId>, nameOf?: (
       ...(index.recursive(id) ? { recursive: true as const } : {}),
     });
   }
-  return rows;
+  // Closed over what the rows name, not over the graph: a row can name less than its declaration. A union whose tag
+  // tagRow leaves out (Hetzner's load balancer services map tcp, http and https to components that are not its
+  // inline arms) keeps its mapping targets out of every row, so they are not shipped.
+  const byId = new Map(rows.map((row) => [row.id, row] as const));
+  const named = new Set<string>();
+  const stack: string[] = [...rootList];
+  while (stack.length) {
+    const id = stack.pop()!;
+    if (named.has(id)) continue;
+    named.add(id);
+    const row = byId.get(id as TypeId);
+    if (row) stack.push(...refsOfShape(row.shape));
+  }
+  return rows.filter((row) => named.has(row.id));
 }
