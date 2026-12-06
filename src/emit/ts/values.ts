@@ -16,6 +16,52 @@ import { propertyKey, TS_KIT_WRITER } from "./layout.js";
 
 const writer = TS_KIT_WRITER;
 const MAX_DEPTH = 4;
+const MAX_ITEMS = 8;
+
+/** The JSON kind a use takes, through aliases: object, array, string, number, boolean, or undefined when it cannot tell. */
+function kindOfUse(ctx: EmitContext, use: Use, depth = 0): { kind: string; fields?: readonly Field[] } | undefined {
+  if (!isTypeRef(use)) {
+    const scalar = use.scalar.kind;
+    return scalar === "integer" || scalar === "number" ? { kind: "number" } : scalar === "string" || scalar === "boolean" ? { kind: scalar } : undefined;
+  }
+  const decl = ctx.graph.types.get(use.id);
+  if (!decl || depth > MAX_DEPTH) return undefined;
+  const shape = decl.shape;
+  switch (shape.kind) {
+    case "object": return { kind: "object", fields: shape.fields };
+    case "map": return { kind: "object" };
+    case "array":
+    case "tuple": return { kind: "array" };
+    case "enum": return { kind: typeof shape.values[0] === "number" ? "number" : "string" };
+    case "scalar": return kindOfUse(ctx, { scalar: shape.scalar } as Use, depth + 1);
+    case "alias": return kindOfUse(ctx, shape.target, depth + 1);
+    default: return undefined;
+  }
+}
+
+/**
+ * The variants of a union, the ones the example fits first: the same JSON kind, and for an object the most example
+ * members the variant has (an enum member that the example names counts as a match). Ties keep the declared order.
+ */
+function byFit(ctx: EmitContext, variants: readonly Use[], example: JsonValue | undefined): readonly Use[] {
+  if (example === undefined || example === null) return variants;
+  const kind = Array.isArray(example) ? "array" : typeof example === "object" ? "object" : typeof example;
+  const score = (use: Use): number => {
+    const seen = kindOfUse(ctx, use);
+    if (!seen || seen.kind !== kind) return -1;
+    if (kind !== "object" || !seen.fields) return 0;
+    const given = example as Record<string, JsonValue>;
+    let hits = 0;
+    for (const field of seen.fields) {
+      if (given[field.wire] === undefined) continue;
+      const type = isTypeRef(field.type) ? ctx.graph.types.get(field.type.id)?.shape : undefined;
+      if (type?.kind === "enum" && !type.values.includes(given[field.wire] as never)) return -1;
+      hits += 1;
+    }
+    return hits;
+  };
+  return variants.map((use, index) => ({ use, index, fit: score(use) })).sort((a, b) => b.fit - a.fit || a.index - b.index).map((entry) => entry.use);
+}
 
 export interface Value {
   /** Source code of the value. */
@@ -90,20 +136,45 @@ function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefi
       let jsonOk = true;
       const given = example !== null && typeof example === "object" && !Array.isArray(example) ? example : undefined;
       for (const field of shape.fields) {
-        if (!field.required || !fieldKept(field, variant)) continue;
-        const value = valueOf(ctx, fieldTypeOf(ctx.graph, ctx.types.tags, decl.id, field), given?.[field.wire] ?? field.examples?.[0], depth + 1, seen, variant);
-        if (!value) return undefined;
+        if (!fieldKept(field, variant)) continue;
+        // A required field always; an optional one when the example gives it, so the call sends what the example says.
+        const shown = given?.[field.wire];
+        if (!field.required && (shown === undefined || shown === null)) continue;
+        const value = valueOf(ctx, fieldTypeOf(ctx.graph, ctx.types.tags, decl.id, field), shown ?? field.examples?.[0], depth + 1, seen, variant);
+        if (!value) {
+          if (field.required) return undefined;
+          continue;
+        }
         parts.push(code`${propertyKey(field.wire)}: ${value.code}`);
         if (value.json === undefined) jsonOk = false;
         else out[field.wire] = value.json;
       }
       return { code: parts.length ? code`{ ${join(parts, ", ")} }` : "{}", json: jsonOk ? out : undefined };
     }
-    case "map": return json({});
+    case "map": {
+      // The entries the example gives (at most MAX_ITEMS), each valued as the map's value type.
+      const given = example !== null && typeof example === "object" && !Array.isArray(example) ? Object.entries(example).slice(0, MAX_ITEMS) : [];
+      const parts: Part[] = [];
+      const out: Record<string, JsonValue> = {};
+      for (const [key, entry] of given) {
+        const value = valueOf(ctx, shape.values, entry, depth + 1, seen, variant);
+        if (!value || value.json === undefined) return json({});
+        parts.push(code`${propertyKey(key)}: ${value.code}`);
+        out[key] = value.json;
+      }
+      return parts.length ? { code: code`{ ${join(parts, ", ")} }`, json: out } : json({});
+    }
     case "array": {
-      const item = valueOf(ctx, shape.items, Array.isArray(example) ? example[0] : undefined, depth + 1, seen, variant);
-      if (!item) return json([]);
-      return { code: code`[${item.code}]`, json: item.json === undefined ? undefined : [item.json] };
+      // Every item the example gives (at most MAX_ITEMS), else one built item.
+      const shown = Array.isArray(example) && example.length ? example.slice(0, MAX_ITEMS) : [undefined];
+      const items: Value[] = [];
+      for (const entry of shown) {
+        const item = valueOf(ctx, shape.items, entry, depth + 1, seen, variant);
+        if (!item) return items.length ? undefined : json([]);
+        items.push(item);
+      }
+      const values = items.map((item) => item.json);
+      return { code: code`[${join(items.map((item) => item.code), ", ")}]`, json: values.every((value) => value !== undefined) ? (values as JsonValue[]) : undefined };
     }
     case "tuple": {
       const items: Value[] = [];
@@ -121,7 +192,7 @@ function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefi
       return value === undefined ? undefined : json(value);
     }
     case "union": {
-      for (const item of shape.variants) {
+      for (const item of byFit(ctx, shape.variants, example)) {
         const value = valueOf(ctx, item, example, depth + 1, seen, variant);
         if (value) return value;
       }

@@ -238,6 +238,11 @@ describe("the TypeScript kit layout and surface", () => {
     expect(tsPack.example(ctx, "GET /v1/orders/{id}")).toBe('const result = await client.orders.get("id_123");');
   });
 
+  test("the example call sends the optional fields, items, entries and union variant the example gives", () => {
+    const ctx = contextOf(join(ROOT, "test/fixtures/emit-ts/example-values.yaml"));
+    expect(tsPack.example(ctx, "POST /volumes")).toBe('const result = await client.volumes.create({ name: "db", size: 42, labels: { team: "core" }, tags: ["a", "b"], target: { kind: "server", server: 7 } });');
+  });
+
   test("an SDK name that differs from the wire name is renamed in the call and in the binding, and the kit still passes its gates", () => {
     const planned = contextOf(join(ROOT, "examples/harbor/openapi.yaml"));
     const key = "GET /v1/orders" as never;

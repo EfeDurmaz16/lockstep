@@ -59,14 +59,25 @@ function fieldValue(ctx: EmitContext, method: MethodPlan, field: WireField): Val
 
 interface Invocation { readonly call: Code; readonly sent: readonly { field: WireField; value: Value }[] }
 
-/** `client.a.b(path..., { params })` with the required fields only, or with every field. */
-export function invocation(ctx: EmitContext, method: MethodPlan, all: boolean, client: string): Invocation {
+/** True when the operation's example values give this field a value. */
+function givenByExample(method: MethodPlan, field: WireField): boolean {
+  const examples = method.contract.examples;
+  const body = examples.body !== null && typeof examples.body === "object" && !Array.isArray(examples.body) ? examples.body : undefined;
+  const value = field.in === "query" ? examples.query[field.wire] : field.in === "header" ? examples.headers[field.wire] : field.id === "body" ? examples.body : field.in === "path" ? undefined : body?.[field.wire];
+  return value !== undefined && value !== null;
+}
+
+/**
+ * `client.a.b(path..., { params })` with the required fields only, or with every field. `fromExample` adds the
+ * optional fields the example values give, so the example call sends what the other surfaces' examples send.
+ */
+export function invocation(ctx: EmitContext, method: MethodPlan, all: boolean, client: string, fromExample = false): Invocation {
   const args: Part[] = method.pathFields.map((field) => fieldValue(ctx, method, field).code);
   const sent: { field: WireField; value: Value }[] = [];
   if (method.params) {
     const entries: Part[] = [];
     for (const field of method.paramFields) {
-      if (!all && !field.required && !(field === method.valueBody && method.contract.body?.required)) continue;
+      if (!all && !field.required && !(field === method.valueBody && method.contract.body?.required) && !(fromExample && givenByExample(method, field))) continue;
       const value = fieldValue(ctx, method, field);
       entries.push(code`${propertyKey(fieldName(field))}: ${value.code}`);
       sent.push({ field, value });
@@ -79,10 +90,11 @@ export function invocation(ctx: EmitContext, method: MethodPlan, all: boolean, c
 
 /**
  * The example call of a method, the one LanguagePack.example answers and the method's @example shows: the required
- * fields, valued from the spec's examples where they fit, awaited, a list walked with `for await`.
+ * fields and the optional ones the example values give, valued from the spec's examples where they fit, awaited, a
+ * list walked with `for await`.
  */
 export function methodExample(ctx: EmitContext, method: MethodPlan): string {
-  const call = renderPart(invocation(ctx, method, false, "client").call, TS_KIT_WRITER);
+  const call = renderPart(invocation(ctx, method, false, "client", true).call, TS_KIT_WRITER);
   return method.entry === "list" ? `for await (const item of ${call}) console.log(item);` : `const result = await ${call};`;
 }
 

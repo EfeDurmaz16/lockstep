@@ -1,0 +1,25 @@
+openapi: 3.0.3
+info: { title: Shapes, version: "1" }
+servers: [{ url: "https://api.shapes.test" }]
+paths:
+  /volumes:
+    post:
+      operationId: createVolume
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                size: { type: integer }
+                labels: { type: object, additionalProperties: { type: string } }
+                tags: { type: array, items: { type: string } }
+                target:
+                  oneOf:
+                    - { type: object, required: [kind, address], properties: { kind: { type: string, enum: [ip] }, address: { type: string } } }
+                    - { type: object, required: [kind, server], properties: { kind: { type: string, enum: [server] }, server: { type: integer } } }
+            example: { name: "db", size: 42, labels: { team: "core" }, tags: ["a", "b"], target: { kind: "server", server: 7 } }
+      responses: { "201": { description: ok } }
