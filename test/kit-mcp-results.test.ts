@@ -1,7 +1,10 @@
 // What an MCP failure tells the model to do next (design-pr7 5.9): a validation failure repeats the value it was
-// given and where valid ids come from, so the model can repair the call instead of guessing again.
+// given and where valid ids come from, and an API 422 names the field its body names, so the model can repair the
+// call instead of guessing again.
 import { describe, expect, it } from "vitest";
+import { failureFor, type FailureContext } from "../src/kit-runtime/core/errors.js";
 import type { Failure } from "../src/kit-runtime/core/result.js";
+import type { SdkFailure } from "../src/kit-runtime/core/sdk-bridge.js";
 import type { OperationRow } from "../src/kit-runtime/core/row.js";
 import { reasonStep } from "../src/kit-runtime/mcp/results.js";
 
@@ -34,5 +37,20 @@ describe("a validation failure's next step", () => {
     expect(step?.text).toContain("You passed body.name = 5.");
     expect(step?.text).not.toContain("secret-ish");
     expect(step?.text).toMatch(/Fix the arguments/);
+  });
+});
+
+describe("an API 422 whose row declares no field path", () => {
+  const sdkFailure = (body: unknown): SdkFailure => ({ status: 422, message: "Validation Failed", retryable: false, body, kind: "api", sent: "yes", attempts: 1 });
+  const context = { identity: {} as FailureContext["identity"], target: { baseUrl: "https://api.example.com", baseUrlSource: "spec" as const, extra: {}, production: false }, input: { path: {}, query: {}, headers: {}, cookies: {} } } as FailureContext;
+
+  it("names the field from errors[].field (GitHub), invalid-params[].name (RFC 9457) and error.param (Stripe)", () => {
+    expect(failureFor(get, sdkFailure({ message: "Validation Failed", errors: [{ resource: "Issue", field: "title", code: "missing_field" }] }), context).fields).toEqual([{ path: "title", message: "the API refused this value", code: "missing_field" }]);
+    expect(failureFor(get, sdkFailure({ title: "Invalid", "invalid-params": [{ name: "age", reason: "must be positive" }] }), context).fields).toEqual([{ path: "age", message: "must be positive" }]);
+    expect(failureFor(get, sdkFailure({ error: { type: "invalid_request_error", param: "amount", message: "Amount must be at least 50" } }), context).fields).toEqual([{ path: "amount", message: "Amount must be at least 50" }]);
+  });
+
+  it("names no field when the body has none", () => {
+    expect(failureFor(get, sdkFailure({ message: "Validation Failed" }), context).fields ?? []).toEqual([]);
   });
 });

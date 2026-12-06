@@ -102,20 +102,43 @@ function valueAt(value: unknown, path: PathRow): unknown {
   return at;
 }
 
-/** Field errors the API's own error body names, through the row's declared error paths. */
+/** Field errors the API's own error body names, through the row's declared error paths, else its common shapes. */
 function apiFields(row: OperationRow, status: number | undefined, body: unknown, secrets: readonly string[]): FieldError[] {
   if (status === undefined || body === undefined) return [];
   const entry = row.errors.find((error) => error.status === status) ?? row.errors.find((error) => error.status === `${String(status)[0]}XX` || error.status === "default");
-  if (!entry?.param) return [];
-  const param = valueAt(body, entry.param);
-  if (typeof param !== "string" || !param) return [];
-  const message = entry.message ? valueAt(body, entry.message) : undefined;
-  const code = entry.code ? valueAt(body, entry.code) : undefined;
-  return [{
-    path: untrusted(redact(param, secrets), "model", { maxChars: 200 }),
-    message: untrusted(redact(typeof message === "string" ? message : "the API refused this value", secrets), "model", { maxChars: 300 }),
-    ...(typeof code === "string" ? { code: untrusted(code, "model", { maxChars: 120 }) } : {}),
-  }];
+  const param = entry?.param ? valueAt(body, entry.param) : undefined;
+  const message = entry?.message ? valueAt(body, entry.message) : undefined;
+  const code = entry?.code ? valueAt(body, entry.code) : undefined;
+  const found = typeof param === "string" && param ? [{ path: param, message, code }] : commonFields(body);
+  return found.map((field) => ({
+    path: untrusted(redact(field.path, secrets), "model", { maxChars: 200 }),
+    message: untrusted(redact(typeof field.message === "string" ? field.message : "the API refused this value", secrets), "model", { maxChars: 300 }),
+    ...(typeof field.code === "string" ? { code: untrusted(field.code, "model", { maxChars: 120 }) } : {}),
+  }));
+}
+
+/**
+ * Field errors in the shapes many APIs share, for a body whose row declares no field path: a list under `errors`
+ * (GitHub's 422, many problem+json bodies), `invalid-params` (RFC 9457) or `invalidFields`, each item naming its field
+ * as `field`, `name` or `param`; else a string `param` (Stripe). At most five, at the top or under `error`.
+ */
+function commonFields(body: unknown): Array<{ path: string; message?: unknown; code?: unknown }> {
+  const out: Array<{ path: string; message?: unknown; code?: unknown }> = [];
+  for (const node of [body, isPlainObject(body) ? body.error : undefined]) {
+    if (!isPlainObject(node)) continue;
+    for (const key of ["errors", "invalid-params", "invalid_params", "invalidFields"]) {
+      const list = node[key];
+      if (!Array.isArray(list)) continue;
+      for (const item of list) {
+        if (!isPlainObject(item)) continue;
+        const path = [item.field, item.name, item.param].find((candidate) => typeof candidate === "string" && candidate !== "");
+        if (typeof path === "string") out.push({ path, message: item.message ?? item.detail ?? item.reason, code: item.code });
+      }
+    }
+    if (!out.length && typeof node.param === "string" && node.param) out.push({ path: node.param, message: node.message, code: node.code });
+    if (out.length) break;
+  }
+  return out.slice(0, 5);
 }
 
 export interface FailureContext { identity: IdentityRow; target: ResolvedTarget; input: SdkCallInput; idempotencyKey?: string }
