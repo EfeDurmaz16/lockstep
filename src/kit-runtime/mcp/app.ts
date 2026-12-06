@@ -180,6 +180,13 @@ export function createMcpApp(options: AppOptions): McpApp {
     toolDefinition(row, await typesOf(table, row), contractOf(row), era, { maxAdvertisedChars: toolChars, description: await describe(row), outputSchemas: config.outputSchemas });
 
   const metaList = (): MetaToolDefinition[] => [whoamiTool(names.whoami, identity)];
+  // --output-schemas never: no tool declares one, the fixed shapes of the meta tools included.
+  const metaForList = (meta: MetaToolDefinition): MetaToolDefinition => {
+    if (config.outputSchemas !== "never") return { ...meta };
+    const { outputSchema: _output, ...rest } = meta;
+    void _output;
+    return rest;
+  };
 
   /* ---------------- next steps ---------------- */
 
@@ -382,8 +389,8 @@ export function createMcpApp(options: AppOptions): McpApp {
       const { rows } = await loadIndex();
       const tools: ListedTool[] = [];
       if (current.mode === "tools") for (const row of rows) tools.push(toolForEra(await definitionOf(row, era, current.toolChars), era));
-      else for (const meta of metaTools(identity)) tools.push(toolForEra({ ...meta }, era));
-      for (const meta of metaList()) tools.push(toolForEra({ ...meta }, era));
+      else for (const meta of metaTools(identity)) tools.push(toolForEra(metaForList(meta), era));
+      for (const meta of metaList()) tools.push(toolForEra(metaForList(meta), era));
       return tools;
     },
     async callTool(name, args, info) {

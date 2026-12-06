@@ -45,6 +45,8 @@ export interface MetaToolDefinition {
   title: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  /** The shape of a successful result, when it is one fixed shape (the run tools return each operation's own). */
+  outputSchema?: Record<string, unknown>;
   annotations: ToolAnnotations;
 }
 
@@ -56,6 +58,44 @@ const RUN_INPUT = {
   },
   required: ["tool"],
   additionalProperties: false,
+};
+
+/** What the search tool returns: SearchHit per result. */
+const SEARCH_OUTPUT = {
+  type: "object",
+  properties: {
+    results: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          operation: { type: "string" },
+          tool: { type: "string" },
+          summary: { type: "string" },
+          access: { type: "string" },
+          required: { type: "array", items: { type: "string" } },
+        },
+        required: ["operation", "tool", "access", "required"],
+      },
+    },
+  },
+  required: ["results"],
+};
+
+/** What the describe tool returns: the tool's definition, its access class and the run tool that calls it. */
+const DESCRIBE_OUTPUT = {
+  type: "object",
+  properties: {
+    name: { type: "string" },
+    title: { type: "string" },
+    description: { type: "string" },
+    inputSchema: { type: "object" },
+    outputSchema: { type: "object" },
+    annotations: { type: "object" },
+    access: { type: "string" },
+    run: { type: "string" },
+  },
+  required: ["name", "description", "inputSchema", "access", "run"],
 };
 
 /** The four meta tools of the search surface. */
@@ -76,6 +116,7 @@ export function metaTools(identity: Pick<IdentityRow, "slug" | "product">): Meta
         required: ["query"],
         additionalProperties: false,
       },
+      outputSchema: SEARCH_OUTPUT,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     {
@@ -83,6 +124,7 @@ export function metaTools(identity: Pick<IdentityRow, "slug" | "product">): Meta
       title: `Describe one ${product} operation`.slice(0, 80),
       description: `Shows one tool in full: its description, argument schema and access class.`,
       inputSchema: { type: "object", properties: { tool: RUN_INPUT.properties.tool }, required: ["tool"], additionalProperties: false },
+      outputSchema: DESCRIBE_OUTPUT,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     {

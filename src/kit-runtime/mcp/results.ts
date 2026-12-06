@@ -77,6 +77,18 @@ export function envelopeSchema(row: OperationRow, types: TypeLookup, contract: O
   };
 }
 
+/**
+ * The schema of a result with no envelope: an empty response is `{result: null, status}`, a bytes response is its
+ * size and media type. Fixed shapes, so they are typed whatever the contract.
+ */
+export function plainResultSchema(row: Pick<OperationRow, "response">): JsonSchema {
+  const common = { warnings: { type: "array", items: { type: "object" } }, idempotencyKey: { type: "string" } };
+  if (row.response.kind === "bytes") {
+    return { type: "object", properties: { bytes: { type: ["integer", "null"] }, media: { type: "string" }, ...common }, required: ["bytes"], additionalProperties: false };
+  }
+  return { type: "object", properties: { result: { type: "null" }, status: { type: ["integer", "null"] }, ...common }, required: ["result", "status"], additionalProperties: false };
+}
+
 /* ------------------------------------------------------------------------
  * fields
  * --------------------------------------------------------------------- */
@@ -235,7 +247,7 @@ export function shapeResult(result: CommandResult, row: OperationRow, era: EraFe
     // An empty success still has a `result` (null), as every other success does, so a model reads one shape.
     const value = row.response.kind === "bytes" ? bytesSummary(result.data, row) : { result: null, status: meta.status ?? null };
     const body: Record<string, unknown> = { ...value, ...(warnings ? { warnings } : {}), ...(meta.idempotencyKey !== undefined ? { idempotencyKey: meta.idempotencyKey } : {}) };
-    return textResult(JSON.stringify(body));
+    return textResult(JSON.stringify(body), era.structuredContent ? { structuredContent: body } : {});
   }
   const drift = meta.drift?.length ? meta.drift : undefined;
   const value = untrustedDeep(projected, "model");

@@ -20,7 +20,7 @@ import { isPlainObject, type TypeLookup } from "../core/shapes.js";
 import type { RawArgs } from "../core/validate.js";
 import { isGated } from "../core/safety.js";
 import type { EraFeatures } from "./era.js";
-import { envelopeSchema, type OutputSchemas } from "./results.js";
+import { envelopeSchema, plainResultSchema, type OutputSchemas } from "./results.js";
 
 /** Moved from src/mcp-budget.ts:6, the one estimate every budget in this front uses. */
 export function estimateTokens(text: string): number {
@@ -220,7 +220,7 @@ export function mcpCallable(row: Pick<OperationRow, "body">): boolean {
   return !row.body || (row.body.encoding !== "bytes" && row.body.encoding !== "text");
 }
 
-/** Whether a row's results carry the envelope of design-pr7 5.9 (and so declare an output schema). */
+/** Whether a row's results carry the envelope of design-pr7 5.9 (an empty or bytes result is a fixed plain shape). */
 export function hasEnvelope(row: OperationRow): boolean {
   return row.response.kind === "json" || row.response.kind === "jsonOrSse" || row.response.kind === "text" || row.response.kind === "sse";
 }
@@ -232,7 +232,7 @@ export function hasEnvelope(row: OperationRow): boolean {
 export function toolDefinition(row: OperationRow, types: TypeLookup, contract: OutputContract, era: EraFeatures, options: { maxAdvertisedChars: number; description: string; outputSchemas?: OutputSchemas }): ToolDefinition {
   const schemas = toolSchemas(row, types, { maxAdvertisedChars: options.maxAdvertisedChars });
   const outputSchemas = options.outputSchemas ?? "verified";
-  const output = era.outputSchema && outputSchemas !== "never" && hasEnvelope(row) ? envelopeSchema(row, types, contract, outputSchemas) : undefined;
+  const output = era.outputSchema && outputSchemas !== "never" ? (hasEnvelope(row) ? envelopeSchema(row, types, contract, outputSchemas) : plainResultSchema(row)) : undefined;
   return {
     name: row.mcp.tool,
     title: row.mcp.title,
