@@ -106,6 +106,12 @@ With `--repo owner/name`, each plan becomes a write to that repository:
 - a regeneration: the release train's rolling pull request;
 - a wire repro: an issue.
 
+A finding goes only to its own repository. When the report knows the
+repository of the finding's surface (an org run, or a fleet source from a
+GitHub checkout) and it is not `--repo`, the finding is listed in the fix
+report as skipped, with the command for its own repository, and nothing is
+sent for it.
+
 Without `--write` this is a dry run: the fix report lists the writes it would
 send and sends none. With `--write` the writes go out. Lockstep writes only to
 branches under `lockstep/`, never to the default branch. A second run with the

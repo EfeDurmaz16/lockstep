@@ -14,6 +14,7 @@ import type { GitHubClient, RepoRef } from "../github/client.js";
 import { isRecord } from "../source/json.js";
 import { BODY_LIMIT, findIssue, fitBody, marker, sameText, upsertIssue, type FoundIssue, type UpsertResult } from "../github/upsert.js";
 import type { applyFix, ApplyAction } from "./fix/apply.js";
+import { surfaceRepoOf } from "./fix/repo.js";
 import type { FixContext } from "./fix/plan.js";
 import type { JudgedFinding } from "./judged/types.js";
 import { causeLine, DASHBOARD_TITLES, findingSentence, FIX_KIND_NAMES, handEditedLine, healthyLine, notJudgedSentence, openFixLine } from "./report/judged-wording.js";
@@ -258,14 +259,7 @@ export function renderDashboard(
 
 /** The repository a fix for one finding goes to: the surface's own repository when the inventory names one, else the dashboard's. */
 function targetRepo(finding: JudgedFinding, report: JudgedReport, context: FixContext, fallback: RepoRef): RepoRef {
-  const inventories = [context.inventory, report.facts.inventory];
-  for (const inventory of inventories) {
-    for (const family of inventory.apis) {
-      const surface = family.surfaces.find((row) => row.id === finding.surface);
-      if (surface?.repo.owner && surface.repo.name) return { owner: surface.repo.owner, repo: surface.repo.name };
-    }
-  }
-  return fallback;
+  return surfaceRepoOf([context.inventory, report.facts.inventory], finding.surface) ?? fallback;
 }
 
 /** What upsertIssue would do, without sending anything. */

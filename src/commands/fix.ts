@@ -197,7 +197,7 @@ export async function runFix(argv: readonly string[], runtime: RuntimeContext, i
 
   let exit = 0;
   if (repo) {
-    const { applyFix } = await import("../org/fix/apply.js");
+    const [{ applyFix }, { sameRepo, surfaceRepoOf }] = await Promise.all([import("../org/fix/apply.js"), import("../org/fix/repo.js")]);
     let github: GitHubClient;
     try {
       github = await githubFor(runtime, { write: parsed.booleans.has("--write"), ...(last("--token-env") !== undefined ? { tokenEnv: last("--token-env")! } : {}) });
@@ -208,6 +208,13 @@ export async function runFix(argv: readonly string[], runtime: RuntimeContext, i
     }
     for (const item of items) {
       const finding = scope.find((row) => row.finding.fingerprint === item.fingerprint)!;
+      // A finding on a surface of another repository never goes to --repo (review R4): it is skipped and named, as
+      // the dashboard sends it to its own repository. A folder typed in the fleet door has no repository: --repo is it.
+      const own = surfaceRepoOf([report.facts.inventory], finding.surface);
+      if (own && !sameRepo(own, repo)) {
+        item.applied = { action: "skipped", why: `${finding.surface} is in ${own.owner}/${own.repo}, not in --repo ${repo.owner}/${repo.repo}; run lockstep fix with --repo ${own.owner}/${own.repo} for it` };
+        continue;
+      }
       try {
         item.applied = await applyFix(finding, item.plan, github, repo, { write: parsed.booleans.has("--write") });
       } catch (error) {
