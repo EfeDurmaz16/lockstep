@@ -10537,5 +10537,113 @@
       "method": "Candidates are every held-out finding, shown or hidden, of the l2 corpus pass (node dist/src/cli.js fleet <label>=<pinned clone>... [--spec <pinned spec file>] --no-registry --json under the no-egress wrapper; the reference is the pinned spec for elevenlabs and consensus for messagebird and loops-so), read by key only, minus keys already labeled in any judged file. Drawn with stats.stratifiedSample over <org>/<judged kind> (total 300, which takes the whole population of 220). Every row was ruled by opening the pinned clone (elevenlabs-python and elevenlabs-js, the four bird-sdk repos, the four Loops SDKs) and, for elevenlabs, the pinned spec; evidence names the file and line, note gives the reason. No live URL, vendor host or key.",
       "classRule": "defect: true at the pinned shas and a maintainer of the blamed artifact would change it. true-not-defect: true and kept on purpose, reason in note. false: not true, including true only for a different surface (another host, a WebSocket handshake, another operation)."
     }
-  ]
+  ],
+  "skeptic": {
+    "by": "PR 10 agent, for founder review",
+    "at": "2026-12-06",
+    "design": "PR 10 design 7.4 skeptic pass (D15, X14)",
+    "method": "a second agent drew ceil(20 percent) of the file's PR 10 cases (carried cases included) with stratifiedSample (src/stats/sample.ts), seed \"pr10-s1-2026-12-06/sdk-calls-undocumented\", strata by part (carried, l1, l2), copied only their keys, and settled each one from the pinned sources and specs (bench/data/corpus/fleets.lock.json) before reading the first label; disagreement is counted on the class",
+    "population": 279,
+    "rederived": 56,
+    "disagreements": 1,
+    "rate": 0.018,
+    "byKind": [
+      {
+        "kind": "undocumented",
+        "part": "carried",
+        "rederived": 3,
+        "disagreements": 0,
+        "rate": 0
+      },
+      {
+        "kind": "sdk-only",
+        "part": "l1",
+        "rederived": 12,
+        "disagreements": 1,
+        "rate": 0.083
+      },
+      {
+        "kind": "undocumented",
+        "part": "l1",
+        "rederived": 1,
+        "disagreements": 0,
+        "rate": 0
+      },
+      {
+        "kind": "sdk-only",
+        "part": "l2",
+        "rederived": 40,
+        "disagreements": 0,
+        "rate": 0
+      }
+    ],
+    "resolved": [
+      {
+        "id": "l1/github/36",
+        "first": "defect",
+        "blind": "true-not-defect (medium confidence)",
+        "outcome": "first label kept",
+        "reason": "the blind ruling read the plugin as covering Enterprise Cloud on purpose; scripts/update-endpoints/fetch-json.mjs:14 queries the endpoints with filter { isGithubCloudOnly: false }, so the route came from the dotcom description and goes at the plugin's next regeneration"
+      }
+    ],
+    "action": "none: the file and every judged kind in it are under 10 percent disagreement, and no first label was found wrong",
+    "sample": [
+      "stripe/F22",
+      "stripe/F24",
+      "stripe/F18",
+      "l1/openai/04",
+      "l1/elevenlabs/23",
+      "l1/elevenlabs/27",
+      "l1/github/36",
+      "l1/resend/02",
+      "l1/github/37",
+      "l1/openai/03",
+      "l1/github/31",
+      "l1/elevenlabs/18",
+      "l1/jotform/55",
+      "l1/workos/02",
+      "l1/pagerduty/31",
+      "l1/pagerduty/34",
+      "l2/elevenlabs/143",
+      "l2/elevenlabs/060",
+      "l2/elevenlabs/023",
+      "l2/elevenlabs/081",
+      "l2/messagebird/065",
+      "l2/messagebird/008",
+      "l2/messagebird/041",
+      "l2/elevenlabs/067",
+      "l2/messagebird/005",
+      "l2/elevenlabs/144",
+      "l2/messagebird/003",
+      "l2/messagebird/043",
+      "l2/messagebird/036",
+      "l2/elevenlabs/022",
+      "l2/elevenlabs/066",
+      "l2/elevenlabs/075",
+      "l2/elevenlabs/068",
+      "l2/messagebird/024",
+      "l2/elevenlabs/077",
+      "l2/elevenlabs/076",
+      "l2/elevenlabs/134",
+      "l2/elevenlabs/087",
+      "l2/elevenlabs/063",
+      "l2/elevenlabs/088",
+      "l2/elevenlabs/123",
+      "l2/elevenlabs/124",
+      "l2/elevenlabs/047",
+      "l2/messagebird/001",
+      "l2/elevenlabs/142",
+      "l2/elevenlabs/085",
+      "l2/messagebird/031",
+      "l2/elevenlabs/054",
+      "l2/elevenlabs/107",
+      "l2/messagebird/060",
+      "l2/elevenlabs/133",
+      "l2/elevenlabs/094",
+      "l2/messagebird/020",
+      "l2/elevenlabs/029",
+      "l2/messagebird/039",
+      "l2/elevenlabs/149"
+    ]
+  }
 }
