@@ -19,6 +19,9 @@ const USAGE = "usage: lockstep fix <report.json> [--finding <fingerprint>]... [-
 export const REPORT_SCHEMA = "lockstep.org-report/v2";
 export const FIX_REPORT_SCHEMA = "lockstep.fix-report/v1";
 
+/** A fingerprint as makeFinding writes it (lsf_ and hex), or any plain name a test fixture uses: never a path. */
+const FINGERPRINT = /^[A-Za-z0-9_-]+$/;
+
 /** The judged report at `path`, or a UsageError naming why it is not one. */
 export function readJudgedReport(path: string, cwd: string): JudgedReport {
   const file = resolve(cwd, path);
@@ -31,7 +34,12 @@ export function readJudgedReport(path: string, cwd: string): JudgedReport {
   }
   const schema = doc && typeof doc === "object" ? (doc as { schema?: unknown }).schema : undefined;
   if (schema !== REPORT_SCHEMA) throw new UsageError(`${path} is not a ${REPORT_SCHEMA} report (schema ${typeof schema === "string" ? schema : "missing"}); make one with lockstep fleet --out or lockstep org --depth judged --out`);
-  return doc as JudgedReport;
+  const report = doc as JudgedReport;
+  // A fingerprint names a folder (fix/<fingerprint>/): one that is not a plain name could write outside --out.
+  if (!Array.isArray(report.findings)) throw new UsageError(`${path} has no findings list`);
+  const bad = report.findings.find((row) => typeof row?.finding?.fingerprint !== "string" || !FINGERPRINT.test(row.finding.fingerprint));
+  if (bad) throw new UsageError(`${path} holds a finding whose fingerprint ${JSON.stringify(bad?.finding?.fingerprint)} is not a fingerprint`);
+  return report;
 }
 
 /** owner/name as GitHub writes it. */
@@ -181,10 +189,10 @@ export async function runFix(argv: readonly string[], runtime: RuntimeContext, i
   const scope = wanted.length ? shown.filter((row) => wanted.includes(row.finding.fingerprint)) : shown;
   let plans = new Map(scope.map((row) => [row.finding.fingerprint, row.fix!] as const));
   if (parsed.booleans.has("--prove")) {
-    const { proveTests, DEFAULT_PROVE_IMAGE, HOST_PROOF_WARNING } = await import("../org/fix/prove.js");
+    const { proveTests, DEFAULT_PROVE_IMAGE } = await import("../org/fix/prove.js");
     const where = last("--prove-on") === "host" ? "host" : "container";
+    // proveTests prints the host warning once, before the first proof runs on this machine.
     plans = await proveTests(plans, runtime, { where, image: DEFAULT_PROVE_IMAGE, timeoutMs: 120_000, maxProofs: 40, warn: (text) => io.err(`${text}\n`) });
-    if (where === "host") io.err(`${HOST_PROOF_WARNING}\n`);
   }
 
   const [{ findingSentence, fixLines }, { CSS }] = await Promise.all([import("../org/report/judged-wording.js"), import("../org/report/html.js")]);

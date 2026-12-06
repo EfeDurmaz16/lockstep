@@ -90,7 +90,11 @@ docker run --rm --pull never --network none --cap-drop ALL \
   dependencies comes out errored today; fetching them on the host into an
   offline cache is the named follow-up.
 - A proof log keeps its last 20 lines (at most 2,000 characters), with every
-  credential value after an auth scheme replaced.
+  credential value after an auth scheme replaced, every timing the test runner
+  prints written as `<time>` and the work folder written as `/w`, so two runs
+  of one proof give the same report digest.
+- The test is written under its file name alone in the work folder; a path in
+  `report.json` does not move it.
 
 `--prove-on host` runs the proofs on this machine instead. It installs published
 packages and runs their code with this machine's network, so Lockstep prints a
@@ -129,7 +133,7 @@ repository named.
 | Code | Meaning |
 | --- | --- |
 | 0 | The fix report was written. A write Lockstep chose not to send (a pull request closed without a merge, a branch it does not own on a moved base) is listed there with the reason |
-| 2 | The file is not a `lockstep.org-report/v2` report (wrong schema, not JSON, missing), a flag is wrong (`--write` without `--repo`, an unknown fingerprint), or a write was refused or failed |
+| 2 | The file is not a `lockstep.org-report/v2` report (wrong schema, not JSON, missing, a fingerprint that is not a plain name), a flag is wrong (`--write` without `--repo`, an unknown fingerprint), or a write was refused or failed |
 
 ## lockstep dashboard
 

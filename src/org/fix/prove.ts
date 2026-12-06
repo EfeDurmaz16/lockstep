@@ -4,8 +4,8 @@
 // no network (`docker run --network none`, never a pull); `where: "host"` runs on this machine and warns once.
 // Only failingTest plans are touched; one proof that cannot run never stops the others.
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import type { RuntimeContext } from "../../runtime/index.js";
 import type { FixPlan, TestProof } from "./plan.js";
 import { EXPECTED_MARKER, EXPECTED_OUTPUT } from "./templates/marker.js";
@@ -32,11 +32,19 @@ type Fetched = { dir: string; file: string };
 const LOG_LINES = 20;
 const LOG_CHARS = 2_000;
 
-/** Last 20 lines, at most 2,000 characters, with every credential value after an auth scheme or an authorization key replaced. */
+/**
+ * Last 20 lines, at most 2,000 characters, with every credential value after an auth scheme or an authorization key
+ * replaced, and every timing the test runners print (node --test, unittest, go test) written as <time>: the log is in
+ * the report's digest, and two runs of the same proof must give the same digest.
+ */
 export function proofLog(text: string): string {
   const redacted = text
     .replace(/((?:Bearer|Basic|Token)\s+)[^\s"',;]+/gi, "$1[redacted]")
-    .replace(/(authorization["']?\s*[:=]\s*["']?)(?!(?:Bearer|Basic|Token)\s)[^\s"',;]+/gi, "$1[redacted]");
+    .replace(/(authorization["']?\s*[:=]\s*["']?)(?!(?:Bearer|Basic|Token)\s)[^\s"',;]+/gi, "$1[redacted]")
+    .replace(/(duration_ms:?\s*)\d+(?:\.\d+)?/g, "$1<time>")
+    .replace(/\(\d+(?:\.\d+)?m?s\)/g, "(<time>)")
+    .replace(/(Ran \d+ tests? in )\d+(?:\.\d+)?s/g, "$1<time>")
+    .replace(/(\t)\d+(?:\.\d+)?s$/gm, "$1<time>");
   const lines = redacted.split(/\r?\n/).filter((line) => line.trim() !== "");
   const tail = lines.slice(-LOG_LINES).join("\n");
   return tail.length > LOG_CHARS ? tail.slice(tail.length - LOG_CHARS) : tail;
@@ -177,6 +185,9 @@ async function proveOne(plan: FailingTest, fingerprint: string, runtime: Runtime
   const pkg = plan.proof.package;
   const base: TestProof = { state: "not-run", ...(pkg ? { package: pkg } : {}), where: options.where };
   if (!pkg?.version) return { ...base, error: "no published version to prove against" };
+  // The file name only: plan.file comes from report.json, and a path in it must not write outside the work folder.
+  const testFile = basename(plan.file);
+  if (!/^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(testFile)) return { ...base, error: `the test file name ${JSON.stringify(plan.file)} is not a plain file name` };
   const scratch = runtime.workspace.scratch(`proof-${fingerprint.replace(/[^A-Za-z0-9_-]/g, "_")}`);
   const work = join(scratch, "w");
   mkdirSync(work, { recursive: true });
@@ -213,17 +224,17 @@ async function proveOne(plan: FailingTest, fingerprint: string, runtime: Runtime
     return { ...base, state: "errored", ranAt: runtime.now().toISOString(), error: `could not fetch ${pkg.name}@${pkg.version}: ${error instanceof Error ? error.message : String(error)}` };
   }
 
-  writeFileSync(join(work, plan.file), plan.text);
+  writeFileSync(join(work, testFile), plan.text);
   let command: string;
   let args: string[];
   let env: Record<string, string | null> = {};
   let envAllow: string[] = [];
   if (image) {
     if (plan.language === "ts") {
-      const script = `npm install --ignore-scripts --no-audit --no-fund --offline --no-save --no-package-lock --loglevel=error /pkg/package.tgz && node --test ${shellWord(plan.file)}`;
+      const script = `npm install --ignore-scripts --no-audit --no-fund --offline --no-save --no-package-lock --loglevel=error /pkg/package.tgz && node --test ${shellWord(testFile)}`;
       args = dockerArgs(image, [[fetched.dir, "/pkg", true], [work, "/w", false]], script);
     } else if (plan.language === "python") {
-      args = dockerArgs(image, [[fetched.dir, "/pkg", true], [work, "/w", false]], `PYTHONPATH=/pkg python -m unittest ${shellWord(plan.file)}`);
+      args = dockerArgs(image, [[fetched.dir, "/pkg", true], [work, "/w", false]], `PYTHONPATH=/pkg python -m unittest ${shellWord(testFile)}`);
     } else {
       writeFileSync(join(work, "go.mod"), goModFile(pkg.name, pkg.version, "/pkg"));
       args = dockerArgs(image, [[fetched.dir, "/pkg", true], [work, "/w", false]], "GOFLAGS=-mod=mod GOPROXY=off GOTOOLCHAIN=local GOCACHE=/tmp/gocache go test ./...");
@@ -234,11 +245,11 @@ async function proveOne(plan: FailingTest, fingerprint: string, runtime: Runtime
     const unpacked = onlyFolder((await runtime.workspace.unpack(fetched.file)).dir, "package");
     cpSync(unpacked, join(work, "node_modules", ...pkg.name.split("/")), { recursive: true });
     command = "node";
-    args = ["--test", plan.file];
+    args = ["--test", testFile];
   } else if (plan.language === "python") {
     cpSync(fetched.dir, work, { recursive: true });
     command = "python3";
-    args = ["-m", "unittest", plan.file];
+    args = ["-m", "unittest", testFile];
   } else {
     cpSync(fetched.dir, join(work, "sdk"), { recursive: true });
     writeFileSync(join(work, "go.mod"), goModFile(pkg.name, pkg.version, "./sdk"));
@@ -252,7 +263,9 @@ async function proveOne(plan: FailingTest, fingerprint: string, runtime: Runtime
   const result = await runtime.spawn.run(command, args, { cwd: work, timeoutMs: options.timeoutMs, env, envAllow });
   const output = `${result.stdout}\n${result.stderr}`;
   const outcome = classifyProof(result.exit, result.timedOut, output);
-  return { ...base, ...outcome, ranAt, log: proofLog(output) };
+  // The work folder's name is random: a host run's log names it /w, as a container run does, so the digest holds.
+  const shown = [realpathSync(work), work].reduce((text, path) => text.split(path).join("/w"), output);
+  return { ...base, ...outcome, ranAt, log: proofLog(shown) };
 }
 
 /**
