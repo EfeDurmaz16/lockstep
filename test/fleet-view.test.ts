@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { judgedExit, toFleetV1, type FleetV1, type FleetV1Finding } from "../src/org/report/fleet-view.js";
@@ -188,6 +188,13 @@ describe("fleet door: small fleets (ported from test/fleet.test.ts)", () => {
     expect(run.view.reference).toBe("majority");
     expect(run.report.references[0]!.from).toEqual({ kind: "consensus", link: "one, three, two" });
     expect(run.view.matrix.find((row) => row.shape === "GET /b")).toMatchObject({ presentIn: ["sdk:one", "sdk:two"], missingIn: ["sdk:three"] });
+  });
+
+  it("keeps docs it could not read a page of as a column that is not judged, and says why", async () => {
+    const root = smallSdks({ one: ["GET /a", "GET /b"], two: ["GET /a", "GET /b"] });
+    mkdirSync(join(root, "docs-empty"));
+    const run = await judgeDoor(root, ["one=one", "two=two"], { docs: "docs-empty" });
+    expect(run.view.surfaces.find((row) => row.id === "docs")).toMatchObject({ judged: false, operations: 0, notJudged: expect.stringContaining("no page of the docs") });
   });
 
   it("does not call a /v1 prefix shared by a whole surface drift", async () => {

@@ -447,6 +447,7 @@ export async function judgeInventory(inputs: JudgedInputs, runtime: RuntimeConte
     } catch (error) {
       notJudged.push(notJudgedRow(family.id, "reference", "upstream-absent", `the docs could not be read: ${message(error)}`));
     }
+    if (docs && docs.pages === 0) notJudged.push(notJudgedRow(family.id, "reference", "upstream-absent", `no page of the docs at ${docs.source} could be read`, "docs"));
     if (docs && !/^https?:\/\//i.test(docs.source)) docsRoots.set(family.id, docs.source);
     const choice = await chooseReference(family, { reads, options: judged, runtime, ...(docs ? { docs } : {}), ...(userSpec ? { userSpec } : {}), ...(specLoads ? { specLoads } : {}) });
     const reference = choice.reference;
@@ -468,7 +469,8 @@ export async function judgeInventory(inputs: JudgedInputs, runtime: RuntimeConte
         const label = labels.get(surface.id)!;
         return { family: family.id, surface: surface.id, viewId: `${surface.kind}:${label}`, label, kind: surface.kind, judged: read ? isJudged(read.model) : false, source: shownSourceOf(surface, inputs.sources) };
       });
-    if (docs) familyColumns.push({ family: family.id, surface: "docs", viewId: "docs", label: "docs", kind: "docs", judged: true, source: docs.source });
+    // Docs given but with no page read (refused, unreachable) stay a column, as not judged.
+    if (docs) familyColumns.push({ family: family.id, surface: "docs", viewId: "docs", label: "docs", kind: "docs", judged: docs.pages > 0, source: docs.source });
     if (reference?.model.kind === "spec") familyColumns.push({ family: family.id, surface: "spec", viewId: "spec", label: "spec", kind: "spec", judged: true, source: reference.from.link });
     columns.push(...familyColumns);
     matrixRows.push(...matrixOf(family, { reads, ...(reference ? { reference } : {}), ...(docs ? { docs } : {}), columns: familyColumns }));
