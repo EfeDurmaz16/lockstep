@@ -8,7 +8,7 @@ import type { OrgFactsReport } from "./facts.js";
 import { LABELS, SECTION_TITLES } from "./wording.js";
 import { reportView, type Cell } from "./view.js";
 
-const CSS = `
+export const CSS = `
 :root{--canvas:#FDFDFD;--surface:#FFFFFF;--wash:#F1F1F1;--seam:#D8D8D8;--text:#1F1F1F;--muted:#6F6F6F;--link:#1E56F0}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -45,11 +45,11 @@ footer dl.meta{font-size:13px}
 @media (max-width:480px){main{padding:24px 16px 48px}h1{font-size:24px}dl.meta{grid-template-columns:1fr;gap:0}dl.meta dd{margin-bottom:8px}}
 `.trim();
 
-function linked(value: Cell): string {
+export function linked(value: Cell): string {
   return value.link ? `<a href="${escapeHtml(value.link)}" rel="noreferrer">${escapeHtml(value.text)}</a>` : escapeHtml(value.text);
 }
 
-function meta(rows: ReadonlyArray<{ label: string; value: string }>): string {
+export function meta(rows: ReadonlyArray<{ label: string; value: string }>): string {
   return `<dl class="meta">${rows.map((row) => `<dt>${escapeHtml(row.label)}</dt><dd>${escapeHtml(row.value)}</dd>`).join("")}</dl>`;
 }
 
