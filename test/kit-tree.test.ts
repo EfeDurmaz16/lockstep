@@ -7,6 +7,7 @@ import { treeOfDir, treeOfFiles } from "../src/kit/tree.js";
 import { generateKit, kitFiles } from "../src/kit/generate.js";
 import { graphOfView } from "../src/graph/legacy.js";
 import { commandGeneration } from "../src/commands/shared.js";
+import { LAYOUT } from "../src/surfaces/layout.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -55,6 +56,16 @@ describe("treeOfDir", () => {
     expect(tree.read("README.md")).toBe("changed");
     rmSync(join(dir, "README.md"));
     expect(tree.read("README.md")).toBeUndefined();
+  });
+
+  it("lists the MCP package the kit vendors under agent/runtime/node_modules, and no other node_modules", () => {
+    const dir = tempDir();
+    mkdirSync(join(dir, `${LAYOUT.mcp.vendor}/@scope/pkg/node_modules/dep`), { recursive: true });
+    mkdirSync(join(dir, "agent/node_modules/x"), { recursive: true });
+    writeFileSync(join(dir, `${LAYOUT.mcp.vendor}/@scope/pkg/index.js`), "pkg");
+    writeFileSync(join(dir, `${LAYOUT.mcp.vendor}/@scope/pkg/node_modules/dep/index.js`), "dep");
+    writeFileSync(join(dir, "agent/node_modules/x/index.js"), "x");
+    expect(treeOfDir(dir).list()).toEqual([`${LAYOUT.mcp.vendor}/@scope/pkg/index.js`]);
   });
 });
 
