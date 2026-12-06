@@ -5,7 +5,7 @@
 // Only undecided findings take part: a finding still marked "shown" by the pipeline, which has not yet been ruled by
 // the evidence check and the ledger. A head is judged later with the kind of its members and the weakest evidence
 // class among them (its evidence is theirs). The pipeline puts the members back when the head is not shown.
-import { makeFinding, type Evidence, type Finding } from "../../findings/index.js";
+import { makeFinding, weakestClass, type Evidence, type Finding } from "../../findings/index.js";
 import type { AbsenceProof } from "../../read/claims/absence.js";
 import type { OrgFact } from "../facts.js";
 import { judgedKindOf } from "./kinds.js";
@@ -60,18 +60,30 @@ export function driftSignature(finding: Finding): string | undefined {
   return at === -1 ? undefined : `${declared[at]}->${sent[at] ?? ""}`;
 }
 
-/** The evidence of the members, each item once, at most HEAD_EVIDENCE_MAX. */
+/**
+ * The evidence of the members, each item once, at most HEAD_EVIDENCE_MAX. When no kept item is of the members' weakest
+ * class (the cap cut them off, or each was merged into a same-place item of a stronger class), the first of them is
+ * kept too, in place of the last item when the cap is full: the head's evidence class (the weakest of its evidence) is
+ * then the weakest of all its members, and the ledger is asked at that class.
+ */
 function headEvidence(members: readonly JudgedFinding[]): Evidence[] {
   const out: Evidence[] = [];
   const seen = new Set<string>();
-  for (const member of members) {
-    for (const item of member.finding.evidence) {
-      const key = JSON.stringify([item.source, item.file ?? "", item.line ?? 0, item.excerpt ?? ""]);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(item);
-      if (out.length >= HEAD_EVIDENCE_MAX) return out;
-    }
+  const all = members.flatMap((member) => member.finding.evidence);
+  for (const item of all) {
+    const key = JSON.stringify([item.source, item.file ?? "", item.line ?? 0, item.excerpt ?? ""]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+    if (out.length >= HEAD_EVIDENCE_MAX) break;
+  }
+  if (!all.length) return out;
+  const weakest = weakestClass(all.map((item) => item.class));
+  if (!out.some((item) => item.class === weakest)) {
+    // Cut by the cap: the last kept item gives way. Merged away as a same-place item of a stronger class: it is added.
+    const item = all.find((row) => row.class === weakest)!;
+    if (out.length >= HEAD_EVIDENCE_MAX) out[out.length - 1] = item;
+    else out.push(item);
   }
   return out;
 }
