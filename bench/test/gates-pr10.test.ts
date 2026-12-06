@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dataPath, repoRoot } from "../core/paths.js";
 import { checkGates, SCORERS, type GateFile, type GateInputs, type GateRow } from "../gates/check.js";
 import { subjectMapper } from "../truth/tools/fleet-json.js";
-import { claimOf, evidenceGaps, mentions, precisionLines, precisionReading, type ShownClaim } from "../truth/tools/org-judged.js";
+import { claimOf, evidenceGaps, knownDriftStrict, mentions, precisionLines, precisionReading, type JudgedReportDoc, type ShownClaim } from "../truth/tools/org-judged.js";
 
 const root = mkdtempSync(join(tmpdir(), "gates-pr10-"));
 const savedCache = process.env.BENCH_CACHE;
@@ -47,7 +47,7 @@ const report = {
 };
 
 /** A stand-in build: `fleet` prints a view; with a report it also writes report.json into --out. */
-function standInCli(name: string, withReport: boolean): string {
+function standInCli(name: string, withReport: boolean, body: unknown = report): string {
   const path = join(root, name, "cli.cjs");
   const row = withReport
     ? { id: "F1", kind: "missing-in-sdk", severity: "high", title: "GET /loyalty/{} is missing in python", disposition: "shown", operations: ["GET /loyalty/{}"], surfaces: ["sdk:python"], evidence: [{ surface: "sdk:python", file: "client.py", line: 1 }], blame: "sdk", fingerprint: "fp-view" }
@@ -61,7 +61,7 @@ if (args[0] !== "fleet") { process.stderr.write("unknown command " + args[0] + "
 const src = args.find((arg) => arg.startsWith("python=")).slice("python=".length);
 const out = args[args.indexOf("--out") + 1];
 process.stdout.write(JSON.stringify({ schema: "lockstep.fleet/v1", surfaces: [{ id: "sdk:python", label: "python", source: src, judged: true }], findings: [${JSON.stringify(row)}] }));
-${withReport ? `mkdirSync(out, { recursive: true }); writeFileSync(join(out, "report.json"), ${JSON.stringify(JSON.stringify(report))});` : ""}
+${withReport ? `mkdirSync(out, { recursive: true }); writeFileSync(join(out, "report.json"), ${JSON.stringify(JSON.stringify(body))});` : ""}
 process.exit(1);
 `,
   );
@@ -132,6 +132,40 @@ describe("PR 10 gate scorers", () => {
     const results = await checkGates({ schema: "bench.gates/v1", pr: 10, rows: ROWS }, "all", inputs(standInCli("new", true)));
     expect(results.map((result) => [result.row.id, result.status])).toEqual(ROWS.map((row) => [row.id, "met"]));
     expect(results.find((result) => result.row.id === "G10-02")!.measure).toMatchObject({ successes: 58, n: 60 });
+  });
+
+  it("cannot score the none-of-the-shown rows (G10-04, G10-05, G10-06-contradicted) when no finding-basis row is shown (review T4)", async () => {
+    const quiet = { ...report, findings: report.findings.map((row) => ({ ...row, disposition: "hidden", hiddenBecause: "kind-not-reliable" })) };
+    const judged = join(root, "data", "labels", "wire", "fleet", "judged");
+    const five = join(judged, "five-orgs.json");
+    const artifacts = join(judged, "known-drift-artifacts.json");
+    const known = join(root, "data", "labels", "wire", "fleet", "known-drift.json");
+    write(five, JSON.stringify({ schema: "bench.labels/v1", id: "wire/fleet/judged/five-orgs", cases: [{ id: "five/1", org: "harbor", input: { kind: "org", ref: "x harbor" }, expect: [], judged: [{ match: { kind: "missing-in-sdk", subject: REPO, operationKey: "GET /loyalty/0/{}" }, class: "true-not-defect", kind: "missing-in-sdk", evidenceClass: "static-lexical" }] }] }));
+    write(artifacts, JSON.stringify({ items: [{ id: "kd-1", artifact: { role: "sdk", surface: REPO } }] }));
+    write(known, JSON.stringify({ items: [{ id: "kd-1", org: "harbor", operation: "GET /loyalty/0/{id}" }] }));
+    const rows = [gateRow("G10-04", "by-design-shown", "==", 0), gateRow("G10-05", "false-headlines", "<=", 0, "stratum"), gateRow("G10-06-contradicted", "known-drift-strict-contradicted", "==", 0)];
+    try {
+      const results = await checkGates({ schema: "bench.gates/v1", pr: 10, rows }, "all", inputs(standInCli("quiet", true, quiet)));
+      for (const result of results) {
+        expect(result.status, result.row.id).toBe("cannot-run");
+        expect(result.why).toMatch(/shows a finding-basis finding/);
+      }
+      // The same rows score on a build that shows findings.
+      const shown = await checkGates({ schema: "bench.gates/v1", pr: 10, rows }, "all", inputs(standInCli("loud", true)));
+      expect(shown.map((result) => result.status)).not.toContain("cannot-run");
+    } finally {
+      for (const file of [five, artifacts, known]) rmSync(file, { force: true });
+    }
+  });
+
+  it("counts an omission fact as typed, never as known drift shown right (review T4)", () => {
+    const stale = { role: "sdk", surface: REPO };
+    const row = (extra: object) => ({ finding: { ...kernel("GET /loyalty/0/{id}", 0) }, kind: "endpoint-missing-in-sdk", surface: "sdk:python", basis: "finding", disposition: "fact", staleArtifact: stale, ...extra });
+    const items = [{ id: "kd-1", org: "harbor", operation: "GET /loyalty/0/{id}" }];
+    const artifacts = new Map([["kd-1", { id: "kd-1", artifact: stale }]]);
+    const score = (rows: object[]) => knownDriftStrict(items, artifacts, new Map([["harbor", { ...report, findings: rows } as unknown as JudgedReportDoc]]), () => (subject: string) => subject);
+    expect(score([row({ omission: { reason: "absent-in-all-siblings" } })])).toMatchObject({ shownRight: [], typed: ["kd-1"] });
+    expect(score([row({})])).toMatchObject({ shownRight: ["kd-1"] });
   });
 
   it("reads five-orgs.json as labels too, so its orgs are measured", async () => {

@@ -375,8 +375,8 @@ export interface KnownDriftScore {
 }
 
 /**
- * G10-06 over the matchable items: an item is shown right when a shown or fact row on its operation names the
- * labeled artifact as behind; contradicted when a shown row on its operation names another artifact; typed when no
+ * G10-06 over the matchable items: an item is shown right when a shown row, or a fact row that is not an omission
+ * ruling ("left out on purpose" is not drift reported), on its operation names the labeled artifact as behind; contradicted when a shown row on its operation names another artifact; typed when no
  * shown row names it right but a not-judged row or an omission fact mentions it; untyped otherwise.
  */
 export function knownDriftStrict(items: readonly KnownDriftItem[], artifacts: ReadonlyMap<string, KnownDriftArtifact>, reports: ReadonlyMap<string, JudgedReportDoc | undefined>, mapOf: (org: string) => SubjectMapper): KnownDriftScore {
@@ -392,7 +392,7 @@ export function knownDriftStrict(items: readonly KnownDriftItem[], artifacts: Re
       if (!stale) return false;
       return (!want.role || stale.role === want.role) && (!want.surface || map(stale.surface ?? "") === want.surface);
     };
-    const said = [...found.shown, ...found.fact];
+    const said = [...found.shown, ...found.fact.filter((row) => row.omission === undefined)];
     if (said.some(names)) score.shownRight.push(item.id);
     else if (found.shown.some((row) => row.staleArtifact && want)) score.contradicted.push(item.id);
     else if (found.notJudged.length || found.fact.some((row) => row.omission !== undefined)) score.typed.push(item.id);
