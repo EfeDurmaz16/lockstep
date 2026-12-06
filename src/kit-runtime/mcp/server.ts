@@ -25,13 +25,14 @@ import {
   ProtocolErrorCode,
   Server,
   type ServerContext,
+  UnsupportedProtocolVersionError,
   WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { UnknownToolError, type McpApp } from "./app.js";
 import type { Fixtures, FixtureContext, FixtureResult } from "./conformance.js";
 import { LOOPBACK_HOSTS } from "./config.js";
-import { eraFeatures, type EraFeatures } from "./era.js";
+import { eraFeatures, PROTOCOL_VERSIONS, type EraFeatures } from "./era.js";
 import { bearerOf, checkScopes, isTokenFailure, resourceMetadataUrl, type TokenFailure, type TokenVerifier } from "./verify-token.js";
 
 export interface ServerInfo { name: string; version: string; title?: string; instructions?: string }
@@ -69,11 +70,18 @@ export interface ServerHandle {
   close(): Promise<void>;
 }
 
-/** The era of one request: the 2026-07-28 envelope when the request carries one, else the initialize handshake. */
+/**
+ * The era of one request: the 2026-07-28 envelope when the request carries one, else the initialize handshake. An
+ * envelope that names a revision this server does not speak is refused with the package's -32022 error, which lists
+ * the supported ones, instead of being served under a guessed era.
+ */
 export function eraOf(server: Server, ctx: ServerContext): EraFeatures {
   const envelope = ctx.mcpReq.envelope as Record<string, unknown> | undefined;
   const version = envelope?.[PROTOCOL_VERSION_META_KEY];
-  if (typeof version === "string") return eraFeatures(version, envelope?.[CLIENT_CAPABILITIES_META_KEY]);
+  if (typeof version === "string") {
+    if (!(PROTOCOL_VERSIONS as readonly string[]).includes(version)) throw new UnsupportedProtocolVersionError({ supported: [...PROTOCOL_VERSIONS], requested: version });
+    return eraFeatures(version, envelope?.[CLIENT_CAPABILITIES_META_KEY]);
+  }
   return eraFeatures(server.getNegotiatedProtocolVersion(), server.getClientCapabilities());
 }
 
