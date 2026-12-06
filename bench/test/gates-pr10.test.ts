@@ -1,7 +1,8 @@
 // The PR 10 gate scorers (bench/gates/pr10.ts): every row of bench/data/gates/pr10.json has a scorer; on a build
 // that writes no report.json the judged rows cannot run and say so while the evidence row still measures the view;
 // on a build that writes one, precision, false headlines, determinism, evidence and the unjudged share are read
-// from it; the spec side's evidence opens at the spec file's own path; the unlabeled rule of FR-02 version 2 holds; path holes are normalized without eating JSON braces.
+// from it; five-orgs.json counts as labels; the spec side's evidence opens at the spec file's own path; the
+// unlabeled rule of FR-02 version 2 holds; path holes are normalized without eating JSON braces.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -131,6 +132,22 @@ describe("PR 10 gate scorers", () => {
     const results = await checkGates({ schema: "bench.gates/v1", pr: 10, rows: ROWS }, "all", inputs(standInCli("new", true)));
     expect(results.map((result) => [result.row.id, result.status])).toEqual(ROWS.map((row) => [row.id, "met"]));
     expect(results.find((result) => result.row.id === "G10-02")!.measure).toMatchObject({ successes: 58, n: 60 });
+  });
+
+  it("reads five-orgs.json as labels too, so its orgs are measured", async () => {
+    const lockPath = join(root, "data", "corpus", "fleets.lock.json");
+    const lock = readFileSync(lockPath, "utf8");
+    const five = join(root, "data", "labels", "wire", "fleet", "judged", "five-orgs.json");
+    const orgs = (JSON.parse(lock) as { orgs: unknown[] }).orgs;
+    write(lockPath, JSON.stringify({ orgs: [...orgs, { org: "harbor-five", stratum: "well-known", heldOut: false, sources: [{ label: "python", repo: REPO, sha: SHA }] }] }));
+    write(five, JSON.stringify({ schema: "bench.labels/v1", id: "wire/fleet/judged/five-orgs", cases: [{ id: "five/1", org: "harbor-five", input: { kind: "org", ref: "x harbor-five" }, expect: [], judged: [{ match: { kind: "missing-in-sdk", subject: REPO, operationKey: "GET /loyalty/0/{}" }, class: "defect", kind: "missing-in-sdk", evidenceClass: "static-lexical" }] }] }));
+    try {
+      const [result] = await checkGates({ schema: "bench.gates/v1", pr: 10, rows: [gateRow("G10-13", "judged-determinism", "==", 0)] }, "all", inputs(standInCli("five", true)));
+      expect(result!.measure).toMatchObject({ value: 0, n: 3 });
+    } finally {
+      rmSync(five);
+      write(lockPath, lock);
+    }
   });
 
   it("counts unlabeled shown findings as not defect only above 10 percent of shown", () => {
