@@ -197,6 +197,25 @@ function usageNext(row: OperationRow): Failure["next"] {
   return [{ op: row.key, args: {} }, ...steps];
 }
 
+/**
+ * The recovery of a not-found on an item route that has no list to look the id up in: the command of the same group
+ * that creates this resource (same response type), which is where such ids come from. Empty when there is none.
+ */
+async function idSource(s: Session, row: OperationRow): Promise<Failure["next"]> {
+  if (!/\}$/.test(row.path) || !row.response.type) return [];
+  const at = row.cli.path.slice(0, -1).join(" ");
+  const group = s.deps.table.groups.find((entry) => entry.path.join(" ") === at);
+  const shape = JSON.stringify(row.response.type);
+  for (const key of group?.operations ?? []) {
+    if (key === row.key) continue;
+    const sibling = await s.deps.table.operation(key).catch(() => undefined);
+    if (sibling?.kind === "create" && sibling.cli.path.length && JSON.stringify(sibling.response.type) === shape) {
+      return [{ text: `check the id: the ids ${row.cli.path.join(" ")} takes come from ${s.bin} ${sibling.cli.path.join(" ")}` }];
+    }
+  }
+  return [];
+}
+
 /** The debug line naming where the credential and the base URL came from (the winner of each layer). */
 function sourcesLine(s: Session, target: ResolvedTarget): string {
   const credential = target.credential;
@@ -320,6 +339,7 @@ async function runOperation(s: Session, row: OperationRow, rest: readonly string
         if (s.agent !== undefined) err(s, leafHelp(s.identity, row, types, { all: true, examples: await s.commands.examples(row.key) }));
         if (!result.failure.next.length) result = { ...result, failure: { ...result.failure, next: usageNext(row) } };
       }
+      if (result.failure.reason === "not_found" && !result.failure.next.length) result = { ...result, failure: { ...result.failure, next: await idSource(s, row) } };
       const code = await fail(s, result.failure, globals, row, { warnings, ...(subject ? { subject } : {}) });
       return signals.code ?? code;
     }

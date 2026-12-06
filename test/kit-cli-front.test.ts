@@ -266,6 +266,40 @@ describe("errors", () => {
     expect(errorDoc(typed.stderr)?.fields).toBeUndefined();
   });
 
+  it("on a not-found item with no list, names the command its ids come from", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kit-cli-links-"));
+    const spec = join(dir, "links.yaml");
+    writeFileSync(spec, `openapi: 3.0.3
+info: { title: Linker, version: "1.0.0" }
+servers: [{ url: "https://api.linker.test" }]
+paths:
+  /v1/links:
+    post:
+      operationId: createLink
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { url: { type: string } } } } } }
+      responses: { "201": { description: made, content: { application/json: { schema: { $ref: "#/components/schemas/Link" } } } } }
+  /v1/links/{id}:
+    get:
+      operationId: getLink
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Link" } } } }
+        "404": { description: missing }
+components:
+  schemas:
+    Link: { type: object, properties: { id: { type: string }, url: { type: string } } }
+`);
+    const linker = writeContractKit(spec);
+    try {
+      const run = await runCli(linker, server, ["links", "get", "lnk_9"], { script: { steps: [{ match: { path: "/v1/links/lnk_9" }, respond: [{ status: 404, body: { json: { message: "no such link" } } }] }] } });
+      expect(run.exit).toBe(1);
+      expect(errorDoc(run.stderr)?.next).toEqual([`check the id: the ids links get takes come from ${linker.identity.bins.cli} links create`]);
+    } finally {
+      linker.cleanup();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("refuses a usage problem with exit 2 before any request, naming every bad value at once", async () => {
     const both = await runCli(harbor, server, ["orders", "list", "--page-size", "abc", "--status", "bogus"]);
     expect(both.exit).toBe(2);
