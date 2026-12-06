@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { claimsEligible, compareLab, firstFailingClaim, formatLabSummary, inventorySpec, labResultsName, loadCorpus, scoreDocs, type LabSummary } from "../../lab/generation-lab.js";
-import { parseOpenApi, generateSurfaces } from "../../../test/helpers/compat.js";
+import { specView, viewKit } from "../../../test/helpers/kit-gen.js";
 import { groupingKind } from "../../../src/shape.js";
 import { writeGenerated } from "../../../src/write.js";
 
@@ -28,8 +28,8 @@ function compilePython(files: Record<string, string>): { status: number | null; 
 describe("generation lab docs grade", () => {
   it("finds the token guidance under the kit's own credential name", () => {
     const text = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
-    const ir = parseOpenApi("examples/widget/openapi.yaml", text);
-    const readme = generateSurfaces(ir, { sanitizeIds: true, specText: text }).files["README.md"]!;
+    const ir = specView("examples/widget/openapi.yaml", text);
+    const readme = viewKit(ir, { sanitizeIds: true, specText: text }).files["README.md"]!;
     expect(readme).toContain("WIDGET_API_KEY");
     expect(scoreDocs(true, readme, ir).evidence).toContain("token via WIDGET_API_KEY");
   });
@@ -82,8 +82,8 @@ paths:
 describe("generation fixtures", () => {
   it("generates valid Python for duplicated path parameters", () => {
     const file = resolve("experiments/generation/fixtures/dup-path-params.yaml");
-    const ir = parseOpenApi(file, readFileSync(file, "utf8"));
-    const files = generateSurfaces(ir).files;
+    const ir = specView(file, readFileSync(file, "utf8"));
+    const files = viewKit(ir).files;
     // The path parameter declared on the path item and on the operation is one Python argument.
     const op = contractOf(files).find((candidate) => candidate.operationId === "getProjectStatusesForProject");
     expect(op?.fields.filter((field) => field.in === "path").map((field) => field.names.python)).toEqual(["project_gid"]);
@@ -93,7 +93,7 @@ describe("generation fixtures", () => {
 
   it("marks versioned-path fixtures as good grouping", () => {
     const file = resolve("experiments/generation/fixtures/versioned-paths.yaml");
-    const ir = parseOpenApi(file, readFileSync(file, "utf8"));
+    const ir = specView(file, readFileSync(file, "utf8"));
     expect(groupingKind(ir)).toBe("good");
   });
 
@@ -159,10 +159,10 @@ describe("generation fixtures", () => {
     const entry = loadCorpus(process.cwd()).find((item) => item.id === "n8n");
     expect(entry?.file).toBe("experiments/generation/fixtures/n8n/openapi.yml");
     const file = resolve(entry!.file!);
-    const ir = parseOpenApi(file, readFileSync(file, "utf8"), entry?.overlay);
+    const ir = specView(file, readFileSync(file, "utf8"), { overlay: entry?.overlay });
     expect(ir.source.operationCount).toBeGreaterThan(50);
     expect(ir.name).toMatch(/n8n/i);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     const operations = contractOf(files);
     expect(operations).toHaveLength(ir.source.operationCount);
     // The TypeScript kit loads and every operation's method is where the surface contract says.
@@ -186,13 +186,13 @@ describe("generation fixtures", () => {
     expect(entry?.file).toBe("experiments/generation/fixtures/mailchimp/swagger.json");
     expect(entry?.overlay?.refs?.["https://us22.api.mailchimp.com/schema/3.0/"]).toBe("./schema/");
     const file = resolve(entry!.file!);
-    const ir = parseOpenApi(file, readFileSync(file, "utf8"), entry?.overlay);
+    const ir = specView(file, readFileSync(file, "utf8"), { overlay: entry?.overlay });
     expect(ir.source.operationCount).toBeGreaterThanOrEqual(2);
     expect(ir.resources.flatMap((resource) => resource.operations).map((op) => op.id).sort()).toEqual([
       "getPing",
       "getRoot",
     ]);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     const ping = contractOf(files).find((op) => op.operationId === "getPing");
     expect(ping?.names.ts?.path).toEqual(["ping", "get"]);
     expect(ping?.names.python?.path).toEqual(["ping", "get"]);

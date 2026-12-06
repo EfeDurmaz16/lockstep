@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
 import { buildDocCall } from "../src/doc-calls.js";
 import {
   EXAMPLE_TIMESTAMP,
@@ -12,9 +11,11 @@ import {
   synthesizeBody,
 } from "../src/example-synth.js";
 import { viewExampleHints } from "../src/graph/legacy.js";
-import { parseLlmsTxt, validateSkill } from "../src/llms-txt.js";
 import { kitIdentity } from "../src/client/identity.js";
+import { parseLlmsTxt } from "../src/surfaces/docs/llms.js";
+import { validateSkill } from "../src/surfaces/docs/skills.js";
 import { literalGraph } from "./support/graph-literal.js";
+import { specView } from "./helpers/kit-gen.js";
 
 /** The kit identity of a spec with this title (src/client/identity.ts), which names every brand string. */
 function identityOf(title: string) {
@@ -23,7 +24,7 @@ function identityOf(title: string) {
 const envPrefixFor = (title: string): string => identityOf(title).envPrefix;
 const productNameFor = (title: string): string => identityOf(title).product;
 
-const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+const harbor = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
 
 describe("example synthesizer", () => {
   const schemas = harbor.schemas;
@@ -96,7 +97,7 @@ components:
         stability: { type: number, example: "high" }
         labels: { type: array, items: { type: string, example: "calm" } }
 `;
-    const api = parseOpenApi("hinted", text);
+    const api = specView("hinted", text);
     const op = api.resources[0]!.operations[0]!;
     const body = synthesizeBody(op, { schemas: api.schemas, hints: viewExampleHints(api, text) });
     // `stability: "high"` contradicts its own number schema, so the synthesizer ignores it.
@@ -105,6 +106,7 @@ components:
 });
 
 describe("docs conventions", () => {
+  // The llms.txt and skill rules moved with the contract docs renderer (src/surfaces/docs/llms.ts and skills.ts).
   it("rejects an llms.txt that breaks the convention", () => {
     expect(parseLlmsTxt("no heading\n").errors[0]).toMatch(/must start with an H1/);
     expect(parseLlmsTxt("# A\n\n> s\n\n## Docs\n\nprose under a section\n").errors[0]).toMatch(/only "- \[name\]\(url\)/);

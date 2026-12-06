@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { recover } from "../src/recover/build.js";
 import { recoverFrom, runRecover } from "../src/recover/command.js";
 import type { Exchange, Provenance } from "../src/recover/types.js";
@@ -104,7 +104,7 @@ describe("recover: six SDKs and docs, no spec, no traffic", async () => {
   it("is a document the compiler reads", () => {
     const file = join(scratch, "formo.json");
     writeFileSync(file, JSON.stringify(doc));
-    const ir = parseOpenApi(file, JSON.stringify(doc));
+    const ir = specView(file, JSON.stringify(doc));
     expect(ir.resources.flatMap((resource) => resource.operations).length).toBe(report.summary.operations);
   });
 });

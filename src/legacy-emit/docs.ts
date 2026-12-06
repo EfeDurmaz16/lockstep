@@ -1,73 +1,23 @@
 import { type ApiIR, type AuthScheme, type Operation, type Resource, IDEMPOTENCY_HEADER } from "../ir.js";
 import { asObject, declaredArg } from "../schema.js";
-import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./reference-values.js";
-import { packageNamesOf, type PackageNames } from "../package-artifacts.js";
-import { buildCliModel, pathParamsInPathOrder } from "../cli-kit/model.js";
-import { renderKitDocs } from "../kit-docs.js";
-import { viewExampleHints } from "../graph/legacy.js";
+import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedRecord } from "./reference-values.js";
+import { packageNamesOf } from "../package-artifacts.js";
 import { renderChangelog, renderMigration, type ReleaseState } from "../kit/release.js";
 import { nativeTsCall } from "../doc-calls.js";
 import type { ExampleArgs } from "../example-synth.js";
 import { tsBindingOf } from "../emit/ts/calls.js";
 import type { PublishConfig } from "../project.js";
-import { classicToolBase } from "../client/names/collisions.js";
-import { MCP_CLASSIC_MAX, type McpMode } from "../kit/options.js";
 import { seedArg, pyLiteral } from "./shared.js";
 import type { GenerateOptions, SurfacePlan } from "./plan.js";
-import { PAGER_PRIMARY, PAGER_DEPRECATED, authOf, groupSurfaceEntries, declaredRegistries } from "./shared.js";
-import { adapterIdentity, legacyGoldenPath, legacyMember, legacyNames, legacyPageable, legacyPager, type LegacyNames } from "./adapter.js";
-import type { EmittedSymbol, EmittedSymbols } from "../client/bind.js";
-import { cliEnvOf, cliOperationInputs } from "./cli.js";
+import { authOf } from "./shared.js";
+import { adapterIdentity, legacyGoldenPath, type LegacyNames } from "./adapter.js";
 
-const SKILL_PER_RESOURCE_MAX = 16;
 
 /** A GraphQL op whose variables are all optional takes an optional body, so a
  *  documented `client.ns.field()` call compiles. */
 function gqlOptionalBody(op: Operation): boolean {
   return Boolean(op.graphql && op.body && op.body.kind === "object" && op.body.required.length === 0);
 }
-
-/** One line per namespace: the whole callable surface, cheap enough to sit in
- *  a model's context. This is what lets an agent find products.get without
- *  grepping half a megabyte of sdk source. */
-export function agentSurfaceLines(api: ApiIR, planned: LegacyNames): string[] {
-  const lines: string[] = [];
-  for (const [ns, rows] of groupSurfaceEntries(planned, api, "ts", undefined)) {
-    const members: string[] = [];
-    for (const { op } of rows) {
-      const alias = legacyMember(planned, op, "ts").method;
-      const args = [
-        ...op.pathParams.map((param) => param.name),
-        ...(op.body ? [op.bodyRequired ? "body" : "body?"] : []),
-        ...(op.queryParams.length ? [op.queryParams.some((param) => param.required) ? "query" : "query?"] : []),
-        ...(op.headerParams.some((param) => param.required) ? ["headers"] : []),
-      ];
-      members.push(`${alias}(${args.join(", ")})`);
-    }
-    const lists = rows.filter(({ op }) => legacyPageable(planned, op));
-    const pagerSig = (list: { resource: Resource; op: Operation }) => {
-      const args: string[] = [];
-      if (list.op.pagination?.location === "body") {
-        const body = asObject(list.op.body ?? { kind: "any" }, api.schemas);
-        args.push(body?.required.length || list.op.queryParams.some((param) => param.required) ? "body" : "body?");
-      }
-      if (list.op.queryParams.length) args.push(list.op.queryParams.some((param) => param.required) ? "query" : "query?");
-      args.push("opts?");
-      return `(${args.join(", ")})`;
-    };
-    if (lists.length === 1 && lists[0]) {
-      const sig = pagerSig(lists[0]);
-      members.push(`${PAGER_PRIMARY.js}${sig} [async iterator]`, `${PAGER_DEPRECATED.js}${sig} -> array (buffers every row)`);
-    } else {
-      for (const list of lists) {
-        members.push(`${legacyPager(planned, list.op, "ts") ?? PAGER_PRIMARY.js}${pagerSig(list)} [async iterator]`);
-      }
-    }
-    lines.push(`- ${ns}: ${members.join(", ")}`);
-  }
-  return lines;
-}
-
 
 interface GeneratedExample {
   ts: string;
@@ -268,128 +218,6 @@ function exampleFor(
       !unpredictableQuery &&
       !missingRequiredTransportParam,
   };
-}
-
-export interface KitCall {
-  /** The operation, so a caller can find its native binding in the kit's surface manifest. */
-  op: Pick<Operation, "method" | "path" | "id">;
-  resource: string;
-  verb: string;
-  seed: string;
-  pathCount: number;
-  tsExpr: string;
-  cliArgs: string[];
-  /** Classic MCP mode addresses the same operation by tool name and JSON arguments. */
-  toolName: string;
-  toolArgs: Record<string, string | number | boolean | Record<string, unknown>>;
-  /** The same path values the CLI flags and the tool args carry. */
-  pathArgs: (string | number | boolean)[];
-  /** The path parameter name of each pathArgs entry. */
-  pathNames: string[];
-  /** The positional args after the path params: body, dispatch query, dispatch
-   *  headers, trimmed at trailing gaps. sdkValue replays exactly this. */
-  tail: unknown[];
-  /** JSON body for a mutating comparable call. The check resets the reference
-   *  server before each surface replays it, so all three see identical state. */
-  body?: Record<string, unknown>;
-}
-
-function toKitCall(
-  api: ApiIR,
-  resource: Resource,
-  op: Operation,
-  body: Record<string, unknown> | undefined,
-  surfacePlan: SurfacePlan,
-): KitCall {
-  const planned = surfacePlan.operations.find((row) =>
-    row.sourceResource === resource.name && row.operationId === op.id && row.method === op.method.toUpperCase() && row.path === op.path,
-  );
-  if (!planned) throw new Error(`surface plan missing ${op.method.toUpperCase()} ${op.path}`);
-  const ns = planned.semantic.ts.resource;
-  const verb = planned.semantic.ts.method;
-  const seed = String(seedId(resource, 1, api.schemas));
-  // The positional tail after the path args: body, query, headers, trimmed at
-  // trailing gaps. sdkValue replays exactly this. Wire constants are not in it:
-  // the transport sends them and no surface asks for them.
-  const tail: unknown[] = [
-    ...(op.body ? [body] : []),
-    ...(op.queryParams.length ? [undefined] : []),
-    ...(op.headerParams.length ? [undefined] : []),
-  ];
-  while (tail.length && tail[tail.length - 1] === undefined) tail.pop();
-  const args = [
-    ...op.pathParams.map((param) => JSON.stringify(seedArg(api, resource, param))),
-    ...tail.map((value) => (value === undefined ? "undefined" : JSON.stringify(value))),
-  ].join(", ");
-  // The documented CLI grammar: path params are positional, in the order the path names them.
-  const positionals = pathParamsInPathOrder(op).map((param) => String(seedArg(api, resource, param)));
-  return {
-    op: { method: op.method, path: op.path, id: op.id },
-    resource: ns,
-    verb,
-    seed,
-    pathCount: op.pathParams.length,
-    pathArgs: op.pathParams.map((param) => seedArg(api, resource, param)),
-    pathNames: op.pathParams.map((param) => param.name),
-    tsExpr: `client.${ns}.${verb}(${args})`,
-    cliArgs: [planned.cli.resource, planned.cli.command, ...positionals, ...(body ? ["--data", JSON.stringify(body)] : []), "--json"],
-    toolName: classicToolBase(ns, verb),
-    toolArgs: {
-      ...Object.fromEntries(op.pathParams.map((param) => [param.name, seedArg(api, resource, param)])),
-      ...(body ? { body } : {}),
-    },
-    tail,
-    ...(body ? { body } : {}),
-  };
-}
-
-/**
- * The representative calls claims 2 and 3 replay. `canCall` narrows the pick:
- * check passes path arguments only, so it skips operations whose required
- * query or header inputs it would leave out.
- */
-export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = legacyNames(api).surface, canCall: (op: Operation) => boolean = () => true): KitCall[] {
-  const calls: KitCall[] = [];
-  for (const resource of api.resources) {
-    const get = resource.operations.find((op) => canCall(op) && op.kind === "get" && op.pathParams.length > 0 && !op.stream);
-    if (get) {
-      calls.push(toKitCall(api, resource, get, undefined, surfacePlan));
-      break;
-    }
-  }
-  for (const resource of api.resources) {
-    const list = resource.operations.find((op) => canCall(op) && op.kind === "list" && op.pathParams.length === 0 && !op.stream);
-    if (list) {
-      calls.push(toKitCall(api, resource, list, undefined, surfacePlan));
-      break;
-    }
-  }
-  if (!calls.length) {
-    const picked = legacyGoldenPath(legacyNames(api)).find((candidate) => canCall(candidate.op));
-    if (picked && !picked.op.stream && !picked.op.body) {
-      calls.push(toKitCall(api, picked.resource, picked.op, undefined, surfacePlan));
-    }
-  }
-  // A spec with no safe read still has verifiable surfaces: replay one JSON
-  // write against the reference server, reset before each surface, and the
-  // deterministic store answers all three identically.
-  if (!calls.length) {
-    for (const withPathParams of [false, true]) {
-      for (const resource of api.resources) {
-        const write = resource.operations.find(
-          (op) =>
-            canCall(op) && op.method.toUpperCase() === "POST" && op.body && !op.stream && !op.graphql &&
-            Boolean(asObject(op.body, api.schemas)) &&
-            encodedBodySurvives(op, api.schemas) &&
-            (op.pathParams.length > 0) === withPathParams,
-        );
-        if (write) {
-          return [toKitCall(api, resource, write, exampleBody(write, api.schemas), surfacePlan)];
-        }
-      }
-    }
-  }
-  return calls;
 }
 
 export function generateQuickstarts(api: ApiIR, _publish: PublishConfig | undefined, planned: LegacyNames): Record<string, string> {
@@ -606,96 +434,22 @@ asyncio.run(main())
   };
 }
 
-/** README, MAINTAINING, reference, llms, AGENTS, skills, CHANGELOG and MIGRATION. */
-export function kitDocFiles(
+/** CHANGELOG.md and MIGRATION.md alone: the release notes the contract docs group keeps from their writer (design-pr7 stage d1). */
+export function kitReleaseNoteFiles(
   api: ApiIR,
   ctx: {
     planned: LegacyNames;
-    mode: McpMode;
-    names: PackageNames;
     version: string;
-    pythonFloor: string;
     /** The kit's release state: CHANGELOG.md is rendered from it (src/kit/generate.ts puts the first-release entry on a fresh kit). */
     release: ReleaseState;
     /** Not read: the `--previous` changelog path is retired (design-pr8 4.3); `lockstep bump --write` records a release. */
     previous?: PreviousKit;
     options?: GenerateOptions;
   },
-  emitted?: EmittedSymbols[],
 ): Record<string, string> {
-  const { planned } = ctx;
-  const errorNames = ctx.options?.naming?.errors;
-  const hints = ctx.options?.exampleHints ?? viewExampleHints(api, ctx.options?.specText);
   // MIGRATION.md is the release state's migration sections (empty, and no file, when no entry carries any).
   const migration = renderMigration(ctx.release, api.name);
-  // The docs type CLI calls the way the kit CLI (#93) parses them: its command table
-  // says which path ids are positional and what each parameter's flag is.
-  const cliEnv = cliEnvOf(planned.model.identity);
-  const cliModel = buildCliModel({ api, bin: ctx.names.npmBin, version: ctx.version, env: cliEnv, operations: cliOperationInputs(api, planned) });
-  const cliCommands = new Map(cliModel.commands.map((command) => [`${command.resource} ${command.name}`, command]));
-  const files = renderKitDocs({
-    api,
-    brand: adapterIdentity(planned.model).brand,
-    plan: planned.surface,
-    names: ctx.names,
-    // Only an explicit registry name counts; a title-derived name may be someone else's package.
-    registries: declaredRegistries(ctx.options),
-    className: planned.model.identity.clientClass.ts,
-    asyncClassName: planned.model.identity.clientClass.pythonAsync,
-    version: ctx.version,
-    pythonFloor: ctx.pythonFloor,
-    nodeFloor: "22",
-    mode: ctx.mode,
-    mcpCap: MCP_CLASSIC_MAX,
-    ...(hints ? { hints } : {}),
-    ...(errorNames ? { errorNames } : {}),
-    agentSurface: agentSurfaceLines(api, planned),
-    isPageable: (op) => legacyPageable(planned, op),
-    pagerName: { js: PAGER_PRIMARY.js, py: PAGER_PRIMARY.py, jsDeprecated: PAGER_DEPRECATED.js },
-    changelog: renderChangelog(ctx.release, api.name),
-    ...(migration ? { migration } : {}),
-    cliShape: (plan) => {
-      const command = cliCommands.get(`${plan.cli.resource} ${plan.cli.command}`);
-      if (!command) return undefined;
-      return {
-        positional: command.options.filter((option) => option.positional).map((option) => option.wire),
-        flags: Object.fromEntries(command.options.filter((option) => !option.positional && option.in !== "body").map((option) => [`${option.in}:${option.wire}`, option.flag])),
-      };
-    },
-    cliEnv: { apiKey: cliEnv.apiKey, baseUrl: cliEnv.baseUrl },
-    tsShape: (plan) => {
-      const key = planned.routes.get(`${plan.method} ${plan.path} ${plan.operationId}`);
-      const contract = key ? planned.model.operations.get(key) : undefined;
-      return contract?.names.ts ? tsBindingOf(contract) : undefined;
-    },
-    pyPath: (plan) => {
-      const key = planned.routes.get(`${plan.method} ${plan.path} ${plan.operationId}`);
-      const path = key ? planned.model.operations.get(key)?.names.python?.path : undefined;
-      return path?.length ? path : undefined;
-    },
-  }, SKILL_PER_RESOURCE_MAX).files;
-  emitted?.push({ target: "docs", operations: referenceHeadings(planned, files) });
-  return files;
-}
-
-/**
- * The docs' account for bind: an operation's anchor is its `## <method>` heading on the reference page whose
- * title is its namespace (`# <namespace>`). Read from the pages just rendered, so a method the reference leaves
- * out is missing.
- */
-function referenceHeadings(planned: LegacyNames, files: Record<string, string>): EmittedSymbol[] {
-  const written = new Set<string>();
-  for (const [path, text] of Object.entries(files)) {
-    if (!path.startsWith("reference/") || !path.endsWith(".md")) continue;
-    const namespace = /^# (\S+)\n/.exec(text)?.[1];
-    if (!namespace) continue;
-    for (const match of text.matchAll(/^## (\S+)$/gm)) written.add(`${namespace}\0${match[1]}`);
-  }
-  return [...planned.model.operations.keys()].flatMap((key) => {
-    const row = planned.rows.get(key);
-    if (!row || !written.has(`${row.semantic.ts.resource}\0${row.semantic.ts.method}`)) return [];
-    return [{ key, path: [row.semantic.ts.resource, row.semantic.ts.method] }];
-  });
+  return { "CHANGELOG.md": renderChangelog(ctx.release, api.name), ...(migration ? { "MIGRATION.md": migration } : {}) };
 }
 
 /** The kit `--previous` names: its view, its spec text, the version it shipped under, and its names. */

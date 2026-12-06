@@ -32,7 +32,7 @@ import {
 } from "./example-synth.js";
 
 /** The slice of a surface-plan row a documented call needs. */
-export interface DocCallNames {
+interface DocCallNames {
   /**
    * `chain`, when the SDK nests the operation (`["orders", "items", "list"]`), is the path from the client the
    * documented call takes; a flat name is `resource.method`.
@@ -81,7 +81,7 @@ export interface DocCall {
   readonly usesUpload: boolean;
 }
 
-export interface DocCallOptions {
+interface DocCallOptions {
   readonly hints?: ExampleHints;
   /** Environment variable the curl line reads the credential from. */
   readonly apiKeyEnv?: string;
@@ -104,7 +104,7 @@ function member(root: string, name: string): string {
 }
 
 /** `customer_id` -> the first seeded customer. Only nouns the API models resolve. */
-export function seededIdLookup(api: ApiIR): (noun: string) => string | number | undefined {
+function seededIdLookup(api: ApiIR): (noun: string) => string | number | undefined {
   const byNoun = new Map<string, Resource>();
   for (const resource of api.resources) {
     for (const key of [resource.singular, resource.name, resource.name.replace(/s$/, "")]) {
@@ -120,12 +120,12 @@ export function seededIdLookup(api: ApiIR): (noun: string) => string | number | 
   };
 }
 
-export function synthOptionsFor(api: ApiIR, resource: Resource | undefined, hints?: ExampleHints): SynthOptions {
+function synthOptionsFor(api: ApiIR, resource: Resource | undefined, hints?: ExampleHints): SynthOptions {
   return { schemas: api.schemas, hints, idFor: seededIdLookup(api), subject: resource?.singular };
 }
 
 /** The reference store's first id for a path param, typed to the param. */
-export function seededPathValue(api: ApiIR, resource: Resource, param: Param): Scalar {
+function seededPathValue(api: ApiIR, resource: Resource, param: Param): Scalar {
   const base = seedId(resource, 1, api.schemas);
   const kind = scalarKind(param.schema, api.schemas);
   if (kind === "integer" || kind === "number") return typeof base === "number" ? base : 1;
@@ -134,7 +134,7 @@ export function seededPathValue(api: ApiIR, resource: Resource, param: Param): S
 }
 
 /** The spec's raw request schemas for an operation, when the spec text was read. */
-export function routeConstraints(hints: ExampleHints | undefined, op: Operation): RouteConstraints | undefined {
+function routeConstraints(hints: ExampleHints | undefined, op: Operation): RouteConstraints | undefined {
   return hints?.constraints?.routes.get(`${op.method.toUpperCase()} ${op.path}`);
 }
 
@@ -148,7 +148,7 @@ function paramValid(api: ApiIR, spec: SpecConstraints | undefined, raw: unknown,
  * seeded id breaks (`format_type` is `srt`, `webvtt` or `json`, not `dubbing_1`)
  * takes the spec's own example or enum member, else a value conformed to it.
  */
-export function documentedPathValue(api: ApiIR, resource: Resource, op: Operation, param: Param, hints?: ExampleHints): Scalar {
+function documentedPathValue(api: ApiIR, resource: Resource, op: Operation, param: Param, hints?: ExampleHints): Scalar {
   const seeded = seededPathValue(api, resource, param);
   const spec = hints?.constraints;
   const raw = routeConstraints(hints, op)?.params.get(`path:${param.name}`);
@@ -303,7 +303,8 @@ function kebabFlag(name: string): string {
  */
 function cliArgsFor(args: ExampleArgs, names: NonNullable<DocCallNames["cli"]>): string[] | undefined {
   if (containsFile(args.body)) return undefined;
-  const out = [names.resource, names.command];
+  // A nested resource ("orders items") is one word per group.
+  const out = [...names.resource.split(" ").filter(Boolean), names.command];
   const order = names.positional ?? args.path.map(({ name }) => name);
   const pathValues = new Map(args.path.map(({ name, value }) => [name, value]));
   for (const name of order) if (pathValues.has(name)) out.push(String(pathValues.get(name)));

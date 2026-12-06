@@ -1,0 +1,49 @@
+{
+  "id": "wire-read-only-sends-nothing",
+  "kind": "invoke",
+  "subject": "wire",
+  "why": "read-only mode sends 0 requests for a write",
+  "table": "harbor",
+  "op": "POST /v1/customers",
+  "raw": {
+    "values": {
+      "body:email": "ada@example.com",
+      "body:name": "Ada"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "unsupported",
+      "sent": "none"
+    },
+    "exchanges": 0
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {},
+        "respond": [
+          {
+            "status": 201,
+            "body": {
+              "json": {
+                "id": "cus_1",
+                "email": "ada@example.com",
+                "name": "Ada",
+                "phone": null,
+                "created_at": "2026-11-18T00:00:00Z"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "context": {
+    "consent": {
+      "readOnly": true,
+      "yes": true
+    }
+  }
+}

@@ -4,17 +4,17 @@
  * file only looks them up and arranges them, so no legacy emitter keeps a
  * decider of its own once stage m1-switch points it here.
  *
- *   adapterSurfacePlan      the SurfacePlan the emitters and surface-manifest.json read
+ *   adapterSurfacePlan      the SurfacePlan the SDK emitters read
  *   adapterMember           resourceAliasMaps, surfaceNs, aliasName
  *   adapterNamespacePager   nsPagerName (`paginate`, `paginate<Alias>`)
- *   adapterFieldNames       the semantic parameter, keyword, Go field, CLI flag and MCP property names
  *   adapterGo               the Go service and method, the name change impact prints
- *   adapterCli              cliNames and FlagNames
- *   adapterMcpTool          buildMcpServerPlan's tool names; adapterClassicTool: classicToolName
  *   adapterIdentity         every brand string a surface prints: the product, the one env prefix, the one
  *                           credential and base URL names, packages, bins, client classes, the version, the
  *                           Go package and module, and the MCP server's names
- *   adapterPageable         isPageable; legacyGoldenPath: the quickstart order
+ *   legacyGoldenPath        the quickstart order
+ *
+ * The CLI and MCP lookups (adapterCli, adapterMcpTool, adapterClassicTool) left with the legacy CLI and MCP
+ * emitters in stage x1-switch-cut; those surfaces read the model directly (src/surfaces).
  *
  * Pure: no module state, no file, no environment. It imports src/client and is
  * never imported by it. Lookups are keyed by the graph's OperationKey; a
@@ -54,7 +54,7 @@ import type {
  * --------------------------------------------------------------------- */
 
 /** The contract of one operation. Throws when the model does not hold it. */
-export function adapterContract(model: ClientModel, key: OperationKey): OperationContract {
+function adapterContract(model: ClientModel, key: OperationKey): OperationContract {
   const contract = model.operations.get(key);
   if (!contract) throw new Error(`adapter: the client model has no operation ${key}`);
   return contract;
@@ -74,7 +74,7 @@ function requiredSymbol(model: ClientModel, key: OperationKey, target: TargetId)
  * Names per target.
  * --------------------------------------------------------------------- */
 
-export interface AdapterMember {
+interface AdapterMember {
   /** The flat namespace the SDK keys the resource class on: surfaceNs. */
   readonly namespace: string;
   /** The method member: resourceAliasMaps. */
@@ -90,24 +90,14 @@ export function adapterMember(model: ClientModel, key: OperationKey, target: Mem
 }
 
 /** nsPagerName: the namespace pager (`paginate`, `paginate<Alias>`, Go `<Method>AutoPaging`, CLI `--all`). */
-export function adapterNamespacePager(model: ClientModel, key: OperationKey, target: TargetId): string | undefined {
+function adapterNamespacePager(model: ClientModel, key: OperationKey, target: TargetId): string | undefined {
   return adapterContract(model, key).page?.symbols[target]?.name;
 }
 
-/** The parameter, keyword, flag or tool property name of every field of an operation on one target, by WireField id. */
-export function adapterFieldNames(model: ClientModel, key: OperationKey, target: TargetId): ReadonlyMap<string, string> {
-  const out = new Map<string, string>();
-  for (const field of adapterContract(model, key).fields) {
-    const name = field.symbols[target]?.name;
-    if (name !== undefined) out.set(field.id, name);
-  }
-  return out;
-}
-
-export interface AdapterGo { readonly service: string; readonly method: string; readonly pager?: string }
+interface AdapterGo { readonly service: string; readonly method: string; readonly pager?: string }
 
 /** The Go service field and method; absent for an operation Go emits no method for. */
-export function adapterGo(model: ClientModel, key: OperationKey): AdapterGo | undefined {
+function adapterGo(model: ClientModel, key: OperationKey): AdapterGo | undefined {
   const symbol = symbolOf(model, key, "go");
   if (!symbol) return undefined;
   const pager = adapterNamespacePager(model, key, "go");
@@ -115,51 +105,16 @@ export function adapterGo(model: ClientModel, key: OperationKey): AdapterGo | un
 }
 
 /** `Service.Method`, the Go name `lockstep names` and change impact print. */
-export function adapterGoSymbol(model: ClientModel, key: OperationKey): string | undefined {
+function adapterGoSymbol(model: ClientModel, key: OperationKey): string | undefined {
   const go = adapterGo(model, key);
   return go ? `${go.service}.${go.method}` : undefined;
-}
-
-export interface AdapterCli {
-  readonly group: string;
-  readonly command: string;
-  /** Flag names without `--`, by WireField id; path fields are the positionals. */
-  readonly flags: ReadonlyMap<string, string>;
-  /** The command walks every page with `--all`. */
-  readonly all: boolean;
-}
-
-/** cliNames and FlagNames. */
-export function adapterCli(model: ClientModel, key: OperationKey): AdapterCli {
-  const symbol = requiredSymbol(model, key, "cli");
-  const contract = adapterContract(model, key);
-  return { group: symbol.path[0] ?? "", command: symbol.name, flags: adapterFieldNames(model, key, "cli"), all: contract.page?.symbols.cli !== undefined };
-}
-
-/** The MCP server's tool name (buildMcpServerPlan). */
-export function adapterMcpTool(model: ClientModel, key: OperationKey): string {
-  return adapterContract(model, key).mcp.tool;
-}
-
-/** classicToolName: the tool name classic mode's mcp.ts declares. */
-export function adapterClassicTool(model: ClientModel, key: OperationKey): string {
-  return adapterContract(model, key).mcp.classicTool;
-}
-
-/* ------------------------------------------------------------------------
- * Pages.
- * --------------------------------------------------------------------- */
-
-/** isPageable: the SDKs walk this list. */
-export function adapterPageable(model: ClientModel, key: OperationKey): boolean {
-  return adapterContract(model, key).page !== undefined;
 }
 
 /* ------------------------------------------------------------------------
  * Identity.
  * --------------------------------------------------------------------- */
 
-export interface AdapterIdentity {
+interface AdapterIdentity {
   /** The docs' brand strings: the product and the one env prefix, credential and base URL names. */
   readonly brand: { readonly product: string; readonly envPrefix: string; readonly apiKeyEnv: string; readonly baseUrlEnv: string };
   /** packageNames. */
@@ -220,17 +175,6 @@ export function adapterIdentity(model: ClientModel): AdapterIdentity {
 
 /** The name the legacy emitters already give the one scheme of a spec that declares none. */
 const FALLBACK_SCHEME = "$default";
-
-/**
- * Whether `api` is the view `adapterAuthView` wrote a fallback into: its one scheme is the fallback,
- * so the spec itself declares none. A declared scheme cannot carry this name, because OpenAPI
- * component names do not allow `$`. The docs read it to keep saying the API declares no
- * authentication while they name the one optional credential.
- */
-export function isAuthFallbackView(api: ApiIR): boolean {
-  const names = Object.keys(api.authSchemes ?? {});
-  return names.length === 1 && names[0] === FALLBACK_SCHEME;
-}
 
 /** A copy with `patch` applied that keeps every own property, the non-enumerable graph links included. */
 function withPatch<T extends object>(value: T, patch: Partial<T>): T {
@@ -413,7 +357,8 @@ export function adapterSurfacePlan(model: ClientModel, graph: ApiGraph, sanitize
           inputs: pythonInputs(contract, node, index, sanitize),
         }),
       }),
-      cli: Object.freeze({ resource: cli.path[0] ?? "", command: cli.name }),
+      // A standard-tree command nests (`orders items list`): the resource is every group word before the command.
+      cli: Object.freeze({ resource: cli.path.slice(0, -1).join(" "), command: cli.name }),
       mcp: Object.freeze({ resource: ts.namespace, verb: ts.method }),
       docs: Object.freeze({ resource: ts.namespace, method: ts.method }),
     });
@@ -439,7 +384,7 @@ function legacyResourceNames(graph: ApiGraph): Map<OperationKey, string> {
  * --------------------------------------------------------------------- */
 
 /** The generation settings that reach the planner (GenerateOptions' naming, lock, identity and MCP fields), and the id spelling. */
-export interface LegacyNamesOptions extends GenerationSettings {
+interface LegacyNamesOptions extends GenerationSettings {
   readonly sanitizeIds?: boolean;
   /** The kit's lock. A format 1 lock is migrated in memory against the view's own graph (nothing is written). */
   readonly lockfile?: LockV2 | LockfileV1;
@@ -548,11 +493,6 @@ export function legacyRawId(names: LegacyNames, op: Operation, target: MemberTar
   return found;
 }
 
-/** isPageable. */
-export function legacyPageable(names: LegacyNames, op: Operation): boolean {
-  return adapterPageable(names.model, legacyKeyOf(names, op));
-}
-
 /** `Service.Method`, the Go name a legacy operation gets; absent for an operation Go emits no method for. */
 export function legacyGoSymbol(names: LegacyNames, op: Operation): string | undefined {
   return adapterGoSymbol(names.model, legacyKeyOf(names, op));
@@ -574,10 +514,5 @@ export function legacyGoSymbols(names: LegacyNames): Map<string, string> {
     if (go) out.set(op.id, go);
   }
   return out;
-}
-
-/** The namespace pager (nsPagerName under the namespace's collision step). */
-export function legacyPager(names: LegacyNames, op: Operation, target: TargetId): string | undefined {
-  return adapterNamespacePager(names.model, legacyKeyOf(names, op), target);
 }
 

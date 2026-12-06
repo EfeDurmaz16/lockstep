@@ -24,7 +24,7 @@ import {
   type CompareFamily,
   type CompareOpponentId,
 } from "./compare-spec.js";
-import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { specView, viewKit } from "../../test/helpers/kit-gen.js";
 import { clientClassName, generatedMethodPaths } from "../../src/legacy-emit/plan.js";
 import type { ApiIR, Operation, Resource } from "../../src/ir.js";
 import { packageRoot } from "../../src/project.js";
@@ -108,7 +108,7 @@ export function loadMechIr(root: string, specId: string): { ir: ApiIR; specPath:
   const docs = COMPARE_B_SPECS.find((row) => row.id === specId);
   if (docs) {
     const specPath = resolve(root, docs.spec);
-    return { ir: parseOpenApi(docs.id, readFileSync(specPath, "utf8")), specPath };
+    return { ir: specView(docs.id, readFileSync(specPath, "utf8")), specPath };
   }
   const ir = loadK10Slice(root, specId);
   return { ir, specPath: writeSlice(root, specId, ir) };
@@ -529,7 +529,7 @@ export async function runCompareMech(opts?: {
       const work = join(tmpdir(), `lockstep-compare-mech-${opponent}-${Date.now()}`);
       const server = await startReferenceServer(loaded.ir);
       try {
-        const files = generateSurfaces(loaded.ir, { sanitizeIds: true }).files;
+        const files = viewKit(loaded.ir, { sanitizeIds: true }).files;
         writeGenerated(work, files);
         const started = Date.now();
         const ms = Date.now() - started;

@@ -11,8 +11,8 @@
  *   tsc-strict     the kit's tsconfig.sdk.json settings (the strictest consumer: exactOptionalPropertyTypes,
  *                  noUncheckedIndexedAccess) over sdk/**, sdk.ts and tests/ts, the files `tsc -p
  *                  tsconfig.sdk.json` reads, with skipLibCheck (no library file is generated)
- *   kit-surfaces   strict over the CLI and MCP modules, which call into the SDK, in two processes (cli.ts; the
- *                  MCP modules and sdk.ts), because those are the largest files of a kit
+ *   kit-surfaces   strict over the CLI and MCP entries (agent/cli.ts, agent/mcp-server.ts), which load the kit
+ *                  runtime and the SDK, in two processes (the CLI entry; the MCP entry and sdk.ts)
  *
  * The vendored runtime files are compiled into every program, so the generated code is checked against them.
  * Their own diagnostics are not asked for when their bytes are Lockstep's runtime source: `pnpm runtime:check
@@ -27,10 +27,11 @@ import { fileURLToPath } from "node:url";
 import { packageRoot } from "../package-root.js";
 import type { Spawner, SpawnResult } from "../runtime/spawn.js";
 import { observationsStillHold, type Observation } from "../ts-transpile.js";
+import { LAYOUT } from "../surfaces/layout.js";
 import { checkConfig } from "./ts/package.js";
 
-/** The TypeScript files the CLI and MCP emitters write; each imports the SDK. */
-export const SURFACE_FILES = ["sdk.ts", "cli.ts", "mcp.ts", "mcp-server.ts"] as const;
+/** The SDK entry and the CLI and MCP entries the surface renderers write; each entry imports the SDK. */
+export const SURFACE_FILES = ["sdk.ts", LAYOUT.cli.entry, LAYOUT.mcp.entry] as const;
 
 /** The options `kit-surfaces` checks with. */
 const SURFACE_OPTIONS: Readonly<Record<string, unknown>> = {
@@ -73,9 +74,11 @@ export interface TsChecks {
    * Give the processes their job before the kit is written: `overlay` holds kit-relative files as the folder will
    * hold them once written (the rest is read from disk). Each process records every file and folder it asked
    * about, with the answer; run keeps the result only when the written kit gives every one of those answers, and
-   * otherwise checks the written kit with new processes. Called at most once, before run.
+   * otherwise checks the written kit with new processes. Called at most once, before run. `present` names the
+   * other kit-relative files the written kit will hold, whose text no check reads: a vendored package's
+   * JavaScript, which the compiler looks for (and whose folders it lists) while it resolves an import.
    */
-  early(kitDir: string, overlay: ReadonlyMap<string, string>): void;
+  early(kitDir: string, overlay: ReadonlyMap<string, string>, present?: readonly string[]): void;
   /** Check the written kit. Each process answers once; run stops them all. */
   run(kitDir: string): Promise<TsCheckOutcome[]>;
   /** Stops the processes without a job (generation failed). Safe to call more than once. */
@@ -101,10 +104,11 @@ function diskView(kitDir: string): KitView {
   };
 }
 
-function overlayView(kitDir: string, overlay: ReadonlyMap<string, string>): KitView {
+function overlayView(kitDir: string, overlay: ReadonlyMap<string, string>, present: readonly string[] = []): KitView {
   const disk = diskView(kitDir);
+  const others = new Set(present);
   const children = new Map<string, Set<string>>();
-  for (const path of overlay.keys()) {
+  for (const path of [...overlay.keys(), ...present]) {
     const parts = path.split("/");
     for (let index = 0; index < parts.length; index += 1) {
       const parent = parts.slice(0, index).join("/");
@@ -113,8 +117,8 @@ function overlayView(kitDir: string, overlay: ReadonlyMap<string, string>): KitV
     }
   }
   return {
-    isFile: (rel) => overlay.has(rel) || disk.isFile(rel),
-    isDirectory: (rel) => (children.has(rel) && !overlay.has(rel)) || disk.isDirectory(rel),
+    isFile: (rel) => overlay.has(rel) || others.has(rel) || disk.isFile(rel),
+    isDirectory: (rel) => (children.has(rel) && !overlay.has(rel) && !others.has(rel)) || disk.isDirectory(rel),
     list: (rel) => [...new Set([...disk.list(rel), ...(children.get(rel) ?? [])])].sort(),
     text: (rel) => overlay.get(rel) ?? disk.text(rel),
   };
@@ -156,8 +160,8 @@ function shares(): Share[] {
       },
       rootsOnly: false,
     },
-    { id: "kit-surfaces", options: SURFACE_OPTIONS, roots: (view) => present(view, ["cli.ts"]), rootsOnly: true },
-    { id: "kit-surfaces", options: SURFACE_OPTIONS, roots: (view) => present(view, SURFACE_FILES.filter((name) => name !== "cli.ts")), rootsOnly: true },
+    { id: "kit-surfaces", options: SURFACE_OPTIONS, roots: (view) => present(view, [LAYOUT.cli.entry]), rootsOnly: true },
+    { id: "kit-surfaces", options: SURFACE_OPTIONS, roots: (view) => present(view, SURFACE_FILES.filter((name) => name !== LAYOUT.cli.entry)), rootsOnly: true },
   ];
 }
 
@@ -196,12 +200,36 @@ interface Job {
   readonly reported?: readonly string[];
   /** A JSON file of the kit-relative files laid over the folder, one file for every process. */
   readonly overlayFile?: string;
+  /** The kit's own package name and the kit-relative SDK source it is resolved to (see selfSource). */
+  readonly self?: { readonly name: string; readonly source: string };
+}
+
+/**
+ * The MCP entry imports the SDK by the kit's npm name (design-pr7 section 6), which package.json's exports resolve to
+ * the compiled declarations under dist/. The checks resolve that name to the SDK source the declarations are
+ * compiled from instead: dist/ is written after an early job starts, so a program that read it would never give the
+ * early answers again and every generate would check the kit twice. The spawned tsc fallback (kitGateCommands)
+ * reads dist/, which holds the same declarations once the kit is written.
+ */
+function selfSource(view: KitView): Job["self"] {
+  if (!view.isFile("package.json")) return undefined;
+  let manifest: { name?: unknown; exports?: { ".": { types?: unknown } } };
+  try {
+    manifest = JSON.parse(view.text("package.json")) as typeof manifest;
+  } catch {
+    return undefined;
+  }
+  const types = manifest.exports?.["."]?.types;
+  if (typeof manifest.name !== "string" || typeof types !== "string") return undefined;
+  const source = /^\.\/dist\/(.+)\.d\.mts$/.exec(types)?.[1];
+  return source !== undefined && view.isFile(`${source}.ts`) ? { name: manifest.name, source: `${source}.ts` } : undefined;
 }
 
 function jobOf(share: Share, kitDir: string, view: KitView, unreported: readonly string[], overlayFile?: string): Job | undefined {
   const roots = share.roots(view);
   if (!roots) return undefined;
-  return { kitDir, roots, unreported, ...(share.rootsOnly ? { reported: roots } : {}), ...(overlayFile ? { overlayFile } : {}) };
+  const self = share.id === "kit-surfaces" ? selfSource(view) : undefined;
+  return { kitDir, roots, unreported, ...(share.rootsOnly ? { reported: roots } : {}), ...(overlayFile ? { overlayFile } : {}), ...(self ? { self } : {}) };
 }
 
 interface Answer {
@@ -281,11 +309,11 @@ export function startTsChecks(spawn: Spawner): TsChecks | string {
       abort.abort();
       void Promise.allSettled(running.map((entry) => entry.result)).then(finish);
     },
-    early(kitDir: string, overlay: ReadonlyMap<string, string>): void {
+    early(kitDir: string, overlay: ReadonlyMap<string, string>, present: readonly string[] = []): void {
       if (early || done) return;
       const overlayFile = join(scratch, "overlay.json");
-      writeFileSync(overlayFile, JSON.stringify(Object.fromEntries(overlay)));
-      const jobs = jobsFor(kitDir, overlayView(kitDir, overlay), overlayFile);
+      writeFileSync(overlayFile, JSON.stringify({ files: Object.fromEntries(overlay), present }));
+      const jobs = jobsFor(kitDir, overlayView(kitDir, overlay, present), overlayFile);
       early = { kitDir, jobs };
       running.forEach((entry, index) => post(entry.jobFile, jobs[index] ?? { abort: true }));
     },
@@ -305,7 +333,7 @@ export function startTsChecks(spawn: Spawner): TsChecks | string {
         const before = jobs[index];
         if (!job || !before) return job === before;
         const answer = results[index]!.answer;
-        return JSON.stringify([job.roots, job.unreported, job.reported]) === JSON.stringify([before.roots, before.unreported, before.reported])
+        return JSON.stringify([job.roots, job.unreported, job.reported, job.self]) === JSON.stringify([before.roots, before.unreported, before.reported, before.self])
           && typeof answer !== "string" && answer.observed !== undefined;
       });
       // Asked through the compiler's file system calls, on generate's transpile worker when it runs one.

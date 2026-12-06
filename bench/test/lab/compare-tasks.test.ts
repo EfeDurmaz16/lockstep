@@ -22,12 +22,12 @@ import {
 import { packageRoot } from "../../../src/project.js";
 import { emitCompareRaw, rawFunctionName } from "../../lab/compare-raw.js";
 import { COMPARE_TASK_KINDS, deriveCompareTasks } from "../../lab/compare-tasks.js";
-import { generateSurfaces, parseOpenApi } from "../../../test/helpers/compat.js";
+import { specView, viewKit } from "../../../test/helpers/kit-gen.js";
 
 const hasPrivateBenchmarkSpecs = existsSync(resolve("experiments/benchmark/specs/stripe.spec"));
-const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
-const polar = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
-const poke = parseOpenApi("pokeapi-slice", readFileSync(resolve("test/fixtures/pokeapi-slice.yaml"), "utf8"));
+const harbor = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+const polar = specView("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
+const poke = specView("pokeapi-slice", readFileSync(resolve("test/fixtures/pokeapi-slice.yaml"), "utf8"));
 
 describe("compare task derivation", () => {
   it("picks Harbor tasks from the IR in frozen kind order", () => {
@@ -247,7 +247,7 @@ describe("compare B runner", () => {
     expect(opponentsForSpec("adyen")).toContain("adyen");
     expect(opponentsForSpec("square")).not.toContain("square");
     expect(opponentsForSpec("harbor")).toEqual(Object.values(COMPARE_B_FAMILY_OPPONENTS));
-    const stripeSdk = generateSurfaces(loadK10Slice(root, "stripe"), { sanitizeIds: true }).files["sdk.ts"] ?? "";
+    const stripeSdk = viewKit(loadK10Slice(root, "stripe"), { sanitizeIds: true }).files["sdk.ts"] ?? "";
     expect(stripeSdk).not.toContain("{ /* body */ }");
   }, 60_000);
 

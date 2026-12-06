@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { formatLock, parseLock, type LockUnitV2 } from "../src/lock/v2.js";
 import { generationClientConfig } from "../src/client/plan.js";
 import { applyUpgrade } from "../src/upgrade.js";
@@ -33,12 +33,12 @@ function spec(routes: Record<string, Route>): string {
 }
 
 function names(routes: Record<string, Route>, config?: NamesConfig): Record<string, string> {
-  const plan = planNames(parseOpenApi("naming.json", spec(routes)), { config });
+  const plan = planNames(specView("naming.json", spec(routes)), { config });
   return Object.fromEntries(plan.names.map((row) => [`${row.httpMethod} ${row.path}`, row.name]));
 }
 
 const resendPath = resolve("test/fixtures/naming-resend.yaml");
-const resend = () => parseOpenApi(resendPath, readFileSync(resendPath, "utf8"));
+const resend = () => specView(resendPath, readFileSync(resendPath, "utf8"));
 
 describe("naming engine: verbs", () => {
   it("keeps the verb the author wrote in the operationId instead of forcing create and delete", () => {
@@ -152,7 +152,7 @@ describe("naming engine: resources", () => {
 
   it("nested: never needs an accessor named client, which every resource class owns", () => {
     const plan = planNames(
-      parseOpenApi("naming.json", spec({ "GET /checkouts": {}, "GET /checkouts/client/{secret}": {}, "PATCH /checkouts/client/{secret}": {} })),
+      specView("naming.json", spec({ "GET /checkouts": {}, "GET /checkouts/client/{secret}": {}, "PATCH /checkouts/client/{secret}": {} })),
       { config: { nesting: "nested" } },
     );
     expect(plan.names.map((row) => row.name).sort()).toEqual(["checkouts.getClient", "checkouts.list", "checkouts.updateClient"]);
@@ -223,7 +223,7 @@ describe("naming engine: collisions", () => {
   });
 
   it("records the rule and the losing alternative for every adjusted name", () => {
-    const plan = planNames(parseOpenApi("naming.json", spec({ "PATCH /widgets/{id}": {}, "PUT /widgets/{id}": {} })));
+    const plan = planNames(specView("naming.json", spec({ "PATCH /widgets/{id}": {}, "PUT /widgets/{id}": {} })));
     const put = plan.names.find((row) => row.httpMethod === "PUT")!;
     expect(put.rules.adjusted).toContain("collision");
     expect(put.alternatives.map((alt) => alt.name)).toContain("widgets.update");
@@ -262,11 +262,11 @@ describe("naming engine: overrides", () => {
   });
 
   it("refuses an explicit name that takes a member lockstep.lock pins for another operation", () => {
-    const api = parseOpenApi("naming.json", spec(widgets));
-    const lock = parseLock(JSON.parse(generateSurfaces(api).files["lockstep.lock"]!));
+    const api = specView("naming.json", spec(widgets));
+    const lock = parseLock(JSON.parse(viewKit(api).files["lockstep.lock"]!));
     // The new route has fewer path parameters than the frozen one, so it would win on the old ordering.
-    const grown = parseOpenApi("naming.json", spec({ ...widgets, "DELETE /widgets": { id: "purgeWidgets" } }));
-    expect(() => generateSurfaces(grown, { lockfile: lock, naming: { names: { operations: { purgeWidgets: "widgets.delete" } } } })).toThrow(
+    const grown = specView("naming.json", spec({ ...widgets, "DELETE /widgets": { id: "purgeWidgets" } }));
+    expect(() => viewKit(grown, { lockfile: lock, naming: { names: { operations: { purgeWidgets: "widgets.delete" } } } })).toThrow(
       /widgets\.delete is wanted twice: lockstep\.lock for DELETE \/widgets\/\{id\}, and names\.operations "purgeWidgets" for DELETE \/widgets\b/,
     );
   });
@@ -290,14 +290,14 @@ describe("naming engine: overrides", () => {
 
 describe("naming engine: casing and reserved words per surface", () => {
   it("spells one decision for each surface", () => {
-    const plan = planNames(parseOpenApi("naming.json", spec({ "POST /api-keys/{id}/rotate": {}, "GET /api-keys": {} })));
+    const plan = planNames(specView("naming.json", spec({ "POST /api-keys/{id}/rotate": {}, "GET /api-keys": {} })));
     const rotate = plan.names.find((row) => row.method === "rotate")!;
     expect(rotate.surfaces).toEqual({ ts: "apiKeys.rotate", python: "api_keys.rotate", go: "APIKeys.Rotate", cli: "api-keys rotate", mcp: "api_keys_rotate" });
   });
 
   it("emits delete and import as TypeScript members and escapes only what Python refuses", async () => {
-    const api = parseOpenApi("naming.json", spec({ "DELETE /widgets/{id}": {}, "GET /widgets": {}, "POST /widgets/import": { id: "widgets/import" } }));
-    const files = generateSurfaces(api).files;
+    const api = specView("naming.json", spec({ "DELETE /widgets/{id}": {}, "GET /widgets": {}, "POST /widgets/import": { id: "widgets/import" } }));
+    const files = viewKit(api).files;
     // Design 6.8 class (b): the names from the manifest, the members from the compiler and the Python package.
     const ts = manifestOperations(files).map((row) => row.ts?.path.join("."));
     const py = manifestOperations(files).map((row) => row.python?.path.join("."));
@@ -320,7 +320,7 @@ print(json.dumps([callable(getattr(widgets, name, None)) for name in ["delete", 
 
 describe("naming engine: generated surfaces", () => {
   it("nested: TypeScript and Python reach a sub-resource through its parents", async () => {
-    const files = generateSurfaces(resend(), { naming: { names: { nesting: "nested" } } }).files;
+    const files = viewKit(resend(), { naming: { names: { nesting: "nested" } } }).files;
     // Design 6.8 class (b): the chains from the manifest, reached on the client through the compiler and Python.
     const operations = manifestOperations(files);
     const chains = operations.map((row) => row.ts?.path ?? []);
@@ -343,14 +343,15 @@ client = ${client.python.clientClass}(api_key="k")
 print(json.dumps([type(client.inboxes.threads).__name__, callable(client.${py.join(".")})]))
 `);
     expect(reached).toEqual(["InboxesThreadsResource", true]);
-    const manifest = JSON.parse(files["surface-manifest.json"]!) as { namespaces?: Array<{ path: string[] }> };
-    expect(manifest.namespaces?.some((row) => row.path.join(".") === "inboxes.threads.emails")).toBe(true);
+    // The v1 manifest's namespace rows went with surface-manifest.json; the lockfile holds the namespace unit.
+    const lock = JSON.parse(files["lockstep.lock"]!) as { units: Record<string, unknown> };
+    expect(lock.units["ns:inboxes.threads.emails"]).toBeDefined();
   });
 
   it("is deterministic: the same spec plans and generates the same bytes twice", () => {
     expect(JSON.stringify(planNames(resend()).names)).toBe(JSON.stringify(planNames(resend()).names));
-    const first = generateSurfaces(resend()).files;
-    const second = generateSurfaces(resend()).files;
+    const first = viewKit(resend()).files;
+    const second = viewKit(resend()).files;
     expect(tsSdkSource(second)).toBe(tsSdkSource(first));
     expect(second["surface-manifest.json"]).toBe(first["surface-manifest.json"]);
   });
@@ -392,8 +393,8 @@ describe("naming engine: lockfile stability", () => {
   const before = { "GET /widgets": { id: "listWidgets" }, "DELETE /widgets/{id}": { id: "deleteWidget" }, "POST /widgets/{id}/items": { id: "createWidgetItem" } };
 
   it("keeps a name an older kit shipped, even one the engine would no longer choose", () => {
-    const api = parseOpenApi("naming.json", spec(before));
-    const fresh = parseLock(JSON.parse(generateSurfaces(api).files["lockstep.lock"]!));
+    const api = specView("naming.json", spec(before));
+    const fresh = parseLock(JSON.parse(viewKit(api).files["lockstep.lock"]!));
     // What a kit generated before this engine pinned: delete_ on TypeScript and a mashed resource.
     const old = structuredClone(fresh);
     for (const unit of Object.values(old.units)) {
@@ -401,10 +402,10 @@ describe("naming engine: lockfile stability", () => {
       if (unit.route?.startsWith("DELETE ")) pinOldLadder(unit, { ts: "delete_", python: "delete" });
       if (unit.route?.startsWith("POST ")) mashResource(unit);
     }
-    const files = generateSurfaces(api, { lockfile: old }).files;
+    const files = viewKit(api, { lockfile: old }).files;
     expectOldLadder(files);
     // The lock that comes back still carries the pins, so the next run keeps them too.
-    const again = generateSurfaces(api, { lockfile: parseLock(JSON.parse(files["lockstep.lock"]!)) }).files;
+    const again = viewKit(api, { lockfile: parseLock(JSON.parse(files["lockstep.lock"]!)) }).files;
     expect(tsSdkSource(again)).toBe(tsSdkSource(files));
     const report = buildNamesReport(api, { lockfile: old });
     expect(report.rows.find((row) => row.httpMethod === "POST")?.rule.method).toBe("lockfile");
@@ -412,8 +413,8 @@ describe("naming engine: lockfile stability", () => {
   });
 
   it("keeps a frozen name when an edit elsewhere in the operation changes its source hash", () => {
-    const api = parseOpenApi("naming.json", spec(before));
-    const old = parseLock(JSON.parse(generateSurfaces(api).files["lockstep.lock"]!));
+    const api = specView("naming.json", spec(before));
+    const old = parseLock(JSON.parse(viewKit(api).files["lockstep.lock"]!));
     const deleteKey = "op:id:deleteWidget";
     const postKey = "op:id:createWidgetItem";
     // The same old-ladder pins as above: delete_ on TypeScript and a mashed resource.
@@ -423,18 +424,18 @@ describe("naming engine: lockfile stability", () => {
     const doc = JSON.parse(spec(before)) as { paths: Record<string, Record<string, { parameters?: Array<{ description?: string }>; description?: string }>> };
     doc.paths["/widgets/{id}"]!.delete!.parameters![0]!.description = "The widget identifier.";
     doc.paths["/widgets/{id}/items"]!.post!.description = "Adds one item to a widget.";
-    const edited = parseOpenApi("naming.json", JSON.stringify(doc));
-    const editedLock = parseLock(JSON.parse(generateSurfaces(edited).files["lockstep.lock"]!));
+    const edited = specView("naming.json", JSON.stringify(doc));
+    const editedLock = parseLock(JSON.parse(viewKit(edited).files["lockstep.lock"]!));
     expect(editedLock.units[deleteKey]!.contract).not.toBe(old.units[deleteKey]!.contract);
     expect(editedLock.units[postKey]!.contract).not.toBe(old.units[postKey]!.contract);
 
-    const files = generateSurfaces(edited, { lockfile: old }).files;
+    const files = viewKit(edited, { lockfile: old }).files;
     expectOldLadder(files);
     // The lock that comes back carries the new contract and the old names, so the next run keeps them too.
     const next = parseLock(JSON.parse(files["lockstep.lock"]!));
     expect(next.units[deleteKey]).toMatchObject({ contract: editedLock.units[deleteKey]!.contract, canonical: { verb: ["delete"] }, symbols: { ts: { name: "delete_" } } });
     expect(next.units[postKey]).toMatchObject({ contract: editedLock.units[postKey]!.contract, canonical: { resourcePath: ["widgetsItems"], verb: ["create"] } });
-    expect(tsSdkSource(generateSurfaces(edited, { lockfile: next }).files)).toBe(tsSdkSource(files));
+    expect(tsSdkSource(viewKit(edited, { lockfile: next }).files)).toBe(tsSdkSource(files));
 
     // lockstep upgrade still lists the rename, holds it until accepted, and moves it when accepted.
     const config = generationClientConfig();
@@ -445,35 +446,35 @@ describe("naming engine: lockfile stability", () => {
     expect(held.lock.units[deleteKey]?.symbols.ts?.name).toBe("delete_");
     const taken = applyUpgrade(edited, old, config, ["POST /widgets/{id}/items"]);
     expect(taken.lock.units[postKey]).toMatchObject({ canonical: { resourcePath: ["widgets"], verb: ["create", "item"] } });
-    expect(manifestOperations(generateSurfaces(edited, { lockfile: taken.lock }).files).map((row) => row.ts?.path.join("."))).toContain("widgets.createItem");
+    expect(manifestOperations(viewKit(edited, { lockfile: taken.lock }).files).map((row) => row.ts?.path.join("."))).toContain("widgets.createItem");
   });
 
   it("plans a new operation around the frozen names instead of renaming them", () => {
-    const api = parseOpenApi("naming.json", spec(before));
-    const lock = parseLock(JSON.parse(generateSurfaces(api).files["lockstep.lock"]!));
-    const grown = parseOpenApi("naming.json", spec({ ...before, "PUT /widgets/{id}": { id: "replaceWidget" }, "POST /widgets/{id}/archive": {} }));
-    const wide = generateSurfaces(grown, { lockfile: lock }).files;
-    const names = (JSON.parse(wide["surface-manifest.json"]!) as { operations: Array<{ operationId: string; semantic: { ts: { resource: string; method: string } } }> }).operations;
-    const of = (id: string) => names.find((row) => row.operationId === id)!.semantic.ts;
-    expect(of("listWidgets")).toMatchObject({ resource: "widgets", method: "list" });
-    expect(of("deleteWidget")).toMatchObject({ resource: "widgets", method: "delete" });
-    expect(of("createWidgetItem")).toMatchObject({ resource: "widgets", method: "createItem" });
-    expect(of("replaceWidget")).toMatchObject({ resource: "widgets", method: "replace" });
+    const api = specView("naming.json", spec(before));
+    const lock = parseLock(JSON.parse(viewKit(api).files["lockstep.lock"]!));
+    const grown = specView("naming.json", spec({ ...before, "PUT /widgets/{id}": { id: "replaceWidget" }, "POST /widgets/{id}/archive": {} }));
+    const wide = viewKit(grown, { lockfile: lock }).files;
+    const names = manifestOperations(wide);
+    const of = (id: string) => names.find((row) => row.operationId === id)!.ts?.path;
+    expect(of("listWidgets")).toEqual(["widgets", "list"]);
+    expect(of("deleteWidget")).toEqual(["widgets", "delete"]);
+    expect(of("createWidgetItem")).toEqual(["widgets", "createItem"]);
+    expect(of("replaceWidget")).toEqual(["widgets", "replace"]);
   });
 
   it("a nested kit regenerates byte for byte from its own lockfile", () => {
     const options = { naming: { names: { nesting: "nested" as const } } };
-    const first = generateSurfaces(resend(), options).files;
+    const first = viewKit(resend(), options).files;
     const lock = parseLock(JSON.parse(first["lockstep.lock"]!));
     expect(Object.values(lock.units).some((unit) => unit.canonical?.resourcePath.join(".") === "inboxes.threads.emails")).toBe(true);
-    const second = generateSurfaces(resend(), { ...options, lockfile: lock }).files;
+    const second = viewKit(resend(), { ...options, lockfile: lock }).files;
     expect(tsSdkSource(second)).toBe(tsSdkSource(first));
     expect(pySdkSource(second)).toBe(pySdkSource(first));
     expect(second["lockstep.lock"]).toBe(formatLock(lock));
     // Flipping the policy does not move a shipped name either: the lock wins until lockstep upgrade. With the
     // policy gone the kit is nested by the default (design-pr3 decision 4), which also keeps the flat spelling of
     // each nested name as a deprecated alias: every shipped name stays, and only those aliases are added.
-    const flat = generateSurfaces(resend(), { lockfile: lock }).files;
+    const flat = viewKit(resend(), { lockfile: lock }).files;
     expect(flat["surface-manifest.json"]).toBe(first["surface-manifest.json"]);
     const added = tsSdkSource(flat)!.split("\n").filter((line) => !tsSdkSource(first)!.includes(line));
     expect(added.length).toBeGreaterThan(0);
@@ -486,7 +487,7 @@ describe("naming engine: lockfile stability", () => {
 
 describe("lockstep names report", () => {
   const harborPath = resolve("examples/harbor/openapi.yaml");
-  const harbor = () => parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
+  const harbor = () => specView(harborPath, readFileSync(harborPath, "utf8"));
 
   it("lists every Harbor operation with its rule, its alternatives and no fallback name", () => {
     const report = buildNamesReport(harbor());
@@ -504,14 +505,14 @@ describe("lockstep names report", () => {
 
   it("counts a name the collision ladder reached by its last resort as a fallback", () => {
     // A trailing slash names nothing, so both routes read as GET /widgets and only the last rungs tell them apart.
-    const report = buildNamesReport(parseOpenApi("naming.json", spec({ "GET /widgets": {}, "GET /widgets/": {} })));
+    const report = buildNamesReport(specView("naming.json", spec({ "GET /widgets": {}, "GET /widgets/": {} })));
     const twin = report.rows.find((row) => row.path === "/widgets/")!;
     expect(twin.emitted.ts).toBe("widgets.listViaGet");
     expect(twin.rule.adjusted).toContain("collision.fallback");
     expect(report.summary.fallbacks).toEqual(["ts widgets.listViaGet"]);
     // A second word from the route is not a fallback: PUT beside PATCH is replace, v2 beside v1 is listV2.
-    expect(buildNamesReport(parseOpenApi("naming.json", spec({ "PATCH /widgets/{id}": {}, "PUT /widgets/{id}": {} }))).summary.fallbacks).toEqual([]);
-    expect(buildNamesReport(parseOpenApi("naming.json", spec({ "GET /v1/widgets": {}, "GET /v2/widgets": {} }))).summary.fallbacks).toEqual([]);
+    expect(buildNamesReport(specView("naming.json", spec({ "PATCH /widgets/{id}": {}, "PUT /widgets/{id}": {} }))).summary.fallbacks).toEqual([]);
+    expect(buildNamesReport(specView("naming.json", spec({ "GET /v1/widgets": {}, "GET /v2/widgets": {} }))).summary.fallbacks).toEqual([]);
   });
 
   it("names --json keeps the summary, and --strict refuses a fallback with --json too", () => {
@@ -538,7 +539,8 @@ describe("lockstep names report", () => {
   it("reports the names the kit emits, read back from the surface plan", () => {
     const api = harbor();
     const report = buildNamesReport(api);
-    const manifest = JSON.parse(generateSurfaces(api).files["surface-manifest.json"]!) as { operations: Array<{ semantic: { ts: { resource: string; method: string } } }> };
-    expect(report.rows.map((row) => row.emitted.ts)).toEqual(manifest.operations.map((row) => `${row.semantic.ts.resource}.${row.semantic.ts.method}`));
+    // surface-manifest.v2.json lists the operations in its own order, so the two are compared by operation key.
+    const emitted = Object.fromEntries(report.rows.map((row) => [`${row.httpMethod} ${row.path}`, row.emitted.ts]));
+    expect(emitted).toEqual(Object.fromEntries(manifestOperations(viewKit(api).files).map((row) => [row.key, row.ts?.path.join(".")])));
   });
 });

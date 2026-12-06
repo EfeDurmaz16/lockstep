@@ -31,7 +31,7 @@ import { isGraphqlSource } from "../graphql.js";
 import { LOCKFILE_NAME, lockOfText } from "../lock/v2.js";
 import { loadProjectFile, type ProjectConfig } from "../project.js";
 import { RUNTIME_STAMP_FILE, userOwnedOfStamp } from "../emit/vendor.js";
-import { generateKit } from "./generate.js";
+import { generateKit, isRetiredKitFile, retiredKitFilesIn } from "./generate.js";
 import { inputDigests, inputsOf, PROJECT_FILE, projectLoadOptions, readKitSources, type GenerationInputs, type InputDigests, type Invocation } from "./inputs.js";
 import { ARTIFACT_MANIFEST_FILE, readArtifactManifest, sha256Hex as sha256, type ArtifactManifestV2 } from "./manifest.js";
 import type { McpMode } from "./options.js";
@@ -480,10 +480,18 @@ export function verifyKit(options: VerifyOptions): VerifyReportV2 {
   const stampOwned = userOwnedOfStamp(tree.read(RUNTIME_STAMP_FILE), manifest.files.find((file) => file.path === RUNTIME_STAMP_FILE)?.sha256);
   for (const dir of ownership.owned) {
     for (const path of tree.list(`${dir}/`)) {
-      if (fresh?.[path] !== undefined || stampOwned.has(path) || !isUntracked(path, ownership) || path.split("/").some((part) => LOCAL_ONLY.has(part))) continue;
+      if (fresh?.[path] !== undefined || stampOwned.has(path) || !isUntracked(path, ownership) || isRetiredKitFile(path) || path.split("/").some((part) => LOCAL_ONLY.has(part))) continue;
       extra += 1;
       rows.push({ path, state: "untracked", detail: `generation never wrote it, and it would ship in the package: git rm ${quote(path)}, add it to .lockstepignore, or move it to custom/` });
     }
+  }
+  // A file an earlier Lockstep release wrote and no release writes now (the CLI and MCP modules PR 7 replaced, an old
+  // IR) is orphaned whether or not the record still names it: generate keeps an edited one, or one no record names,
+  // and rewrites the record without it. A recorded one was judged above.
+  for (const path of retiredKitFilesIn(kit)) {
+    if (listed.has(path) || fresh?.[path] !== undefined || classify(path, ownership) === "ignored") continue;
+    extra += 1;
+    rows.push({ path, state: "orphaned", detail: `an earlier Lockstep release wrote it; no release writes it now: git rm ${quote(path)}` });
   }
   rows.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
 

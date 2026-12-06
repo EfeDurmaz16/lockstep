@@ -3,11 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/typecheck.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 import { contractTypeNames, manifestOperations, pyProbe, tsProbe } from "./helpers/kit-probe.js";
 
-const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
+// The kit CLI and MCP server modules (agent/), which import the SDK, compile beside it.
+const SURFACES = ["sdk.ts", "agent/cli.ts", "agent/mcp-server.ts"];
 
 // A resource named `request` shadows the client's built-in `private async request<T>()`:
 // the accessor field duplicates the method (TS2300) and every `this.request(...)` call then
@@ -113,7 +114,7 @@ const WEB_RUNTIME_SCHEMAS = JSON.stringify({
 // through strict tsc over a consumer and through importing the Python package.
 function generate(id: string, spec: string): { dir: string; files: Record<string, string> } {
   const dir = mkdtempSync(join(tmpdir(), `lockstep-reserved-${id}-`));
-  const files = generateSurfaces(parseOpenApi(`${id}.json`, spec), { sanitizeIds: true }).files;
+  const files = viewKit(specView(`${id}.json`, spec), { sanitizeIds: true }).files;
   writeGenerated(dir, files);
   return { dir, files };
 }

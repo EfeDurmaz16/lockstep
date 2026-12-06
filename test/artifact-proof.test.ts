@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ARTIFACT_CHECK_IDS, IR_FORMAT_CHANGELOG_LINE, MINIMUM_PYRIGHT_COMPLETENESS, formatArtifactProof, parseReleaseManifest, proveArtifactManifest, provePyright, provePyrightConsumer, proveReleaseIrVersion, resolveArtifactTool, runArtifactProof, type ArtifactProofReport } from "../src/artifact-proof.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { legacyApi } from "../src/graph/legacy.js";
 import type { ApiIR } from "../src/ir.js";
 import { writeGenerated } from "../src/write.js";
@@ -28,7 +28,7 @@ const MANIFEST = {
 
 function generatedKit(): { dir: string; release: ReturnType<typeof parseReleaseManifest> } {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-artifact-manifest-"));
-  const files = generateSurfaces(API, { specText: "openapi: 3.1.0\ninfo:\n  title: Proof Fixture\n  version: 1.2.3\npaths: {}\n" }).files;
+  const files = viewKit(API, { specText: "openapi: 3.1.0\ninfo:\n  title: Proof Fixture\n  version: 1.2.3\npaths: {}\n" }).files;
   writeGenerated(dir, files);
   return { dir, release: parseReleaseManifest(JSON.parse(files["release-manifest.json"]!)) };
 }
@@ -104,7 +104,7 @@ describe("artifact proof contract", () => {
   it("proves a kit from its stored spec copy: graph.ndjson is a generated file, not the authority", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-artifact-spec-"));
     const text = readFileSync(join("examples", "harbor", "openapi.yaml"), "utf8");
-    const files = generateSurfaces(parseOpenApi("openapi.yaml", text), { specText: text }).files;
+    const files = viewKit(specView("openapi.yaml", text), { specText: text }).files;
     writeGenerated(dir, files);
     const release = parseReleaseManifest(JSON.parse(files["release-manifest.json"]!));
     expect(release.irFormat).toBe(2);
@@ -126,7 +126,7 @@ describe("artifact proof contract", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-artifact-graphql-graph-"));
     const sdl = "type Query {\n  widget(id: ID!): Widget\n}\n\ntype Widget {\n  id: ID!\n  name: String\n}\n";
     const api = legacyApi(join(dir, "widgets.graphql"), { text: sdl });
-    const files = generateSurfaces(api, { specText: sdl }).files;
+    const files = viewKit(api, { specText: sdl }).files;
     expect(files["schema.graphql"]).toBe(sdl);
     writeGenerated(dir, files);
     const release = parseReleaseManifest(JSON.parse(files["release-manifest.json"]!));
@@ -136,7 +136,7 @@ describe("artifact proof contract", () => {
   it("materializes two releases from one kit directory without changing prior archives", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-artifact-releases-"));
     const history = mkdtempSync(join(tmpdir(), "lockstep-artifact-history-"));
-    const generateVersion = (version: string): Record<string, string> => generateSurfaces(
+    const generateVersion = (version: string): Record<string, string> => viewKit(
       { ...API, version },
       { specText: `openapi: 3.1.0\ninfo:\n  title: Proof Fixture\n  version: ${version}\npaths: {}\n` },
     ).files;
@@ -193,7 +193,7 @@ describe("artifact proof contract", () => {
   it("regenerates a GraphQL kit from its preserved schema.graphql", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-artifact-graphql-"));
     const graphql: ApiIR = { ...API, name: "Proof GraphQL", source: { ...API.source, openapi: "graphql" } };
-    const files = generateSurfaces(graphql, { specText: "type Query {\n  ok: Boolean\n}\n" }).files;
+    const files = viewKit(graphql, { specText: "type Query {\n  ok: Boolean\n}\n" }).files;
     expect(files["schema.graphql"]).toBeDefined();
     expect(files["openapi.yaml"]).toBeUndefined();
     writeGenerated(dir, files);

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, relative } from "node:path";
-import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { specView, viewKit } from "../../test/helpers/kit-gen.js";
 import { jsIdent } from "../../src/ident.js";
 import { firstResourceName, prepareK14Excerpt, sliceFirstResource, vendorRoot } from "./kit-panel.js";
 import { packageRoot } from "../../src/project.js";
@@ -568,12 +568,12 @@ export async function runParityPrepare(opts?: { root?: string }): Promise<{
   const selection: Record<string, unknown>[] = [];
   for (const vendor of PARITY_VENDORS) {
     const specPath = join(repo, vendor.spec);
-    const ir = parseOpenApi(vendor.id, readFileSync(specPath, "utf8"));
+    const ir = specView(vendor.id, readFileSync(specPath, "utf8"));
     const first = firstResourceName(ir);
     const resource = ir.resources.find((row) => row.name === first);
     const specMethods = resource ? surfaceMethodNames(resource) : [];
     const sliced = sliceFirstResource(ir);
-    const files = generateSurfaces(sliced, { sanitizeIds: true }).files;
+    const files = viewKit(sliced, { sanitizeIds: true }).files;
     const prepared = prepareK14Excerpt({
       id: vendor.id,
       sdk: files["sdk.ts"] ?? "",

@@ -480,6 +480,11 @@ func (c *Client) nextPage(op *Operation, in Input, current pageEdit, body any, h
 			// The spec names no cursor field: read it by key, as the TypeScript and Python runtimes do.
 			cursor = looseCursor(body)
 		}
+		if absent(cursor) && len(step.Next) == 0 {
+			// A cursor the spec names no field for (GitHub's after, cursor and since lists) may go on in the Link
+			// header, read as the linkHeader kind reads it: its next, on this origin only.
+			return c.linkHeaderPage(op, header), nil
+		}
 		if absent(cursor) || step.Param == nil {
 			return nil, nil
 		}
@@ -549,16 +554,7 @@ func (c *Client) nextPage(op *Operation, in Input, current pageEdit, body any, h
 		next := withSlot(current, step.Param, json.Number(strconv.FormatFloat(following, 'f', -1, 64)))
 		return &next, nil
 	case "linkHeader":
-		target := linkNext(header)
-		if target == "" {
-			return nil, nil
-		}
-		resolved, ok := c.sameOriginURL(target)
-		if !ok {
-			c.warnOnce(context.Background(), &c.cfg, "link-origin:"+op.ID, op.ID+": the next page link points to another origin; the list ends here")
-			return nil, nil
-		}
-		return &pageEdit{URL: resolved}, nil
+		return c.linkHeaderPage(op, header), nil
 	case "nextUrl":
 		target, _ := valueAt(body, step.Next).(string)
 		if target == "" {
@@ -571,6 +567,21 @@ func (c *Client) nextPage(op *Operation, in Input, current pageEdit, body any, h
 		return &pageEdit{URL: resolved}, nil
 	}
 	return nil, nil
+}
+
+// linkHeaderPage is the Link header's next: followed on this origin only,
+// else nil with a warning.
+func (c *Client) linkHeaderPage(op *Operation, header http.Header) *pageEdit {
+	target := linkNext(header)
+	if target == "" {
+		return nil
+	}
+	resolved, ok := c.sameOriginURL(target)
+	if !ok {
+		c.warnOnce(context.Background(), &c.cfg, "link-origin:"+op.ID, op.ID+": the next page link points to another origin; the list ends here")
+		return nil
+	}
+	return &pageEdit{URL: resolved}
 }
 
 func pathHasPrefix(path, prefix []any) bool {

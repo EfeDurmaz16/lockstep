@@ -1,0 +1,24 @@
+{
+  "id": "pure-max-retries-override",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "the caller's retry count replaces the default",
+  "table": "money-moves",
+  "op": "GET /charges/{charge_id}",
+  "raw": {
+    "values": {
+      "path:charge_id": "ch_1"
+    }
+  },
+  "expect": {
+    "ok": true,
+    "bridgeOptions": [
+      {
+        "maxRetries": 5
+      }
+    ]
+  },
+  "context": {
+    "maxRetries": 5
+  }
+}

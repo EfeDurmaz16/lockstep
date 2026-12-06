@@ -22,7 +22,7 @@ import { PROFILES } from "../../client/targets/registry.js";
 import type { KitFile } from "../../kit/generate.js";
 import { isolatedPythonEnv, pythonArgv } from "../../python-floor.js";
 import type { JsonValue } from "../../source/json.js";
-import { exampleCall } from "../examples.js";
+import { exampleCall, fileField } from "../examples.js";
 import type { EmitContext, EmitResult, EmitStats, LanguagePack, PackGate } from "../pack.js";
 import { vendorRuntime } from "../vendor.js";
 import { bodyOptionsTypeOf, emitClient, optionsTypeOf } from "./client.js";
@@ -129,14 +129,27 @@ function exampleOf(ctx: EmitContext, key: Parameters<LanguagePack["example"]>[1]
   if (contract.body && example.body !== undefined) {
     if (contract.body.mode === "value") {
       const whole = contract.fields.find((field) => field.id === "body")?.symbols.python?.name;
-      if (whole) args.push(`${whole}=${literal(example.body)}`);
+      // A raw bytes body is bytes: the runtime refuses a str for it.
+      const bytes = contract.body.encoding === "bytes" && typeof example.body === "string";
+      if (whole) args.push(`${whole}=${literal(example.body)}${bytes ? ".encode()" : ""}`);
     } else if (example.body && typeof example.body === "object" && !Array.isArray(example.body)) {
       const body = example.body as Readonly<Record<string, JsonValue>>;
+      // A multipart file field's text is a file named after the field, the part the contract sends for it.
+      const file = (wire: string, value: JsonValue): string => (typeof value === "string" ? `Upload(${literal(value)}.encode(), ${literal(wire)})` : literal(value));
       for (const field of contract.fields) {
         const name = field.symbols.python?.name;
         const value = body[field.wire];
-        if (field.in === "body" && name && value !== undefined) args.push(`${name}=${literal(value)}`);
+        if (field.in !== "body" || !name || value === undefined) continue;
+        const files = contract.body.encoding === "multipart" ? fileField(ctx, field.type) : undefined;
+        const text = files === "one" ? file(field.wire, value)
+          : files === "many" && Array.isArray(value) ? `[${value.map((item) => file(field.wire, item)).join(", ")}]`
+          : literal(value);
+        args.push(`${name}=${text}`);
       }
+      // The members no field names (an open body schema) go in extra_body, which the runtime merges into the JSON body.
+      const named = new Set(contract.fields.filter((field) => field.in === "body").map((field) => field.wire));
+      const extra = Object.entries(body).filter(([key, item]) => !named.has(key) && item !== undefined);
+      if (contract.body.encoding === "json" && extra.length) args.push(`extra_body=${literal(Object.fromEntries(extra))}`);
     }
   }
   return `client.${python.path.join(".")}(${args.join(", ")})`;

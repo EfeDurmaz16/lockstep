@@ -26,6 +26,23 @@ test("cursor: stops on null, empty, absent or a has_more that is not true", () =
   assert.equal(step({ ...cursor, done: ["is_last"] }, { data: [1], next: "c", is_last: true }).done, true);
 });
 
+test("cursor with no named field: the body's cursor first, else the Link header's next on this origin", () => {
+  // GitHub's after, cursor and since lists name a cursor input and no response field; their next page is in Link.
+  const loose = { kind: "cursor", param: slot, next: [] } as const;
+  const link = (value: string) => new Headers({ link: value });
+  const array = [{ id: 1 }];
+  const follow = nextStep({ step: loose, request: { params: {}, body: undefined }, url, body: array, headers: link('<https://api.test/v1/items?since=46>; rel="next"'), items: array, warn: () => undefined });
+  assert.deepEqual(follow, { done: false, edit: { kind: "url", url: "https://api.test/v1/items?since=46" } });
+  assert.deepEqual(step(loose, { data: [1], next_cursor: "c2" }, undefined, link('</v1/items?after=x>; rel="next"')), { done: false, edit: { kind: "set", slot, value: "c2" } });
+  assert.equal(nextStep({ step: loose, request: { params: {}, body: undefined }, url, body: array, headers: new Headers(), items: array, warn: () => undefined }).done, true);
+  let warned = "";
+  const other = nextStep({ step: loose, request: { params: {}, body: undefined }, url, body: array, headers: link('<https://evil.test/x>; rel="next"'), items: array, warn: (line) => { warned = line; } });
+  assert.equal(other.done, true);
+  assert.match(warned, /another origin/);
+  // A named cursor field that is empty ends the list: the body said so, and a Link header does not overrule it.
+  assert.equal(step({ kind: "cursor", param: slot, next: ["next"] }, { data: [1], next: null }, undefined, link('</v1/items?after=x>; rel="next"')).done, true);
+});
+
 test("afterId, page and offset", () => {
   const after = { kind: "afterId", param: slot, id: ["data", "id"], hasMore: ["has_more"] } as const;
   assert.deepEqual(step(after, { data: [{ id: "a1" }, { id: "a2" }], has_more: true }), { done: false, edit: { kind: "set", slot, value: "a2" } });

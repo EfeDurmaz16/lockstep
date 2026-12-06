@@ -1,0 +1,18 @@
+{
+  "id": "pure-gate-write-no-consent",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a plain write needs no consent",
+  "table": "money-moves",
+  "op": "PATCH /customers/{customer_id}",
+  "raw": {
+    "values": {
+      "path:customer_id": "cus_1",
+      "body:email": "a@b.c"
+    }
+  },
+  "expect": {
+    "ok": true,
+    "bridgeCalls": 1
+  }
+}

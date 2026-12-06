@@ -9,19 +9,24 @@
  * last. bind() runs once every emitter
  * group has rendered, before the manifests.
  *
+ * The CLI, MCP and docs groups come from the surface registry (src/surfaces/registry.ts): each surface's
+ * renderer prints the model and the kit table as files. An agent group (the kit runtime and the kit table)
+ * renders before them; the CLI and the MCP server run the kit runtime, so no CLI or MCP module is compiled.
+ *
  * Pure: every input is in the KitBuild. It reads no file and no environment.
  * It imports src/legacy-emit/plan.ts for types only.
  */
 import { collectGarbage } from "../memory.js";
-import { generateAdapterPy, generateAdapterTs } from "../adapter.js";
+import { generateAdapterPy, generateAdapterTs, omissionLine } from "../adapter.js";
+import { fidelityReadme } from "../fidelity.js";
+import { rawBodyMedia } from "../graph/resolve.js";
 import { parsePythonFloor, pythonRequires } from "../python-floor.js";
 import { parseLockstepActionPin, renderReleaseWorkflow } from "../ci-workflow.js";
 import type { GeneratorIdentity } from "../generator-identity.js";
 import { renderCanonicalNpmScript } from "../canonical-npm.js";
 import { packageArtifactFiles, startTypeScriptArtifacts, packageNamesOf, type PackageArtifactOptions, type PackageArtifactSources } from "../package-artifacts.js";
-import { buildMcpServerPlan, generateMcpDoc, generateMcpServer, generateMcpServerBin, mcpServerBinName, type McpServerPlan } from "../mcp-server.js";
 import { renderArtifactManifest, renderReleaseManifest } from "../release-artifacts.js";
-import { viewExampleHints } from "../graph/legacy.js";
+import { documentOfView, viewExampleHints } from "../graph/legacy.js";
 import { graphLines, GRAPH_FILE } from "../graph/serialize.js";
 import type { ApiGraph } from "../graph/types.js";
 import { contentDigest, filesDigest } from "../source/document.js";
@@ -29,14 +34,15 @@ import type { ApiIR } from "../ir.js";
 import type { PublishConfig } from "../project.js";
 import { formatLock, LOCKFILE_NAME, type LockV2 } from "../lock/v2.js";
 import { bind, type EmittedSymbols } from "../client/bind.js";
-import { surfaceContractOf, surfaceManifestOf, SURFACE_CONTRACT_FILE } from "../client/manifest.js";
+import { surfaceContractOf, surfaceManifestOf, SURFACE_CONTRACT_FILE, type SurfaceContractSections } from "../client/manifest.js";
 import { SURFACE_MANIFEST_V2_FILE } from "../surface/manifest.js";
 import type { McpMode } from "../kit/options.js";
 import type { ReleaseState } from "../kit/release.js";
 import { authOf, declaredRegistries, kitSourceName } from "./shared.js";
-import { generateCli } from "./cli.js";
-import { generateMcp, mcpServerAuthSchemes, mcpOperationSeeds, generateClassicMcp } from "./mcp-code.js";
-import { generateQuickstarts, kitDocFiles, type PreviousKit } from "./docs.js";
+import { generateQuickstarts, kitReleaseNoteFiles, type PreviousKit } from "./docs.js";
+import { buildCatalog } from "../examples/catalog.js";
+import { capturingPacks, exampleDeps, exampleSet, packPrograms, type PackPrograms } from "../examples/render.js";
+import type { ExampleCatalog } from "../examples/types.js";
 import { generateWebhooksTs, generateWebhooksPy, generateWebhooksPyRoot } from "./webhook-events.js";
 import { adapterAuthView, type LegacyNames } from "./adapter.js";
 import type { GenerateOptions } from "./plan.js";
@@ -46,6 +52,13 @@ import { sdkGroups, type SdkGroupRun } from "../emit/registry.js";
 import type { SdkTarget } from "../emit/contract.js";
 import { formatStats, kitStats, STATS_FILE } from "../emit/stats.js";
 import { formatRuntimeStamp, RUNTIME_STAMP_FILE } from "../emit/vendor.js";
+import { buildKitTable } from "../kit-table/build.js";
+import { tableKitFiles } from "../kit-table/write.js";
+import type { KitTable } from "../kit-runtime/core/row.js";
+import { LAYOUT } from "../surfaces/layout.js";
+import { installPlan } from "../surfaces/mcp/install.js";
+import { SURFACES, type NotCovered, type SurfaceContext, type SurfaceId, type SurfaceRenderer } from "../surfaces/registry.js";
+import { retiredMcpKeyNotices, ungatedWriteNotice } from "../surfaces/notices.js";
 
 /** Everything one kit is rendered from. Built by generateKit (src/kit/generate.ts) from the generation inputs. */
 export interface KitBuild {
@@ -85,8 +98,25 @@ export interface KitGroup {
 
 export interface KitGroups {
   readonly groups: readonly KitGroup[];
-  /** The operator notices of this generation (the MCP server plan's). Renders the MCP group when first read. */
+  /** The operator notices of this generation (the MCP renderer's: its mode and token count). */
   notices(): readonly string[];
+}
+
+/**
+ * What the README lists under "Not in this kit": the operations the spec declares and no surface carries, the ones
+ * only the SDKs send (a raw request body the CLI and the MCP server refuse, src/graph/legacy.ts rawBodyRefusal), and
+ * the constructs kept with less fidelity than the spec states (#80). Nothing to say: no field.
+ */
+function notCoveredOf(build: Pick<KitBuild, "view" | "graph">): { notCovered?: NotCovered } {
+  const raw = new Set([...build.graph.operations.values()].filter((node) => rawBodyMedia(node.body) !== undefined).map((node) => node.pointer as string));
+  const rows = build.view.omitted ?? [];
+  const sdkOnly = (pointer: string | undefined): boolean => pointer !== undefined && raw.has(pointer);
+  const gaps: NotCovered = {
+    omitted: rows.filter((row) => !sdkOnly(row.pointer)).map(omissionLine),
+    sdkOnly: rows.filter((row) => sdkOnly(row.pointer)).map((row) => `${row.method ? `${row.method.toUpperCase()} ` : ""}${row.path}`),
+    reduced: fidelityReadme(build.view),
+  };
+  return gaps.omitted.length || gaps.sdkOnly.length || gaps.reduced.length ? { notCovered: gaps } : {};
 }
 
 /** Round trips the declared scheme so a regenerate from the kit keeps the verifier. */
@@ -227,6 +257,25 @@ function group(name: string, render: () => Record<string, string>, userOwned?: (
   return { name, files: () => (files ??= rendered()), ...(userOwned ? { userOwned } : {}) };
 }
 
+/** A contract renderer's files as a group's record. A path the renderer writes twice is refused. */
+function rendererFiles(surface: SurfaceId, renderer: SurfaceRenderer, ctx: SurfaceContext): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const file of renderer.files(ctx)) {
+    if (file.path in out) throw new Error(`generateKit: the ${surface} renderer writes ${file.path} twice`);
+    out[file.path] = file.text();
+  }
+  return out;
+}
+
+/** agent/runtime/**: the kit runtime bundle's files byte for byte, and the stamp naming the bundle. */
+function agentRuntimeFiles(inputs: GenerationInputs): Record<string, string> {
+  const bundle = inputs.agentRuntime();
+  const out: Record<string, string> = {};
+  for (const [path, text] of Object.entries(bundle.files)) out[`${LAYOUT.agent.runtime}/${path}`] = text;
+  out[LAYOUT.agent.runtimeStamp] = `${JSON.stringify({ schema: bundle.schema, version: bundle.version, digest: bundle.digest }, null, 2)}\n`;
+  return out;
+}
+
 /** Refuses a GET SSE operation with a body and a classic MCP kit above the tool cap, before anything renders. */
 function refuseUnemittable(api: ApiIR, mode: McpMode, cap: number): void {
   for (const op of api.resources.flatMap((resource) => resource.operations)) {
@@ -246,6 +295,48 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   const { view: api, planned, options } = build;
   const mode = build.mcpMode;
   refuseUnemittable(api, mode, classicCap);
+  let table: KitTable | undefined;
+  let context: SurfaceContext | undefined;
+  // The example catalog, and the programs the language packs print while each SDK group's EmitContext is alive
+  // (design-pr7 S6-5): the docs, CLI.md, cli-surface.json and leaf help include tested examples.
+  // curl is printed from the document's expected request: a GraphQL document has none, and an in-memory
+  // regeneration without the spec text (viewInputs) cannot read it.
+  const curlSkip = build.graph.source.dialect === "graphql"
+    ? "a GraphQL document has no expected HTTP request to print as curl"
+    : !build.inputs.spec.text ? "this generation has no spec text to read the expected request from" : undefined;
+  const catalog = buildCatalog(planned.model, curlSkip !== undefined ? { curlSkip } : {});
+  const examples: { catalog: ExampleCatalog; programs: PackPrograms } = { catalog, programs: packPrograms(planned.model, catalog) };
+  const surfaceContext = (): SurfaceContext => {
+    if (context) return context;
+    const kitTable = (table ??= buildKitTable(build.graph, build.index, planned.model));
+    const doc = documentOfView(build.view);
+    const deps = exampleDeps({ graph: build.graph, index: build.index, inputs: build.inputs, ...(doc ? { doc } : {}) }, examples.programs);
+    return (context = {
+      model: planned.model,
+      table: kitTable,
+      catalog,
+      inputs: build.inputs,
+      examples: exampleSet(planned.model, kitTable, catalog, deps, build.inputs.recordings),
+      ...(build.graph.api.description !== undefined ? { description: build.graph.api.description } : {}),
+      ...("MIGRATION.md" in releaseNotes() ? { migration: true } : {}),
+      ...notCoveredOf(build),
+      ...(options.specText !== undefined ? { specCopy: kitSourceName(api) } : {}),
+    });
+  };
+  // One renderer per surface for the generation; its account of what it wrote joins the collectors for bind, and its
+  // contract section and notices are read from the same instance.
+  const instances = new Map<SurfaceId, SurfaceRenderer>();
+  const rendererOf = (surface: SurfaceId): SurfaceRenderer => {
+    let renderer = instances.get(surface);
+    if (!renderer) instances.set(surface, (renderer = SURFACES[surface]()));
+    return renderer;
+  };
+  const contractGroup = (surface: SurfaceId) => (): Record<string, string> => {
+    const renderer = rendererOf(surface);
+    const files = rendererFiles(surface, renderer, surfaceContext());
+    emitted.push(renderer.emitted(surfaceContext()));
+    return files;
+  };
   const pythonFloor = parsePythonFloor(options.pythonFloor).text;
   const identity = planned.model.identity;
   const emitted: EmittedSymbols[] = [];
@@ -259,7 +350,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
 
   // The three SDK packs (src/emit/registry.ts). Each renders once; its account of what it wrote joins the
   // collectors when it renders.
-  const sdk = new Map(sdkGroups(planned.model, build.graph, build.index, build.inputs).map((entry) => [entry.target, entry] as const));
+  const sdk = new Map(sdkGroups(planned.model, build.graph, build.index, build.inputs, { registry: capturingPacks(examples.programs) }).map((entry) => [entry.target, entry] as const));
   const reported = new Set<SdkTarget>();
   const sdkOf = (target: SdkTarget): SdkGroupRun => {
     const run = sdk.get(target)!.run();
@@ -295,36 +386,14 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       [STATS_FILE]: formatStats(kitStats(planned.model, build.inputs, runs, projectText)),
     };
   });
-  const cli = group("cli", () => {
-    const out = generateCli(sent, planned, resolvedNames.npmBin, version, emitted);
-    return { "cli.ts": out.cliTs, "CLI.md": out.reference };
-  });
-  let mcpPlan: McpServerPlan | undefined;
-  const mcp = group("mcp", () => {
-    const plan = buildMcpServerPlan(api, mcpOperationSeeds(api, planned), {
-      config: options.mcpServer,
-      version,
-      authSchemes: mcpServerAuthSchemes(api),
-      bin: mcpServerBinName(resolvedNames.npmBin),
-      kit: identity,
-    });
-    mcpPlan = plan;
-    // The MCP server's tool table, for bind: one tool per operation.
-    emitted.push({
-      target: "mcp",
-      operations: plan.operations.flatMap((row) => {
-        const key = planned.routes.get(`${row.method.toUpperCase()} ${row.path} ${row.operationId}`);
-        return key ? [{ key, path: [row.tool] }] : [];
-      }),
-    });
-    return {
-      "mcp.ts": mode === "classic" ? generateClassicMcp(api, planned) : generateMcp(api, planned),
-      "mcp-server.ts": generateMcpServer(plan, identity.clientClass.ts),
-      [`bin/${mcpServerBinName(resolvedNames.npmBin)}.mjs`]: generateMcpServerBin(),
-      "MCP.md": generateMcpDoc(plan, { npm: resolvedNames.npm, bin: mcpServerBinName(resolvedNames.npmBin) }),
-    };
-  });
-  // What the packages and compiled groups read: the SDK, CLI and MCP sources and the native packs' package files.
+  // The shared agent files: the kit runtime and the kit table, once, for the CLI and the MCP server.
+  const agent = group("agent", () => ({
+    ...agentRuntimeFiles(build.inputs),
+    ...tableKitFiles((table ??= buildKitTable(build.graph, build.index, planned.model)), LAYOUT.agent.table),
+  }));
+  const cli = group("cli", contractGroup("cli"));
+  const mcp = group("mcp", contractGroup("mcp"));
+  // What the packages and compiled groups read: the SDK sources and the native packs' package files.
   let artifactInputs: { sources: PackageArtifactSources; options: PackageArtifactOptions } | undefined;
   const packageInputs = () => {
     if (artifactInputs) return artifactInputs;
@@ -337,13 +406,11 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       ...(tsRun.packageFiles ? { ts: tsRun.packageFiles } : {}),
       ...(pyRun.packageFiles ? { python: pyRun.packageFiles } : {}),
     };
+    // The CLI and the MCP server ship the compiled kit runtime and their own launchers (src/surfaces/layout.ts).
     return (artifactInputs = {
       sources: {
         sdkTs: tsFiles["sdk.ts"] ?? "",
         sdkPy: pyFiles["sdk.py"] ?? "",
-        cliTs: cli.files()["cli.ts"]!,
-        mcpTs: mcp.files()["mcp.ts"]!,
-        mcpServerTs: mcp.files()["mcp-server.ts"]!,
         ...(tsFiles["webhooks.ts"] !== undefined ? { webhooksTs: tsFiles["webhooks.ts"] } : {}),
         ...(pyFiles["webhooks.py"] !== undefined ? { webhooksPy: generateWebhooksPy(api, planned, pythonFloor) } : {}),
         ...(native.ts || native.python ? { native } : {}),
@@ -357,11 +424,10 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       },
     });
   };
-  // The package files without the compiled surfaces, so everything a typecheck of the kit reads (package.json
-  // included) has rendered before the compile, the slowest part of generation, starts (src/emit/early-gates.ts).
-  // The compile of the CLI and MCP modules starts once their sources and the package files have rendered (on
-  // generate's transpile workers, src/ts-transpile.ts); the compiled group, rendered last, waits for it, so the
-  // compile overlaps the docs, the manifests and the release files.
+  // The package files without the compiled SDK root, so everything a typecheck of the kit reads (package.json
+  // included) has rendered before the compile starts (src/emit/early-gates.ts). The compile runs on generate's
+  // transpile workers (src/ts-transpile.ts); the compiled group, rendered last, waits for it, so the compile overlaps
+  // the docs, the manifests and the release files.
   let compiling: (() => Record<string, string>) | undefined;
   const startCompile = () => (compiling ??= startTypeScriptArtifacts(packageInputs().sources));
   const packages = group("packages", () => {
@@ -369,16 +435,27 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     startCompile();
     return files;
   });
-  // The compiled CLI and MCP modules, less the files the packages group writes in their place (a native SDK's
-  // root entries).
+  // The compiled SDK root, less the files the packages group writes in their place (a native SDK's root entries).
   const compiled = group("compiled", () => {
     const own = packages.files();
     return Object.fromEntries(Object.entries(startCompile()()).filter(([path]) => !(path in own)));
   });
+  // The release notes keep their writer (design-pr7 stage d1). Rendered once: the docs renderer links MIGRATION.md when it is written.
+  let notes: Record<string, string> | undefined;
+  const releaseNotes = (): Record<string, string> => (notes ??= kitReleaseNoteFiles(sent, {
+    planned,
+    version,
+    release: build.release,
+    ...(build.previous ? { previous: build.previous } : {}),
+    options: hints ? { ...options, exampleHints: hints } : options,
+  }));
   const docsGroup = group("docs", () => {
     const files: Record<string, string> = {
+      // What the docs renderer does not replace keeps its writer: the quickstart programs and package tests the
+      // release workflow runs, and the release notes (design-pr7 stage d1).
       ...generateQuickstarts(sent, options.publish, planned),
-      ...kitDocFiles(sent, { planned, mode, names: resolvedNames, version, pythonFloor, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: hints ? { ...options, exampleHints: hints } : options }, emitted),
+      ...releaseNotes(),
+      ...contractGroup("docs")(),
     };
     // api.md: the docs' route tables, then one section per native SDK in the line form the api.md reader parses.
     const sections = (["ts", "python", "go"] as const).map((target) => sdkOf(target).apiMd).filter((section): section is string => section !== undefined);
@@ -396,13 +473,13 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   };
   const manifests = group("manifests", () => {
     bindAll();
-    const surfacePlan = planned.surface;
     return {
-      "surface-manifest.json": `${JSON.stringify({ version: surfacePlan.version, operations: surfacePlan.operations, ...(surfacePlan.namespaces ? { namespaces: surfacePlan.namespaces } : {}) }, null, 2)}\n`,
       [SURFACE_MANIFEST_V2_FILE]: `${JSON.stringify(surfaceManifestOf(planned.model, planned.graph, emitted), null, 2)}\n`,
-      [SURFACE_CONTRACT_FILE]: `${JSON.stringify(surfaceContractOf(planned.model), null, 2)}\n`,
+      [SURFACE_CONTRACT_FILE]: `${JSON.stringify(surfaceContractOf(planned.model, contractSections()), null, 2)}\n`,
     };
   });
+  // The CLI and MCP sections of surface-contract.json come from their renderers.
+  const contractSections = (): SurfaceContractSections => Object.assign({}, ...(["cli", "mcp"] as const).map((surface) => rendererOf(surface).contract?.(surfaceContext()) ?? {}));
   const release = group("release", () => ({
     "ci/lockstep.yml": renderReleaseWorkflow({
       publish: options.publish ?? {},
@@ -414,6 +491,8 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       auth: authOf(api).kind !== "none",
       credentialEnv: identity.credentialEnv,
       baseUrlEnv: identity.baseUrlEnv,
+      // The packed-kit CLI and MCP jobs (src/surfaces/kit-ci.ts).
+      agentSurfaces: { identity, plan: installPlan(identity, build.inputs.options.registries), renderers: { cli: "contract", mcp: "contract" } },
     }),
     "ci/canonicalize-npm.mjs": renderCanonicalNpmScript(),
     ...(projectText !== undefined ? { "lockstep.yaml": projectText } : {}),
@@ -421,7 +500,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   const source = group("source", () => (options.specText !== undefined ? { [kitSourceName(api)]: storedSpec(options.specText)! } : {}));
   const graphFile = group("graph", () => ({ [GRAPH_FILE]: [...graphLines(kitGraph(build.graph, kitSourceName(api), storedSpec(options.specText)))].map((line) => `${line}\n`).join("") }));
   const lockFile = group("lock", () => ({ [LOCKFILE_NAME]: formatLock(build.lock) }));
-  const ordered = [source, graphFile, lockFile, ts, python, go, runtimeFiles, cli, mcp, packages, docsGroup, manifests, release, compiled];
+  const ordered = [source, graphFile, lockFile, ts, python, go, runtimeFiles, agent, cli, mcp, packages, docsGroup, manifests, release, compiled];
   // The release manifest binds exact archive paths. The artifact manifest then binds every generated byte except
   // itself, avoiding a recursive hash. Both read every file before them.
   const releaseManifests = group("release-manifests", () => {
@@ -443,8 +522,9 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   return {
     groups: [...ordered, releaseManifests],
     notices: () => {
-      if (!mcpPlan) mcp.files();
-      return mcpPlan!.notices;
+      const ctx = surfaceContext();
+      const ungated = ungatedWriteNotice(ctx.model);
+      return [...(ungated ? [ungated] : []), ...retiredMcpKeyNotices(ctx.inputs.options.mcpServer), ...(rendererOf("mcp").notices?.(ctx) ?? [])];
     },
   };
 }

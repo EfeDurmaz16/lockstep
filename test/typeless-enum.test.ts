@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { engineCheck } from "./helpers/engine-check.js";
 import type { Schema } from "../src/ir.js";
 
@@ -21,7 +21,7 @@ function specWith(success: Record<string, unknown>): string {
 }
 
 function successOf(spec: string): Schema {
-  const ir = parseOpenApi("typeless", spec);
+  const ir = specView("typeless", spec);
   return ir.resources.flatMap((resource) => resource.operations)[0]!.success;
 }
 

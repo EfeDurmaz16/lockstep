@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { operationsOf, webhookSignatureFrom, type ApiIR } from "../src/ir.js";
 import { writeGenerated } from "../src/write.js";
 import { loadProjectFile } from "../src/project.js";
@@ -83,7 +83,7 @@ const signature = webhookSignatureFrom({
   secretEnv: SECRET_ENV,
 });
 
-const ir = parseOpenApi("harbor-hooks.json", spec, undefined, signature);
+const ir = specView("harbor-hooks.json", spec, { webhookSignature: signature });
 
 function nowSeconds(): number {
   return Math.floor(Date.now() / 1000);
@@ -99,7 +99,7 @@ const signature512 = webhookSignatureFrom({
   secretEnv: SECRET_ENV,
 });
 
-const ir512 = parseOpenApi("harbor-hooks.json", spec, undefined, signature512);
+const ir512 = specView("harbor-hooks.json", spec, { webhookSignature: signature512 });
 
 interface Scheme {
   hash: "sha256" | "sha512";
@@ -160,7 +160,7 @@ function deliveries(scheme: Scheme): Delivery[] {
 /** The kit as generate writes it, compiled dist included: the tests load what ships. */
 function writeKit(api: ApiIR): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-webhooks-"));
-  writeGenerated(dir, generateSurfaces(api, { specText: spec }).files);
+  writeGenerated(dir, viewKit(api, { specText: spec }).files);
   return dir;
 }
 
@@ -415,14 +415,14 @@ webhooks:
     );
     expect(loadProjectFile(path).webhookSignature).toEqual(signature);
     const roundTrip = join(dir, "kit.yaml");
-    writeFileSync(roundTrip, generateSurfaces(ir, { specText: spec }).files["lockstep.yaml"] ?? "");
+    writeFileSync(roundTrip, viewKit(ir, { specText: spec }).files["lockstep.yaml"] ?? "");
     expect(loadProjectFile(roundTrip).webhookSignature).toEqual(signature);
   });
 });
 
 describe("generated webhook modules", () => {
   it("ships event types and a thin verifier over the runtime in TypeScript, Python and Go", () => {
-    const files = generateSurfaces(ir, { specText: spec }).files;
+    const files = viewKit(ir, { specText: spec }).files;
     // TypeScript: the runtime's verifyWebhookSync, configured with the declared scheme; no HMAC of its own.
     const ts = files["webhooks.ts"] ?? "";
     expect(ts).toContain('from "./sdk/core/index.ts"');
@@ -451,7 +451,7 @@ describe("generated webhook modules", () => {
   });
 
   it("configures the verifier with hmac-sha512, a v1= prefix and the declared tolerance", () => {
-    const files = generateSurfaces(ir512, { specText: spec }).files;
+    const files = viewKit(ir512, { specText: spec }).files;
     expect(files["webhooks.ts"]).toContain('kind: "hmac-sha512"');
     expect(files["webhooks.ts"]).toContain('prefix: "v1="');
     expect(files["webhooks.ts"]).toContain("const TOLERANCE_SECONDS = 120;");
@@ -462,8 +462,8 @@ describe("generated webhook modules", () => {
   });
 
   it("ships payload types and no verifier when no scheme is declared", () => {
-    const bare = parseOpenApi("harbor-hooks.json", spec);
-    const files = generateSurfaces(bare, { specText: spec }).files;
+    const bare = specView("harbor-hooks.json", spec);
+    const files = viewKit(bare, { specText: spec }).files;
     expect(files["webhooks.ts"]).toContain("export type WebhookEvent");
     expect(files["webhooks.ts"]).not.toMatch(/verifyWebhook|createHmac/);
     expect(files["src/harbor_hooks/webhooks.py"]).toContain("WebhookEvent = ");
@@ -474,7 +474,7 @@ describe("generated webhook modules", () => {
   });
 
   it("never writes the secret or the signature anywhere", () => {
-    const files = generateSurfaces(ir, { specText: spec }).files;
+    const files = viewKit(ir, { specText: spec }).files;
     for (const name of ["webhooks.ts", "src/harbor_hooks/webhooks.py"] as const) {
       const source = files[name] ?? "";
       expect(source).toContain(SECRET_ENV);

@@ -5,7 +5,8 @@
 // generate. Fresh kits hold graph.ndjson and the two v2 manifest files, and no ir.json. The CLI runs end to end
 // once: a v1 lock is migrated on the first generate and its notes print once.
 import { spawnSync } from "node:child_process";
-import fs, { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import fs, { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
@@ -145,9 +146,11 @@ describe.each(SPECS)("generateKit on %s", (id, path) => {
     const written = writeKit(generateKit(graphOfView(first.view), first.inputs, { view: first.view }), kit);
     expect(written.skipped).toEqual([]);
     const files = tree(kit);
-    for (const name of ["graph.ndjson", "surface-manifest.v2.json", "surface-contract.json", "surface-manifest.json", "lockstep.lock", "lockstep.yaml", "openapi.yaml"]) {
+    for (const name of ["graph.ndjson", "surface-manifest.v2.json", "surface-contract.json", "lockstep.lock", "lockstep.yaml", "openapi.yaml"]) {
       expect(files.has(name), `${id} ${name}`).toBe(true);
     }
+    // The v1 surface-manifest.json went with the legacy CLI and MCP renderers at stage x1-switch-cut.
+    expect(files.has("surface-manifest.json")).toBe(false);
     expect(files.has("ir.json")).toBe(false);
     expect(files.has("ir.skipped.txt")).toBe(false);
     expect(parseLock(JSON.parse(files.get("lockstep.lock")!)).format).toBe(2);
@@ -195,6 +198,74 @@ describe.each(SPECS)("generateKit on %s", (id, path) => {
     const report = verifyKit({ kitDir: kit, cwd: kit, project: loaded, specOverride: loaded.spec! });
     expect(report.rows).toEqual([]);
     expect(report.ok).toBe(true);
+  });
+});
+
+describe("generate over a kit an earlier release wrote", () => {
+  const spec = resolve("examples/harbor/openapi.yaml");
+  const removed = ["cli.ts", "dist/cli.mjs", "dist/mcp-server.mjs", "dist/mcp.mjs", "mcp.ts", "surface-manifest.json"];
+  const leftover = ["dist/mcp.d.mts", "mcp-server.ts"];
+  const orphaned = (path: string) => ({ path, state: "orphaned", detail: `an earlier Lockstep release wrote it; no release writes it now: git rm ${path}` });
+
+  /**
+   * A Harbor kit holding the files a kit of the release before PR 7 held, recorded in its artifact-manifest.json
+   * as that release did; mcp-server.ts was edited since, and dist/mcp.d.mts is in no record.
+   */
+  function oldReleaseKit(name: string): string {
+    const kit = scratch(name);
+    const first = generation(kit, spec);
+    writeKit(generateKit(graphOfView(first.view), first.inputs, { view: first.view }), kit);
+    const old: Record<string, string> = {
+      "cli.ts": "export const cli = 1;\n",
+      "mcp.ts": "export const codeMode = 1;\n",
+      "mcp-server.ts": "export const server = 1;\n",
+      "surface-manifest.json": "{}\n",
+      "dist/cli.mjs": "export {};\n",
+      "dist/mcp.mjs": "export {};\n",
+      "dist/mcp-server.mjs": "export {};\n",
+    };
+    const manifestPath = join(kit, "artifact-manifest.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { files: Array<{ path: string; bytes: number; sha256: string }> };
+    for (const [path, body] of Object.entries(old)) {
+      writeFileSync(join(kit, path), body);
+      manifest.files.push({ path, bytes: Buffer.byteLength(body), sha256: createHash("sha256").update(body).digest("hex") });
+    }
+    manifest.files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    writeFileSync(join(kit, "mcp-server.ts"), "export const server = 2;\n");
+    writeFileSync(join(kit, "dist/mcp.d.mts"), "export {};\n");
+    return kit;
+  }
+
+  it("writeKit removes the CLI and MCP modules PR 7 replaced when the record has their bytes, keeps the rest, and verify names what is left", () => {
+    const kit = oldReleaseKit("retired");
+    const second = generation(kit, spec);
+    const result = writeKit(generateKit(graphOfView(second.view), second.inputs, { view: second.view }), kit);
+    expect(result.removed).toEqual(removed);
+    expect(result.leftover).toEqual(leftover);
+    for (const path of result.removed) expect(existsSync(join(kit, path)), path).toBe(false);
+    for (const path of result.leftover) expect(existsSync(join(kit, path)), path).toBe(true);
+
+    // Nothing else drifted: the rest of the kit is what this release writes.
+    const report = verifyKit({ kitDir: kit, cwd: kit, specOverride: spec });
+    expect(report.rows).toEqual(leftover.map(orphaned));
+    expect(report.ok).toBe(false);
+  });
+
+  it("lockstep generate (applyKit) removes the recorded ones, names the ones it kept, and verify fails on those", () => {
+    const kit = oldReleaseKit("retired-cli");
+    const cwd = scratch("cwd-retired");
+    const run = (...args: string[]) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8" });
+    const generated = run("generate", spec, "--out", kit, "--skip-gates");
+    expect(generated.status, generated.stderr).toBe(0);
+    expect(generated.stdout).toContain(`removed ${removed.length} files the generator no longer writes: ${removed.join(", ")}`);
+    expect(generated.stderr).toContain(`kept ${leftover.length} files an earlier Lockstep release wrote, because they changed since or no record names them: ${leftover.join(", ")}`);
+    for (const path of removed) expect(existsSync(join(kit, path)), path).toBe(false);
+    for (const path of leftover) expect(existsSync(join(kit, path)), path).toBe(true);
+
+    const verified = run("verify", spec, "--out", kit, "--json");
+    expect(verified.status, verified.stderr).toBe(1);
+    expect((JSON.parse(verified.stdout) as { rows: unknown[] }).rows).toEqual(leftover.map(orphaned));
   });
 });
 

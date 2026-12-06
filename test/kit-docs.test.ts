@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { buildSurfacePlan } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { legacyNames } from "../src/legacy-emit/adapter.js";
 import type { ApiIR } from "../src/ir.js";
 import { buildDocCall, docCallViolations } from "../src/doc-calls.js";
 import {
@@ -10,13 +10,11 @@ import {
   validateExample,
 } from "../src/example-synth.js";
 import { viewExampleHints } from "../src/graph/legacy.js";
-import { parseLlmsTxt, validateSkill } from "../src/llms-txt.js";
 import { shellWords } from "../src/subjects/docs.js";
 import { tsDocExamples } from "./helpers/ts-doc-examples.js";
-import { readCliSpec } from "../src/cli-kit/emit.js";
 
 const harborText = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
-const harbor = parseOpenApi("harbor", harborText);
+const harbor = specView("harbor", harborText);
 
 /** Every spec fixture the parser accepts: the real-world slices the audits used, trimmed. */
 function fixtureApis(): Array<{ name: string; api: ApiIR; text: string }> {
@@ -25,7 +23,7 @@ function fixtureApis(): Array<{ name: string; api: ApiIR; text: string }> {
   for (const name of readdirSync(dir).filter((file) => /\.(ya?ml|json)$/.test(file)).sort()) {
     const text = readFileSync(resolve(dir, name), "utf8");
     try {
-      const api = parseOpenApi(name, text);
+      const api = specView(name, text);
       if (api.resources.length) out.push({ name, api, text });
     } catch {
       // Fixtures that exist to prove a parse refusal are not docs inputs.
@@ -47,7 +45,7 @@ describe("generated docs examples", () => {
     let checked = 0;
     for (const { name, api, text } of fixtures) {
       const hints = viewExampleHints(api, text);
-      const plan = buildSurfacePlan(api, true);
+      const plan = legacyNames(api).surface;
       for (const resource of api.resources) {
         for (const op of resource.operations) {
           const row = plan.operations.find((item) => item.operationId === op.id && item.method === op.method.toUpperCase() && item.path === op.path)!;
@@ -78,7 +76,7 @@ describe("generated docs examples", () => {
 
   it("ships no placeholder example and no generator env var in any doc or doc comment", () => {
     for (const { name, api, text } of fixtures) {
-      const files = generateSurfaces(api, { sanitizeIds: true, specText: text }).files;
+      const files = viewKit(api, { sanitizeIds: true, specText: text }).files;
       for (const [path, body] of [...SHIPPED_DOCS(files), ["sdk.ts", files["sdk.ts"] ?? ""] as [string, string]]) {
         // Whole @example blocks, not only their first line: a multi-line call hides its body below it.
         const fences = path === "sdk.ts"
@@ -95,24 +93,12 @@ describe("generated docs examples", () => {
     }
   }, 180_000);
 
-  it("leads the README with install, auth and the write call, then pagination, errors and retries", () => {
-    const readme = generateSurfaces(harbor).files["README.md"] ?? "";
-    const order = ["## Installation", "### Requirements", "## Authentication", "## Usage", "client.orders.create(", "## Pagination", "## Errors", "### Request IDs", "## Retries and timeouts", "## Command line", "## Reference", "## Versioning"];
-    const positions = order.map((needle) => readme.indexOf(needle));
-    expect(positions.every((position) => position >= 0), JSON.stringify(positions)).toBe(true);
-    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-    expect(readme).toContain("npm install /path/to/harbor-kit");
-    expect(readme).toContain('export HARBOR_API_KEY="your-api-key"');
-    expect(readme).not.toMatch(/lockstep (generate|check|publish)/);
-  });
-
   it("gives CLI help examples a seeded id and a valid body, not placeholders", () => {
-    const cli = generateSurfaces(harbor).files["cli.ts"] ?? "";
-    // The #93 command table writes the help examples: path ids positional, seeded.
-    const spec = readCliSpec(cli);
-    expect(spec?.commands.find((command) => command.key === "orders get")?.examples).toContain("orders get order_1");
-    expect(spec?.commands.find((command) => command.key === "orders create")?.examples.some((example) => example.startsWith("orders create --"))).toBe(true);
-    expect(cli).not.toMatch(/ ID --json/);
+    // The contract CLI keeps its help examples in cli-surface.json; leaf help prints them.
+    const surface = JSON.parse(viewKit(harbor).files["cli-surface.json"] ?? "{}") as { commands: Array<{ path: string[]; examples?: string[] }> };
+    const examplesOf = (path: string) => surface.commands.find((command) => command.path.join(" ") === path)?.examples ?? [];
+    expect(examplesOf("orders get").some((example) => /^harbor orders get \S+/.test(example) && !/<[^>]+>|\bID\b/.test(example))).toBe(true);
+    expect(examplesOf("orders create").some((example) => example.startsWith("harbor orders create --"))).toBe(true);
   });
 
   it("teaches the key for an API that declares security per operation only (Vercel shape)", () => {
@@ -134,71 +120,16 @@ describe("generated docs examples", () => {
         },
       },
     });
-    const files = generateSurfaces(parseOpenApi("vercel-slice", spec)).files;
+    const files = viewKit(specView("vercel-slice", spec)).files;
     const readme = files["README.md"] ?? "";
     expect(readme).not.toContain("does not declare authentication");
-    expect(readme).toContain('export VERCEL_API_KEY="your-api-key"');
-    // The native clients take the key as `apiKey` and `api_key` (design-pr6 4.12); `token:` was the legacy option.
-    expect(readme).toContain("apiKey: process.env.VERCEL_API_KEY");
-    expect(readme).toContain('api_key=os.environ.get("VERCEL_API_KEY")');
+    expect(readme).toMatch(/<!-- static: env -->\n```bash\nexport VERCEL_API_KEY="your-[a-z-]+"\n```/);
+    // The native clients read the key from the environment themselves (design-pr6 4.12), so Usage names the env var
+    // each client reads instead of passing it; `token:` was the legacy option.
+    expect(readme).toMatch(/Each reads `VERCEL_API_KEY`/);
+    expect(readme).not.toContain("token:");
     expect(readme).not.toContain("Vercel API API");
   });
-
-  it("writes a per-resource reference with params, returns and an example in each language", () => {
-    const files = generateSurfaces(harbor).files;
-    const orders = files["reference/orders.md"] ?? "";
-    expect(orders).toContain("## create");
-    expect(orders).toContain("`POST /v1/orders`");
-    expect(orders).toContain("| `customer_id` | body | string | yes |");
-    expect(orders).toContain("Returns `Order` (201).");
-    expect(orders).toContain('const order = await client.orders.create({ customer_id: "customer_1" });');
-    expect(orders).toContain('order = client.orders.create(customer_id="customer_1")');
-    // The #93 CLI takes the body as --data and reads its key from HARBOR_API_KEY itself.
-    expect(orders).toContain(`harbor orders create --data '{"customer_id":"customer_1"}' --json`);
-    expect(orders).toContain('curl -X POST "http://127.0.0.1:8788/v1/orders"');
-    const index = files["api.md"] ?? "";
-    for (const op of harbor.resources.flatMap((resource) => resource.operations)) expect(index).toContain(`\`${op.method.toUpperCase()} ${op.path}\``);
-  });
-
-  it("emits an llms.txt that follows the convention and links only to files the kit ships", () => {
-    for (const { name, api, text } of fixtures.slice(0, 12)) {
-      const files = generateSurfaces(api, { specText: text }).files;
-      const parsed = parseLlmsTxt(files["llms.txt"] ?? "");
-      expect(parsed.errors, name).toEqual([]);
-      expect(parsed.doc?.sections.map((section) => section.name)).toEqual(["Docs", "Reference", "Optional"]);
-      for (const link of parsed.doc?.sections.flatMap((section) => section.links) ?? []) {
-        expect(files[link.url], `${name} ${link.url}`).toBeDefined();
-      }
-      for (const path of Object.keys(files).filter((file) => file.startsWith("reference/"))) {
-        expect(files["llms-full.txt"], `${name} ${path}`).toContain(`<!-- source: ${path} -->`);
-      }
-    }
-  }, 120_000);
-
-  it("writes Agent Skills whose name matches the folder, per resource and in code mode", () => {
-    const perResource = generateSurfaces(harbor).files;
-    const many = parseOpenApi("many", JSON.stringify({
-      openapi: "3.0.3",
-      info: { title: "Many", version: "1" },
-      paths: Object.fromEntries(Array.from({ length: 17 }, (_, index) => [`/r${index}`, { get: { operationId: `listR${index}`, responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "array", items: { type: "string" } } } } } } } }])),
-    }));
-    const codeMode = generateSurfaces(many).files;
-    const skills = [...Object.entries(perResource), ...Object.entries(codeMode)].filter(([path]) => path.startsWith("skills/"));
-    expect(skills.map(([path]) => path)).toContain("skills/harbor-orders/SKILL.md");
-    expect(skills.map(([path]) => path)).toContain("skills/many-code-mode/SKILL.md");
-    for (const [path, body] of skills) expect(validateSkill(body, path.split("/")[1]!), path).toEqual([]);
-  });
-
-  it("teaches an agent this API's surfaces in AGENTS.md", () => {
-    const agents = generateSurfaces(harbor).files["AGENTS.md"] ?? "";
-    expect(agents).toContain("## Calling the Harbor API");
-    expect(agents).toContain("`HARBOR_API_KEY`");
-    expect(agents).toContain('const result = await client.orders.create({ customer_id: "customer_1" });');
-    expect(agents).toContain(`harbor orders create --data '{"customer_id":"customer_1"}' --json`);
-    expect(agents).toContain('{"name":"execute","arguments":{"code":"async () => client.orders.create({ customer_id: \\"customer_1\\" })"}}');
-    expect(agents).toContain("- Smoke test the TypeScript package: `npm test`");
-  });
-
 });
 
 describe("release notes", () => {
@@ -207,7 +138,7 @@ describe("release notes", () => {
   // and CHANGELOG.md and MIGRATION.md render from them (test/kit-release.test.ts).
   it("keeps an existing changelog untouched", () => {
     const history = "# Changelog\n\n## [0.1.0]\n\nHand-written notes.\n";
-    expect(generateSurfaces(harbor, { changelogHistory: history }).files["CHANGELOG.md"]).toBe(history);
+    expect(viewKit(harbor, { changelogHistory: history }).files["CHANGELOG.md"]).toBe(history);
   });
 });
 

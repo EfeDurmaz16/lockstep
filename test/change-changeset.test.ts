@@ -12,6 +12,7 @@ import { causeSentence } from "../src/change/render/sentences.js";
 import { treeOfFiles } from "../src/change/surface/index.js";
 import { inputsOf } from "../src/kit/inputs.js";
 import { createRuntimeContext, type RuntimeContext } from "../src/runtime/context.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 
 const SPECS = resolve("test/fixtures/change/oasdiff/specs");
 const STUB = resolve("test/helpers/oasdiff-stub.mjs");
@@ -194,6 +195,20 @@ describe("file deltas", () => {
       { path: "gone.md", status: "removed", added: 1, removed: 1, owner: "release" },
       { path: "new.go", status: "added", added: 1, removed: 1, owner: "release" },
     ]);
+  });
+
+  // Ported from the deleted test/github-bump.test.ts (PR 7): ownerOfFile is where surfaceOfFile went.
+  it("files the CLI and MCP server under agent/ as code, so a change there releases the kit", () => {
+    const harbor = resolve("examples/harbor/openapi.yaml");
+    const files = Object.keys(viewKit(specView(harbor, readFileSync(harbor, "utf8"))).files);
+    expect(ownerOfFile("agent/cli.ts")).toBe("cli");
+    expect(ownerOfFile("cli-surface.json")).toBe("cli");
+    expect(ownerOfFile("agent/mcp-server.ts")).toBe("mcp");
+    expect(ownerOfFile("mcp/tools.snapshot.json")).toBe("mcp");
+    // Every file the kit writes under agent/ or mcp/ counts as CLI or MCP code, never as a release file.
+    const agentFiles = files.filter((file) => file.startsWith("agent/") || file.startsWith("mcp/"));
+    expect(agentFiles.length).toBeGreaterThan(10);
+    expect(agentFiles.filter((file) => ownerOfFile(file) === "release")).toEqual([]);
   });
 
   it("lists the files per package when asked (diff --files)", async () => {

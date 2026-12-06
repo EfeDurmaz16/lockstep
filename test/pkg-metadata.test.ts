@@ -5,12 +5,11 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import ts from "typescript";
 import { scoreDirectory } from "../bench/lab/dx-score.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { kitIdentity } from "../src/client/identity.js";
 import { graphOfView } from "../src/graph/legacy.js";
 import { pythonArgv } from "../src/python-floor.js";
-import { irSha256Of } from "../src/release-artifacts.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
 import { verifyPythonWheel } from "../src/publish.js";
@@ -18,8 +17,8 @@ import { verifyPythonWheel } from "../src/publish.js";
 const harborPath = resolve("examples/harbor/openapi.yaml");
 
 function harborFiles() {
-  const ir = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
-  return { ir, files: generateSurfaces(ir).files };
+  const ir = specView(harborPath, readFileSync(harborPath, "utf8"));
+  return { ir, files: viewKit(ir).files };
 }
 
 /** The import package the kit ships under src/, read from the emitted layout. */
@@ -70,6 +69,7 @@ describe("artifact delivery metadata", () => {
       sideEffects?: boolean;
       engines?: { node?: string };
       devDependencies?: { "@types/node"?: string; typescript?: string; pyright?: string };
+      bin?: Record<string, string>;
     };
     expect(pkg.name).toBeTruthy();
     expect(pkg.version).toBe("0.1.0");
@@ -91,8 +91,11 @@ describe("artifact delivery metadata", () => {
     expect(files["dist/sdk/client.mjs"]).toContain("export class");
     expect(files["dist/sdk.d.mts"]).toBe(files["dist/sdk.d.cts"]);
     for (const [name, text] of Object.entries(files)) if (name.startsWith("dist/") && name.endsWith(".d.mts")) expect(text, name).not.toContain("Symbol.species");
-    expect(files["dist/cli.mjs"]).toContain("export async function main");
-    expect(Object.entries(files).find(([name]) => name.startsWith("bin/"))?.[1]).toMatch(/^#!\/usr\/bin\/env node/);
+    // The CLI and the MCP server ship as bin/ launchers over the kit runtime under agent/ (design-pr7); the legacy CLI
+    // compiled to dist/cli.mjs.
+    expect(pkg.files).toContain("agent");
+    expect(Object.keys(pkg.bin ?? {})).toHaveLength(2);
+    for (const bin of Object.values(pkg.bin ?? {})) expect(files[bin.replace(/^\.\//, "")], bin).toMatch(/^#!\/usr\/bin\/env node/);
     expect(files["pyproject.toml"]).toContain('requires = ["hatchling==1.27.0"]');
     expect(files["pyproject.toml"]).toContain('build-backend = "hatchling.build"');
     const pythonImport = pythonImportOf(files);
@@ -107,29 +110,26 @@ describe("artifact delivery metadata", () => {
     expect(files["pyproject.toml"]).toContain(`name = ${JSON.stringify(pkg.name)}`);
     expect(files["README.md"]).toContain(`from ${pythonImport} import`);
     expect(files["README.md"]).not.toContain("from sdk import");
-    expect(files["MAINTAINING.md"]).toContain(`The npm name is \`${pkg.name}\`. The pip name is \`${pkg.name}\`. The Python import is \`${pythonImport}\`.`);
+    expect(files["MAINTAINING.md"]).toContain(`The Python import is \`${pythonImport}\``);
     expect(files["README.md"]).toContain(`from ${JSON.stringify(pkg.name)}`);
-    // No publish target is declared, so the README installs from this folder, never by a guessed registry name.
-    expect(files["README.md"]).toContain(`npm install /path/to/${pkg.name}-kit`);
-    expect(files["README.md"]).toContain(`pip install /path/to/${pkg.name}-kit`);
-    expect(files["MAINTAINING.md"]).toContain(`pnpm add /path/to/${pkg.name}-kit`);
-    expect(files["MAINTAINING.md"]).toContain(`python -m pip install /path/to/${pkg.name}-kit`);
+    // No publish target is declared, so the README builds this folder (the install plan, design-pr7 5.11), never
+    // installs by a guessed registry name.
+    expect(files["README.md"]).toContain("<!-- static: install -->\n```bash\nnpm install\nnpm run build\n```");
+    expect(files["README.md"]).toContain("install this folder with pip (`pip install .`)");
+    expect(files["README.md"]).not.toMatch(new RegExp(`(?:npm|pip) install ${pkg.name}\\b`));
     expect(files["README.md"]).not.toMatch(/\btsx\b/i);
-    expect(files["cli.ts"]).toContain('from "./sdk.ts"');
-    // The contract is that every surface reaches the SDK by a relative path inside this
-    // folder, not that it uses a static import. Code mode loads the SDK inside its worker,
-    // so it names the same path as a URL.
-    expect(files["mcp.ts"]).toContain('"./sdk.ts"');
-    expect(files["cli.ts"]).not.toContain('from "./sdk.js"');
-    expect(files["mcp.ts"]).not.toContain('from "./sdk.js"');
+    // Every surface reaches the SDK inside this folder: the CLI by a relative path, the MCP server by the package's
+    // own name, which its exports resolve to the same dist/sdk. Neither names the legacy ./sdk.js.
+    expect(files["agent/cli.ts"]).toContain('import("../sdk/index.ts")');
+    expect(files["agent/mcp-server.ts"]).toContain(`from ${JSON.stringify(pkg.name)}`);
+    expect(files["agent/cli.ts"]).not.toContain('from "./sdk.js"');
+    expect(files["agent/mcp-server.ts"]).not.toContain('from "./sdk.js"');
     expect(files["README.md"]).not.toContain('from "./sdk.js"');
     expect(files["quickstart.mjs"]).toContain(`from ${JSON.stringify(pkg.name)}`);
     expect(files["quickstart.py"]).toContain("with ");
     expect(files["quickstart_async.py"]).toContain("async with ");
-    expect(files["MAINTAINING.md"]).toContain("lockstep publish --npm --pypi --initial-release");
-    expect(files["MAINTAINING.md"]).toContain("lockstep publish --npm --pypi --previous-manifest /path/to/previous-release-manifest.json");
-    expect(files["MAINTAINING.md"]).toContain('"initialRelease": true');
-    expect(files["MAINTAINING.md"]).toContain(`"irSha256": "${irSha256Of(ir)}"`);
+    // The contract MAINTAINING.md names the publish command; its flags and the release manifest are publish's (PR 8).
+    expect(files["MAINTAINING.md"]).toContain("`lockstep publish` builds the packages and shows what would upload");
   });
 
   it("builds a wheel whose typed sdk package is the verified source", () => {
@@ -229,9 +229,17 @@ describe("artifact delivery metadata", () => {
     for (const forbidden of ["sdk.ts", "sdk.py", "quickstart.py", "quickstart_async.py", "tests/smoke.py", "openapi.yaml", "ir.json", "lockstep.yaml"]) expect(packed).not.toContain(forbidden);
     expect(packed.some((path) => path.startsWith("skills/") || path.startsWith("ci/"))).toBe(false);
     const cls = clientClassName(ir);
-    const esm = spawnSync(process.execPath, ["--input-type=module", "-e", `import { ${cls} } from ${JSON.stringify(packageName)}; const cli = await import(${JSON.stringify(`${packageName}/cli`)}); const mcp = await import(${JSON.stringify(`${packageName}/mcp`)}); console.log(JSON.stringify([typeof ${cls}, typeof cli.main, typeof mcp.callTool]));`], { cwd: consumer, encoding: "utf8" });
+    // The root and a subpath resolve to one class graph. The legacy ./cli and ./mcp exports are gone: the CLI and the
+    // MCP server are the package's bins (design-pr7 section 1 item 12), run below from the install.
+    const esm = spawnSync(process.execPath, ["--input-type=module", "-e", `import { ${cls} } from ${JSON.stringify(packageName)}; const core = await import(${JSON.stringify(`${packageName}/core`)}); const orders = await import(${JSON.stringify(`${packageName}/resources/orders`)}); console.log(JSON.stringify([typeof ${cls}, Object.keys(core).length > 0, Object.keys(orders).length > 0]));`], { cwd: consumer, encoding: "utf8" });
     expect(esm.status, esm.stderr).toBe(0);
-    expect(esm.stdout.trim()).toBe('["function","function","function"]');
+    expect(esm.stdout.trim()).toBe('["function",true,true]');
+    const installedPkg = JSON.parse(readFileSync(join(consumer, "node_modules", ...packageName.split("/"), "package.json"), "utf8")) as { bin: Record<string, string> };
+    for (const bin of Object.keys(installedPkg.bin)) {
+      const help = spawnSync(join(consumer, "node_modules", ".bin", bin), ["--help"], { cwd: consumer, encoding: "utf8" });
+      expect(help.status, `${bin}: ${help.stderr}`).toBe(0);
+      expect(`${help.stdout}${help.stderr}`, bin).toContain(bin.endsWith("-mcp") ? "--toolsets" : "Groups and commands:");
+    }
     const cjs = spawnSync(process.execPath, ["-e", `const { ${cls} } = require(${JSON.stringify(packageName)}); console.log(typeof ${cls});`], { cwd: consumer, encoding: "utf8" });
     expect(cjs.status, cjs.stderr).toBe(0);
     expect(cjs.stdout.trim()).toBe("function");
@@ -239,18 +247,18 @@ describe("artifact delivery metadata", () => {
     const quickstart = spawnSync(process.execPath, [join(packageRoot, "quickstart.mjs"), "--check"], { cwd: consumer, encoding: "utf8", env: { ...process.env, LOCKSTEP_TOKEN: "must-not-be-read" } });
     expect(quickstart.status, quickstart.stderr).toBe(0);
     expect(() => JSON.parse(quickstart.stdout)).not.toThrow();
-    writeFileSync(join(consumer, "consumer.mts"), `import { ${cls} } from ${JSON.stringify(packageName)};\nimport { main } from ${JSON.stringify(`${packageName}/cli`)};\nimport { callTool } from ${JSON.stringify(`${packageName}/mcp`)};\nconst client = new ${cls}({ baseUrl: "http://127.0.0.1:1" });\nvoid client.customers.list();\nvoid main;\nvoid callTool;\n`);
+    writeFileSync(join(consumer, "consumer.mts"), `import { ${cls} } from ${JSON.stringify(packageName)};\nconst client = new ${cls}({ baseUrl: "http://127.0.0.1:1" });\nvoid client.customers.list();\n`);
     writeFileSync(join(consumer, "consumer.cts"), `import { ${cls} } from ${JSON.stringify(packageName)};\nconst client = new ${cls}({ baseUrl: "http://127.0.0.1:1" });\nvoid client.customers.list();\n`);
     expect(strictTypeErrors(consumer, ["consumer.mts", "consumer.cts"])).toEqual([]);
   }, 30_000);
 
   it("honors independent Python identities so two generated SDKs coexist", () => {
     const text = readFileSync(harborPath, "utf8");
-    const a = parseOpenApi(harborPath, text);
-    const b = { ...parseOpenApi(harborPath, text), name: "Second Harbor" };
+    const a = specView(harborPath, text);
+    const b = { ...specView(harborPath, text), name: "Second Harbor" };
     const root = mkdtempSync(join(tmpdir(), "lockstep-py-coexist-"));
-    writeGenerated(root, generateSurfaces(a, { publish: { pypi: { distribution: "harbor-one", import: "harbor_one" } } }).files);
-    writeGenerated(root, generateSurfaces(b, { publish: { pypi: { distribution: "harbor-two", import: "harbor_two" } } }).files);
+    writeGenerated(root, viewKit(a, { publish: { pypi: { distribution: "harbor-one", import: "harbor_one" } } }).files);
+    writeGenerated(root, viewKit(b, { publish: { pypi: { distribution: "harbor-two", import: "harbor_two" } } }).files);
     mkdirSync(join(root, "consumer"));
     const python = pythonArgv();
     const result = spawnSync(python.command, [...python.args, "-c", `from harbor_one import ${clientClassName(a)}\nfrom harbor_two import ${clientClassName(b)}\nprint(${clientClassName(a)}.__name__ + ":" + ${clientClassName(b)}.__name__)`], {
@@ -271,7 +279,7 @@ describe("artifact delivery metadata", () => {
     };
     both.authRequirements = [{ schemes: [{ name: "Basic", scopes: [] }, { name: "Key", scopes: [] }] }];
     for (const resource of both.resources) for (const operation of resource.operations) operation.authRequirements = both.authRequirements;
-    const files = generateSurfaces(both).files;
+    const files = viewKit(both).files;
     // The native clients read every scheme from the kit's env names (design-pr6 5.3), so check mode puts fixed,
     // non-secret structural values there: the primary variable carries Basic as user:pass, the AND scheme its own.
     // The legacy quickstarts passed an auth table to the constructor instead.
@@ -292,7 +300,7 @@ describe("artifact delivery metadata", () => {
     delete legacy.authSchemes;
     delete legacy.authRequirements;
     for (const resource of legacy.resources) for (const operation of resource.operations) delete operation.authRequirements;
-    const files = generateSurfaces(legacy).files;
+    const files = viewKit(legacy).files;
     expect(files["quickstart.mjs"]).toContain('"lockstep-check"');
     expect(files["quickstart.py"]).toContain('"lockstep-check"');
     const result = runOwnedQuickstart(files);

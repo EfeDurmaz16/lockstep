@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -108,30 +108,22 @@ describe("declared scheme named kind", () => {
         },
       },
     });
-    const ir = parseOpenApi("kind.json", spec);
-    const files = generateSurfaces(ir).files;
+    const ir = specView("kind.json", spec);
+    const files = viewKit(ir).files;
     // Every declared scheme is in the kit constants the runtimes redact from, not only the legacy projection.
     expect(files["sdk/core/constants.ts"]).toContain('{ id: "kind", placement: { header: "X-Kind" }, env: "KIND_API_KEY" }');
     expect(files["sdk/core/constants.ts"]).toContain('{ id: "other", placement: { header: "X-Other" }, env: "KIND_OTHER" }');
     const pyConstants = Object.entries(files).find(([path]) => path.endsWith("/_runtime/_constants.py"))?.[1] ?? "";
     expect(pyConstants).toContain('"placement": {"header": "X-Other"}');
-    // The code-mode skill (emitted for large APIs) points at the AUTH_SCHEMES table in
-    // mcp.ts. Kit docs carry no LOCKSTEP_ names. The table names the kit's own variables
-    // (design-pr3 decision 3): the one credential name for the primary scheme, and an
-    // own name for the scheme sent beside it in the AND requirement.
-    const wideSpec = JSON.parse(spec) as { paths: Record<string, unknown> };
-    for (let index = 1; index <= 17; index += 1) {
-      wideSpec.paths[`/res${index}`] = {
-        get: { operationId: `listRes${index}`, tags: [`res${index}`], responses: { "200": { description: "ok" } } },
-      };
-    }
-    const wideFiles = generateSurfaces(parseOpenApi("kind-wide.json", JSON.stringify(wideSpec))).files;
-    const skill = wideFiles["skills/kind-code-mode/SKILL.md"] ?? "";
-    expect(skill).toContain("environment variables named in the `AUTH_SCHEMES` table in `mcp.ts`");
-    expect(skill).not.toContain("LOCKSTEP_TOKEN");
-    const table = /^const AUTH_SCHEMES: [^=]+= (\{.*\});$/m.exec(wideFiles["mcp.ts"] ?? "")?.[1] ?? "{}";
-    const envs = Object.fromEntries(Object.entries(JSON.parse(table) as Record<string, { env: string }>).map(([name, row]) => [name, row.env]));
-    expect(envs).toEqual({ kind: "KIND_API_KEY", other: "KIND_OTHER" });
+    // The MCP server and the CLI read their credentials from the kit table they share (the code-mode skill and the
+    // AUTH_SCHEMES table in mcp.ts went with code mode). Kit docs carry no LOCKSTEP_ names. The table names the kit's
+    // own variables (design-pr3 decision 3): the one credential name for the primary scheme, and an own name for the
+    // scheme sent beside it in the AND requirement. MCP.md's install lines pass both.
+    const identity = (JSON.parse(files["agent/table/index.json"] ?? "{}") as { identity: { credentialEnv: string; extraCredentialEnv?: Record<string, string> } }).identity;
+    expect(identity.credentialEnv).toBe("KIND_API_KEY");
+    expect(identity.extraCredentialEnv).toEqual({ other: "KIND_OTHER" });
+    expect(files["MCP.md"]).toContain('--env KIND_API_KEY="$KIND_API_KEY" --env KIND_OTHER="$KIND_OTHER"');
+    expect(files["MCP.md"]).not.toContain("LOCKSTEP_TOKEN");
 
     const dir = mkdtempSync(join(tmpdir(), "lockstep-kind-"));
     writeGenerated(dir, files);

@@ -1,0 +1,11 @@
+{
+  "id": "target-named-profile-missing",
+  "kind": "target",
+  "why": "a named profile that does not exist is config_invalid",
+  "expect": {
+    "failure": "config_invalid"
+  },
+  "flags": {
+    "profile": "staging"
+  }
+}

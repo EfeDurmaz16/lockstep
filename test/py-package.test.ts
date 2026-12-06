@@ -10,7 +10,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { asyncClientClassName, clientClassName } from "../src/legacy-emit/plan.js";
 import { caseOf, callOf, judgedInvoke } from "./helpers/judged-call.js";
 import { kitRig } from "./helpers/kit-rig.js";
@@ -18,8 +18,8 @@ import { pythonEntryInDir, pythonEntryOf } from "../src/emit/python/layout.js";
 import { writeGenerated } from "../src/write.js";
 
 const harborSpec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
-const harbor = parseOpenApi("harbor", harborSpec);
-const harborFiles = generateSurfaces(harbor).files;
+const harbor = specView("harbor", harborSpec);
+const harborFiles = viewKit(harbor).files;
 const pkg = "src/harbor";
 
 // A body field named like a method local (OpenAI's uploads.add_part takes `data`) and a nullable
@@ -148,11 +148,11 @@ print(json.dumps({"key": CONSTANTS.credential_env, "base": CONSTANTS.base_url_en
       const path = Object.keys(files).find((name) => name.endsWith("/_runtime/_constants.py"))!;
       return files[path] ?? "";
     };
-    expect(constantsOf(generateSurfaces(harbor, { tokenEnv: "HARBOR_SECRET" }).files)).toContain('"credentialEnv": "HARBOR_SECRET"');
-    expect(constantsOf(generateSurfaces(harbor, { tokenEnv: "LOCKSTEP_TOKEN" }).files)).toContain('"credentialEnv": "HARBOR_API_KEY"');
+    expect(constantsOf(viewKit(harbor, { tokenEnv: "HARBOR_SECRET" }).files)).toContain('"credentialEnv": "HARBOR_SECRET"');
+    expect(constantsOf(viewKit(harbor, { tokenEnv: "LOCKSTEP_TOKEN" }).files)).toContain('"credentialEnv": "HARBOR_API_KEY"');
     // The prefix is the kit identity's (src/client/identity.ts), the one every surface reads: digits first get API_.
-    const digits = parseOpenApi("3d.yaml", "openapi: 3.0.0\ninfo: { title: 3D Prints, version: '1' }\npaths: {}\n");
-    expect(constantsOf(generateSurfaces(digits).files)).toContain('"credentialEnv": "API_3D_PRINTS_API_KEY"');
+    const digits = specView("3d.yaml", "openapi: 3.0.0\ninfo: { title: 3D Prints, version: '1' }\npaths: {}\n");
+    expect(constantsOf(viewKit(digits).files)).toContain('"credentialEnv": "API_3D_PRINTS_API_KEY"');
   });
 
   it("points check at the package entry", () => {
@@ -226,7 +226,7 @@ except TypeError as error:
     const op = (tag: string) => `  /${tag}:\n    get:\n      operationId: list_${tag}\n      tags: [${tag}]\n      responses:\n        "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } }\n`;
     const keywords = ["import", "class", "async", "global", "lambda", "match"];
     const spec = `openapi: 3.1.0\ninfo: { title: Ledger, version: 1.0.0 }\nservers: [{ url: "http://127.0.0.1:1" }]\npaths:\n${keywords.map(op).join("")}`;
-    const files = generateSurfaces(parseOpenApi("ledger", spec)).files;
+    const files = viewKit(specView("ledger", spec)).files;
     expect(Object.keys(files).filter((name) => name.startsWith("src/ledger/resources/")).sort()).toEqual([
       "src/ledger/resources/__init__.py", ...keywords.map((word) => `src/ledger/resources/${word}_.py`).sort(),
     ]);
@@ -244,7 +244,7 @@ print(json.dumps(sorted(type(getattr(client, name + "_")).__name__ for name in $
   it("keeps with_options callable when a resource is named after it", async () => {
     const op = (tag: string) => `  /${tag}:\n    get:\n      operationId: list_${tag}\n      tags: [${tag}]\n      responses:\n        "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } }\n`;
     const spec = `openapi: 3.1.0\ninfo: { title: Hostile, version: 1.0.0 }\nservers: [{ url: "http://127.0.0.1:1" }]\npaths:\n${["copy", "with_options"].map(op).join("")}`;
-    const files = generateSurfaces(parseOpenApi("hostile", spec)).files;
+    const files = viewKit(specView("hostile", spec)).files;
     const dir = kitDir(files);
     const result = await python(dir, `
 import hostile
@@ -282,8 +282,8 @@ print(json.dumps({
 
   it("passes pyright strict when a parameter shares a name with a method local, and on a nullable union body", () => {
     const kits = {
-      shadow: generateSurfaces(parseOpenApi("shadow", shadowSpec)).files,
-      union: generateSurfaces(parseOpenApi("union-body", readFileSync(resolve("test/fixtures/union-body.yaml"), "utf8"))).files,
+      shadow: viewKit(specView("shadow", shadowSpec)).files,
+      union: viewKit(specView("union-body", readFileSync(resolve("test/fixtures/union-body.yaml"), "utf8"))).files,
     };
     for (const [name, files] of Object.entries(kits)) {
       const result = pyrightErrors(kitDir(files));
@@ -293,7 +293,7 @@ print(json.dumps({
   }, 180_000);
 
   it("passes a body field named token through with_raw_response unchanged", async () => {
-    const dir = kitDir(generateSurfaces(parseOpenApi("shadow", shadowSpec)).files);
+    const dir = kitDir(viewKit(specView("shadow", shadowSpec)).files);
     const bodies: string[] = [];
     const server = await listen((req, res) => {
       let text = "";
@@ -386,7 +386,7 @@ paths:
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
 `;
-    const dir = kitDir(generateSurfaces(parseOpenApi("items", spec)).files);
+    const dir = kitDir(viewKit(specView("items", spec)).files);
     const seen: Array<{ method: string; url: string; type: string }> = [];
     const server = await listen((req, res) => {
       seen.push({ method: req.method ?? "", url: req.url ?? "", type: String(req.headers["content-type"] ?? "") });

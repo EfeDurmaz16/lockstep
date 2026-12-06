@@ -1,0 +1,36 @@
+{
+  "id": "pure-cli-keeps-body",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "the CLI keeps the body as the API sent it",
+  "table": "harbor",
+  "op": "GET /v1/customers/{id}",
+  "raw": {
+    "values": {
+      "path:id": "cus_1"
+    }
+  },
+  "expect": {
+    "ok": true,
+    "data": {
+      "id": "cus_1",
+      "email": "ada@example.com",
+      "name": "Ada",
+      "phone": null,
+      "created_at": "2026-11-18T00:00:00Z",
+      "internal_score": 9
+    }
+  },
+  "bridge": [
+    {
+      "value": {
+        "id": "cus_1",
+        "email": "ada@example.com",
+        "name": "Ada",
+        "phone": null,
+        "created_at": "2026-11-18T00:00:00Z",
+        "internal_score": 9
+      }
+    }
+  ]
+}

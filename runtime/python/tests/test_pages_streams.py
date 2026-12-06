@@ -142,6 +142,27 @@ def test_a_cursor_whose_next_is_a_link_follows_the_link_query_and_another_path_e
     both.run(scenario)
 
 
+def test_a_cursor_with_no_named_field_goes_on_in_the_link_header_on_this_origin_only(both: Both) -> None:
+    # GitHub's after, cursor and since lists name a cursor input and no response field; their next page is in Link.
+    pages = listing({"kind": "cursor", "param": {"in": "query", "name": "since"}, "next": []}, [], [{"wire": "since", "in": "query"}])
+
+    async def scenario() -> None:
+        with ScriptedServer() as other, ScriptedServer() as server:
+            server.push(
+                Reply(body=[{"id": 1}], headers={"link": '</v1/items?since=46>; rel="next"'}),
+                Reply(body=[{"id": 46}]),
+                Reply(body=[{"id": 2}], headers={"link": f'<{other.base_url}/v1/items?since=2>; rel="next"'}),
+            )
+            client = both.client(server.base_url)
+            assert [row["id"] for row in await both.items(client.list(pages))] == [1, 46]
+            assert [row["id"] for row in await both.items(client.list(pages))] == [2]
+            await both.close(client)
+        assert [request.path for request in server.requests] == ["/v1/items", "/v1/items?since=46", "/v1/items"]
+        assert other.requests == []
+
+    both.run(scenario)
+
+
 def test_link_header_pages_and_another_origin_ends_or_is_refused(both: Both) -> None:
     async def scenario() -> None:
         with ScriptedServer() as other, ScriptedServer() as server:

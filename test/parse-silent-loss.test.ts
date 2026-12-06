@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { operationsOf, type ApiIR, type Omission } from "../src/ir.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 
 /**
  * The constructs the adversarial review found that changed the generated type
@@ -57,7 +57,7 @@ const reviewSpec = oas3({
 });
 
 describe("constructs that changed the type or the wire in silence", () => {
-  const ir = parseOpenApi("review.json", reviewSpec);
+  const ir = specView("review.json", reviewSpec);
   const op = operationsOf(ir).find((candidate) => candidate.id === "createA")!;
 
   it("reads an object whose anyOf arms only add required, instead of union[any, any]", () => {
@@ -130,7 +130,7 @@ describe("Swagger 2 constructs that were read wrong in silence", () => {
       Note: { type: "object", discriminator: "kind", required: ["kind"], properties: { kind: { type: "string" } } },
     },
   });
-  const ir = parseOpenApi("s2.json", spec);
+  const ir = specView("s2.json", spec);
 
   it("names a body sent as JSON to an operation that consumes no JSON", () => {
     expect(rowsOf(ir, "requestBody.unsendableContent")).toMatchObject([{ path: "/notes", method: "post", pointer: "#/paths/~1notes/post/consumes", severity: "degraded" }]);
@@ -144,15 +144,15 @@ describe("Swagger 2 constructs that were read wrong in silence", () => {
 
 describe("what the keyword-ablation oracle found", () => {
   it("sets server URL variables to their defaults instead of sending https://{region}.sentry.io", () => {
-    const ir = parseOpenApi("sentry.json", readFileSync(new URL("./fixtures/parse-fidelity/sentry.json", import.meta.url), "utf8"));
+    const ir = specView("sentry.json", readFileSync(new URL("./fixtures/parse-fidelity/sentry.json", import.meta.url), "utf8"));
     expect(ir.baseUrl).toBe("https://us.sentry.io");
     expect(rowsOf(ir, "servers.variables")[0]?.reason).toContain("(https://{region}.sentry.io is https://us.sentry.io)");
-    const undefaulted = parseOpenApi("u.json", oas3({ servers: [{ url: "https://{tenant}.api.test" }], paths: {} }));
+    const undefaulted = specView("u.json", oas3({ servers: [{ url: "https://{tenant}.api.test" }], paths: {} }));
     expect(undefaulted.baseUrl).toBe("https://{tenant}.api.test");
   });
 
   it("names an event-stream schema that a JSON response beside it shadows", () => {
-    const ir = parseOpenApi("s.json", oas3({
+    const ir = specView("s.json", oas3({
       paths: {
         "/responses": {
           post: {
@@ -175,7 +175,7 @@ describe("what the keyword-ablation oracle found", () => {
   });
 
   it("names a Swagger 2 operation that produces no JSON, and form fields sent to one that consumes no form", () => {
-    const ir = parseOpenApi("s2.json", JSON.stringify({
+    const ir = specView("s2.json", JSON.stringify({
       swagger: "2.0",
       info: { title: "S2", version: "1" },
       host: "api.test",

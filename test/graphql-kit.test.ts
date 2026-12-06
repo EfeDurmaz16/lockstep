@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { engineCheck } from "./helpers/engine-check.js";
-import { generateSurfaces } from "./helpers/compat.js";
+import { viewKit } from "./helpers/kit-gen.js";
 import { parseGraphql } from "../src/graphql.js";
 import { loadProjectFile } from "../src/project.js";
 import { writeGenerated } from "../src/write.js";
@@ -22,10 +22,10 @@ describe("a GraphQL schema compiles to a kit", () => {
 
   it("strict-compiles the generated surfaces", async () => {
     const ir = parseGraphql(SLICE, readFileSync(SLICE, "utf8"));
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     const dir = mkdtempSync(join(tmpdir(), "gqlkit-"));
     writeGenerated(dir, files);
-    expect(strictTypeErrors(dir, ["sdk.ts", "cli.ts", "mcp.ts"])).toEqual([]);
+    expect(strictTypeErrors(dir, ["sdk.ts", "agent/cli.ts", "agent/mcp-server.ts"])).toEqual([]);
     // GraphQL has no pager yet: the issue labels connection is one call, not a pageable list, on every surface.
     const labels = manifestOps(files).find((op) => op.key === "POST /graphql#issueLabels")!;
     expect(labels.pageable).toBe(false);
@@ -59,7 +59,7 @@ describe("a GraphQL schema compiles to a kit", () => {
     // Not schema.graphql: SDL carries no title, so the IR name comes from the file
     // name, and the kit copy is always schema.graphql.
     const ir = parseGraphql("ping-api.graphql", sdl);
-    const first = generateSurfaces(ir, { specText: sdl }).files;
+    const first = viewKit(ir, { specText: sdl }).files;
     const dir = mkdtempSync(join(tmpdir(), "graphql-project-"));
     writeGenerated(dir, first);
 
@@ -73,7 +73,7 @@ describe("a GraphQL schema compiles to a kit", () => {
     expect(project.name).toBe(ir.name);
     const loaded = parseGraphql(project.spec!, copied, { name: project.name });
     expect(loaded.name).toBe(ir.name);
-    const again = generateSurfaces(loaded, { specText: copied }).files;
+    const again = viewKit(loaded, { specText: copied }).files;
     expect(again["schema.graphql"]).toBe(copied);
     expect(again["lockstep.yaml"]).toBe(first["lockstep.yaml"]);
   }, 40_000);

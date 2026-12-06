@@ -20,6 +20,12 @@ export interface SpawnOptions {
   outputCapBytes?: number;
   stdin?: string | Uint8Array;
   /**
+   * Keep stdin open after writing `stdin` until this returns true for the stdout read so far, then close it. For a
+   * child that drops the requests still in flight when its stdin ends (an MCP stdio server on the official SDK
+   * does). The timeout still bounds the run.
+   */
+  stdinOpenUntil?: (stdout: string) => boolean;
+  /**
    * Run the child below normal CPU priority (nice 10 on Unix, below-normal on Windows), so other work gets the
    * cores first; the processes it starts inherit it. Where the OS refuses, the child runs at this process's
    * priority. Never above it: a parent already below normal keeps its own.
@@ -156,7 +162,16 @@ export function createSpawner(env: EnvView): Spawner {
         child.stdin.on("error", () => {
           // The child may exit before reading its stdin; that is its answer, not ours to raise.
         });
-        if (options.stdin !== undefined) child.stdin.end(options.stdin);
+        const until = options.stdinOpenUntil;
+        if (options.stdin !== undefined && until) {
+          child.stdin.write(options.stdin);
+          let ended = false;
+          child.stdout.on("data", () => {
+            if (ended || !until(Buffer.concat(out).toString("utf8"))) return;
+            ended = true;
+            child.stdin.end();
+          });
+        } else if (options.stdin !== undefined) child.stdin.end(options.stdin);
         else child.stdin.end();
 
         const finish = (exit: number | null, signal: NodeJS.Signals | null): void => {

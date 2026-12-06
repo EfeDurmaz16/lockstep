@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { editKit, engineCheck, kitFilesEnding } from "./helpers/engine-check.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import type { KitSubjectId } from "../src/subjects/types.js";
 import type { Script } from "../src/wirekit/script.js";
@@ -90,10 +90,10 @@ const OFFSET_TYPED_SPEC = JSON.stringify({
   },
 });
 
-function generateTo(spec: string, name: string): { ir: ReturnType<typeof parseOpenApi>; dir: string } {
-  const ir = parseOpenApi(name, spec);
+function generateTo(spec: string, name: string): { ir: ReturnType<typeof specView>; dir: string } {
+  const ir = specView(name, spec);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-pager-cov-"));
-  writeGenerated(dir, generateSurfaces(ir).files);
+  writeGenerated(dir, viewKit(ir).files);
   return { ir, dir };
 }
 
@@ -140,7 +140,7 @@ async function serve(
 
 describe("offset + envelope pagers (the Jotform shape)", () => {
   it("reads the sole untyped field as the items path", () => {
-    const ir = parseOpenApi("giftform.json", OFFSET_ENVELOPE_SPEC);
+    const ir = specView("giftform.json", OFFSET_ENVELOPE_SPEC);
     expect(ir.resources[0]?.operations[0]?.pagination).toMatchObject({
       style: "offset",
       param: "offset",
@@ -363,7 +363,7 @@ describe("reference-server pages stay walkable (census findings)", () => {
         },
       },
     };
-    const ir = parseOpenApi("callfire-shape.json", JSON.stringify(spec));
+    const ir = specView("callfire-shape.json", JSON.stringify(spec));
     const resource = ir.resources.find((item) => item.operations.some((op) => op.id === "listItems"))!;
     const seed = seedRecord(resource, 3, ir.schemas);
     expect(typeof seed.id).toBe("number");
@@ -412,7 +412,7 @@ describe("reference-server pages stay walkable (census findings)", () => {
         },
       },
     });
-    const ir = parseOpenApi("profiler.json", spec);
+    const ir = specView("profiler.json", spec);
     // Rows of objects beat rows of scalars when several union-wrapped arrays compete.
     expect(ir.resources[0]?.operations[0]?.pagination?.itemsPath).toBe("$.profilingGroups");
   });

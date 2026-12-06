@@ -11,7 +11,7 @@ import { COMPARE_OPPONENTS, type CompareFamily, type CompareOpponentId } from ".
 import { writeCompareRaw } from "./compare-raw.js";
 import { deriveCompareTasks, seatCompareTasks, type CompareTask, type CompareTaskKind } from "./compare-tasks.js";
 import { cursorFromPage } from "./page-cursor.js";
-import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { specView, viewKit } from "../../test/helpers/kit-gen.js";
 import { clientClassName } from "../../src/legacy-emit/plan.js";
 import type { ApiIR } from "../../src/ir.js";
 import { BENCHMARK_PAIRS, sliceIr } from "./kit-benchmark.js";
@@ -63,7 +63,7 @@ export function k10SpecPath(root: string, id: string): string {
 export function loadK10Slice(root: string, id: string): ApiIR {
   const pair = BENCHMARK_PAIRS.find((row) => row.id === id);
   if (!pair) throw new Error(`unknown K10 vendor ${id}`);
-  return sliceIr(parseOpenApi(id, readFileSync(k10SpecPath(root, id), "utf8")), pair.prefer);
+  return sliceIr(specView(id, readFileSync(k10SpecPath(root, id), "utf8")), pair.prefer);
 }
 
 export function sliceOpCount(ir: ApiIR): number {
@@ -498,7 +498,7 @@ function transpile(dir: string, files: string[]): void {
 
 async function loadLockstep(ir: ApiIR, dir: string, server: ServeHandle): Promise<CompareMethod[] | string> {
   // The whole kit, loaded through the build it ships (dist/sdk.mjs re-exports the dist/sdk module tree).
-  writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+  writeGenerated(dir, viewKit(ir, { sanitizeIds: true }).files);
   try {
     const mod = (await import(pathToFileURL(join(dir, "dist/sdk.mjs")).href)) as Record<string, unknown>;
     const Ctor = mod[clientClassName(ir)] as new (opts: { baseUrl: string; apiKey?: string }) => object;
@@ -510,7 +510,7 @@ async function loadLockstep(ir: ApiIR, dir: string, server: ServeHandle): Promis
   }
 }
 
-async function loadRaw(ir: ReturnType<typeof parseOpenApi>, dir: string, server: ServeHandle): Promise<CompareMethod[]> {
+async function loadRaw(ir: ReturnType<typeof specView>, dir: string, server: ServeHandle): Promise<CompareMethod[]> {
   writeCompareRaw(dir, ir, "ts");
   transpile(dir, ["raw.ts"]);
   const mod = (await import(pathToFileURL(join(dir, "raw.js")).href)) as Record<string, unknown>;
@@ -719,7 +719,7 @@ function writeSliceOpenApi(fullText: string, ir: ApiIR, outPath: string): string
 }
 
 async function runCell(
-  ir: ReturnType<typeof parseOpenApi>,
+  ir: ReturnType<typeof specView>,
   specId: string,
   specPath: string,
   opponent: CompareOpponentId,
@@ -797,7 +797,7 @@ export async function runCompareB(opts?: {
   const cells: CompareBCell[] = [];
   for (const specId of specIds) {
     const docs = COMPARE_B_SPECS.find((row) => row.id === specId);
-    const ir = docs ? parseOpenApi(docs.id, readFileSync(resolve(root, docs.spec), "utf8")) : loadK10Slice(root, specId);
+    const ir = docs ? specView(docs.id, readFileSync(resolve(root, docs.spec), "utf8")) : loadK10Slice(root, specId);
     const specPath = docs
       ? resolve(root, docs.spec)
       : writeSliceOpenApi(readFileSync(k10SpecPath(root, specId), "utf8"), ir, join(root, "experiments/compare/slices", `${specId}.json`));

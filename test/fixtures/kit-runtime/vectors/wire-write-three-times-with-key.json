@@ -1,0 +1,69 @@
+{
+  "id": "wire-write-three-times-with-key",
+  "kind": "invoke",
+  "subject": "wire",
+  "why": "an unsafe write with a key is sent at most three times, with the same key",
+  "table": "harbor",
+  "op": "POST /v1/customers",
+  "raw": {
+    "values": {
+      "body:email": "ada@example.com",
+      "body:name": "Ada"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "api_error",
+      "idempotencyKey": "k-wire"
+    },
+    "exchanges": 3,
+    "meta": {
+      "attempts": 3
+    },
+    "requests": [
+      {
+        "header": {
+          "idempotency-key": "k-wire"
+        }
+      },
+      {
+        "header": {
+          "idempotency-key": "k-wire",
+          "x-retry-count": "1"
+        }
+      },
+      {
+        "header": {
+          "idempotency-key": "k-wire",
+          "x-retry-count": "2"
+        }
+      }
+    ]
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "headers": {
+              "retry-after-ms": "10"
+            },
+            "body": {
+              "json": {
+                "error": "busy"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "context": {
+    "idempotencyKey": "k-wire"
+  }
+}

@@ -12,7 +12,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { scoreDirectory } from "../bench/lab/dx-score.js";
@@ -20,12 +20,12 @@ import { startReferenceServer } from "../src/serve.js";
 import { pythonEntryInDir } from "../src/emit/python/layout.js";
 
 const spec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
-const ir = parseOpenApi("harbor", spec);
+const ir = specView("harbor", spec);
 const className = clientClassName(ir);
 
 function writeHarborPy(): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-py-"));
-  writeGenerated(dir, generateSurfaces(ir).files);
+  writeGenerated(dir, viewKit(ir).files);
   return dir;
 }
 
@@ -88,7 +88,7 @@ function listen(handler: (req: import("node:http").IncomingMessage, res: import(
 
 describe("generated Python client behavior", () => {
   it("ships sync as the default import and an async client that shares types (PY-02)", async () => {
-    expect(generateSurfaces(ir).files["pyproject.toml"]).toContain("httpx");
+    expect(viewKit(ir).files["pyproject.toml"]).toContain("httpx");
     const result = await runPy(writeHarborPy(), `
 import inspect, typing
 sync = Client(base_url="http://127.0.0.1:1", api_key="t")
@@ -138,9 +138,9 @@ except sdk.MissingCredentialError as error:
 
   it("keeps a query credential when the API also exposes a token resource", async () => {
     const tokenSpec = readFileSync(resolve("test/fixtures/token-resource.yaml"), "utf8");
-    const tokenIr = parseOpenApi("token-resource", tokenSpec);
+    const tokenIr = specView("token-resource", tokenSpec);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-py-token-resource-"));
-    writeGenerated(dir, generateSurfaces(tokenIr, { sanitizeIds: true }).files);
+    writeGenerated(dir, viewKit(tokenIr, { sanitizeIds: true }).files);
     const seen: string[] = [];
     const server = await listen((req, res) => {
       seen.push(req.url ?? "");
@@ -223,7 +223,7 @@ asyncio.run(_main())
 
   it("scores Harbor PY-02, PY-04, PY-07, and PY-08 pass", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-pydx-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     const report = scoreDirectory(dir);
     for (const id of ["PY-02", "PY-04", "PY-07", "PY-08"]) {
       expect(report.results.find((row) => row.id === id)?.status, id).toBe("pass");

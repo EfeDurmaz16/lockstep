@@ -65,12 +65,16 @@ import { classicToolNames, mcpSlugOf, spellFields, spellPagers, spellTarget, spe
 import { flatIdent, nameInputs, planNames, type CanonicalName, type CanonicalPlan, type FrozenName, type LegacyNaming, type NameInput, type NamesConfig } from "./names/solve.js";
 import { camel, words } from "./names/words.js";
 import { resourceTree } from "./resources.js";
-import { safetyOf, type SafetyConfig } from "./safety.js";
+import { safetyOf, selectsOperation, type SafetyConfig, type SafetySelectorNames } from "./safety.js";
 import { PROFILES, TARGETS, type TargetId } from "./targets/registry.js";
 import { operationUnitKeys, pinnedOperationUnit, typeUnitKeyFor } from "./units.js";
 import { spellInputTypes } from "./names/inputs.js";
 import { transportPlan } from "./transport.js";
 import { sdkConfigOf, type SdkConfig } from "../emit/config.js";
+import { contextParams, type ContextConfig } from "./context.js";
+import { operationLinks } from "./links.js";
+import { cliFieldFlags, type CliFlagChoice } from "./cli-verbs.js";
+import type { LedgerRow } from "./ledger.js";
 
 export interface ClientConfig {
   identity: IdentityConfig;
@@ -88,12 +92,33 @@ export interface ClientConfig {
   pagination?: Record<string, PaginationFact>;
   /** Default true (decision 2). */
   readOwnerHints?: boolean;
-  /** Default "nested" (decision 4). test/helpers/compat.ts passes "flat". */
+  /** Default "nested" (decision 4). generationClientConfig passes "flat" (the test kits of test/helpers/kit-gen.ts plan with it). */
   defaultNesting?: "flat" | "nested";
   /** The MCP server's name from the project's `mcp:` block: every tool name starts with it. Default: the API title. */
   mcpServerName?: string;
   /** lockstep.yaml `sdk:` (src/emit/config.ts): the transport and emitter settings of the generated SDKs. */
   sdk?: SdkConfig;
+  /**
+   * lockstep.yaml `cli:` (design-pr7 4.2). `context` adds, removes or sets the share of context parameters
+   * (src/client/context.ts); `flags` renames one field's flag, keyed "<operationId or OperationKey>#<WireField.id>";
+   * `verbs: standard` opts a kit with pinned names into the standard verbs (decision D6). Only `context` is read
+   * by the planner today; `flags` and `verbs` are carried for the CLI front (stage c1).
+   */
+  cli?: CliConfig;
+  /**
+   * Which CLI command tree the planner spells (design-pr7 5.5, decision D6). "flat", the default: `<group>
+   * <command>` from the TypeScript names, the only layout the legacy CLI renderer (src/cli-kit) dispatches.
+   * "standard": nested groups from the route, the standard verb per kind, the reserved-flag rule, context
+   * parameters out of the positionals, and every flat spelling kept as a hidden alias. The generation sets it
+   * when the CLI comes from the contract renderer; stage x1-switch-cut makes "standard" the default.
+   */
+  cliTree?: "flat" | "standard";
+}
+
+export interface CliConfig {
+  readonly context?: ContextConfig;
+  readonly flags?: Readonly<Record<string, string>>;
+  readonly verbs?: "pinned" | "standard";
 }
 
 /** Retries the generated runtimes make on a retryable call: 408, 409, 429 and the 5xx they meet. */
@@ -138,16 +163,29 @@ export function clientConfigOf(project: ProjectConfig | undefined, flags?: { mcp
     mcpMode: flags?.mcpMode ?? project?.mcpMode ?? "code",
     ...(project?.idempotency ? { idempotency: { ...project.idempotency } } : {}),
     ...(auth ? { auth } : {}),
-    ...(project?.safety ? { safety: { operations: { ...project.safety } } } : {}),
+    ...(project?.safety || project?.mcp?.destructive?.length
+      ? { safety: { ...(project.safety ? { operations: { ...project.safety } } : {}), ...(project.mcp?.destructive?.length ? { destructive: [...project.mcp.destructive] } : {}) } }
+      : {}),
     ...(project?.pagination ? { pagination: { ...project.pagination } } : {}),
     ...(project?.hints !== undefined ? { readOwnerHints: project.hints } : {}),
     ...(project?.mcp?.serverName ? { mcpServerName: project.mcp.serverName } : {}),
     ...(project?.sdk ? { sdk: sdkConfigOf(project) } : {}),
+    ...(project?.cli ? { cli: project.cli } : {}),
   };
 }
 
+/** The names a `mcp.destructive` selector may use for one operation: the dotted names, the TypeScript path and the tool names. */
+function safetySelectorNames(node: OperationNode, name: CanonicalName, symbols: Partial<Record<TargetId, TargetSymbol>>, classic: string | undefined): SafetySelectorNames {
+  const ids = new Set<string>([name.full]);
+  if (name.flat) ids.add(`${name.flat.resource}.${name.flat.method}`);
+  if (symbols.ts?.path.length) ids.add(symbols.ts.path.join("."));
+  if (symbols.mcp?.name) ids.add(symbols.mcp.name);
+  if (classic) ids.add(classic);
+  return { key: node.key, ...(node.operationId ? { operationId: node.operationId.value } : {}), ids: [...ids] };
+}
+
 /** Planner settings a generation may set beyond the compat defaults; the product path sets nesting and owner hints (M1.7). */
-export type PlannerSettings = Partial<Pick<ClientConfig, "defaultNesting" | "readOwnerHints" | "auth" | "idempotency" | "safety" | "pagination">>;
+export type PlannerSettings = Partial<Pick<ClientConfig, "defaultNesting" | "readOwnerHints" | "auth" | "idempotency" | "safety" | "pagination" | "cli" | "cliTree">>;
 
 /** What a generation hands the planner: generate's naming overlay, identity and MCP options, and planner settings. */
 export interface GenerationSettings {
@@ -197,6 +235,7 @@ export function productPlannerSettings(project: ProjectConfig | undefined): Plan
     ...(config.idempotency ? { idempotency: config.idempotency } : {}),
     ...(config.safety ? { safety: config.safety } : {}),
     ...(config.pagination ? { pagination: config.pagination } : {}),
+    ...(config.cli ? { cli: config.cli } : {}),
   };
 }
 
@@ -267,6 +306,7 @@ function spellRowOf(node: OperationNode, input: NameInput, pageable: boolean, in
     pageable,
     rows: jsonValue && (pageable || answersArray),
     goPager: pageable && jsonValue,
+    kind: node.kind.value,
   };
 }
 
@@ -606,6 +646,24 @@ function legacyWalkOrder(graph: ApiGraph): number[] {
   return positions.sort((left, right) => rank.get(resources[left]!)! - rank.get(resources[right]!)! || left - right);
 }
 
+/**
+ * The standard tree's CLI flag per field of one operation (cliFieldFlags): the page size of a paged list and the
+ * Idempotency-Key header take their global flags, and lockstep.yaml `cli.flags` names a field by
+ * "<operationId or OperationKey>#<field id>".
+ */
+function cliFlagsOf(node: OperationNode, fields: readonly Omit<WireField, "symbols">[], owned: CommandFlagsOwned, configured: Readonly<Record<string, string>> | undefined): Map<string, CliFlagChoice> {
+  const explicit = new Map<string, string>();
+  for (const field of fields) {
+    const name = configured?.[`${node.operationId?.value ?? ""}#${field.id}`] ?? configured?.[`${node.key}#${field.id}`];
+    if (name !== undefined) explicit.set(field.id, name);
+  }
+  return cliFieldFlags(fields, {
+    ...(owned.limitWire !== undefined ? { limitWire: owned.limitWire } : {}),
+    ...(owned.binaryBody ? { binaryBody: true } : {}),
+    ...(explicit.size ? { explicit } : {}),
+  });
+}
+
 export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2): ClientModel {
   return planClientNames(graph, config, lock).model;
 }
@@ -663,24 +721,36 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
   const rows = planned.map((entry) => spellRowOf(entry.node, entry.input, entry.pageable, index));
   const pins = lockPins(planned);
   const mcpSlug = mcpSlugOf(graph.api.title, config.mcpServerName);
+  const standardTree = config.cliTree === "standard";
+  // The standard tree's flag for each field (design-pr7 5.5); a reserved name renamed is a degraded ledger row.
+  const flagRows: LedgerRow[] = [];
 
   const names = {} as Record<TargetId, Map<OperationKey, TargetSymbol>>;
   for (const target of SPELL_ORDER) {
-    names[target] = spellTarget(canonical, PROFILES[target], pins.names[target], { rows, ...(names.ts ? { ts: names.ts } : {}), mcpSlug });
+    names[target] = spellTarget(canonical, PROFILES[target], pins.names[target], {
+      rows,
+      ...(names.ts ? { ts: names.ts } : {}),
+      mcpSlug,
+      ...(standardTree ? { cliTree: "standard" as const } : {}),
+      ...(config.cli?.verbs ? { cliVerbs: config.cli.verbs } : {}),
+    });
   }
   const classic = classicToolNames(canonical, rows, names.ts);
 
   // Contracts without pager names first: the pager ladder reads the method names.
+  const selectorRows: SafetySelectorNames[] = [];
   const drafts: OperationContract[] = planned.map((entry) => {
     const { node, canonical: name } = entry;
-    const safety = safetyOf(node, name, config.safety);
     const { retry, idempotency } = retryOf(node, config);
     const symbols: Partial<Record<TargetId, TargetSymbol>> = {};
     for (const target of TARGETS) {
       const found = names[target].get(node.key);
       if (found) symbols[target] = found;
     }
-    const owned: CommandFlagsOwned = {
+    const selectorNames = safetySelectorNames(node, name, symbols, classic.get(node.key));
+    const safety = safetyOf(node, name, config.safety, selectorNames, index);
+    selectorRows.push(selectorNames);
+    let owned: CommandFlagsOwned = {
       pageable: entry.pageable,
       body: node.body !== undefined,
       write: node.route.method !== "get" && node.route.method !== "query",
@@ -688,6 +758,21 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       binaryBody: binaryMultipartBody(graph, node),
       ...(entry.pageable && entry.page?.fact.limit ? { limitWire: entry.page.fact.limit.name } : {}),
     };
+    if (standardTree) {
+      const cliFlags = cliFlagsOf(node, entry.fields, owned, config.cli?.flags);
+      owned = { ...owned, cliFlags };
+      for (const [id, choice] of cliFlags) {
+        if (choice.how !== "renamed") continue;
+        flagRows.push(Object.freeze({
+          construct: "operation" as const,
+          subject: node.key,
+          target: "cli" as const,
+          status: "degraded" as const,
+          pointer: node.pointer,
+          why: `field ${id} takes the flag --${choice.flag}: ${choice.reserved} is a flag the CLI owns (set cli.flags to name it)`,
+        }));
+      }
+    }
     const spelled = TARGETS.map((target) => [target, spellFields(entry.fields, PROFILES[target], target === "cli" ? "command" : "params", owned)] as const);
     const fields: WireField[] = entry.fields.map((field) => {
       const fieldSymbols: Partial<Record<TargetId, TargetSymbol>> = {};
@@ -762,6 +847,12 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       ...(node.graphql ? { graphql: node.graphql } : {}),
     };
   });
+  // A `mcp.destructive` selector that names no operation would leave the write it meant ungated: refuse it.
+  for (const selector of config.safety?.destructive ?? []) {
+    if (!selectorRows.some((row) => selectsOperation(selector, row))) {
+      throw new Error(`mcp.destructive names ${JSON.stringify(selector)}, which selects no operation of this API, so the write it means would run without consent. Use an operationId, METHOD /path, a dotted name such as ${JSON.stringify(selectorRows[0]?.ids[0] ?? "orders.update")}, or a tool name; remove it if the operation is gone.`);
+    }
+  }
 
   const pagerNames = Object.fromEntries(TARGETS.map((target) => [target, spellPagers(drafts, PROFILES[target], pins.pagers[target])])) as Record<TargetId, Map<OperationKey, TargetSymbol>>;
   const withPagers = drafts.map((contract): OperationContract => {
@@ -774,7 +865,7 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     return { ...contract, page: { ...contract.page, symbols } };
   });
 
-  const ledger = buildLedger(graph, withPagers, PROFILES);
+  const ledger = [...buildLedger(graph, withPagers, PROFILES), ...flagRows];
   // A target that emits no method for an operation holds no symbol for it. A body or answer a target cannot carry
   // keeps its symbol: the emitters write the method and refuse the input at call time, and bind must see it.
   const operations = new Map<OperationKey, OperationContract>();
@@ -785,7 +876,10 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       const found = contract.names[target];
       if (found && !methodless.has(target)) kept[target] = found;
     }
-    operations.set(contract.key, { ...contract, names: kept as PartialSymbols });
+    // The CLI command is read from contract.cli (the kit table's cli column), so an operation with no CLI method
+    // has no command either: the contract CLI neither dispatches nor reports it.
+    const cli = methodless.has("cli") ? { ...contract.cli, group: [], command: "" } : contract.cli;
+    operations.set(contract.key, { ...contract, names: kept as PartialSymbols, cli });
   }
 
   const tree = resourceTree(canonical, PROFILES);
@@ -852,6 +946,19 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     return out;
   };
   const transport = transportPlan(graph, config, identity, { ts: takenByCodes("ts"), python: takenByCodes("python"), go: takenByCodes("go") });
+  // After the operations are built (design-pr7 4.2): the CLI's context parameters and the links between operations.
+  const context = contextParams(operations, identity, config.cli?.context, index);
+  const links = operationLinks(graph, index, operations);
+  // The standard tree: a field a context parameter fills is a flag, never a positional (design-pr7 5.5).
+  if (standardTree && context.length) {
+    for (const [key, contract] of operations) {
+      const filled = new Set(context.flatMap((param) => (param.fields.has(key) ? [param.fields.get(key)!] : [])));
+      if (!contract.cli.subject.some((id) => filled.has(id))) continue;
+      const subject = contract.cli.subject.filter((id) => !filled.has(id));
+      const flags = contract.fields.filter((field) => field.id !== "body" && !subject.includes(field.id)).map((field) => field.id);
+      operations.set(key, { ...contract, cli: { ...contract.cli, subject, flags } });
+    }
+  }
 
   const model = deepFreeze<ClientModel>({
     format: CLIENT_FORMAT,
@@ -864,6 +971,8 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     ledger,
     style: { nesting: canonical.style.nesting, maxDepth: canonical.style.maxDepth, mcpMode: config.mcpMode },
     transport,
+    context,
+    links,
   });
   return { model, canonical };
 }

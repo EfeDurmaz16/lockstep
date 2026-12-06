@@ -1,7 +1,7 @@
 import { parse as parseYaml } from "yaml";
 import type { Omission } from "../src/ir.js";
 import { scanUnmodeled } from "../src/graph/legacy-loss.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 
 /**
  * The keyword-ablation oracle. It does not read the parser's code or the
@@ -85,7 +85,7 @@ function covers(row: Omission, pointer: string): boolean {
 }
 
 /** The parser under test. A source name that is not a file keeps the bundler out: the fixtures are single documents. */
-const parseIr = (name: string, doc: unknown): string => JSON.stringify(parseOpenApi(`${name}.ablation`, JSON.stringify(doc)));
+const parseIr = (name: string, doc: unknown): string => JSON.stringify(specView(`${name}.ablation`, JSON.stringify(doc)));
 
 export function silentKeys(
   name: string,

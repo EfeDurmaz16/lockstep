@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { operationsOf } from "../src/ir.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 
 describe("OpenAPI operation security", () => {
   it("keeps an operation override when root security is explicitly public", () => {
     for (const root of ["security: []", "security: [{}]"]) {
-      const ir = parseOpenApi(
+      const ir = specView(
         "public-root-operation-security.yaml",
         `openapi: 3.1.0
 info: { title: Public Root Operation Security, version: "1" }
@@ -30,7 +30,7 @@ paths:
   });
 
   it("classifies an operation that omits security as public when a sibling secures itself", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "omitted-operation-security.yaml",
       `openapi: 3.1.0
 info: { title: Omitted Operation Security, version: "1" }
@@ -58,7 +58,7 @@ paths:
   });
 
   it("keeps a secured root that one declared scheme cannot satisfy alone", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "and-root-security.yaml",
       `openapi: 3.1.0
 info: { title: And Root Security, version: "1" }

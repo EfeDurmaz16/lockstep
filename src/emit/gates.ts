@@ -295,8 +295,14 @@ export function startKitGates(kitDir: string, identity: KitIdentity, options: Ru
         attempt(() => {
           if (!targets.includes("ts") || !options.tsChecks || typeof options.tsChecks === "string") return;
           const overlay = new Map<string, string>();
-          for (const [path, file] of rendered) if (typescriptReads(path)) overlay.set(path, textAfterWrite(kitDir, path, file));
-          options.tsChecks.early(kitDir, overlay);
+          // The other rendered files by path only: while it resolves an import the compiler looks for a vendored
+          // package's JavaScript and lists its folders, and must get the answers the written kit will give.
+          const present: string[] = [];
+          for (const [path, file] of rendered) {
+            if (typescriptReads(path)) overlay.set(path, textAfterWrite(kitDir, path, file));
+            else present.push(path);
+          }
+          options.tsChecks.early(kitDir, overlay, present);
         });
         // Python's files are all rendered with the package files (pyproject.toml, the webhooks module).
         if (options.level === "offline") attempt(() => startEarly("python", rendered));

@@ -9,7 +9,7 @@ import { coverageOf } from "../src/adapt/report.js";
 import type { SdkMethod } from "../src/adapt/types.js";
 import { readSdk } from "../src/read/index.js";
 import { toSdkSurface } from "../src/read/legacy/adapt-view.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { readSnippetModel, withFixtureCopy } from "./helpers/read.js";
 
 const TARGET = { ecosystem: "local" as const, package: "fixture", root: "/fixture", importPath: "/fixture/index.js" };
@@ -84,7 +84,7 @@ describe("toSdkSurface on a TypeScript client", () => {
   it("maps operations by the routes the view carries, and an alias never wins over the original", async () => {
     const surface = toSdkSurface(await readSnippetModel(["ts", "js"], TS_SDK), TARGET);
     const spec = join(import.meta.dirname, "fixtures", "adapt-view", "contacts.yaml");
-    const rows = mapSurface(parseOpenApi(spec, readFileSync(spec, "utf8")), surface);
+    const rows = mapSurface(specView(spec, readFileSync(spec, "utf8")), surface);
     const row = (id: string) => rows.find((entry) => entry.operationId === id)!;
     expect(row("getContact")).toMatchObject({ target: "contacts.get", evidence: "route", confidence: "high", alternatives: ["people.get"] });
     expect(row("updateContact")).toMatchObject({ target: "contacts.update", evidence: "route", confidence: "high" });
@@ -147,7 +147,7 @@ describe("a surface rooted at a sub-client (stripe-python shape)", () => {
     const surface = toSdkSurface(read.model, { ...TARGET, importPath: "stripe", pythonPath: "/fixture" });
     expect(surface.entry).toMatchObject({ kind: "class", exportName: "StripeClient", keywords: { token: "api_key" } });
     const spec = join(import.meta.dirname, "fixtures", "adapt-view", "customers.yaml");
-    const ir = parseOpenApi(spec, readFileSync(spec, "utf8"));
+    const ir = specView(spec, readFileSync(spec, "utf8"));
     const rows = mapSurface(ir, surface);
     expect(rows.filter((row) => row.evidence === "route").map((row) => `${row.method} ${row.path} ${row.target}`).sort()).toEqual([
       "GET /v1/customers/{customer} v1.customers.retrieve",

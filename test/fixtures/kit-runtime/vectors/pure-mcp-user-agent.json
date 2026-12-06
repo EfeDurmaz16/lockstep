@@ -1,0 +1,27 @@
+{
+  "id": "pure-mcp-user-agent",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "the MCP surface sends the MCP user agent",
+  "table": "money-moves",
+  "op": "GET /charges/{charge_id}",
+  "raw": {
+    "values": {
+      "path:charge_id": "ch_1"
+    }
+  },
+  "expect": {
+    "ok": true,
+    "bridgeOptions": [
+      {
+        "userAgent": "tillpoint-mcp/0.1.0"
+      }
+    ]
+  },
+  "context": {
+    "surface": "mcp",
+    "consent": {
+      "surface": "mcp"
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createCachedFetcher } from "../bench/lab/cached-fetch.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { specWireFindings } from "../src/spec-wire.js";
 
 const CACHE = resolve("experiments/outside/cache/github");
@@ -28,7 +28,7 @@ describe("O2 GitHub MLIE refute", () => {
     expect(body.email).toBeNull();
     expect(body.twitter_username).toBeNull();
 
-    const ir = parseOpenApi("org-excerpt", readFileSync(EXCERPT, "utf8"));
+    const ir = specView("org-excerpt", readFileSync(EXCERPT, "utf8"));
     const op = ir.resources.flatMap((resource) => resource.operations).find((row) => row.id === "orgs/get");
     expect(op).toBeDefined();
     const findings = specWireFindings(op!.success, body, ir.schemas);

@@ -10,7 +10,8 @@
  * `source` names the weakest evidence any value of the set rests on.
  *
  * Required inputs only, plus the body when the operation has one. Headers a
- * client sends on its own (the credential, the idempotency key) get no value.
+ * client sends on its own (the credential, the idempotency key) get no value. A
+ * secret-named input or field never shows the spec's value: it gets `your-<name>`.
  *
  * Pure and deterministic: no clock, no randomness, no file or environment read.
  */
@@ -90,8 +91,98 @@ function synthScalar(scalar: Scalar, name: string): JsonValue {
   }
 }
 
+const PATTERNS = new Map<string, RegExp | null>();
+
+/** Whether `text` matches `pattern`; a pattern JavaScript cannot compile holds any text. */
+function matches(pattern: string, text: string): boolean {
+  if (!PATTERNS.has(pattern)) {
+    let regex: RegExp | null = null;
+    for (const flags of ["u", ""]) {
+      try {
+        regex = new RegExp(pattern, flags);
+        break;
+      } catch {
+        regex = null;
+      }
+    }
+    PATTERNS.set(pattern, regex);
+  }
+  return PATTERNS.get(pattern)?.test(text) ?? true;
+}
+
+/**
+ * A spec example's scalar as its scalar type holds it: the same text in the type's JSON kind when it says the same
+ * thing (`"1296269"` for an integer is 1296269, `"true"` for a boolean is true, a number for a string is its text),
+ * else undefined. A string its pattern refuses is undefined too.
+ */
+function scalarFit(scalar: Scalar, value: JsonValue): JsonValue | undefined {
+  switch (scalar.kind) {
+    case "string": {
+      const text = typeof value === "string" ? value : typeof value === "number" || typeof value === "boolean" ? String(value) : undefined;
+      const pattern = scalar.constraints?.pattern;
+      return text !== undefined && (pattern === undefined || matches(pattern, text)) ? text : undefined;
+    }
+    case "integer":
+      if (typeof value === "number") return Number.isInteger(value) ? value : undefined;
+      return typeof value === "string" && /^-?[0-9]+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : undefined;
+    case "number":
+      if (typeof value === "number") return value;
+      return typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : undefined;
+    case "boolean":
+      if (typeof value === "boolean") return value;
+      return value === "true" ? true : value === "false" ? false : undefined;
+    case "literal": return value === scalar.value ? value : undefined;
+    default: return value;
+  }
+}
+
 class Synth {
   constructor(private readonly index: GraphIndex, readonly tracker: Tracker) {}
+
+  /**
+   * `value`, a spec example for `use`, with each value its own schema refuses made one it holds: a scalar of another
+   * JSON kind that says the same thing takes the type's kind (scalarFit), and a scalar that cannot, a string its
+   * pattern refuses or a value an enum does not list, is the synthesized one. GitHub's examples give repository ids
+   * as strings and an SSH key in its title's place; the kit's CLI and MCP server check their input against the schema
+   * and refuse those, and the SDKs drop what their types cannot hold, so the surfaces would send different requests.
+   * Members the schema does not declare, a null, and a union's value are kept as the spec gives them.
+   */
+  fitted(value: JsonValue, use: Use, name: string, depth = 0): JsonValue {
+    if (value === null || depth > MAX_DEPTH) return value;
+    if (!isTypeRef(use)) return this.scalarFitted(use.scalar, value, name);
+    const decl = this.index.graph.types.get(use.id);
+    const shape: Shape | undefined = decl?.shape;
+    if (!shape) return value;
+    const record = typeof value === "object" && !Array.isArray(value) ? value : undefined;
+    switch (shape.kind) {
+      case "object": {
+        if (!record) return value;
+        const fields = new Map(shape.fields.map((field) => [field.wire, field] as const));
+        return Object.fromEntries(Object.entries(record).map(([key, item]) => {
+          const field = fields.get(key);
+          return [key, field ? this.fitted(item, field.type, key, depth + 1) : item];
+        }));
+      }
+      case "map":
+        return record ? Object.fromEntries(Object.entries(record).map(([key, item]) => [key, this.fitted(item, shape.values, name, depth + 1)])) : value;
+      case "array":
+        return Array.isArray(value) ? value.map((item) => this.fitted(item, shape.items, name, depth + 1)) : value;
+      case "enum":
+        if (shape.values.some((member) => member === value) || !shape.values.length) return value;
+        this.tracker.note("synth");
+        return shape.values[0]!;
+      case "scalar": return this.scalarFitted(shape.scalar, value, name);
+      case "alias": return this.fitted(value, shape.target, name, depth + 1);
+      default: return value;
+    }
+  }
+
+  private scalarFitted(scalar: Scalar, value: JsonValue, name: string): JsonValue {
+    const fit = scalarFit(scalar, value);
+    if (fit !== undefined) return fit;
+    this.tracker.note("synth");
+    return synthScalar(scalar, name);
+  }
 
   /** A spec example or default when one is written on the use, else the type's own value. */
   value(use: Use | undefined, name: string, depth: number, seen: ReadonlySet<TypeId>, request: boolean): JsonValue {
@@ -131,8 +222,11 @@ class Synth {
     switch (shape.kind) {
       case "object": {
         const out: Record<string, JsonValue> = {};
+        // An object that needs one of several sets of fields (anyOf of required lists) gets the first set that is
+        // not empty, so the example passes the same check the kit runs before it sends.
+        const chosenSet = new Set(shape.requiredOneOf?.find((group) => group.length) ?? []);
         for (const field of shape.fields) {
-          if (!field.required) continue;
+          if (!field.required && !chosenSet.has(field.wire)) continue;
           if (request && field.access === "readOnly") continue;
           if (!request && field.access === "writeOnly") continue;
           if (field.examples?.length) out[field.wire] = field.examples[0]!;
@@ -176,13 +270,64 @@ class Synth {
   }
 }
 
-function paramValue(param: ParamDecl, synth: Synth): JsonValue {
-  if (param.examples?.length) return param.examples[0]!;
-  if (param.default !== undefined) {
-    synth.tracker.note("spec-default");
-    return param.default;
+/**
+ * The members of the enum `use` names (through aliases), or undefined when it names none. A spec example or default
+ * outside them loses to the synthesized value, the first member: the kit's own CLI and MCP server refuse a value the
+ * enum does not hold, so the example they document must be one they accept.
+ */
+function enumMembers(use: Use, index: GraphIndex): ReadonlyArray<string | number> | undefined {
+  let at: Use | undefined = use;
+  for (let hops = 0; at && isTypeRef(at) && hops < MAX_DEPTH; hops += 1) {
+    const shape: Shape | undefined = index.graph.types.get(at.id)?.shape;
+    if (shape?.kind === "enum") return shape.values;
+    at = shape?.kind === "alias" ? shape.target : undefined;
   }
-  return synth.value(param.type, param.wire, 0, new Set(), true);
+  return undefined;
+}
+
+/** The parameter's example, else its default, else a synthesized value; `declared` when the spec gave it. */
+function paramValue(param: ParamDecl, synth: Synth, index: GraphIndex): { value: JsonValue; declared: boolean } {
+  const members = enumMembers(param.type, index);
+  const fits = (value: JsonValue): boolean => !members || members.some((member) => member === value);
+  const example = param.examples?.find(fits);
+  if (example !== undefined) return { value: example, declared: true };
+  if (param.default !== undefined && fits(param.default)) {
+    synth.tracker.note("spec-default");
+    return { value: param.default, declared: true };
+  }
+  return { value: synth.value(param.type, param.wire, 0, new Set(), true), declared: false };
+}
+
+/**
+ * A name a credential goes by: password, access_token, webhook_secret, api_key, X-Api-Key, private_key. The last
+ * word decides, so a name about a secret is not one (token_type and signature_method are enums, token_id names a
+ * token). The words v1's synthesis held secret (src/example-synth.ts).
+ */
+const SECRET_WORDS = new Set(["password", "passwd", "passphrase", "secret", "token", "credential", "credentials", "otp", "pin", "signature"]);
+const KEY_WORDS = new Set(["api", "access", "private", "secret", "signing"]);
+
+function isSecretName(name: string): boolean {
+  const list = words(name);
+  const last = list.at(-1);
+  if (last === undefined) return false;
+  if (SECRET_WORDS.has(last)) return true;
+  if (last === "key") return list.slice(0, -1).some((word) => KEY_WORDS.has(word));
+  return last === "apikey" || last === "accesskey";
+}
+
+/**
+ * `value` with every string under a secret-named key replaced by `your-<name>`, at any depth. A spec that ships
+ * `api_key: "sk_live_..."` as its example would otherwise put a key-shaped value in every doc, example program and
+ * help text the kit prints. `key` names the value itself (a parameter, or the field that holds it).
+ */
+function scrubbed(value: JsonValue, tracker: Tracker, key?: string): JsonValue {
+  if (key !== undefined && typeof value === "string" && isSecretName(key)) {
+    tracker.note("synth");
+    return `your-${words(key).join("-")}`;
+  }
+  if (Array.isArray(value)) return value.map((item) => scrubbed(item, tracker, key));
+  if (value !== null && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, scrubbed(item, tracker, name)]));
+  return value;
 }
 
 /** Header names a client sends on its own: the declared credential headers and the idempotency key. */
@@ -194,6 +339,10 @@ function clientOwnedHeaders(index: GraphIndex): Set<string> {
   return out;
 }
 
+function isEmptyObject(value: JsonValue | undefined): boolean {
+  return value !== null && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0;
+}
+
 export function exampleValues(node: OperationNode, index: GraphIndex): ExampleValues {
   const tracker = new Tracker();
   const synth = new Synth(index, tracker);
@@ -201,34 +350,49 @@ export function exampleValues(node: OperationNode, index: GraphIndex): ExampleVa
   const path: Record<string, string | number | boolean> = {};
   const query: Record<string, JsonValue> = {};
   const headers: Record<string, string> = {};
+  // A value the spec did not give, or a secret the scrub replaced, is the kit's own: the golden path does not lead
+  // with a required header the API would check against a value it never documented (src/client/golden-path.ts).
+  const synthesized: string[] = [];
+  const valueOf = (param: ParamDecl): JsonValue => {
+    const given = paramValue(param, synth, index);
+    const value = scrubbed(given.value, tracker, param.wire);
+    if (!given.declared || JSON.stringify(value) !== JSON.stringify(given.value)) synthesized.push(`${param.in}:${param.wire}`);
+    return value;
+  };
   for (const param of node.params) {
     if (param.in === "path") {
-      const value = paramValue(param, synth);
+      const value = valueOf(param);
       path[param.wire] = isPathScalar(value) ? value : JSON.stringify(value);
     } else if (param.in === "query" && param.required) {
-      query[param.wire] = paramValue(param, synth);
+      query[param.wire] = valueOf(param);
     } else if (param.in === "header" && param.required && !owned.has(param.wire.toLowerCase())) {
-      const value = paramValue(param, synth);
+      const value = valueOf(param);
       headers[param.wire] = isPathScalar(value) ? String(value) : JSON.stringify(value);
     }
   }
   let body: JsonValue | undefined;
   const chosen = sentMedia(node.body);
   if (chosen) {
-    if (chosen.examples?.length) body = chosen.examples[0]!;
+    if (chosen.examples?.length) body = chosen.type ? synth.fitted(chosen.examples[0]!, chosen.type, "body") : chosen.examples[0]!;
     else body = synth.value(chosen.type, "body", 0, new Set(), true);
+    body = scrubbed(body, tracker);
+    // An optional body the example puts nothing in is left out: no surface sends an empty object the call does not need,
+    // and an optional body whose spec example is null (GitHub's re-run calls) is the call without one, which is what
+    // the SDKs send for it; the CLI and MCP refuse a null body where the schema is an object.
+    if (!node.body!.required && ((!chosen.examples?.length && isEmptyObject(body)) || body === null)) body = undefined;
   }
   let response: JsonValue | undefined;
   if (node.success && !node.success.empty) {
     const decl = index.response(node.success.response);
     const media = decl.content.find((entry) => entry.mediaType === node.success?.mediaType) ?? decl.content.find((entry) => entry.kind === "json") ?? decl.content[0];
-    if (media?.examples?.length) response = media.examples[0]!;
+    if (media?.examples?.length) response = scrubbed(media.examples[0]!, tracker);
   }
   return deepFreeze({
     source: tracker.weakest,
     path,
     query,
     headers,
+    ...(synthesized.length ? { synthesized } : {}),
     ...(body !== undefined ? { body } : {}),
     ...(response !== undefined ? { response } : {}),
   });

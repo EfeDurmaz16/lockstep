@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { kitCalls } from "../src/legacy-emit/docs.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { examplePrograms } from "./helpers/kit-examples.js";
 import { engineCheck } from "./helpers/engine-check.js";
 import { manifestOps, pyKit, recorder, tsKit } from "./helpers/kit-wire.js";
 
@@ -45,7 +45,7 @@ const DISPATCH = JSON.stringify({
 
 describe("fragment-keyed dispatch specs", () => {
   it("strips fragments from wire paths and keeps operations distinct", () => {
-    const ir = parseOpenApi("d", DISPATCH);
+    const ir = specView("d", DISPATCH);
     for (const resource of ir.resources) {
       for (const op of resource.operations) {
         expect(op.path).not.toContain("#");
@@ -57,12 +57,14 @@ describe("fragment-keyed dispatch specs", () => {
   });
 
   it("routes by dispatch key and passes check", async () => {
-    const ir = parseOpenApi("d", DISPATCH);
-    const calls = kitCalls(ir);
+    const ir = specView("d", DISPATCH);
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     // The dispatch key is a wire constant, so it belongs in the transport and
-    // not in the documented call: nothing the caller writes carries it.
-    expect(JSON.stringify(calls)).not.toContain("Action");
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    // not in the documented call: nothing the caller writes carries it. Only the curl examples, which are the wire,
+    // name it (the kit's examples replaced the legacy kitCalls seeds at stage x1-switch-cut).
+    const written = Object.entries(examplePrograms(files)).filter(([path]) => !path.startsWith("examples/curl/"));
+    expect(written.length).toBeGreaterThan(0);
+    for (const [path, text] of written) expect(text, path).not.toMatch(/Action|X-Amz-Target/);
     // The SDKs send the dispatch constant themselves: a call with no input carries ?Action=<op> on the wire.
     const lists = manifestOps(files).filter((op) => op.key.startsWith("GET "));
     const server = await recorder(() => ({ type: "application/json", body: JSON.stringify({ widgets: [], gadgets: [] }) }));
@@ -105,10 +107,17 @@ const HEADER_DISPATCH_WITH_QUERY = JSON.stringify({
 });
 
 describe("query slot holes render as undefined", () => {
-  it("keeps the MCP execute expr syntactically valid", async () => {
-    const ir = parseOpenApi("q", HEADER_DISPATCH_WITH_QUERY);
-    const calls = kitCalls(ir);
-    expect(calls[0]?.tsExpr).not.toMatch(/\(\s*,|,\s*,/);
+  // The MCP execute expr (code mode) is gone by design (design-pr7 5.15); the TypeScript example program and the
+  // MCP example arguments are what an agent copies now.
+  it("keeps the documented TypeScript call and MCP arguments well formed", async () => {
+    const files = viewKit(specView("q", HEADER_DISPATCH_WITH_QUERY), { sanitizeIds: true }).files;
+    const ts = Object.entries(examplePrograms(files)).filter(([path]) => /^examples\/ts\/(?!index)/.test(path));
+    expect(ts.length).toBeGreaterThan(0);
+    for (const [path, text] of ts) expect(text, path).not.toMatch(/\(\s*,|,\s*,/);
+    for (const [path, text] of Object.entries(examplePrograms(files)).filter(([name]) => name.startsWith("examples/mcp/"))) {
+      expect(() => JSON.parse(text), path).not.toThrow();
+      expect(text, path).not.toContain("X-Amz-Target");
+    }
     const report = await engineCheck(HEADER_DISPATCH_WITH_QUERY);
     expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 120000);

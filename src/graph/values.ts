@@ -313,7 +313,8 @@ export function fromPattern(pattern: string | undefined): string | undefined {
   if (source[index] === "^") index += 1;
   while (index < source.length) {
     if (source[index] === "$" && index === source.length - 1) break;
-    if (source[index] === "|") return undefined;
+    // Alternatives at the top: the first one, which the regex check below confirms.
+    if (source[index] === "|") break;
     const part = piece();
     if (!part.ok) return undefined;
     out += part.text;

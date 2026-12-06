@@ -1,10 +1,9 @@
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { buildSurfacePlan } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { legacyNames } from "../src/legacy-emit/adapter.js";
 import { importTsKit, runPythonProbe, writeNativeKit } from "./helpers/native-kit.js";
-import { readCliSpec } from "../src/cli-kit/emit.js";
-import { readMcpCatalog } from "./helpers/kit-source.js";
+import { cliSurface, commandAt, tableRows } from "./helpers/cli-surface.js";
 import type { ApiIR } from "../src/ir.js";
 
 /*
@@ -47,7 +46,7 @@ const spec = JSON.stringify({
   },
 });
 
-const ir = parseOpenApi("ticker.json", spec);
+const ir = specView("ticker.json", spec);
 
 type TsStream = AsyncIterable<unknown> & { close(): Promise<void> };
 type TsTicker = { ticksStream: { list(...args: unknown[]): Promise<TsStream>; create(...args: unknown[]): Promise<TsStream> } };
@@ -72,9 +71,9 @@ async function listenOn(server: Server): Promise<string> {
 }
 
 it("keeps a declared nested SSE route on its established namespace across every surface", () => {
-  const plan = buildSurfacePlan(ir);
+  const plan = legacyNames(ir).surface;
   const stream = plan.operations.find((operation) => operation.operationId === "streamTicks")!;
-  const files = generateSurfaces(ir).files;
+  const files = viewKit(ir).files;
 
   expect(stream.semantic.ts).toMatchObject({ resource: "ticksStream", method: "list" });
   expect(stream.semantic.py).toMatchObject({ resource: "ticks_stream", method: "list" });
@@ -88,14 +87,14 @@ it("keeps a declared nested SSE route on its established namespace across every 
     ts: { path: ["ticksStream", "list"] },
     python: { path: ["ticks_stream", "list"] },
   });
-  expect(readCliSpec(files["cli.ts"] ?? "")?.commands.find((command) => command.key === "ticks-stream list")?.output).toBe("stream");
-  // The CLI shows the namespace in kebab-case; the camelCase spelling still runs (#84).
-  expect(readCliSpec(files["cli.ts"] ?? "")?.resources.find((resource) => resource.name === "ticks-stream")?.aliases).toEqual(["ticksStream"]);
-  expect(readMcpCatalog(files["mcp.ts"] ?? "").find((entry) => entry.operationId === "streamTicks")).toMatchObject({ resource: "ticksStream", verb: "list" });
-  // The README quickstart only shows a safe, runnable non-stream call, so the
-  // stream namespace is pinned through its row in the API reference index instead.
-  expect(files["api.md"]).toContain("| [`list`](reference/ticks-stream.md#list) | `GET /ticks/stream` |");
-  expect(JSON.parse(files["surface-manifest.json"] ?? "")).toEqual(plan);
+  // The CLI shows the namespace in kebab-case and prints the stream as it arrives; the camelCase spelling is no longer
+  // an alias (design-pr7 5.5). The MCP tool is named from the same plan.
+  const command = commandAt(cliSurface(files), "ticks-stream list");
+  expect(command?.output).toBe("stream");
+  expect(tableRows(files).find((row) => row.operationId === "streamTicks")?.mcp.tool).toMatch(/_ticks_stream_list$/);
+  // The README quickstart only shows a safe, runnable non-stream call, so the stream namespace is pinned through its
+  // reference section instead.
+  expect(Object.entries(files).some(([path, text]) => path.startsWith("reference/") && text.includes("`GET /ticks/stream`"))).toBe(true);
 });
 
 /** Sends one event and never closes. A client that buffers the body hangs here. */
@@ -375,7 +374,7 @@ async function echoRequest(): Promise<{ url: string; close: () => Promise<void> 
 }
 
 describe("SSE operations that carry a request body", () => {
-  const postIr = parseOpenApi("poster.json", postSpec);
+  const postIr = specView("poster.json", postSpec);
 
   // A POST stream is the create method of its namespace (surface-manifest.v2.json).
   it("sends the body from the TypeScript stream method", async () => {
@@ -517,7 +516,7 @@ const getBodySpec = JSON.stringify({
 
 describe("SSE request contracts", () => {
   it("keeps a GET stream whose optional body cannot be sent, and names the dropped body", () => {
-    const getBodyIr = parseOpenApi("get-body.json", getBodySpec);
+    const getBodyIr = specView("get-body.json", getBodySpec);
     const [op] = getBodyIr.resources.flatMap((resource) => resource.operations);
     expect(op?.id).toBe("streamTicks");
     expect(op?.body).toBeUndefined();

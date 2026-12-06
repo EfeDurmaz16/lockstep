@@ -11,7 +11,7 @@ import type { ApiGraph } from "../graph/types.js";
 import type { Digest } from "../source/document.js";
 import type { RuntimeContext } from "../runtime/context.js";
 import type { ApiIR } from "../ir.js";
-import type { McpServerConfig } from "../mcp-server.js";
+import type { McpServerConfig } from "../mcp-server-config.js";
 import type { SpecOverlay } from "../overlay.js";
 import { invocationCwd, parseMcpMode, projectLoadOptions, resolveInvocationOut, resolveUserPath, type ProjectConfig } from "../project.js";
 import { isSpecUrl } from "../spec-source.js";

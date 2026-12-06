@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../../../test/helpers/compat.js";
+import { specView } from "../../../test/helpers/kit-gen.js";
 import {
   RIVAL_FAMILY2,
   RIVAL_FAMILY2_GENERATORS,
@@ -35,7 +35,7 @@ describe("R1 rival family-2 provenance", () => {
     expect(report.operations).toBeGreaterThan(10);
     const spec = resolve(report.snapshot);
     if (existsSync(spec)) {
-      const ir = parseOpenApi("elevenlabs", readFileSync(spec, "utf8"));
+      const ir = specView("elevenlabs", readFileSync(spec, "utf8"));
       expect(ir.source.operationCount).toBeGreaterThan(10);
     }
     expect(RIVAL_FAMILY2.some((row) => row.id === "adyen")).toBe(false);

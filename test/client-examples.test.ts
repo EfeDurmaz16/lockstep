@@ -52,6 +52,11 @@ function graph(): ApiGraph {
       { method: "get", path: "/things/{id}", operationId: "getThing" },
       { method: "get", path: "/items", operationId: "listItems" },
       { method: "get", path: "/scores", operationId: "listScores" },
+      { method: "patch", path: "/inboxes/{id}", operationId: "updateInbox" },
+      { method: "post", path: "/notes", operationId: "createNote" },
+      { method: "post", path: "/runs/{id}/rerun", operationId: "rerunRun" },
+      { method: "post", path: "/runs/{id}/cancel", operationId: "cancelRun" },
+      { method: "post", path: "/keys", operationId: "addKey" },
     ],
   });
   const types = new Map<TypeId, TypeDecl>([
@@ -67,6 +72,25 @@ function graph(): ApiGraph {
         field("sku", str({ pattern: "^SKU-[0-9]{3}$" }), true),
         field("made_at", str({ format: "date-time" }), true),
         field("note", str(), false),
+      ],
+    })],
+    ["c:InboxPatch" as TypeId, decl("c:InboxPatch", {
+      kind: "object",
+      extra: "closed",
+      fields: [field("name", str(), false), field("from_name", str(), false)],
+      requiredOneOf: [["name"], ["from_name"]],
+    })],
+    ["c:Note" as TypeId, decl("c:Note", { kind: "object", extra: "closed", fields: [field("text", str(), false)] })],
+    ["c:Ids" as TypeId, decl("c:Ids", { kind: "array", items: int() })],
+    ["c:KeyInput" as TypeId, decl("c:KeyInput", {
+      kind: "object",
+      extra: "closed",
+      fields: [
+        field("title", str(), false),
+        field("key", str({ pattern: "^ssh-(rsa|ed25519) " }), true),
+        field("repository_ids", ref("c:Ids"), false),
+        field("color", ref("c:Color"), false),
+        field("enabled", { scalar: { kind: "boolean" }, nullable: false, origin: P }, false),
       ],
     })],
   ]);
@@ -90,6 +114,16 @@ function graph(): ApiGraph {
         param("header", "X-Api-Version", str(), true, { default: "2024-01" }),
         param("header", "Authorization", str(), true),
       ],
+    }),
+    "PATCH /inboxes/{id}": (node) => ({ ...node, params: [param("path", "id", str(), true)], body: { required: false, media: [json(ref("c:InboxPatch"))], chosen: 0 } }),
+    "POST /notes": (node) => ({ ...node, body: { required: false, media: [json(ref("c:Note"))], chosen: 0 } }),
+    // GitHub's re-run calls: an optional body whose only example is null.
+    "POST /runs/{id}/rerun": (node) => ({ ...node, params: [param("path", "id", int(), true)], body: { required: false, media: [json(ref("c:Note"), [null])], chosen: 0 } }),
+    "POST /runs/{id}/cancel": (node) => ({ ...node, params: [param("path", "id", int(), true)], body: { required: true, media: [json(ref("c:Note"), [null])], chosen: 0 } }),
+    // GitHub's SSH key calls: the example's key is the title's text, and its repository ids are strings.
+    "POST /keys": (node) => ({
+      ...node,
+      body: { required: true, media: [json(ref("c:KeyInput"), [{ title: "ssh-rsa AAAAB3", key: "2Sg8iYjAxx", repository_ids: ["1296269", "1296280"], color: "green", enabled: "true", extra: "kept" }])], chosen: 0 },
     }),
     "GET /scores": (node) => ({
       ...node,
@@ -116,6 +150,24 @@ describe("exampleValues", () => {
     const imported = values("POST /widgets/import");
     expect(imported.body).toEqual({ name: "From the spec", color: "blue" });
     expect(imported.source).toBe("spec-example");
+  });
+
+  it("fills the first set of fields an object needs one of, and leaves out an optional body with nothing in it", () => {
+    expect(values("PATCH /inboxes/{id}").body).toEqual({ name: "example name" });
+    expect(values("POST /notes").body).toBeUndefined();
+  });
+
+  it("leaves out an optional body whose spec example is null, and keeps a required one as the spec gives it", () => {
+    expect("body" in values("POST /runs/{id}/rerun")).toBe(false);
+    expect(values("POST /runs/{id}/cancel").body).toBeNull();
+  });
+
+  it("makes each value of a spec example its schema refuses one it holds, and keeps the rest as the spec gives it", () => {
+    const set = values("POST /keys");
+    expect(set.body).toEqual({ title: "ssh-rsa AAAAB3", key: "ssh-rsa ", repository_ids: [1296269, 1296280], color: "red", enabled: true, extra: "kept" });
+    expect(set.source).toBe("synth");
+    // An example the schema holds is the spec's, untouched.
+    expect(values("POST /widgets/import")).toMatchObject({ source: "spec-example", body: { name: "From the spec", color: "blue" } });
   });
 
   it("builds a body from field examples, defaults and the type, skipping read-only and optional fields", () => {

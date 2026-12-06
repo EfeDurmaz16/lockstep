@@ -1,0 +1,45 @@
+{
+  "id": "pure-outcome-unknown",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a write that may have reached the API with no answer is outcome_unknown, with the key and the list that checks it",
+  "table": "money-moves",
+  "op": "POST /charges",
+  "raw": {
+    "values": {
+      "body:amount": 500,
+      "body:currency": "usd",
+      "body:card": "card_1"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "outcome_unknown",
+      "sent": "maybe",
+      "idempotencyKey": "k-lost",
+      "retryable": true,
+      "next": [
+        {
+          "op": "GET /charges",
+          "args": {}
+        }
+      ]
+    }
+  },
+  "context": {
+    "consent": {
+      "yes": true
+    },
+    "idempotencyKey": "k-lost"
+  },
+  "bridge": [
+    {
+      "failure": {
+        "kind": "network",
+        "sent": "maybe",
+        "message": "socket hang up"
+      }
+    }
+  ]
+}

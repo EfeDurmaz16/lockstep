@@ -1,0 +1,29 @@
+{
+  "id": "pure-auth-missing",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "no credential for an operation that needs one: refused, nothing sent",
+  "table": "money-moves",
+  "op": "GET /charges",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "auth_missing",
+      "sent": "none",
+      "next": [
+        {
+          "text": "set TILLPOINT_API_KEY or store a credential with tillpoint auth login"
+        }
+      ]
+    },
+    "bridgeCalls": 0
+  },
+  "context": {
+    "target": {
+      "credential": false
+    }
+  }
+}

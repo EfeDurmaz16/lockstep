@@ -2,14 +2,14 @@ import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { buildSurfacePlan } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { legacyNames } from "../src/legacy-emit/adapter.js";
 import { gatePublicSdkSurface } from "../src/sdk-quality-surface.js";
 
 function harbor() {
   const path = resolve("examples/harbor/openapi.yaml");
-  const api = parseOpenApi(path, readFileSync(path, "utf8"));
-  return { api, files: generateSurfaces(api).files };
+  const api = specView(path, readFileSync(path, "utf8"));
+  return { api, files: viewKit(api).files };
 }
 
 function nestedInflectionProbe() {
@@ -39,7 +39,7 @@ function nestedInflectionProbe() {
       },
     },
   ]));
-  return parseOpenApi("nested-inflection.json", JSON.stringify({
+  return specView("nested-inflection.json", JSON.stringify({
     openapi: "3.0.3",
     info: { title: "Nested Inflection Probe", version: "1" },
     paths,
@@ -49,7 +49,7 @@ function nestedInflectionProbe() {
 describe("generated public-surface DX", () => {
   it("keeps nested collection operations on one parent resource across every surface", () => {
     const { api, files } = harbor();
-    const plan = buildSurfacePlan(api);
+    const plan = legacyNames(api).surface;
     const list = plan.operations.find((operation) => operation.operationId === "listOrderItems")!;
     const add = plan.operations.find((operation) => operation.operationId === "addOrderItem")!;
 
@@ -74,7 +74,7 @@ describe("generated public-surface DX", () => {
   });
 
   it("inflects nested entity names conservatively across every generated surface", () => {
-    const plan = buildSurfacePlan(nestedInflectionProbe());
+    const plan = legacyNames(nestedInflectionProbe()).surface;
     const expected = new Map([
       ["getRelease", "getRelease"],
       ["getResponse", "getResponse"],

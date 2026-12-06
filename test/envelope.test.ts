@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { engineCheck } from "./helpers/engine-check.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { listItemsPath } from "../src/schema.js";
 
 const spec = readFileSync(resolve("test/fixtures/envelope-create.yaml"), "utf8");
-const ir = parseOpenApi("envelope", spec);
+const ir = specView("envelope", spec);
 
 describe("reference envelope", () => {
   it("finds a result array when the page is not items/data/results", () => {

@@ -7,7 +7,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { commandOnPath } from "../src/python-floor.js";
 import { surfaceManifestFromKit } from "../src/commands/surface-manifest.js";
 import {
@@ -21,14 +21,15 @@ import {
 import { header, startRecordingServer, type LoadSpec, type RecordingServer, type Script, type WorkerTarget } from "../src/wirekit/index.js";
 import { startWorker } from "../src/wirekit/worker.js";
 import { writeGenerated } from "../src/write.js";
+import { tableRows } from "./helpers/cli-surface.js";
 
-function kitOf(spec: string): { dir: string; manifest: SurfaceManifestV2; operations: number; cleanup: () => void } {
+function kitOf(spec: string): { dir: string; files: Record<string, string>; manifest: SurfaceManifestV2; operations: number; cleanup: () => void } {
   const text = readFileSync(resolve(spec), "utf8");
-  const ir = parseOpenApi(spec, text);
-  const files = generateSurfaces(ir, { sanitizeIds: true, specText: text }).files;
+  const ir = specView(spec, text);
+  const files = viewKit(ir, { sanitizeIds: true, specText: text }).files;
   const dir = mkdtempSync(join(tmpdir(), "surface-manifest-"));
   writeGenerated(dir, files);
-  return { dir, manifest: surfaceManifestFromKit(ir, files, "code"), operations: ir.source.operationCount, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+  return { dir, files, manifest: surfaceManifestFromKit(ir, files, "code"), operations: ir.source.operationCount, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 const uv = commandOnPath("uv", process.env.PATH);
@@ -75,7 +76,7 @@ for (const spec of ["examples/harbor/openapi.yaml", "examples/widget/openapi.yam
       // Python paginate(); the v1 plan describes the legacy call shapes, so an upgrade would bind calls the SDK does
       // not take. The kit's bindings come from the generator: regenerate instead.
       rmSync(join(kit.dir, SURFACE_MANIFEST_V2_FILE), { force: true });
-      writeFileSync(join(kit.dir, "ir.json"), JSON.stringify(parseOpenApi(spec, readFileSync(resolve(spec), "utf8")), null, 2));
+      writeFileSync(join(kit.dir, "ir.json"), JSON.stringify(specView(spec, readFileSync(resolve(spec), "utf8")), null, 2));
       try {
         expect(() => readSurfaceManifest(kit.dir)).toThrow(/native kit.*regenerate/);
       } finally {
@@ -85,14 +86,20 @@ for (const spec of ["examples/harbor/openapi.yaml", "examples/widget/openapi.yam
 
     it("upgrades a v1 kit: ts, python, cli and docs filled from its plan, go and mcp left out", () => {
       // A v1 kit: surface-manifest.json and ir.json, no surface-manifest.v2.json and no vendored runtime stamp (kits
-      // gained both with the client model). Its SDK took the legacy argument order, read from ir.json.
+      // gained both with the client model). Its SDK took the legacy argument order, read from ir.json. Generate no
+      // longer writes the v1 file or cli.ts, so both come from the frozen kit in test/fixtures/v1-kits.
       const dir = mkdtempSync(join(tmpdir(), "surface-manifest-v1-"));
+      const frozen = resolve("test/fixtures/v1-kits", spec.split("/")[1]!);
       try {
         cpSync(kit.dir, dir, { recursive: true });
         rmSync(join(dir, SURFACE_MANIFEST_V2_FILE), { force: true });
         rmSync(join(dir, ".lockstep", "runtime.json"), { force: true });
-        const ir = parseOpenApi(spec, readFileSync(resolve(spec), "utf8"));
+        cpSync(join(frozen, "surface-manifest.json"), join(dir, "surface-manifest.json"));
+        writeFileSync(join(dir, "cli.ts"), `// The command table of a v1 kit's cli.ts.\nconst SPEC: CliSpec = ${readFileSync(join(frozen, "cli-spec.json"), "utf8").trimEnd()};\n`);
+        const ir = specView(spec, readFileSync(resolve(spec), "utf8"));
         writeFileSync(join(dir, "ir.json"), JSON.stringify(ir, null, 2));
+        // A command the v1 CLI ran is the fresh kit's command or one of the flat aliases the tree keeps (D6).
+        const runs = new Map(tableRows(kit.files).map((row) => [row.key, [row.cli.path, ...(row.cli.aliases ?? [])].map((path) => path.join(" "))]));
         const { manifest, source } = readSurfaceManifest(dir);
         expect(source).toBe("v1-upgraded");
         expect(manifest.packages.go).toBeUndefined();
@@ -118,7 +125,12 @@ for (const spec of ["examples/harbor/openapi.yaml", "examples/widget/openapi.yam
           const { pager, ...python } = row.python!;
           expect(python).toEqual(fresh.python);
           expect(pager !== undefined).toBe(row.pageable);
-          expect(row.cli).toEqual(fresh.cli);
+          // A v1 CLI has no --raw, so its binding names no call flag and the host sends --json.
+          const { argv, ...cli } = row.cli!;
+          const { argv: freshArgv, callFlag, ...freshCli } = fresh.cli!;
+          expect(cli).toEqual(freshCli);
+          expect([row.cli!.callFlag, callFlag]).toEqual([undefined, "--raw"]);
+          expect(runs.get(row.key), `${row.key}: v1 ${argv.join(" ")}, now ${freshArgv.join(" ")}`).toContain(argv.join(" "));
           expect(row.docs).toEqual(fresh.docs);
           expect(row.go).toBeUndefined();
           expect(row.mcp).toBeUndefined();
@@ -169,7 +181,7 @@ describe("bindingsFor drives one real call per surface on Harbor", () => {
       kwargs: { path: [], query: ["cursor", "limit", "status", "sort"].map((wire) => ({ wire, name: wire })), headers: [], cookies: [] },
     });
     expect(list.go).toMatchObject({ service: "Orders", method: "List", pager: "ListAutoPaging", params: { type: "OrdersListParams" } });
-    expect(list.cli).toEqual({ kind: "cli", argv: ["orders", "list"], positionals: [], flags: { cursor: "--cursor", limit: "--page-size", status: "--status", sort: "--sort" } });
+    expect(list.cli).toEqual({ kind: "cli", argv: ["orders", "list"], positionals: [], flags: { cursor: "--cursor", limit: "--page-size", status: "--status", sort: "--sort" }, callFlag: "--raw" });
     expect(list.mcp).toEqual({ kind: "mcp", mode: "tool", tool: "harbor_orders_list" });
     expect(kit.manifest.operations.find((row) => row.key === KEY)!.pageable).toBe(false);
   });
@@ -244,10 +256,13 @@ describe("the MCP tool bindings reach the wire on a kit past the search threshol
   });
 
   it("mcp: the server is started in tools mode, so the bound tool is listed and called", async () => {
-    expect(readFileSync(join(kit.dir, "mcp-server.ts"), "utf8")).toContain('"defaultMode": "search"');
+    // The legacy mcp-server.ts wrote its default mode into the file ("search" past 30 operations). The contract
+    // server picks search by itself once tools/list passes its token budget (--mode auto), so the binding starts
+    // it with --mode tools and the tool it names is listed whatever the kit's size.
     const row = kit.manifest.operations.find((candidate) => candidate.key === KEY)!;
     expect(row.mcp?.mode).toBe("tool");
     const spec: LoadSpec = { ...loadSpecFor(kit.manifest, "mcp", kit.dir), credentials: { apiKey: "canary-wide" }, bindings: bindingsFor(kit.manifest, "mcp") };
+    expect(JSON.stringify(spec.client)).toContain('"args":["--mode","tools",');
     const worker = await startWorker(server, spec, { callTimeoutMs: 60_000, cacheDir: cache });
     try {
       const result = await worker.call(KEY, { path: { id: "t_1" } }, "call", { script });

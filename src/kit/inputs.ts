@@ -21,7 +21,7 @@ import { openApi } from "../graph/lower.js";
 import type { ApiGraph } from "../graph/types.js";
 import { LOCKFILE_NAME, lockedClientConfig, lockOfText, migrateLockV1, type LockV2 } from "../lock/v2.js";
 import type { LockfileV1 } from "../lock/v1-types.js";
-import type { McpServerConfig } from "../mcp-server.js";
+import type { McpServerConfig } from "../mcp-server-config.js";
 import { projectLoadOptions, resolveProject, type ProjectConfig } from "../project.js";
 
 export { projectLoadOptions };
@@ -31,6 +31,13 @@ import { resolveStyle, type GenerateStyle, type McpMode } from "./options.js";
 import { CHANGELOG_FILE, formatRelease, RELEASE_FILE, releaseOfTexts, type ReleaseState } from "./release.js";
 import { loadRuntimePacks, type RuntimePacks } from "../emit/vendor.js";
 import { packageRoot } from "../package-root.js";
+import { loadKitRuntimeBundle, type KitRuntimeBundle } from "./agent-runtime.js";
+import { vendoredMcpServer } from "../surfaces/mcp/vendor.js";
+import { parseRecordings } from "../examples/recordings.js";
+import type { RecordingFile } from "../examples/types.js";
+import { LAYOUT } from "../surfaces/layout.js";
+import type { ContractEvidenceFile } from "../kit-runtime/core/row.js";
+import { isRecord } from "../source/json.js";
 
 export interface Invocation {
   cwd: string;
@@ -92,9 +99,54 @@ export interface GenerationInputs {
   readonly releaseFrom?: "release.json" | "legacy";
   /** The runtime contract and the three runtime packs (runtime/**), read once here so generateKit stays pure (design-pr6 A5). */
   readonly runtimes: RuntimePacks;
+  /**
+   * The kit runtime bundle (src/kit/agent-runtime.ts) the CLI and MCP renderers ship. It reads Lockstep's own
+   * package files, the same bytes on every call.
+   */
+  readonly agentRuntime: () => KitRuntimeBundle;
+  /** The kit's examples/recordings.json, when it has one (design-pr7 4.3). */
+  readonly recordings?: RecordingFile;
+  /** The kit's .lockstep/contracts.json, when it has one: output-contract evidence per operation (design-pr7 4.7). */
+  readonly contracts?: ContractEvidenceFile;
 }
 
 export const PROJECT_FILE = "lockstep.yaml";
+/**
+ * The kit runtime bundle of this Lockstep package. One function for every set of inputs, so two resolutions of
+ * the same kit compare equal; loadKitRuntimeBundle compiles at most once per process.
+ */
+let heldKitRuntime: KitRuntimeBundle | undefined;
+const packageKitRuntime = (): KitRuntimeBundle => (heldKitRuntime ??= loadKitRuntimeBundle(packageRoot()));
+
+/**
+ * `load`, called once now. The kit runtime bundle and the MCP server's vendored modules are Lockstep's own package
+ * files; reading them here, with the runtime packs, keeps generateKit from reading any file (design-pr6 A5).
+ */
+function warmed<T>(load: () => T): () => T {
+  load();
+  vendoredMcpServer();
+  return load;
+}
+
+/** .lockstep/contracts.json, read minimally (design-pr7 4.7). */
+export function readContractsText(text: string): ContractEvidenceFile {
+  const value = parseEvidence(text, LAYOUT.contracts);
+  if (value.schema !== "lockstep.contracts/1" || typeof value.graph !== "string" || !isRecord(value.operations)) {
+    throw new Error(`${LAYOUT.contracts} is not a lockstep.contracts/1 file. Delete it to generate without output-contract evidence.`);
+  }
+  return value as unknown as ContractEvidenceFile;
+}
+
+function parseEvidence(text: string, file: string): Record<string, unknown> {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${file} is not JSON: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (!isRecord(value)) throw new Error(`${file} is not a JSON object`);
+  return value;
+}
 /** The names a kit stores its spec copy under (the generate rule). */
 const STORED_SPECS = ["openapi.yaml", "schema.graphql"] as const;
 
@@ -115,6 +167,10 @@ export interface KitSources {
   readonly workflow?: string;
   /** The kit's own lockstep.yaml, when it has one. */
   readonly projectFile?: string;
+  /** examples/recordings.json, when the kit has one. */
+  readonly recordings?: string;
+  /** .lockstep/contracts.json, when the kit has one. */
+  readonly contracts?: string;
   /** The kit's stored spec copy (openapi.yaml or schema.graphql), read when a v1 lock is migrated. */
   storedSpec?(): { path: string; text: string } | undefined;
 }
@@ -140,7 +196,11 @@ export function readKitSources(kitDir: string): KitSources {
   const changelog = release === undefined && existsSync(changelogPath) ? readFileSync(changelogPath, "utf8") : undefined;
   const workflow = textIn(kit, join("ci", "lockstep.yml"));
   const projectFile = textIn(kit, PROJECT_FILE);
+  const recordings = textIn(kit, LAYOUT.docs.recordings);
+  const contracts = textIn(kit, LAYOUT.contracts);
   return {
+    ...(recordings !== undefined ? { recordings } : {}),
+    ...(contracts !== undefined ? { contracts } : {}),
     ...(lock !== undefined ? { lock } : {}),
     ...(changelog !== undefined ? { changelog } : {}),
     ...(release !== undefined ? { release } : {}),
@@ -193,7 +253,7 @@ export function viewInputs(
 /**
  * A kit's lock as a generation reads it (design-pr3 decisions 1 and 4): the client config takes the style the
  * lock implies, and a format 1 lock is migrated against `graph()` with its notes. The one place the lock rules
- * apply, for resolveInputs, viewInputs and the test compat inputs.
+ * apply, for resolveInputs, viewInputs and the test kits (test/helpers/kit-gen.ts).
  */
 export function readHeldLock(config: ClientConfig, held: LockV2 | LockfileV1 | undefined, graph: () => ApiGraph): { client: ClientConfig; lock?: LockV2; notes: string[] } {
   const client = lockedClientConfig(config, held);
@@ -239,10 +299,13 @@ export function inputsOf(sources: KitSources, invocation: Invocation): Generatio
   const graphqlName = invocation.specOverride ? undefined : project?.name;
   const lockNotes: string[] = [];
   // A kit with a lock keeps the style its lock implies (design-pr3 decision 4); a v1 lock is migrated.
-  const { client, lock, notes } = readHeldLock(clientConfigOf(project, {
+  const held = readHeldLock(clientConfigOf(project, {
     ...(invocation.mcpMode ? { mcpMode: invocation.mcpMode } : {}),
     ...(version ? { version } : {}),
   }), found.lock ?? found.v1, () => migrationGraph(sources, spec, project, graphqlName, lockNotes));
+  const { lock, notes } = held;
+  // The CLI dispatches nested groups with standard verbs (design-pr7 5.5).
+  const client: ClientConfig = { ...held.client, cliTree: "standard" };
   lockNotes.push(...notes);
 
   const lockstepAction = trustedPinOf(sources.workflow);
@@ -272,6 +335,9 @@ export function inputsOf(sources: KitSources, invocation: Invocation): Generatio
     generator: invocation.generator ?? generatorRef(),
     releaseFrom: read.from,
     runtimes: loadRuntimePacks(packageRoot()),
+    agentRuntime: warmed(packageKitRuntime),
+    ...(sources.recordings !== undefined ? { recordings: parseRecordings(sources.recordings) } : {}),
+    ...(sources.contracts !== undefined ? { contracts: readContractsText(sources.contracts) } : {}),
   };
 }
 

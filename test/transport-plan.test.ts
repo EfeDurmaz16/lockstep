@@ -137,7 +137,7 @@ describe("transportPlan", () => {
       const spec = join(ROOT, example);
       const graph = openApi(spec, { text: readFileSync(spec, "utf8") }).graph;
       const model = planClient(graph, clientConfigOf(undefined));
-      expect(Object.keys(model).sort()).toEqual(["format", "goldenPath", "graph", "identity", "ledger", "operations", "resources", "style", "transport", "types"]);
+      expect(Object.keys(model).sort()).toEqual(["context", "format", "goldenPath", "graph", "identity", "ledger", "links", "operations", "resources", "style", "transport", "types"]);
       for (const symbol of model.types.values()) {
         expect(Object.keys(symbol).every((key) => ["id", "names", "usage", "sameAs", "inputNames"].includes(key))).toBe(true);
       }

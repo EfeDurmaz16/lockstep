@@ -1,0 +1,10 @@
+{
+  "id": "sanitize-c1-csi",
+  "kind": "sanitize",
+  "why": "the 8-bit CSI goes whole",
+  "input": "x\u009b2Jy",
+  "target": "terminal",
+  "expect": {
+    "output": "x\ufffdy"
+  }
+}

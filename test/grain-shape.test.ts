@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { formatInspect } from "../src/adapter.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { readCliSpec } from "../src/cli-kit/emit.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { cliSurface, tableRows, type TableRow } from "./helpers/cli-surface.js";
 import { classify } from "../src/semantic-classify.js";
 import { nameOperation, scoreNamedPairs } from "../src/client/names/overlay.js";
 import { kindFromPath, pathResourceName, shapeSegments } from "../src/shape.js";
@@ -35,15 +35,15 @@ paths:
 `;
 
 describe("C4 shape pass", () => {
-  const ir = parseOpenApi("grain", GRAIN);
-  const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+  const ir = specView("grain", GRAIN);
+  const files = viewKit(ir, { sanitizeIds: true }).files;
   // The TypeScript surface as the kit records it (surface-manifest.v2.json): client accessor, then method.
   const tsPaths = (kit: Record<string, string>): string[][] =>
     (JSON.parse(kit["surface-manifest.v2.json"] ?? "{}") as { operations: { ts?: { path: string[] } }[] }).operations.flatMap((row) => (row.ts ? [row.ts.path] : []));
   const paths = tsPaths(files);
   const accessors = new Set(paths.map((path) => path[0]!));
   const methods = new Set(paths.map((path) => path[path.length - 1]!));
-  const cli = files["cli.ts"] ?? "";
+  const cli = cliSurface(files);
   const byPath = new Map(ir.resources.flatMap((resource) => resource.operations.map((op) => [op.path, { resource, op }])));
 
   it("keeps the Grain fixture as a committed spec", () => {
@@ -129,23 +129,20 @@ describe("C4 shape pass", () => {
   });
 
   it("keys CLI help on the client namespace for addToCart", () => {
-    // The CLI spells the client namespace in kebab-case and keeps the SDK name as a hidden alias.
-    const spec = readCliSpec(cli);
-    expect(spec?.resources.map((resource) => resource.name)).toContain("product-catalog");
-    // #84: the SDK's camelCase namespace still runs as a resource word.
-    expect(spec?.resources.find((resource) => resource.name === "product-catalog")?.aliases).toEqual(["productCatalog"]);
-    const add = spec?.commands.find((command) => command.resource === "product-catalog" && command.name === "add-to-cart");
-    expect(add?.aliases).toContain("addToCart");
-    expect(cli).not.toContain("grainResources");
+    // The CLI spells the client namespace in kebab-case. The camelCase SDK spelling is no longer a hidden alias
+    // (design-pr7 5.5); old spellings a lock pinned dispatch with a warning (test/kit-cli-front.test.ts).
+    const groups = new Set(cli.commands.map((command) => command.path[0]!));
+    expect(groups).toContain("product-catalog");
+    expect(cli.commands.some((command) => command.path.join(" ") === "product-catalog add-to-cart")).toBe(true);
     // Help and completion read the same table, so one check covers both.
-    expect(spec?.resources.map((resource) => resource.name)).not.toContain("list");
-    expect(spec?.commands.some((command) => command.name === "addtocart")).toBe(false);
+    for (const wrong of ["grainResources", "grain-resources", "list"]) expect(groups).not.toContain(wrong);
+    expect(cli.commands.some((command) => command.path.includes("addtocart"))).toBe(false);
   });
 
   it("puts the pager on the surface namespace, not on a resource named after the verb", () => {
     // The native kit's list method is its pager (a PagePromise); the JSDoc pager lines of the legacy emitter are gone.
-    const pager = parseOpenApi("pager-lock", PAGER_LOCK);
-    expect(tsPaths(generateSurfaces(pager).files)).toEqual([["catalog", "list"]]);
+    const pager = specView("pager-lock", PAGER_LOCK);
+    expect(tsPaths(viewKit(pager).files)).toEqual([["catalog", "list"]]);
   });
 
   it("names the pip slug and emits a collision-free branded import", () => {
@@ -154,32 +151,25 @@ describe("C4 shape pass", () => {
     expect(pkg.name).toBe("grain-generated-api-seed");
     expect(files["pyproject.toml"]).toContain('name = "grain-generated-api-seed"');
     expect(files["pyproject.toml"]).toContain('packages = ["src/grain_generated_api_seed"]');
-    expect(readme).toContain("from grain_generated_api_seed import");
-    expect(files["MAINTAINING.md"]).toContain("The npm name is `grain-generated-api-seed`. The pip name is `grain-generated-api-seed`. The Python import is `grain_generated_api_seed`.");
+    // The README names the import; the Python example programs it includes are compiled by the fence lint.
+    expect(readme).toContain("the import is `grain_generated_api_seed`");
+    expect(files["MAINTAINING.md"]).toContain("The Python import is `grain_generated_api_seed`");
     expect(readme).not.toContain("from sdk import");
     expect(files["src/grain_generated_api_seed/py.typed"]).toBe("");
   });
 
-  it("lists addToCart body fields and uses a Grain execute example", () => {
-    const mcp = files["mcp.ts"] ?? "";
-    const catalogMatch = mcp.match(/export const catalog = (\[[\s\S]*?\]) as const/);
-    expect(catalogMatch?.[1], "catalog json").toBeTruthy();
-    const catalog = JSON.parse(catalogMatch![1] ?? "[]") as Array<{
-      verb?: string;
-      resource?: string;
-      body?: string[];
-      queryParams?: string[];
-    }>;
-    const add = catalog.find((row) => row.verb === "addToCart");
-    expect(add?.resource).toBe("productCatalog");
-    expect(add?.body).toContain("quantity");
-    expect(add?.body).toContain("productId");
-    expect(mcp).not.toContain("client.customers.list()");
-    expect(mcp).toMatch(/client\.productCatalog\./);
+  it("lists addToCart body fields on its MCP tool", () => {
+    // One tool per operation from the kit table (the code-mode catalog and its execute example are gone, design-pr7
+    // 5.15): the tool sits under the client namespace and takes the body fields.
+    const rows = tableRows(files) as Array<TableRow & { inputs: Array<{ in: string; wire: string }> }>;
+    const add = rows.find((row) => row.cli.path.join(" ") === "product-catalog add-to-cart");
+    expect(add?.mcp.tool).toBe("grain_generated_api_seed_product_catalog_add_to_cart");
+    const body = add?.inputs.filter((input) => input.in === "body").map((input) => input.wire);
+    expect(body).toEqual(expect.arrayContaining(["quantity", "productId"]));
   });
 
   it("keeps Harbor customers.list and customers.get", () => {
-    const harbor = parseOpenApi("harbor", HARBOR);
+    const harbor = specView("harbor", HARBOR);
     const listed = nameOperation({ method: "get", path: "/v1/customers", kind: "list", id: "listCustomers" });
     const got = nameOperation({ method: "get", path: "/v1/customers/{id}", kind: "get", id: "getCustomer" });
     expect(listed).toEqual(expect.objectContaining({ resource: "customers", method: "list" }));

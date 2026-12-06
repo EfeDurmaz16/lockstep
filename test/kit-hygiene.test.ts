@@ -4,13 +4,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BUILD_REQUIREMENTS, DEV_LOCK_PACKAGES, goRequires, pythonDependencies, specContact } from "../src/kit/hygiene.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 
 const HARBOR = resolve("examples/harbor/openapi.yaml");
 const HARBOR_TEXT = readFileSync(HARBOR, "utf8");
 
 function harbor(publish?: { repository: string }): Record<string, string> {
-  return generateSurfaces(parseOpenApi(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true, ...(publish ? { publish } : {}) }).files;
+  return viewKit(specView(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true, ...(publish ? { publish } : {}) }).files;
 }
 
 describe("kit hygiene files", () => {

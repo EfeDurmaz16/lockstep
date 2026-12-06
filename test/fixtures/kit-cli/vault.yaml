@@ -1,0 +1,211 @@
+openapi: 3.0.3
+info:
+  title: Vault
+  version: "2026-11"
+  description: A small API for the kit CLI tests (test/kit-cli-front.test.ts) with a delete, a refund, a deprecated read and a resource named like a builtin command (schema) and a raw text body the CLI does not send.
+servers:
+  - url: https://api.vault.example
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Account:
+      type: object
+      required: [id, name, status, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        nickname: { type: string, nullable: true }
+        status:
+          type: string
+          enum: [open, frozen, closed]
+        created_at: { type: string }
+    NewAccount:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        nickname: { type: string, nullable: true }
+    AccountPage:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Account"
+        next_cursor:
+          type: string
+          nullable: true
+    Refund:
+      type: object
+      required: [id, amount]
+      properties:
+        id: { type: string }
+        amount: { type: integer }
+    NewRefund:
+      type: object
+      required: [amount, merchant_account]
+      properties:
+        amount: { type: integer }
+        merchant_account: { type: string }
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+security:
+  - bearer: []
+paths:
+  /v1/accounts:
+    get:
+      operationId: listAccounts
+      tags: [accounts]
+      summary: List accounts
+      parameters:
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [open, frozen, closed]
+      responses:
+        "200":
+          description: A page of accounts.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountPage" }
+    post:
+      operationId: createAccount
+      tags: [accounts]
+      summary: Create an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewAccount" }
+      responses:
+        "201":
+          description: The account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+  /v1/accounts/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getAccount
+      tags: [accounts]
+      summary: Fetch an account
+      responses:
+        "200":
+          description: The account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "404":
+          description: No such account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    patch:
+      operationId: updateAccount
+      tags: [accounts]
+      summary: Update an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewAccount" }
+      responses:
+        "200":
+          description: The account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+    delete:
+      operationId: deleteAccount
+      tags: [accounts]
+      summary: Close and delete an account
+      responses:
+        "204":
+          description: Deleted.
+  /v1/accounts/{id}/statement:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getStatement
+      tags: [accounts]
+      summary: Fetch the old statement view
+      deprecated: true
+      responses:
+        "200":
+          description: The statement.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+  /v1/payments/{id}/refunds:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: refundPayment
+      tags: [payments]
+      summary: Refund a payment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewRefund" }
+      responses:
+        "201":
+          description: The refund.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Refund" }
+  /v1/schema:
+    get:
+      operationId: getSchema
+      tags: [schema]
+      summary: Fetch the account schema
+      responses:
+        "200":
+          description: The schema.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: { type: string }
+  /v1/accounts/{id}/notes:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: addNote
+      tags: [accounts]
+      summary: Attach a plain-text note (a raw body only the SDKs send)
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema: { type: string }
+      responses:
+        "201":
+          description: Stored.

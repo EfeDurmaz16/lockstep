@@ -8,12 +8,6 @@ GET-only loop over Polar, Jikan, Whop, Open Food Facts, and PokeAPI slices.
 Writes dated folders under experiments/patrol/. Redacts tokens. Compares
 the new run to the previous dated folder.
 `,
-  "mcp-bakeoff": `pnpm bench lab mcp-bakeoff
-
-Run the 20 Harbor tasks and 10 polar-slice tasks through generated
-search and execute. Writes experiments/agents/mcp-session.json and
-polar-slice-session.json.
-`,
   "kit-benchmark": `pnpm bench lab kit-benchmark
 
 Score generated kits from the Stripe, Polar, Cloudflare, Square, and

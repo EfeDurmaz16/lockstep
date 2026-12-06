@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { COMPARE_OPPONENTS, parseCompareSpec, publishedInstall, type CompareFamily, type CompareOpponentId } from "./compare-spec.js";
-import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { specView, viewKit } from "../../test/helpers/kit-gen.js";
 import { writeCompareRaw } from "./compare-raw.js";
 import { packageRoot } from "../../src/project.js";
 
@@ -170,9 +170,9 @@ async function githubReleases(repo: string): Promise<DatedEntry[]> {
 
 function harborGenerateMs(root: string): { lockstep: number; raw: number } {
   const spec = readFileSync(join(root, "examples/harbor/openapi.yaml"), "utf8");
-  const ir = parseOpenApi("harbor", spec);
+  const ir = specView("harbor", spec);
   const t0 = performance.now();
-  generateSurfaces(ir, { specText: spec });
+  viewKit(ir, { specText: spec });
   const lockstep = Math.round(performance.now() - t0);
   const t1 = performance.now();
   writeCompareRaw(join(tmpdir(), `lockstep-compare-fresh-raw-${Date.now()}`), ir, "ts");

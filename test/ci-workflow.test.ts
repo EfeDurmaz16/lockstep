@@ -10,7 +10,7 @@ import {
   renderRepositoryWorkflowExample,
   renderReleaseWorkflow,
 } from "../src/ci-workflow.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 
 const HARBOR = resolve("examples/harbor/openapi.yaml");
 
@@ -19,8 +19,8 @@ type Job = { permissions?: Record<string, string>; steps: Step[]; if?: string; "
 type Workflow = { on: Record<string, unknown>; permissions: Record<string, string>; jobs: Record<string, Job> };
 
 function rendered(): Record<string, string> {
-  const harbor = parseOpenApi(HARBOR, readFileSync(HARBOR, "utf8"));
-  const kit = generateSurfaces(harbor, { specText: readFileSync(HARBOR, "utf8") }).files["ci/lockstep.yml"] ?? "";
+  const harbor = specView(HARBOR, readFileSync(HARBOR, "utf8"));
+  const kit = viewKit(harbor, { specText: readFileSync(HARBOR, "utf8") }).files["ci/lockstep.yml"] ?? "";
   const releasing = renderReleaseWorkflow({
     publish: {
       version: "1.2.3",

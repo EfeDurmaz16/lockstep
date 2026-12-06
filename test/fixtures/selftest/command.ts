@@ -9,6 +9,7 @@ import { openContract } from "../../../src/contract/doc.js";
 import type { CommandContext, CommandModule } from "../../../src/commands/registry.js";
 import { createRuntimeContext } from "../../../src/runtime/context.js";
 import { generateTempKit } from "../../../src/subjects/kit.js";
+import { rewriteKitTable } from "../../helpers/kit-table.js";
 
 export const REPO = resolve(import.meta.dirname, "..", "..", "..");
 export const HARBOR = join(REPO, "examples", "harbor", "openapi.yaml");
@@ -21,7 +22,9 @@ export const HARBOR = join(REPO, "examples", "harbor", "openapi.yaml");
 export const PLANTED_PATH = "/v1/orders/{id}/items";
 export const PLANTED_OPERATION = "GET /v1/orders/{id}/items";
 // The native kit names the route once per SDK, in the operation's descriptor (the list's comes first in each file).
-// The CLI and the MCP server call the TypeScript SDK (dist/sdk.mjs re-exports dist/sdk), so its plant reaches them too.
+// The contract CLI and MCP server (campaign 2 PR 7) run the TypeScript client from the descriptor the kit table
+// carries (OperationRow.sdk.descriptor in agent/table), not from the SDK's resource file, so the table gets its own
+// plant (plantTable); the row's own route, which names the spec's operation, is left as it is.
 const PLANTS: ReadonlyArray<{ file: string; find: string; replace: string }> = [
   { file: "dist/sdk/resources/orders/items.mjs", find: '"path": "/v1/orders/{id}/items"', replace: '"path": "/v1/orders/{id}/line-items"' },
   { file: "src/harbor/resources/orders/items.py", find: '"path": "/v1/orders/{id}/items"', replace: '"path": "/v1/orders/{id}/line-items"' },
@@ -81,6 +84,16 @@ function project(dir: string, kitDir: string): void {
 
 /** Applies the planted lie to the kit in `dir`. Throws when a file no longer holds the text it replaces. */
 export function plant(kitDir: string): void {
+  // Every descriptor of the route (the list and the add of the items), as the SDK plants below edit every call.
+  let planted = 0;
+  rewriteKitTable(kitDir, (table) => {
+    for (const row of table.operations) {
+      if (row.sdk.descriptor.path !== PLANTED_PATH) continue;
+      row.sdk.descriptor.path = "/v1/orders/{id}/line-items";
+      planted += 1;
+    }
+  });
+  if (!planted) throw new Error(`the kit table has no descriptor at ${PLANTED_PATH} (a stale fixture)`);
   for (const { file, find, replace } of PLANTS) {
     const path = join(kitDir, file);
     const text = readFileSync(path, "utf8");

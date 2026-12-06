@@ -2,7 +2,7 @@ import { tsSdkSource } from "./helpers/kit-source.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { parseLock } from "../src/lock/v2.js";
 import {
   applyPolish,
@@ -20,7 +20,7 @@ const SPECS = [
 
 function load(path: string) {
   const file = resolve(path);
-  return parseOpenApi(file, readFileSync(file, "utf8"));
+  return specView(file, readFileSync(file, "utf8"));
 }
 
 describe("polish rejections", () => {
@@ -53,7 +53,7 @@ describe("polish rejections", () => {
 
   it("rejects a generated surface whose non-prose bytes moved", () => {
     // The native kit's resource module, where a method name is code, not prose.
-    const before = generateSurfaces(ir).files["sdk/resources/customers.ts"] ?? "";
+    const before = viewKit(ir).files["sdk/resources/customers.ts"] ?? "";
     const after = before.replace("  get(", "  retrieve(");
     expect(after).not.toBe(before);
     expect(stripTsProse(before)).not.toBe(stripTsProse(after));
@@ -65,13 +65,13 @@ describe("polish run", () => {
   it("polishes Harbor and two real specs, keeps DET, and changes only prose", () => {
     for (const spec of SPECS) {
       const ir = load(spec.path);
-      const first = generateSurfaces(ir);
+      const first = viewKit(ir);
       const lock = parseLock(JSON.parse(first.files["lockstep.lock"] ?? "{}"));
       const polished = polishApi(ir, { lockfile: lock });
       expect(polished.rejections, spec.id).toEqual([]);
       expect(polished.accepted, spec.id).toBeGreaterThan(0);
-      const once = generateSurfaces(ir, { lockfile: polished.lock });
-      const twice = generateSurfaces(ir, { lockfile: polished.lock });
+      const once = viewKit(ir, { lockfile: polished.lock });
+      const twice = viewKit(ir, { lockfile: polished.lock });
       expect(tsSdkSource(once.files)).toBe(tsSdkSource(twice.files));
       expect(once.files["lockstep.lock"]).toBe(twice.files["lockstep.lock"]);
       expect(proseOnlyDiff(tsSdkSource(first.files) ?? "", tsSdkSource(once.files) ?? "")).toBeUndefined();

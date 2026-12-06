@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { operationsOf } from "../src/ir.js";
 import { writeGenerated } from "../src/write.js";
@@ -91,9 +91,9 @@ async function captureBody(
   spec: string,
   call: (client: Record<string, { create?: unknown }>) => Promise<unknown>,
 ): Promise<{ body: string; contentType: string }> {
-  const ir = parseOpenApi("cap.json", spec);
+  const ir = specView("cap.json", spec);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-s2-run-"));
-  writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+  writeGenerated(dir, viewKit(ir, { sanitizeIds: true }).files);
   const js = ts.transpileModule(readFileSync(join(dir, "sdk.ts"), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
     fileName: "sdk.ts",
@@ -125,14 +125,14 @@ async function captureBody(
 
 describe("S2: form-body operations are emitted and marshaled", () => {
   it("emits the nested form operation that used to be omitted", () => {
-    const ir = parseOpenApi("form.json", SPEC);
+    const ir = specView("form.json", SPEC);
     expect(operationsOf(ir).map((op) => op.id)).toContain("createThing");
     expect(ir.omitted ?? []).toEqual([]);
   });
 
   it("strict-compiles the generated client for a nested form body", () => {
     // The marshaler is the runtime's (sdk/core/multipart.ts); the next test pins the bytes it sends.
-    expect(strictErrors(generateSurfaces(parseOpenApi("form.json", SPEC), { sanitizeIds: true }).files)).toBe(0);
+    expect(strictErrors(viewKit(specView("form.json", SPEC), { sanitizeIds: true }).files)).toBe(0);
   });
 
   it("sends scalar, exploded array, and nested object as bracket-encoded form bytes", async () => {
@@ -145,7 +145,7 @@ describe("S2: form-body operations are emitted and marshaled", () => {
   }, 60000);
 
   it("marshals a multipart body's scalar, array, and object parts", async () => {
-    const ir = parseOpenApi("mp.json", MULTIPART_SPEC);
+    const ir = specView("mp.json", MULTIPART_SPEC);
     expect(operationsOf(ir).map((op) => op.id)).toContain("createFile");
     const { body, contentType } = await captureBody(MULTIPART_SPEC, (client) =>
       (client.files as { create: (b: unknown) => Promise<unknown> }).create({ purpose: "x", tags: ["a", "b"], meta: { k: "v" } }),

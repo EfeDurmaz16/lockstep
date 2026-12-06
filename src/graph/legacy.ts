@@ -338,7 +338,19 @@ export interface LegacyApiOptions extends LoadOptions, LowerOptions {
  */
 export function legacyApi(input: string, options: LegacyApiOptions = {}): ApiIR {
   const { graph, doc } = loadedGraph(input, options);
-  return toLegacyIr(graph, { ...(doc ? { doc } : {}), ...(options.mode ? { mode: options.mode } : {}) });
+  const view = toLegacyIr(graph, { ...(doc ? { doc } : {}), ...(options.mode ? { mode: options.mode } : {}) });
+  if (doc) VIEW_DOCUMENTS.set(view, doc);
+  return view;
+}
+
+const VIEW_DOCUMENTS = new WeakMap<ApiIR, SourceDocument>();
+
+/**
+ * The document legacyApi loaded `view` from (none for GraphQL SDL, or for a view built another way). A generation
+ * handed the view reads the document here instead of loading the spec again, which would read its files.
+ */
+export function documentOfView(view: ApiIR): SourceDocument | undefined {
+  return VIEW_DOCUMENTS.get(view);
 }
 
 /** A spec's graph and the document the legacy view's loss pass and projections read (none for GraphQL SDL). */

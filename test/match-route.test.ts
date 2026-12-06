@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { operationFor } from "../src/docs/bind.js";
 import { loadSpecView } from "../src/read/spec-view.js";
 import { compileRoutes, matchAll, matchRoute, pathShape, routeShape, templatePattern } from "../src/match/route.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 
 const table = compileRoutes([
   { method: "GET", path: "/orders", value: "list" },
@@ -202,7 +202,7 @@ paths:
   /reports:
     get: { operationId: reports, responses: { "200": { description: ok } } }
 `;
-  const ir = parseOpenApi("diff.yaml", spec);
+  const ir = specView("diff.yaml", spec);
   const ops = ir.resources.flatMap((resource) => resource.operations);
   const dir = mkdtempSync(join(tmpdir(), "match-route-docs-"));
   afterAll(() => rmSync(dir, { recursive: true, force: true }));

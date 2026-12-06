@@ -7,7 +7,7 @@ import { graphOfView } from "./graph/legacy.js";
 import { compileTsSdkModules } from "./ts-sdk-modules.js";
 import { startTranspiles, type TranspileJob } from "./ts-transpile.js";
 import { typescriptVersion } from "./typescript-lazy.js";
-import { bundleCli } from "./cli-kit/bundle.js";
+import { NPM_FILES } from "./emit/ts/package.js";
 
 export interface PackageNames {
   npm: string;
@@ -19,10 +19,6 @@ export interface PackageNames {
 
 export interface PackageArtifactSources {
   sdkTs: string;
-  cliTs: string;
-  mcpTs: string;
-  /** The runnable MCP server. Optional so callers that package older kits still compile. */
-  mcpServerTs?: string;
   sdkPy: string;
   /** The Python package, file paths relative to the package root. Without it the single file becomes `__init__.py`. */
   pyModules?: Record<string, string>;
@@ -87,7 +83,7 @@ const compiledCache = new Map<string, Readonly<Record<string, string>>>();
  * is checked by the strict gate before packaging, while this pass only lowers
  * syntax and emits declarations.
  */
-export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "cliTs" | "mcpTs" | "mcpServerTs" | "webhooksTs">): Record<string, string> {
+export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "webhooksTs">): Record<string, string> {
   return startTypeScriptArtifacts(sources)();
 }
 
@@ -95,19 +91,13 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
  * compileTypeScriptArtifacts in two steps: the compiles start now (on generate's transpile workers,
  * src/ts-transpile.ts), and the returned function waits for them and returns a fresh copy of the files.
  */
-export function startTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "cliTs" | "mcpTs" | "mcpServerTs" | "webhooksTs">): () => Record<string, string> {
-  const cacheKey = createHash("sha256")
-    .update(sources.sdkTs).update("\0").update(sources.cliTs).update("\0").update(sources.mcpTs).update("\0")
-    .update(sources.webhooksTs ?? "").update("\0").update(sources.mcpServerTs ?? "")
-    .digest("hex");
+export function startTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "sdkTs" | "webhooksTs">): () => Record<string, string> {
+  const cacheKey = createHash("sha256").update(sources.sdkTs).update("\0").update(sources.webhooksTs ?? "").digest("hex");
   const cached = compiledCache.get(cacheKey);
   if (cached) return () => ({ ...cached });
 
   const virtual = new Map<string, string>([
     ["sdk", rewriteLocalTsImports(sources.sdkTs)],
-    ["cli", rewriteLocalTsImports(sources.cliTs)],
-    ["mcp", rewriteLocalTsImports(sources.mcpTs)],
-    ...(sources.mcpServerTs ? [["mcp-server", rewriteLocalTsImports(sources.mcpServerTs)] as const] : []),
     ...(sources.webhooksTs ? [["webhooks", rewriteLocalTsImports(sources.webhooksTs)] as const] : []),
   ]);
   const paths: string[] = [];
@@ -134,7 +124,7 @@ export function startTypeScriptArtifacts(sources: Pick<PackageArtifactSources, "
   };
 }
 
-function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean, modules = false, mcpServer = false): string {
+function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOptions, webhooks: boolean, modules = false): string {
   const publish = options.publish;
   const sourceKeyword = api.source.openapi === "graphql" ? "graphql" : "openapi";
   const keywords = [...new Set(slug(api.name).split("-").filter((part) => part && part !== "api")), "api", "sdk", sourceKeyword];
@@ -149,10 +139,7 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
       import: esmRoot,
       require: { types: "./dist/sdk.d.cts", default: "./dist/sdk.cjs" },
     },
-    "./cli": { types: "./dist/cli.d.mts", import: "./dist/cli.mjs" },
-    "./mcp": { types: "./dist/mcp.d.mts", import: "./dist/mcp.mjs" },
   };
-  if (mcpServer) exports["./mcp-server"] = { types: "./dist/mcp-server.d.mts", import: "./dist/mcp-server.mjs" };
   if (webhooks) exports["./webhooks"] = { types: "./dist/webhooks.d.mts", import: "./dist/webhooks.mjs" };
   if (modules) {
     // One file per module, so importing a single resource does not pull in the others.
@@ -175,23 +162,12 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
     main: "./dist/sdk.cjs",
     module: esmRoot.default,
     types: esmRoot.types,
+    // The CLI and MCP launchers the surface renderers write (src/surfaces/layout.ts).
     bin: {
       [names.npmBin]: `./bin/${names.npmBin}.mjs`,
-      ...(mcpServer ? { [`${names.npmBin}-mcp`]: `./bin/${names.npmBin}-mcp.mjs` } : {}),
+      [`${names.npmBin}-mcp`]: `./bin/${names.npmBin}-mcp.mjs`,
     },
-    files: [
-      "dist",
-      "bin",
-      "tests/smoke.mjs",
-      "README.md",
-      "CLI.md",
-      ...(mcpServer ? ["MCP.md"] : []),
-      "CHANGELOG.md",
-      "quickstart.mjs",
-      "artifact-manifest.json",
-      "release-manifest.json",
-      "surface-manifest.json",
-    ],
+    files: [...NPM_FILES],
     scripts: {
       "test:smoke": "node tests/smoke.mjs",
       "quickstart:check": "node quickstart.mjs --check",
@@ -285,21 +261,12 @@ include = [
   "tests/typecheck.py",
   "artifact-manifest.json",
   "release-manifest.json",
-  "surface-manifest.json",
+  "surface-manifest.v2.json",
 ]
 # go/ is the Go module; its README.md matches the unanchored include above.
 exclude = ["/go"]
 `;
 }
-
-/** The CLI bin of a kit whose TypeScript SDK is native: runs dist/cli.mjs, which imports the compiled SDK tree. */
-const CLI_LAUNCHER = `#!/usr/bin/env node
-import { main } from "../dist/cli.mjs";
-
-void main().then((code) => {
-  process.exitCode = code;
-});
-`;
 
 /**
  * The package files. `parts.compiled: false` leaves out the compiled surfaces (compileTypeScriptArtifacts) where
@@ -309,7 +276,6 @@ export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources
   const names = options.names ?? packageNames(api, options.publish);
   const packageDir = `src/${names.pythonPath}`;
   const nativeTs = sources.native?.ts;
-  // A legacy single-file SDK bundles the compiled SDK and CLI into its bin.
   const compiled = parts.compiled === false && nativeTs ? {} : compileTypeScriptArtifacts(sources);
   const packageParents: Record<string, string> = {};
   const segments = names.pythonPath.split("/");
@@ -320,12 +286,8 @@ export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources
   return {
     ...(parts.compiled === false ? {} : compiled),
     ...(nativeTs ? {} : sources.sdkModules ? compileTsSdkModules(sources.sdkModules) : {}),
-    ...(nativeTs ? withWebhooksExport(nativeTs, Boolean(sources.webhooksTs)) : { "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules), Boolean(sources.mcpServerTs)) }),
+    ...(nativeTs ? withWebhooksExport(nativeTs, Boolean(sources.webhooksTs)) : { "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules)) }),
     ...(nativePython ? {} : { "pyproject.toml": pyproject(names, options) }),
-    // The bin is the single-file CLI: SDK and CLI in one module, runnable with plain `node`.
-    // A native TypeScript SDK is a module tree under dist/sdk, so the bin starts the packaged CLI from dist, as the
-    // MCP server's bin does; a legacy single-file SDK is bundled with the CLI.
-    [`bin/${names.npmBin}.mjs`]: nativeTs ? CLI_LAUNCHER : bundleCli(compiled["dist/sdk.mjs"] ?? "", compiled["dist/cli.mjs"] ?? ""),
     ...(nativePython ? { ...nativePython, ...webhooksModule(sources, packageDir) } : pythonPackageFiles(sources, packageDir, packageParents)),
   };
 }

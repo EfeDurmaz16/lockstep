@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { arg, argsAll, positionals, rejectUnknownFlags } from "../../src/commands/flags.js";
 import { fetchRemoteDocsFor, loadOpenApi, prefetchSpecs, projectOf, specFrom } from "../../src/commands/shared.js";
 import { canonicalJson } from "../../src/corpus-registry.js";
-import { parseOpenApi } from "./compat.js";
+import { specView } from "../../test/helpers/kit-gen.js";
 import { polarToken } from "./polar-token.js";
 import { LAB_HELP } from "./help.js";
 
@@ -155,24 +155,12 @@ export const LAB_COMMANDS: readonly LabCommand[] = [
     },
   },
   {
-    name: "mcp-bakeoff",
-    usage: "mcp-bakeoff",
-    async run(argv) {
-      const { formatMcpSession, runMcpBakeoff, runPolarSliceBakeoff } = await import("./mcp-bakeoff.js");
-      const harbor = await runMcpBakeoff({ out: arg("--out", argv) });
-      const polar = await runPolarSliceBakeoff();
-      process.stdout.write(formatMcpSession(harbor));
-      process.stdout.write(formatMcpSession(polar, "Polar-slice code-mode MCP session"));
-      process.exit(harbor.completed === harbor.tasks && polar.completed === polar.tasks ? 0 : 1);
-    },
-  },
-  {
     name: "incident-rules",
     usage: "incident-rules [--out dir]",
     async run() {
       const { formatIncidentRules, measureMi, scoreIncidentKit, writeIncidentReport } = await import("./incident-rules.js");
       const spec = resolve("examples/harbor/openapi.yaml");
-      const ir = parseOpenApi("harbor", readFileSync(spec, "utf8"));
+      const ir = specView("harbor", readFileSync(spec, "utf8"));
       const { verdicts } = scoreIncidentKit(ir);
       const mi = measureMi(verdicts);
       const written = writeIncidentReport(process.cwd(), ir);

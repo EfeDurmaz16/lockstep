@@ -5,10 +5,10 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { editKit, engineCheck } from "./helpers/engine-check.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 
-const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
+const SURFACES = ["sdk.ts", "agent/cli.ts", "agent/mcp-server.ts"];
 
 // A property that is not on the type and a string assigned to a number: the two shapes
 // every type level bug in the generated SDK has taken. Neither one changes the emitted JS.
@@ -38,9 +38,9 @@ function plant(files: Record<string, string>): { poisoned: Record<string, string
   return { poisoned: { ...files, [module]: `${files[module] ?? ""}${PLANTED}` }, module };
 }
 
-function kit(id: string, path: string): { ir: ReturnType<typeof parseOpenApi>; files: Record<string, string> } {
-  const ir = parseOpenApi(id, readFileSync(resolve(path), "utf8"));
-  return { ir, files: generateSurfaces(ir, { sanitizeIds: true }).files };
+function kit(id: string, path: string): { ir: ReturnType<typeof specView>; files: Record<string, string> } {
+  const ir = specView(id, readFileSync(resolve(path), "utf8"));
+  return { ir, files: viewKit(ir, { sanitizeIds: true }).files };
 }
 
 function written(files: Record<string, string>): string {
@@ -124,7 +124,7 @@ describe("generated TypeScript is typechecked, not transpiled", () => {
   describe("strict compiles every fixture and example kit except the known failures", () => {
     for (const spec of corpusSpecs()) {
       it(spec.id, () => {
-        const errors = strictTypeErrors(written(generateSurfaces(parseOpenApi(spec.id, readFileSync(spec.path, "utf8")), { sanitizeIds: true }).files), SURFACES);
+        const errors = strictTypeErrors(written(viewKit(specView(spec.id, readFileSync(spec.path, "utf8")), { sanitizeIds: true }).files), SURFACES);
         const known = KNOWN_STRICT_FAILURES[spec.id];
         if (known) expect(errors?.length, `${spec.id} now compiles, drop it from KNOWN_STRICT_FAILURES (${known})`).toBeTruthy();
         else expect(errors?.map((row) => `${row.file}:${row.line} ${row.message}`) ?? []).toEqual([]);

@@ -2,20 +2,21 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, kitInputs, viewKit } from "./helpers/kit-gen.js";
+import { legacyNames } from "../src/legacy-emit/adapter.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { VERBATIM_END, VERBATIM_START } from "../src/subjects/docs.js";
 import { tsDocExamples } from "./helpers/ts-doc-examples.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
-import { buildSurfacePlan, compatInputsOf } from "./helpers/compat.js";
 import { buildDocCall, type DocCall } from "../src/doc-calls.js";
 import { graphOfView, viewExampleHints } from "../src/graph/legacy.js";
 import { validateExample } from "../src/example-synth.js";
 import { constraintViolations, fromPattern } from "../src/graph/values.js";
 import type { ApiIR, Operation } from "../src/ir.js";
-import { referencePaths } from "../src/kit-docs.js";
 import { planClient } from "../src/client/plan.js";
+import type { ClientModel } from "../src/client/model.js";
+import { examplePages } from "../src/examples/catalog.js";
 import { emitContextOf } from "../src/emit/registry.js";
 import { tsPack } from "../src/emit/ts/index.js";
 import { indexGraph } from "../src/graph/index.js";
@@ -23,9 +24,9 @@ import { indexGraph } from "../src/graph/index.js";
 /** The native TypeScript pack's example call for every operation (LanguagePack.example), what the docs show. */
 function packExamples(name: string, text: string, options: { sanitizeIds?: boolean } = {}): string[] {
   // The same inputs generateSurfaces builds, so the examples name the methods of the kit they are checked against.
-  const api = parseOpenApi(name, text);
+  const api = specView(name, text);
   const graph = graphOfView(api);
-  const inputs = compatInputsOf(api, { ...options, specText: text }, graph);
+  const inputs = kitInputs(api, { ...options, specText: text }, graph);
   const model = planClient(graph, inputs.client, inputs.lock);
   const ctx = emitContextOf(model, graph, indexGraph(graph), inputs, "ts");
   return [...model.operations.values()].map((op) => tsPack.example(ctx, op.key));
@@ -41,7 +42,7 @@ const fixture = (name: string) => readFileSync(resolve("test/fixtures/docs-revie
 /** The documented call for every operation, the way the README and reference build it. */
 function docCalls(api: ApiIR, text: string): Array<{ op: Operation; call: DocCall }> {
   const hints = viewExampleHints(api, text);
-  const plan = buildSurfacePlan(api, true);
+  const plan = legacyNames(api).surface;
   return api.resources.flatMap((resource) => resource.operations.map((op) => {
     const row = plan.operations.find((item) => item.operationId === op.id && item.method === op.method.toUpperCase() && item.path === op.path)!;
     return { op, call: buildDocCall(api, resource, op, { ts: row.semantic.ts, py: row.semantic.py, cli: row.cli }, { hints }) };
@@ -63,42 +64,43 @@ function typecheck(files: Record<string, string>, names: string[]): string[] {
 describe("doc comments carry spec values as text, never as code", () => {
   it("keeps a spec value containing the comment terminator inside the @example", () => {
     const text = fixture("comment-close.yaml");
-    const files = generateSurfaces(parseOpenApi("comment-close", text), { sanitizeIds: true, specText: text }).files;
-    expect(typecheck(files, ["sdk.ts", "cli.ts", "mcp.ts"])).toEqual([]);
+    const files = viewKit(specView("comment-close", text), { sanitizeIds: true, specText: text }).files;
+    // The CLI and the MCP server carry no per-operation code since stage x1 (the kit table is JSON), so the SDK and
+    // the two entry files are what can break.
+    expect(typecheck(files, ["sdk.ts", "agent/cli.ts", "agent/mcp-server.ts"])).toEqual([]);
     // The documented call still shows the value a reader sends, as a string literal.
     expect(packExamples("comment-close", text, { sanitizeIds: true }).some((example) => example.includes('client.widgets.list({ filter: "*/ ;(globalThis as any).pwned2 = 1; /*" })'))).toBe(true);
   }, 60_000);
 });
 
 describe("install lines name a registry only when the project owns the name", () => {
+  // The lines themselves are installPlan's (src/surfaces/mcp/install.ts), checked in surfaces-install.test.ts
+  // (D9: no install line names a package the project did not set). Here the shipped docs print them. llms.txt no
+  // longer repeats an install line; it links the README's Install section, which the link check above resolves.
   const harborText = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
-  const harbor = parseOpenApi("harbor", harborText);
+  const harbor = specView("harbor", harborText);
 
   it("installs from the folder when lockstep.yaml declares no publish target", () => {
     // `harbor` is derived from the spec title and already belongs to someone else on npm and PyPI.
-    const files = generateSurfaces(harbor).files;
+    const files = viewKit(harbor).files;
     for (const path of ["README.md", "llms.txt", "llms-full.txt", "AGENTS.md"]) {
       expect(files[path], path).not.toMatch(/(npm|pip) install harbor\b/);
     }
-    expect(files["README.md"]).toContain("npm install /path/to/harbor-kit");
-    expect(files["README.md"]).toContain("pip install /path/to/harbor-kit");
-    expect(files["README.md"]).toContain("This package is not published to npm or PyPI yet.");
-    expect(files["llms.txt"]).toContain("`npm install /path/to/harbor-kit`");
+    // installPlan's fromSource lines.
+    expect(files["README.md"]).toContain("```bash\nnpm install\nnpm run build\n```");
   });
 
   it("installs from the registry by the declared name", () => {
-    const files = generateSurfaces(harbor, { publish: { npm: { name: "@acme/harbor" }, pypi: { distribution: "acme-harbor" } } }).files;
-    expect(files["README.md"]).toContain("npm install @acme/harbor");
-    expect(files["README.md"]).toContain("pip install acme-harbor");
-    expect(files["README.md"]).not.toContain("not published");
-    expect(files["llms.txt"]).toContain("`npm install @acme/harbor` or `pip install acme-harbor`.");
+    const files = viewKit(harbor, { publish: { npm: { name: "@acme/harbor" }, pypi: { distribution: "acme-harbor" } } }).files;
+    // installPlan's packages lines.
+    expect(files["README.md"]).toContain("```bash\nnpm install @acme/harbor\npip install acme-harbor\n```");
+    expect(files["README.md"]).not.toMatch(/not published/);
   });
 
   it("names only the registry that is declared", () => {
-    const files = generateSurfaces(harbor, { publish: { npm: { name: "@acme/harbor" } } }).files;
-    expect(files["README.md"]).toContain("npm install @acme/harbor");
-    expect(files["README.md"]).toContain("pip install /path/to/harbor-kit");
-    expect(files["README.md"]).toContain("This package is not published to PyPI yet.");
+    const files = viewKit(harbor, { publish: { npm: { name: "@acme/harbor" } } }).files;
+    expect(files["README.md"]).toContain("```bash\nnpm install @acme/harbor\n```");
+    expect(files["README.md"]).not.toMatch(/pip install (acme-)?harbor\b/);
   });
 });
 
@@ -106,7 +108,7 @@ describe("a discriminator tag is the value the API accepts, not the schema name"
   // OpenAI declares `discriminator: { propertyName: role }` with no mapping. The implicit
   // mapping key is the schema name; the API accepts only the variant's own enum value.
   const text = fixture("openai-chat-slice.yaml");
-  const api = parseOpenApi("openai-chat-slice", text);
+  const api = specView("openai-chat-slice", text);
   const calls = docCalls(api, text);
   const body = (id: string) => calls.find(({ op }) => op.id === id)!.call.args.body as Record<string, Array<Record<string, unknown>>>;
 
@@ -155,7 +157,7 @@ function specViolations(api: ApiIR, text: string): string[] {
 describe("documented requests pass the spec's own constraints, not only the IR's", () => {
   it("ElevenLabs: enum and pattern path params, a minimum, a name pattern, a map with minProperties", () => {
     const text = fixture("elevenlabs-constraints.json");
-    const api = parseOpenApi("elevenlabs-constraints", text);
+    const api = specView("elevenlabs-constraints", text);
     expect(specViolations(api, text)).toEqual([]);
     const format = docCalls(api, text).find(({ op }) => op.path.endsWith("{format_type}"))!;
     expect(format.call.args.path.at(-1)?.value).toBe("srt");
@@ -163,7 +165,7 @@ describe("documented requests pass the spec's own constraints, not only the IR's
 
   it("Vercel: a price pattern, a sandbox name pattern, an id prefix, enum path params, required-only anyOf bodies", () => {
     const text = fixture("vercel-constraints.json");
-    const api = parseOpenApi("vercel-constraints", text);
+    const api = specView("vercel-constraints", text);
     expect(specViolations(api, text)).toEqual([]);
     // The body is an object with the spec's required fields, never a bare string. #80 now
     // models this inline body, so its fields are synthesized; inline property examples are
@@ -178,13 +180,20 @@ describe("documented requests pass the spec's own constraints, not only the IR's
     expect(fromPattern("^[0-9]+(\\.[0-9]+)?$")).toBe("1");
     expect(fromPattern("^(?=.*[A-Z]).+$")).toBeUndefined();
   });
+
+  // Adyen's ShopperIdPaymentMethod.type is "payTo|upi_collect": no value was built, so the example sent
+  // "example type", which the CLI and the MCP server refuse before sending.
+  it("builds the first alternative of a pattern that is alternatives at the top", () => {
+    expect(fromPattern("payTo|upi_collect")).toBe("payTo");
+    expect(fromPattern("^ab|cd$")).toBe("ab");
+  });
 });
 
 describe("spec examples never put a credential or prose into a documented call", () => {
   it("drops examples and defaults on secret-named fields and params", () => {
     const text = fixture("secret-examples.yaml");
-    const api = parseOpenApi("secret-examples", text);
-    const files = generateSurfaces(api, { specText: text }).files;
+    const api = specView("secret-examples", text);
+    const files = viewKit(api, { specText: text }).files;
     for (const path of ["README.md", "AGENTS.md", "llms-full.txt", "reference/connections.md", "sdk.ts"]) {
       expect(files[path], path).toBeDefined();
       expect(files[path], path).not.toMatch(/sk_live_|hunter2|whsec_/);
@@ -195,7 +204,7 @@ describe("spec examples never put a credential or prose into a documented call",
 
   it("sends a file, not the example's prose, to a binary field", () => {
     const text = fixture("secret-examples.yaml");
-    const api = parseOpenApi("secret-examples", text);
+    const api = specView("secret-examples", text);
     const upload = docCalls(api, text).find(({ op }) => op.id === "uploadImage")!;
     expect(upload.call.usesUpload).toBe(true);
     expect(upload.call.ts).not.toContain("<binary image file>");
@@ -213,8 +222,8 @@ describe("every example call compiles against the SDK it documents", () => {
   ];
   for (const { name, text } of cases) {
     it(name, () => {
-      const api = parseOpenApi(name, text);
-      const files = generateSurfaces(api, { sanitizeIds: true, specText: text }).files;
+      const api = specView(name, text);
+      const files = viewKit(api, { sanitizeIds: true, specText: text }).files;
       const examples = packExamples(name, text, { sanitizeIds: true });
       // One example per operation the kit ships.
       const shipped = (JSON.parse(files["surface-manifest.v2.json"] ?? "{}") as { operations: { ts?: unknown }[] }).operations.filter((row) => row.ts);
@@ -227,7 +236,7 @@ describe("every example call compiles against the SDK it documents", () => {
 
   it("shows the same values as the reference page, spec examples included", () => {
     const text = fixture("openai-chat-slice.yaml");
-    const files = generateSurfaces(parseOpenApi("openai-chat-slice", text), { specText: text }).files;
+    const files = viewKit(specView("openai-chat-slice", text), { specText: text }).files;
     const call = packExamples("openai-chat-slice", text).find((example) => /\.create\(/.test(example) && example.includes("model"));
     expect(call).toContain('model: "gpt-4o"');
     expect(files["reference/chat-completions.md"]).toContain('model: "gpt-4o"');
@@ -239,11 +248,16 @@ describe("every example call compiles against the SDK it documents", () => {
   });
 });
 
-/** Anchors a file's headings get on GitHub, duplicates numbered the way GitHub numbers them. */
+/**
+ * Anchors a file's headings get on GitHub, duplicates numbered the way GitHub numbers them, and the explicit
+ * `<a id="...">` anchors the contract reference pages put above each method (row.docs.anchor).
+ */
 function anchorsOf(markdown: string): Set<string> {
   const seen = new Map<string, number>();
   const out = new Set<string>();
-  for (const line of markdown.replace(/```[\s\S]*?```/g, "").split("\n")) {
+  const prose = markdown.replace(/```[\s\S]*?```/g, "");
+  for (const [, id] of prose.matchAll(/<a (?:id|name)="([^"]+)"><\/a>/g)) out.add(id!);
+  for (const line of prose.split("\n")) {
     const heading = /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(line)?.[1];
     if (heading === undefined) continue;
     const base = heading.replace(/`/g, "").trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
@@ -285,7 +299,7 @@ describe("every relative link and anchor in the shipped docs resolves", () => {
   ];
   for (const { name, text } of cases) {
     it(name, () => {
-      const files = generateSurfaces(parseOpenApi(name, text), { specText: text }).files;
+      const files = viewKit(specView(name, text), { specText: text }).files;
       expect(brokenLinks(files)).toEqual([]);
       // The index links every method, so a heading that moved would show here.
       expect(files["api.md"]).toMatch(/\]\(reference\/[a-z0-9-]+\.md#[a-z0-9_-]+\)/);
@@ -303,41 +317,49 @@ describe("smaller claims the docs make about themselves", () => {
     },
   });
 
-  it("documents a lookup miss only where the API answers 404 (Vercel declares 400, not 404)", () => {
-    const declaresOther = generateSurfaces(parseOpenApi("groups", spec({ 400: { description: "bad" } }))).files["README.md"] ?? "";
-    expect(declaresOther).not.toContain("A lookup for an id that does not exist");
-    expect(declaresOther).not.toContain('"error":"BadRequestError"');
-    const declares404 = generateSurfaces(parseOpenApi("groups", spec({ 400: { description: "bad" }, 404: { description: "missing" } }))).files["README.md"] ?? "";
-    expect(declares404).toContain('{"error":"NotFoundError","status":404}');
+  it("prints no lookup-miss output it did not record, whatever errors the API declares", () => {
+    // Design-pr7 5.10: no output is ever synthesized. The legacy README printed a made-up 404 body where the API declared
+    // 404 (and must not where it declared only 400); an output block is now only a recording, checked by the fence lint.
+    for (const errors of [{ 400: { description: "bad" } }, { 400: { description: "bad" }, 404: { description: "missing" } }]) {
+      const files = viewKit(specView("groups", spec(errors))).files;
+      for (const [path, body] of Object.entries(files)) {
+        if (!/\.md$|^llms/.test(path)) continue;
+        expect(body, path).not.toContain("A lookup for an id that does not exist");
+        expect(body, path).not.toMatch(/"error":"(?:NotFound|BadRequest)Error"/);
+      }
+    }
   });
 
   it("counts the operations it generates, not the ones it omits", () => {
     const text = fixture("openai-chat-slice.yaml");
-    const api = parseOpenApi("openai-chat-slice", text);
+    const api = specView("openai-chat-slice", text);
     const modeled = api.resources.reduce((total, resource) => total + resource.operations.length, 0);
-    const files = generateSurfaces({ ...api, source: { ...api.source, operationCount: modeled + 14 } }, { specText: text }).files;
-    expect(files["README.md"]).toContain(`${modeled} operations across`);
-    expect(files["llms.txt"]).toContain(`${modeled} operations across`);
+    const files = viewKit({ ...api, source: { ...api.source, operationCount: modeled + 14 } }, { specText: text }).files;
+    expect(files["README.md"]).toContain(`for agents: ${modeled} operations.`);
+    expect(files["llms.txt"]).toContain(`for agents: ${modeled} operations.`);
+    expect(files["README.md"]).not.toContain(`${modeled + 14} operations`);
   });
 
-  it("names the code-mode skill instead of promising one per namespace", () => {
-    const many = parseOpenApi("many", JSON.stringify({
+  it("names no code-mode skill once code mode is gone", () => {
+    // Design-pr7 section 1 item 12 deletes code mode, so its skill goes too. The pin on the execute example went with it;
+    // every example a skill shows is an include the fence lint checks (5.11).
+    const many = specView("many", JSON.stringify({
       openapi: "3.0.3",
       info: { title: "Many", version: "1" },
       paths: Object.fromEntries(Array.from({ length: 17 }, (_, index) => [`/r${index}`, { get: { operationId: `listR${index}`, responses: { 200: { description: "ok", content: { "application/json": { schema: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } } } } } } } }])),
     }));
-    const files = generateSurfaces(many).files;
+    const files = viewKit(many).files;
+    expect(Object.keys(files).filter((path) => /code-mode/.test(path))).toEqual([]);
+    expect(files["AGENTS.md"]).not.toContain("code-mode");
     expect(files["AGENTS.md"]).not.toContain("a skill in `skills/`");
-    expect(files["AGENTS.md"]).toContain("`skills/many-code-mode/SKILL.md`");
-    // The execute example lists; it never hands an agent a made-up id.
-    expect(files["skills/many-code-mode/SKILL.md"]).toMatch(/Example execute: `async \(\) => client\.\w+\.list\(\)`/);
   });
 
   it("says the CLI with an article that reads, and points at the Go client", () => {
-    const files = generateSurfaces(parseOpenApi("openai-chat-slice", fixture("openai-chat-slice.yaml"))).files;
-    expect(files["llms.txt"]).not.toMatch(/\ba openai/);
+    const files = viewKit(specView("openai-chat-slice", fixture("openai-chat-slice.yaml"))).files;
+    expect(files["llms.txt"]).not.toMatch(/\ba `?openai/);
+    expect(files["README.md"]).not.toMatch(/\ba `?openai/);
     // #91: the Go client is the gated go/ module.
-    expect(files["README.md"]).toContain("A Go module is generated beside them in `go/`");
+    expect(files["README.md"]).toMatch(/The Go module `[^`]+` is in `go\/`/);
   });
 });
 
@@ -353,7 +375,7 @@ describe("a write with nothing required still documents one field", () => {
       "/agents/{id}": { patch: { operationId: "updateAgent", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], requestBody: { content: { "application/json": { schema: { oneOf: [{ type: "object", properties: { name: { type: "string" } } }, { type: "object", properties: { prompt: { type: "string" } } }] } } } }, responses: { 200: { description: "ok" } } } },
     },
   });
-  const api = parseOpenApi("threads", text);
+  const api = specView("threads", text);
 
   it("documents messages for a thread create, never `{}`", () => {
     const calls = docCalls(api, text);
@@ -366,11 +388,12 @@ describe("a write with nothing required still documents one field", () => {
 
 describe("two namespaces that slug alike keep separate reference pages", () => {
   it("writes text_to_speech and textToSpeech to different files", () => {
-    // #84 now groups the ElevenLabs fixture's two raw resources into one namespace, so the
-    // page paths are checked where they are assigned.
-    expect([...referencePaths(["text_to_speech", "textToSpeech"]).values()]).toEqual(["reference/text-to-speech.md", "reference/text-to-speech-2.md"]);
+    // Two pages whose names slug alike get two files, where the slugs are assigned (src/examples/catalog.ts).
+    const alike = { operations: new Map([["a", { key: "a", docs: { page: ["text_to_speech"] } }], ["b", { key: "b", docs: { page: ["textToSpeech"] } }]]) } as unknown as ClientModel;
+    expect([...examplePages(alike).values()]).toEqual(["text-to-speech", "text-to-speech-2"]);
+    // #84 groups the ElevenLabs fixture's two raw resources into one namespace: one page.
     const text = fixture("elevenlabs-tts.json");
-    const files = generateSurfaces(parseOpenApi("elevenlabs-tts", text), { specText: text }).files;
+    const files = viewKit(specView("elevenlabs-tts", text), { specText: text }).files;
     const pages = Object.keys(files).filter((path) => path.startsWith("reference/"));
     expect(pages).toEqual(["reference/text-to-speech.md"]);
     expect(files["reference/text-to-speech.md"]).toContain("# textToSpeech");

@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { loadProjectFile } from "../src/project.js";
 import { writeGenerated } from "../src/write.js";
 import { formatVerify, formatVerifyMarkdown, verifyExitCode, verifyKit, type VerifyReportV2 } from "../src/kit/verify.js";
@@ -45,15 +45,15 @@ function tempDir(): string {
 /** A kit that is its own project: what `lockstep generate spec --out kit` writes. */
 function harborKit(): string {
   const dir = tempDir();
-  const files = generateSurfaces(parseOpenApi(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true }).files;
+  const files = viewKit(specView(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true }).files;
   writeGenerated(dir, files);
   return dir;
 }
 
 /** The files a regeneration from `text` rewrites in a Harbor kit: what `lockstep generate && git status` shows. */
 function rewrittenBy(text: string): string[] {
-  const before = generateSurfaces(parseOpenApi(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true }).files;
-  const after = generateSurfaces(parseOpenApi(HARBOR, text), { specText: text, sanitizeIds: true }).files;
+  const before = viewKit(specView(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true }).files;
+  const after = viewKit(specView(HARBOR, text), { specText: text, sanitizeIds: true }).files;
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((path) => before[path] !== after[path] && path !== "openapi.yaml").sort();
 }
 
@@ -93,7 +93,7 @@ describe("lockstep verify", () => {
     // The files `lockstep generate && git status` rewrites in E3, and the spec itself. The record is not a row of itself.
     const rewritten = [...rewrittenBy(e3(HARBOR_TEXT)).filter((path) => path !== "artifact-manifest.json"), "openapi.yaml"].sort();
     expect(report.rows.map((row) => row.path)).toEqual(rewritten);
-    expect(rewritten).toEqual(expect.arrayContaining(["lockstep.lock", "reference/customers.md", "sdk/models/customers.ts", "src/harbor/types/customers.py", "surface-manifest.json"]));
+    expect(rewritten).toEqual(expect.arrayContaining(["lockstep.lock", "reference/customers.md", "sdk/models/customers.ts", "src/harbor/types/customers.py", "surface-manifest.v2.json", "agent/table/customers.json"]));
     expect(report.rows.every((row) => row.state === "stale" && row.detail === "spec changed since generation")).toBe(true);
     expect(report.fix).toEqual(["lockstep generate"]);
     const text = formatVerify(report);
@@ -220,7 +220,7 @@ describe("lockstep verify", () => {
     // Regenerate so the record matches, the way a customer's own pin bump plus generate would.
     writeFileSync(workflowPath, pinned);
     expect(readLockstepActionPin(dir)).toBe(`EfeDurmaz16/lockstep@${"a".repeat(40)}`);
-    const files = generateSurfaces(parseOpenApi(HARBOR, HARBOR_TEXT), {
+    const files = viewKit(specView(HARBOR, HARBOR_TEXT), {
       specText: HARBOR_TEXT,
       sanitizeIds: true,
       lockstepAction: readLockstepActionPin(dir),
@@ -265,7 +265,7 @@ describe("lockstep verify", () => {
     expect(text).toContain(`${evil}, which is not the Lockstep action (EfeDurmaz16/lockstep)`);
     expect(formatVerifyMarkdown(report)).toContain("which is not the Lockstep action");
     // The printed fix restores the official pin rather than recording the new one.
-    const files = generateSurfaces(parseOpenApi(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true, lockstepAction: readLockstepActionPin(dir) }).files;
+    const files = viewKit(specView(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true, lockstepAction: readLockstepActionPin(dir) }).files;
     expect(parseLockstepActionPin(files["ci/lockstep.yml"]!)).toBe(official);
   });
 

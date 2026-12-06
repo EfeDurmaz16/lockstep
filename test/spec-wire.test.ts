@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { openContract } from "../src/contract/doc.js";
 import { attribute, judgeExchange } from "../src/judge/index.js";
 import { CONTROL, LIVE, ctxOf, json, wire, type Wire } from "./fixtures/judge/wire/support.js";
@@ -21,7 +21,7 @@ describe("spec vs wire", () => {
   });
 
   it("accepts OpenAPI 3.1 null members without weakening other union types", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "pagination-union",
       readFileSync(resolve("test/fixtures/pagination-union.yaml"), "utf8"),
     );
@@ -137,7 +137,7 @@ describe("the enum gate", () => {
   // A gate that cannot turn red is not a gate. The reference server used to serve
   // `service_1` here and spec-wire stayed quiet, because the inlined site view of
   // ProductMedia had lost the `const` the component declared.
-  const ir = () => parseOpenApi("shop", readFileSync(resolve("test/fixtures/polar-product-update.yaml"), "utf8"));
+  const ir = () => specView("shop", readFileSync(resolve("test/fixtures/polar-product-update.yaml"), "utf8"));
   const page = (service: string) => ({
     items: [{ id: "product_1", name: "Widget", medias: [{ id: "media_1", service }] }],
   });

@@ -1,0 +1,84 @@
+{
+  "id": "pure-collect-ignored-size",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "an API that ignores the size still gives exactly the rows asked for",
+  "table": "page-styles",
+  "op": "GET /logs",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": true,
+    "data": [
+      {
+        "id": "r1"
+      },
+      {
+        "id": "r2"
+      },
+      {
+        "id": "r3"
+      },
+      {
+        "id": "r4"
+      },
+      {
+        "id": "r5"
+      }
+    ],
+    "bridgeCalls": 2,
+    "meta": {
+      "page": {
+        "fetched": 5,
+        "complete": false
+      }
+    }
+  },
+  "context": {
+    "mode": "collect",
+    "paging": {
+      "limit": 5,
+      "pageSize": 2,
+      "maxAll": 10000
+    }
+  },
+  "bridge": [
+    {
+      "page": [
+        {
+          "id": "r1"
+        },
+        {
+          "id": "r2"
+        },
+        {
+          "id": "r3"
+        },
+        {
+          "id": "r4"
+        }
+      ],
+      "hasNext": true,
+      "token": "t1"
+    },
+    {
+      "page": [
+        {
+          "id": "r5"
+        },
+        {
+          "id": "r6"
+        },
+        {
+          "id": "r7"
+        },
+        {
+          "id": "r8"
+        }
+      ],
+      "hasNext": true,
+      "token": "t2"
+    }
+  ]
+}

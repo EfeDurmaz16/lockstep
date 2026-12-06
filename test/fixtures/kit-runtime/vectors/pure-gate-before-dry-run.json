@@ -1,0 +1,25 @@
+{
+  "id": "pure-gate-before-dry-run",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "the gate comes before a dry run: a money dry run without --yes is refused",
+  "table": "money-moves",
+  "op": "POST /charges",
+  "raw": {
+    "values": {
+      "body:amount": 500,
+      "body:currency": "usd",
+      "body:card": "card_1"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "confirmation_required"
+    },
+    "bridgeCalls": 0
+  },
+  "context": {
+    "dryRun": true
+  }
+}

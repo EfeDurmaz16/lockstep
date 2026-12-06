@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { runImport } from "../src/recover/command.js";
 import { readHar } from "../src/recover/har.js";
 import { readPostman } from "../src/recover/postman.js";
@@ -84,7 +84,7 @@ describe("import har: a Chrome DevTools export", async () => {
   it("parses as the compiler's IR", () => {
     const file = join(scratch, "har.json");
     writeFileSync(file, text);
-    const ir = parseOpenApi(file, text);
+    const ir = specView(file, text);
     expect(ir.resources.flatMap((resource) => resource.operations)).toHaveLength(7);
     expect(ir.omitted ?? []).toEqual([]);
   });

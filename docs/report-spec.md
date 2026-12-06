@@ -48,8 +48,9 @@ Live third-party traffic is GET only, bounded, and rate-limit aware. No credenti
 ### RPT-B Catalog cost
 
 **Claims.** How many tokens a naive one-tool-per-endpoint MCP catalog costs on this API, versus the generated code-mode catalog (`search` plus `execute`).
-**Measured.** From their IR: `ops` = `source.operationCount`. Naive catalog: one tool per operation. Tool JSON is `{ name: operationId, description: summary or METHOD path, inputSchema }` built from path, query, and body params. Code-mode catalog: the existing `mcpToolsListJson` (two tools, cap 15). Tokens = `ceil(JSON.stringify(tools).length / 4)`, the same estimator as `src/mcp-budget.ts`. Report `ops`, `tokensNaive`, `tokensCodeMode`, `toolsNaive`, `toolsCodeMode`.
+**Measured.** From their IR: `ops` = `source.operationCount`. Naive catalog: one tool per operation. Tool JSON is `{ name: operationId, description: summary or METHOD path, inputSchema }` built from path, query, and body params. Code-mode catalog: the existing `mcpToolsListJson` (two tools, cap 15). Tokens = `ceil(JSON.stringify(tools).length / 4)`, the same estimator as `estimateTokens` (now in `src/kit-runtime/mcp/tools.ts`). Report `ops`, `tokensNaive`, `tokensCodeMode`, `toolsNaive`, `toolsCodeMode`.
 **Source.** Their public OpenAPI, parsed to IR. No live API. No vendor tokenizer.
+**Since campaign 2 PR 7.** Kits have no code-mode catalog. The generated MCP server's own measured list (one tool per operation, or four search tools over the 12,000 token budget) is the generated side.
 **Does not claim.** Billed tokens on OpenAI, Anthropic, or any other model. That the vendor ships either catalog shape. That a smaller catalog makes agents succeed. That tool descriptions match what they publish.
 **Reproduce.** Fetch the spec URL in `results.json`. Parse to IR. Rebuild both catalogs. Recompute chars/4. Compare to `evidence/catalog.json`.
 

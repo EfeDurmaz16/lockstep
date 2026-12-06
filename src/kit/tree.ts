@@ -10,6 +10,7 @@
  */
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { LAYOUT } from "../surfaces/layout.js";
 
 export interface KitTree {
   /** The file's text, or undefined when the tree has no such file. */
@@ -41,17 +42,21 @@ export function treeOfFiles(files: Readonly<Record<string, string>>): KitTree {
 
 /**
  * A tree over a directory. Regular files only: a symbolic link is not followed and not listed, so a
- * kit cannot point the reader outside itself. `.git` and `node_modules` are not part of a kit.
+ * kit cannot point the reader outside itself. `.git` and `node_modules` are not part of a kit, except
+ * the one node_modules the kit ships: the MCP server package vendored at LAYOUT.mcp.vendor
+ * (src/surfaces/mcp/vendor.ts). An install's node_modules anywhere else stays out.
  * The listing is taken once, when the tree is made; read() reads the file when asked.
  */
 export function treeOfDir(dir: string): KitTree {
   const paths: string[] = [];
   const walk = (at: string): void => {
     for (const entry of readdirSync(at, { withFileTypes: true })) {
-      if (entry.name === ".git" || entry.name === "node_modules") continue;
       const full = join(at, entry.name);
+      const path = relative(dir, full).split(sep).join("/");
+      if (entry.name === ".git") continue;
+      if (entry.name === "node_modules" && path !== LAYOUT.mcp.vendor) continue;
       if (entry.isDirectory()) walk(full);
-      else if (entry.isFile()) paths.push(relative(dir, full).split(sep).join("/"));
+      else if (entry.isFile()) paths.push(path);
     }
   };
   walk(dir);

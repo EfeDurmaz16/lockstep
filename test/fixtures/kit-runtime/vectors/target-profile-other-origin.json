@@ -1,0 +1,19 @@
+{
+  "id": "target-profile-other-origin",
+  "kind": "target",
+  "why": "a stored credential is not sent to another origin",
+  "expect": {
+    "baseUrl": "https://other.example",
+    "credentialSource": null
+  },
+  "flags": {
+    "baseUrl": "https://other.example"
+  },
+  "profiles": {
+    "default": {
+      "baseUrl": "https://api.harbor.example",
+      "credential": "sk_profile_0001",
+      "origin": "https://api.harbor.example"
+    }
+  }
+}

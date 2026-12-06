@@ -3,10 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/typecheck.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 
-const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
+// The kit CLI and MCP server modules (agent/), which import the SDK, compile beside it.
+const SURFACES = ["sdk.ts", "agent/cli.ts", "agent/mcp-server.ts"];
 
 // (i) a cursor-paginated list op whose cursor param is numeric (offset), so the pager's
 // `cursor` variable is inferred narrow while looseNext returns string | number, and
@@ -81,7 +82,7 @@ const SPEC = JSON.stringify({
 
 function written(): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-s1-pager-"));
-  writeGenerated(dir, generateSurfaces(parseOpenApi("pager.json", SPEC), { sanitizeIds: true }).files);
+  writeGenerated(dir, viewKit(specView("pager.json", SPEC), { sanitizeIds: true }).files);
   return dir;
 }
 

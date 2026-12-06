@@ -18,7 +18,7 @@ import { createRuntimeContext } from "../src/runtime/context.js";
 import { mapSurface } from "../src/adapt/map.js";
 import type { OperationMapping, SdkSurface } from "../src/adapt/types.js";
 import { prepareSandbox, SANDBOX_MARKER, SandboxRefusedError, sealSandbox } from "../src/adapt/sandbox.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { startReferenceServer } from "../src/serve.js";
 
 const FIX = resolve("test/fixtures/adapt-v2");
@@ -43,7 +43,7 @@ function runProcess(command: string, args: string[]): Promise<{ stdout: string; 
   });
 }
 function loadOpenApi(path: string) {
-  return parseOpenApi(path, readFileSync(path, "utf8"));
+  return specView(path, readFileSync(path, "utf8"));
 }
 // The surface `adapt --from-dir` reads: the reader's model through the adapt view.
 async function jsSurface(dir: string, pkg: string): Promise<SdkSurface> {

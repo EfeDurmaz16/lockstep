@@ -1,0 +1,15 @@
+{
+  "id": "target-profile-same-origin",
+  "kind": "target",
+  "why": "a stored credential is used on the origin it was stored for",
+  "expect": {
+    "credentialSource": "profile"
+  },
+  "profiles": {
+    "default": {
+      "baseUrl": "https://api.harbor.example",
+      "credential": "sk_profile_0001",
+      "origin": "https://api.harbor.example"
+    }
+  }
+}

@@ -27,7 +27,7 @@ built `lockstep` CLI as a black box, in a clean working directory with no `locks
 | input | fetch by URL, or read the cache | the bytes hash to the pinned sha256 |
 | parse | `lockstep inspect <spec>` | exit 0 and a summary line; kept and omitted operations are recorded |
 | generate | `lockstep generate <spec> --out <kit>` | a kit was written (a kit that only fails its own strict compile still counts as generated) |
-| typecheck | `tsc --noEmit --strict` over `sdk.ts`, `cli.ts`, `mcp.ts` | all three files exist and compile with zero errors; the gate runs its own tsc and does not trust generate's report |
+| typecheck | `tsc --noEmit --strict` over `sdk.ts`, `agent/cli.ts`, `agent/mcp-server.ts` | all three files exist and compile with zero errors; the gate runs its own tsc and does not trust generate's report |
 | python | load `sdk.py` by path and resolve the type hints of every class it defines | the probe prints `ok` and finds at least one class |
 | check | `lockstep check <spec> --limit 5` | `Result: PASS` |
 
@@ -117,7 +117,7 @@ Failure classes are read from the CLI output:
 | `parse-auth`, `parse-ref`, `parse-syntax`, `parse-error` | `inspect` refused the spec, and why |
 | `generate-error`, `*-crash-string-length`, `*-crash-oom` | generate failed, or the runtime gave up (Stripe's IR hits V8's string limit) |
 | `typecheck-errors` | strict TypeScript errors in the kit; the count and top codes are in the row |
-| `typecheck-missing` | the kit lacks `sdk.ts`, `cli.ts` or `mcp.ts` |
+| `typecheck-missing` | the kit lacks `sdk.ts`, `agent/cli.ts` or `agent/mcp-server.ts` |
 | `python-<Exception>` | `sdk.py` did not import or its type hints did not resolve |
 | `python-missing`, `python-empty` | the kit has no `sdk.py`, or `sdk.py` defines no class |
 | `check-refused-omissions` | `check` would not run because the compiler omitted operations |

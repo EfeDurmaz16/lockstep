@@ -9,13 +9,13 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawnPython } from "../../src/python-floor.js";
 import { writeGenerated } from "../../src/write.js";
-import { generateSurfaces, type GenerateOptions } from "./compat.js";
+import { viewKit, type TestKitOptions } from "./kit-gen.js";
 import type { ApiIR } from "../../src/ir.js";
 
 /** The kit of `ir`, written to a temp directory the way `lockstep generate` writes it. */
-export function writeNativeKit(ir: ApiIR, prefix = "lockstep-native-kit-", options: GenerateOptions = {}): { dir: string; files: Record<string, string> } {
+export function writeNativeKit(ir: ApiIR, prefix = "lockstep-native-kit-", options: TestKitOptions = {}): { dir: string; files: Record<string, string> } {
   const dir = mkdtempSync(join(tmpdir(), prefix));
-  const files = generateSurfaces(ir, { sanitizeIds: true, ...options }).files;
+  const files = viewKit(ir, { sanitizeIds: true, ...options }).files;
   writeGenerated(dir, files);
   return { dir, files };
 }

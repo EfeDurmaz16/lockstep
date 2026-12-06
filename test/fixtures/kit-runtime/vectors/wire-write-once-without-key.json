@@ -1,0 +1,45 @@
+{
+  "id": "wire-write-once-without-key",
+  "kind": "invoke",
+  "subject": "wire",
+  "why": "an unsafe write with no key is sent once",
+  "table": "harbor",
+  "op": "POST /v1/customers",
+  "raw": {
+    "values": {
+      "body:email": "ada@example.com",
+      "body:name": "Ada"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "api_error",
+      "status": 503,
+      "sent": "yes"
+    },
+    "exchanges": 1
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "headers": {
+              "retry-after-ms": "10"
+            },
+            "body": {
+              "json": {
+                "error": "busy"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

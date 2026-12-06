@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
   CLI_BUILTINS,
-  CLI_GLOBAL_FLAGS,
   GENERATED_ERROR_TYPES,
   GENERATED_PY_RUNTIME_TYPES,
   GENERATED_TS_RUNTIME_TYPES,
@@ -18,10 +17,10 @@ import {
   TS_TYPE_RESERVED,
   type NameRole,
 } from "../src/client/targets/registry.js";
+import { CLI_COMMANDS, RESERVED_FLAGS } from "../src/client/cli-verbs.js";
 import { typePascalOf } from "../src/client/names/collisions.js";
 import { goExported, kebab, pyMember, snake, tsMember } from "../src/client/names/words.js";
 import * as ident from "../src/ident.js";
-import * as cliModel from "../src/cli-kit/model.js";
 import * as shared from "../src/legacy-emit/shared.js";
 import { SURFACE_NAMES } from "../src/surface/manifest.js";
 
@@ -94,8 +93,8 @@ describe("target registry", () => {
   test("every moved constant is still reachable from its old file, as the same object", () => {
     expect(ident.TS_TYPE_RESERVED).toBe(TS_TYPE_RESERVED);
     expect(ident.PY_TYPE_RESERVED).toBe(PY_TYPE_RESERVED);
-    expect(cliModel.CLI_BUILTINS).toBe(CLI_BUILTINS);
-    expect(cliModel.CLI_GLOBAL_FLAGS).toBe(CLI_GLOBAL_FLAGS);
+    // src/cli-kit/model.ts re-exported CLI_BUILTINS and CLI_GLOBAL_FLAGS; it was deleted at stage x1-switch-cut with
+    // the legacy CLI, and the registry is their only home (src/client/names/collisions.ts reads them from there).
     expect(shared.JS_CLIENT_MEMBERS).toBe(JS_CLIENT_MEMBERS);
     expect(shared.PY_CLIENT_MEMBERS).toBe(PY_CLIENT_MEMBERS);
     expect(shared.TS_OPERATION_CONTROL_NAMES).toBe(TS_OPERATION_CONTROL_NAMES);
@@ -117,7 +116,11 @@ describe("target registry", () => {
     expect(PROFILES.ts.runtimeNames.client).toBe(JS_CLIENT_MEMBERS);
     expect(PROFILES.python.runtimeNames.params).toBe(PY_OPERATION_CONTROL_NAMES);
     expect(PROFILES.python.runtimeNames.model).toBe(PYDANTIC_MODEL_RESERVED);
-    expect([...PROFILES.cli.runtimeNames.command!]).toEqual([...CLI_BUILTINS]);
+    // The contract CLI owns more root commands and flags than the legacy one (src/client/cli-verbs.ts); the
+    // legacy builtins stay among them.
+    expect(PROFILES.cli.runtimeNames.command).toEqual(new Set(CLI_COMMANDS));
+    expect(CLI_BUILTINS.every((name) => PROFILES.cli.runtimeNames.command!.has(name))).toBe(true);
+    expect(PROFILES.cli.runtimeNames.params).toBe(RESERVED_FLAGS);
     expect(PROFILES.python.reserved.has("match")).toBe(true);
     expect(PROFILES.go.reserved.has("func")).toBe(true);
   });

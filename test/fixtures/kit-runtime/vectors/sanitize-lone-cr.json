@@ -1,0 +1,13 @@
+{
+  "id": "sanitize-lone-cr",
+  "kind": "sanitize",
+  "why": "a lone carriage return is never kept",
+  "input": "safe\rspoof",
+  "target": "terminal",
+  "expect": {
+    "output": "safe\ufffdspoof"
+  },
+  "options": {
+    "keepNewlines": true
+  }
+}

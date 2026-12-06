@@ -1,0 +1,20 @@
+{
+  "id": "pure-alias-warning",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "an old spelling still works and warns once",
+  "table": "money-moves",
+  "op": "GET /charges",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": true,
+    "warnings": [
+      "alias"
+    ]
+  },
+  "context": {
+    "alias": "charges ls"
+  }
+}

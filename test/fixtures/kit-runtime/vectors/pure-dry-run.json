@@ -1,0 +1,37 @@
+{
+  "id": "pure-dry-run",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a dry run plans the request and sends nothing",
+  "table": "money-moves",
+  "op": "POST /charges",
+  "raw": {
+    "values": {
+      "body:amount": 500,
+      "body:currency": "usd",
+      "body:card": "card_1"
+    }
+  },
+  "expect": {
+    "ok": true,
+    "data": null,
+    "bridgeCalls": 0,
+    "meta": {
+      "planned": {
+        "method": "POST",
+        "url": "https://api.example.com/charges",
+        "body": {
+          "amount": 500,
+          "currency": "usd",
+          "card": "card_1"
+        }
+      }
+    }
+  },
+  "context": {
+    "consent": {
+      "yes": true
+    },
+    "dryRun": true
+  }
+}

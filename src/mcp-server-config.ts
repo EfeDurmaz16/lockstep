@@ -26,8 +26,8 @@ export interface McpServerConfig {
   destructive?: string[];
   /** Curated tools that cover several operations each, chosen by an `action` argument. */
   groups?: Record<string, { title?: string; description?: string; operations: string[] }>;
-  /** OAuth authorization servers for the HTTP transport (RFC 9728 metadata). */
-  authorization?: { servers: string[]; scopes?: string[] };
+  /** OAuth authorization servers for the HTTP transport (RFC 9728 metadata) and how the server checks their tokens. */
+  authorization?: McpAuthorizationConfig;
   /** Token budget for one tool result. */
   maxResultTokens?: number;
   /**
@@ -36,6 +36,68 @@ export interface McpServerConfig {
    * token in that header) or `none` (send nothing).
    */
   auth?: string;
+}
+
+/** `mcp.authorization`: the issuers this server trusts and how it checks their tokens (design-pr7 5.15). */
+export interface McpAuthorizationConfig {
+  /** Issuer URLs; a token's `iss` must be one of them. */
+  servers: string[];
+  /** Scopes every call needs. */
+  scopes?: string[];
+  /** The `aud` a token must carry. Default: the server's public URL. */
+  audience?: string;
+  /** RFC 7662 introspection instead of JWT checks. The client credentials are read from the two env vars at start. */
+  introspection?: { url: string; clientIdEnv: string; clientSecretEnv: string };
+}
+
+const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
+
+/** https, or http on a loopback host for local development. */
+function isIssuerUrl(text: string): boolean {
+  return /^https:\/\//.test(text) || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(text);
+}
+
+function knownKeys(raw: Record<string, unknown>, known: readonly string[], where: string): void {
+  for (const key of Object.keys(raw)) {
+    if (!known.includes(key)) throw new Error(`${where}.${key} is not a known setting. Known: ${known.join(", ")}`);
+  }
+}
+
+function parseAuthorization(raw: unknown): McpAuthorizationConfig {
+  if (!isRecord(raw)) throw new Error("mcp.authorization must be a mapping");
+  knownKeys(raw, ["servers", "scopes", "audience", "introspection"], "mcp.authorization");
+  const servers = stringList(raw.servers, "mcp.authorization.servers");
+  if (!servers?.length) throw new Error("mcp.authorization.servers must list at least one issuer URL");
+  for (const server of servers) {
+    if (!isIssuerUrl(server)) throw new Error(`mcp.authorization.servers: ${server} must be an https URL`);
+  }
+  const authorization: McpAuthorizationConfig = { servers, scopes: stringList(raw.scopes, "mcp.authorization.scopes") ?? [] };
+  if (raw.audience !== undefined) {
+    if (typeof raw.audience !== "string" || !raw.audience.trim()) throw new Error("mcp.authorization.audience must be a non-empty string");
+    const audience = raw.audience.trim();
+    if (!isIssuerUrl(audience)) throw new Error(`mcp.authorization.audience: ${audience} must be an https URL`);
+    authorization.audience = audience;
+  }
+  if (raw.introspection !== undefined) {
+    const block = raw.introspection;
+    if (!isRecord(block)) throw new Error("mcp.authorization.introspection must be a mapping");
+    knownKeys(block, ["url", "clientIdEnv", "clientSecretEnv"], "mcp.authorization.introspection");
+    const field = (key: "url" | "clientIdEnv" | "clientSecretEnv"): string => {
+      const value = block[key];
+      if (typeof value !== "string" || !value.trim()) throw new Error(`mcp.authorization.introspection.${key} must be a non-empty string`);
+      return value.trim();
+    };
+    const url = field("url");
+    if (!isIssuerUrl(url)) throw new Error(`mcp.authorization.introspection.url: ${url} must be an https URL`);
+    const clientIdEnv = field("clientIdEnv");
+    const clientSecretEnv = field("clientSecretEnv");
+    for (const [key, name] of [["clientIdEnv", clientIdEnv], ["clientSecretEnv", clientSecretEnv]] as const) {
+      if (!ENV_NAME.test(name)) throw new Error(`mcp.authorization.introspection.${key} must be upper case letters, digits and _`);
+    }
+    if (clientIdEnv === clientSecretEnv) throw new Error("mcp.authorization.introspection: clientIdEnv and clientSecretEnv must differ");
+    authorization.introspection = { url, clientIdEnv, clientSecretEnv };
+  }
+  return authorization;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -83,7 +145,7 @@ export function parseMcpServerConfig(raw: unknown): McpServerConfig | undefined 
     throw new Error(`mcp.auth must be bearer, none or header:<Name>, got ${JSON.stringify(auth)}`);
   }
   const tokenEnv = text("tokenEnv");
-  if (tokenEnv !== undefined && !/^[A-Z][A-Z0-9_]*$/.test(tokenEnv)) throw new Error("mcp.tokenEnv must be upper case letters, digits and _");
+  if (tokenEnv !== undefined && !ENV_NAME.test(tokenEnv)) throw new Error("mcp.tokenEnv must be upper case letters, digits and _");
   let groups: McpServerConfig["groups"];
   if (raw.groups !== undefined) {
     if (!isRecord(raw.groups)) throw new Error("mcp.groups must be a mapping of group name to settings");
@@ -101,16 +163,7 @@ export function parseMcpServerConfig(raw: unknown): McpServerConfig | undefined 
       };
     }
   }
-  let authorization: McpServerConfig["authorization"];
-  if (raw.authorization !== undefined) {
-    if (!isRecord(raw.authorization)) throw new Error("mcp.authorization must be a mapping");
-    const servers = stringList(raw.authorization.servers, "mcp.authorization.servers");
-    if (!servers?.length) throw new Error("mcp.authorization.servers must list at least one issuer URL");
-    for (const server of servers) {
-      if (!/^https:\/\//.test(server) && !/^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(server)) throw new Error(`mcp.authorization.servers: ${server} must be an https URL`);
-    }
-    authorization = { servers, scopes: stringList(raw.authorization.scopes, "mcp.authorization.scopes") ?? [] };
-  }
+  const authorization = raw.authorization === undefined ? undefined : parseAuthorization(raw.authorization);
   const config: McpServerConfig = {
     mode: mode as McpServerMode | undefined,
     searchThreshold: count("searchThreshold", 1),

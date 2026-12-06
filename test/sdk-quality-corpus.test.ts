@@ -54,14 +54,20 @@ describe("tracked SDK quality corpus", () => {
     expect(report.corpus).toMatchObject({ registry: 7, golden: 7, addedIds: [], removedIds: [] });
     expect(report.corpus.unchangedIds).toHaveLength(7);
     expect(report.kits.reduce((count, kit) => count + kit.operationCount, 0)).toBe(36);
-    // Five kits of 212 files and the two Harbor kits of 262: the #85 sdk/ and dist/sdk/ trees,
+    // Before PR 7, five kits of 208 files and the two Harbor kits of 258: the #85 sdk/ and dist/sdk/ trees,
     // the #92 package modules, the #91 go/ module, #93 CLI.md, the #78 MCP server and MCP.md,
     // the #95 reference pages, api.md, llms.txt and MAINTAINING.md, (design-pr3 G4.8, M2.4)
     // graph.ndjson in place of ir.json plus surface-manifest.v2.json and surface-contract.json,
-    // (design-pr6 1.3) the vendored runtimes under sdk/core, <import>/_runtime and
-    // go/internal/runtime, the generated tests/ts, tests/python and go tests, and the stamps,
-    // and (design-pr8 D1) four hygiene files per kit: SECURITY.md, sbom.cdx.json, package-lock.json
-    // and ci/requirements-build.txt.
-    expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(1584);
+    // and (design-pr6 1.3) the vendored runtimes under sdk/core, <import>/_runtime and
+    // go/internal/runtime, the generated tests/ts, tests/python and go tests, and the stamps.
+    // Since design-pr7 7.1 step 9: agent/ (the kit table and the runtime with the MCP server package),
+    // examples/, mcp/tools.snapshot.json and cli-surface.json in place of cli.ts, mcp.ts, mcp-server.ts,
+    // their dist files and the v1 surface-manifest.json, and the kit runtime's text coercion (core/coerce)
+    // and CLI session (cli/session) modules under agent/runtime: five kits of 430 and the two Harbor kits of 504.
+    // Since design-pr8 D1, four hygiene files per kit: SECURITY.md, sbom.cdx.json, package-lock.json and
+    // ci/requirements-build.txt: five kits of 434 and the two Harbor kits of 508 (quality-pass --json after PR 7
+    // merged main). The kit CLI's proxy module (agent/runtime/cli/proxy.ts and proxy.mjs) adds two per kit: five
+    // kits of 436 and the two Harbor kits of 510.
+    expect(report.kits.reduce((count, kit) => count + kit.fileCount, 0)).toBe(3200);
   }, 900_000);
 });

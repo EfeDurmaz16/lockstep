@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { detectionRates } from "../src/detect.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { validateValue } from "../src/legacy-emit/shared.js";
 import { inventorySpec, scoreParser } from "../bench/lab/generation-lab.js";
 import { countIrDiscriminators } from "../src/schema.js";
@@ -14,7 +14,7 @@ const specPath = resolve("test/fixtures/catalog-union.yaml");
 const spec = readFileSync(specPath, "utf8");
 
 describe("discriminated unions", () => {
-  const ir = parseOpenApi(specPath, spec);
+  const ir = specView(specPath, spec);
   const catalog = ir.schemas.CatalogObject;
 
   it("keeps oneOf discriminator mapping on the IR", () => {
@@ -34,7 +34,7 @@ describe("discriminated unions", () => {
   it("emits TypeScript unions and Python Literals", async () => {
     // Class (b): the union narrows by its tag in a consumer compiled against the kit, and the Python kit
     // decodes each row into the variant its tag names over a real socket.
-    const dir = writeKit(generateSurfaces(ir).files, "catalog");
+    const dir = writeKit(viewKit(ir).files, "catalog");
     expect(tsProbe(dir, `import type { CatalogCategory, CatalogItem, CatalogObject } from "./sdk/index.ts";
 export function label(row: CatalogObject): string {
   if (row.type === "ITEM") return row.variation;

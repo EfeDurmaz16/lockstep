@@ -27,6 +27,7 @@ import type { ApiGraph, GraphIndex } from "../graph/types.js";
 import { isGraphqlSource } from "../graphql.js";
 import type { GenerationInputs } from "../kit/inputs.js";
 import { projectLoadOptions } from "../project.js";
+import { LAYOUT } from "../surfaces/layout.js";
 import type { RuntimeContext } from "../runtime/context.js";
 import type { Dialect, Digest, SourceDocument } from "../source/document.js";
 import type { JsonPointer } from "../source/pointers.js";
@@ -208,10 +209,17 @@ function packagesOf(ids: KitIdentity, version: string, targets: readonly Surface
 
 type FileOwner = SurfaceTarget | "docs" | "release";
 
-/** Which deliverable a generated file belongs to (the kit layout; moved from github/kit.ts surfaceOfFile). */
+/**
+ * Which deliverable a generated file belongs to (the kit layout; moved from github/kit.ts surfaceOfFile). PR 7 moved
+ * the CLI and the MCP server under agent/ (src/surfaces/layout.ts); the older rows stay so a sync that deletes an old
+ * kit's cli.ts or mcp-server.ts still files it under its surface. The kit runtime and table under agent/ serve both;
+ * they are filed under the CLI, all but the MCP package the runtime vendors.
+ */
 export function ownerOfFile(file: string): FileOwner {
   if (file === "sdk.go" || file.startsWith("go/")) return "go";
+  if (file === LAYOUT.mcp.entry || file.startsWith(`${LAYOUT.mcp.dir}/`) || file.startsWith(`${LAYOUT.mcp.vendor}/`)) return "mcp";
   if (file === "mcp.ts" || file.startsWith("dist/mcp.") || file === "mcp-server.ts" || file.startsWith("dist/mcp-server.") || file === "MCP.md" || /^bin\/.*-mcp\.mjs$/.test(file)) return "mcp";
+  if (file === LAYOUT.cli.surface || file.startsWith(`${LAYOUT.agent.dir}/`)) return "cli";
   if (file === "cli.ts" || file.startsWith("dist/cli.") || file.startsWith("bin/") || file === "CLI.md") return "cli";
   if (file === "README.md" || file === "AGENTS.md" || file === "MAINTAINING.md" || file === "MIGRATION.md" || file === "api.md" || file.startsWith("llms") || file.startsWith("reference/") || file.startsWith("skills/") || file.startsWith("quickstart")) return "docs";
   if (file === "sdk.py" || file === "adapter.py" || file === "webhooks.py" || file === "pyproject.toml" || file.startsWith("src/") || /^tests\/.*\.py$/.test(file)) return "python";

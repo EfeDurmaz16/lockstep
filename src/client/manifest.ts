@@ -12,7 +12,8 @@
  * Pure: no file read, no environment.
  */
 import type { EmittedSymbol, EmittedSymbols } from "./bind.js";
-import type { ClientModel, KitIdentity, OperationContract, ResponseShape, WireField } from "./model.js";
+import type { ClientModel, KitIdentity, OperationContract, ResponseShape, Safety, WireField } from "./model.js";
+import type { JsonValue } from "../source/json.js";
 import { TARGETS, type TargetId } from "./targets/registry.js";
 import { indexGraph } from "../graph/index.js";
 import type { ApiGraph, GraphIndex, OperationNode, TypeId, Use } from "../graph/types.js";
@@ -99,7 +100,6 @@ function surfaceRow(
   const python = boundPathOf("python");
   const go = boundPathOf("go");
   const cli = boundPathOf("cli");
-  const mcp = boundPathOf("mcp");
   const docs = boundPathOf("docs");
 
   const pythonPager = boundPagerOf("python");
@@ -111,13 +111,22 @@ function surfaceRow(
     : undefined;
   const goExtra = extras?.go?.get(contract.key);
   const goPager = boundPagerOf("go")?.at(-1);
+  // The CLI's positionals and flags are the contract's (OperationContract.cli), so a field the CLI takes as a flag
+  // in place of a positional (a context parameter, stage c1) moves in the binding too. The body travels through
+  // the body flag, never field by field.
+  const fieldById = new Map(contract.fields.map((field) => [field.id, field] as const));
   const flags: Record<string, string> = {};
-  for (const field of contract.fields) {
-    if (field.in === "path" || field.in === "body") continue;
+  for (const id of contract.cli.flags) {
+    const field = fieldById.get(id);
+    if (!field || field.in === "body") continue;
     const flag = field.symbols.cli?.name;
     // Keyed by wire name, as the CLI host reads it; a wire name used twice keeps the first.
     if (flag && !(field.wire in flags)) flags[field.wire] = `--${flag}`;
   }
+  const positionals = contract.cli.subject.flatMap((id) => {
+    const field = fieldById.get(id);
+    return field ? [field.wire] : [];
+  });
 
   return {
     key: contract.key,
@@ -177,16 +186,18 @@ function surfaceRow(
         cli: {
           kind: "cli" as const,
           argv: [...cli],
-          // The CLI takes path parameters in URL order.
-          positionals: fieldsIn("path").map((field) => field.wire),
+          // The contract's subject: today the path parameters, in URL order.
+          positionals,
           flags,
           ...(sendsBody ? { bodyFlag: "--data" } : {}),
+          // Under --json a list command prints its {data, next} envelope; --raw prints the value one call returned.
+          callFlag: "--raw",
         },
       }
       : {}),
-    mcp: mcp?.length
-      ? { kind: "mcp", mode: "tool", tool: mcp.at(-1)! }
-      : { kind: "mcp", mode: "code", call: [...(ts ?? [])] },
+    // Every operation is its own tool, by the name the model planned (OperationContract.mcp.tool); the MCP renderer
+    // registers exactly these names, and bind checks them.
+    mcp: { kind: "mcp", mode: "tool", tool: contract.mcp.tool },
     ...(docs && docs.length >= 2 ? { docs: { resource: docs[0]!, method: docs.at(-1)! } } : {}),
   };
 }
@@ -226,9 +237,52 @@ export function surfaceManifestOf(model: ClientModel, graph: ApiGraph, emitted: 
 
 export const SURFACE_CONTRACT_FILE = "surface-contract.json";
 
-/** PR 7 defines these. */
-export type CliContractSection = { commands: unknown[]; exitCodes: unknown[]; env: unknown[] };
-export type McpContractSection = { tools: unknown[] };
+/** One CLI command as the surface contract records it (design-pr7 4.8): what a script that calls it depends on. */
+export interface CliCommandContract {
+  key: OperationKey;
+  path: string[];
+  aliases: string[][];
+  positionals: Array<{ field: string; name: string }>;
+  flags: Array<{ field: string; flag: string; type: string; required: boolean; repeat: boolean; enum?: Array<string | number>; default?: JsonValue }>;
+  output: "list" | "object" | "stream" | "empty" | "bytes";
+  safety: Safety["class"];
+  paged: boolean;
+  deprecated: boolean;
+}
+/** The CLI section of surface-contract.json. Filled by the CLI contract renderer (src/surfaces/cli/contract.ts). */
+export interface CliContractSection {
+  commands: CliCommandContract[];
+  globalFlags: Array<{ flag: string; short?: string; type: "boolean" | "value" }>;
+  exitCodes: Array<{ code: number; name: string; meaning: string }>;
+  env: Array<{ name: string; purpose: "credential" | "base-url" | "profile" | "config-dir" | "debug" | "context" }>;
+  envelopes: { list: readonly ["data", "next"]; error: readonly string[] };
+}
+/** One MCP tool as the surface contract records it (design-pr7 4.8). */
+export interface McpToolContract {
+  key: OperationKey;
+  tool: string;
+  title: string;
+  aliases: string[];
+  toolset: string;
+  access: Safety["class"];
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
+  required: string[];
+  properties: string[];
+  /** Of the runtime input schema. */
+  inputSchema: Digest;
+  outputContract: "verified" | "unverified" | "contradicted";
+  deprecated: boolean;
+}
+/** The MCP section of surface-contract.json. Filled by the MCP contract renderer (src/surfaces/mcp/contract.ts). */
+export interface McpContractSection {
+  tools: McpToolContract[];
+  metaTools: string[];
+  mode: "tools" | "search";
+  protocols: string[];
+  env: Array<{ name: string; purpose: string }>;
+}
+/** The two sections a contract renderer fills; a surface on its legacy renderer leaves its section empty. */
+export interface SurfaceContractSections { cli?: CliContractSection; mcp?: McpContractSection }
 
 export interface SurfaceContractV2 {
   schema: "lockstep.surface-contract/v2";
@@ -249,8 +303,11 @@ export interface SurfaceContractV2 {
   mcp: { tools: never[] } | McpContractSection;
 }
 
-/** The public surface as data, for diff and bump (PR 8) and the black-box audit (PR 9). The CLI and MCP sections stay empty until PR 7. */
-export function surfaceContractOf(model: ClientModel): SurfaceContractV2 {
+/**
+ * The public surface as data, for diff and bump (PR 8) and the black-box audit (PR 9). The CLI and MCP sections
+ * are the contract renderers' (`sections`); without them they stay empty, today's bytes.
+ */
+export function surfaceContractOf(model: ClientModel, sections: SurfaceContractSections = {}): SurfaceContractV2 {
   const identity = model.identity;
   return {
     schema: "lockstep.surface-contract/v2",
@@ -296,7 +353,7 @@ export function surfaceContractOf(model: ClientModel): SurfaceContractV2 {
       }
       return { id: type.id, names: spelled };
     }),
-    cli: { commands: [], exitCodes: [], env: [] },
-    mcp: { tools: [] },
+    cli: sections.cli ?? { commands: [], exitCodes: [], env: [] },
+    mcp: sections.mcp ?? { tools: [] },
   };
 }

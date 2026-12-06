@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, graphOf, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { graphOfView } from "../src/graph/legacy.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { kitIdentity } from "../src/client/identity.js";
 import { spawnPython } from "../src/python-floor.js";
@@ -236,7 +237,7 @@ describe("body pagination and client server defaults", () => {
       response.end(JSON.stringify({ origin: "spec" }));
     });
     try {
-      const ir = parseOpenApi("body-pages.json", spec(server.url));
+      const ir = specView("body-pages.json", spec(server.url));
       const list = ir.resources.flatMap((resource) => resource.operations).find((operation) => operation.id === "listThings");
       const single = ir.resources.flatMap((resource) => resource.operations).find((operation) => operation.id === "listSingles");
       expect(list?.pagination).toEqual({
@@ -249,8 +250,8 @@ describe("body pagination and client server defaults", () => {
         totalPagesPath: "$.pagination.totalPages",
       });
       expect(single?.pagination).toBeUndefined();
-      const files = generateSurfaces(ir).files;
-      expect(generateSurfaces(parseOpenApi("body-pages.json", spec(server.url))).files).toEqual(files);
+      const files = viewKit(ir).files;
+      expect(viewKit(specView("body-pages.json", spec(server.url))).files).toEqual(files);
       expect(manifestRow(files, "listSingles")?.pageable).toBe(false);
       expect(manifestRow(files, "listThings")?.pageable).toBe(true);
       const dir = mkdtempSync(join(tmpdir(), "lockstep-body-pages-"));
@@ -315,8 +316,8 @@ describe("body pagination and client server defaults", () => {
       response.writeHead(404).end();
     });
     try {
-      const ir = parseOpenApi("pager-dx.json", pagerDxSpec(server.url));
-      const files = generateSurfaces(ir).files;
+      const ir = specView("pager-dx.json", pagerDxSpec(server.url));
+      const files = viewKit(ir).files;
       const dir = mkdtempSync(join(tmpdir(), "lockstep-pager-dx-"));
       writeGenerated(dir, files);
       expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
@@ -375,15 +376,15 @@ describe("body pagination and client server defaults", () => {
     let envName = "";
     let previous: string | undefined;
     try {
-      const ir = parseOpenApi("defaults.json", spec(specServer.url));
+      const ir = specView("defaults.json", spec(specServer.url));
       const dir = mkdtempSync(join(tmpdir(), "lockstep-server-default-"));
-      writeGenerated(dir, generateSurfaces(ir).files);
+      writeGenerated(dir, viewKit(ir).files);
       const mod = await import(`${pathToFileURL(transpile(dir)).href}?v=${Date.now()}`) as Record<string, new (options?: { baseUrl?: string }) => {
         default_: { get(): Promise<{ origin: string }> };
       }>;
       const Client = mod[clientClassName(ir)]!;
       // The env var carries the API's name, never the generator's.
-      envName = kitIdentity(graphOf(ir)).baseUrlEnv;
+      envName = kitIdentity(graphOfView(ir)).baseUrlEnv;
       expect(envName).toMatch(/^[A-Z0-9_]+_BASE_URL$/);
       previous = process.env[envName];
       delete process.env[envName];
@@ -408,7 +409,7 @@ describe("body pagination and client server defaults", () => {
   }, 30_000);
 
   it("compares normalized Python quickstart values instead of numeric JSON spelling", async () => {
-    const ir = parseOpenApi("numeric.json", JSON.stringify({
+    const ir = specView("numeric.json", JSON.stringify({
       openapi: "3.0.3",
       info: { title: "Numeric", version: "1.0.0" },
       servers: [{ url: "https://numeric.invalid" }],
@@ -435,7 +436,7 @@ describe("body pagination and client server defaults", () => {
       },
     }));
     const dir = mkdtempSync(join(tmpdir(), "lockstep-numeric-quickstart-"));
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     expect(files["quickstart.py"]).toContain("if CHECKING and actual != EXPECTED:");
     expect(files["quickstart_async.py"]).toContain("if CHECKING and actual != EXPECTED:");
     writeGenerated(dir, files);

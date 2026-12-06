@@ -31,7 +31,7 @@ import {
 } from "../src/adapt.js";
 import { POLAR_OFFICIAL_ROUTES } from "../bench/lab/polar-official.js";
 import { POLAR_OFFICIAL_PY_ROUTES } from "../bench/lab/polar-python.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import {
   declarationPathsFromEntry,
   declarationPathsFromPackage,
@@ -47,7 +47,7 @@ const JIKAN_TREE = JSON.parse(readFileSync(resolve("test/fixtures/adapt/jikan-ex
 
 describe("adapt draft", () => {
   it("maps Jikan GET /v4/anime/{id} onto Jikan.anime and emits the published adapter", () => {
-    const ir = parseOpenApi("jikan", JIKAN_SPEC);
+    const ir = specView("jikan", JIKAN_SPEC);
     const result = adaptPublished({
       ir,
       pkg: "jikanpy",
@@ -68,7 +68,7 @@ describe("adapt draft", () => {
   });
 
   it("maps Polar customers:get by path and verb onto customers.get", () => {
-    const ir = parseOpenApi("polar", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
+    const ir = specView("polar", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
     const mappings = mapOpsToExports(ir, {
       customers: { get: "fn", list: "fn" },
       products: { get: "fn", list: "fn" },
@@ -102,7 +102,7 @@ describe("adapt draft", () => {
   it("installs a local npm package in a sandbox and maps widgets:get", () => {
     const sandbox = installPublished(resolve("test/fixtures/adapt/toy-sdk"), "ts");
     const tree = introspectNpm(sandbox, "toy-sdk");
-    const ir = parseOpenApi("toy", TOY_SPEC);
+    const ir = specView("toy", TOY_SPEC);
     const mappings = mapOpsToExports(ir, tree, "ts");
     expect(mappings.find((row) => row.operationId === "widgets:get")?.target).toBe("widgets.get");
     expect(mappings.find((row) => row.operationId === "widgets:list")?.target).toBe("widgets.list");
@@ -124,7 +124,7 @@ describe("adapt draft", () => {
     expect(() => refuseRemotePackage("https://example.test/evil.tgz")).toThrow(/refuses remote URLs/);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-registry-"));
     const path = join(dir, "registry.json");
-    const ir = parseOpenApi("jikan", JIKAN_SPEC);
+    const ir = specView("jikan", JIKAN_SPEC);
     const result = adaptPublished({
       ir,
       pkg: "jikanpy",
@@ -145,7 +145,7 @@ describe("adapt draft", () => {
   });
 
   it("names uncovered operations when the published client lags the spec (wd-015)", () => {
-    const ir = parseOpenApi("hopx-class", readFileSync(resolve("test/fixtures/adapt/toy.yaml"), "utf8"));
+    const ir = specView("hopx-class", readFileSync(resolve("test/fixtures/adapt/toy.yaml"), "utf8"));
     const lag = surfaceLag(
       ir,
       [{ operationId: "widgets:get", method: "GET", path: "/v1/widgets/{id}", target: "widgets.get", confidence: "high" }],
@@ -172,7 +172,7 @@ describe("adapt draft", () => {
       "customers.list",
       "paymentIntents.capture",
     ]));
-    const ir = parseOpenApi("toy", TOY_SPEC);
+    const ir = specView("toy", TOY_SPEC);
     const mappings = mapOpsToExports(ir, {
       customers: { retrieve: "fn", list: "fn", create: "fn" },
     }, "ts");
@@ -196,7 +196,7 @@ describe("adapt draft", () => {
     // They are not the surface, and the old reader mapped operations onto them.
     expect(targets.some((path) => /Error|^fetch$|getNextPage/.test(path))).toBe(false);
 
-    const ir = parseOpenApi("natural", readFileSync(resolve(dir, "openapi.json"), "utf8"));
+    const ir = specView("natural", readFileSync(resolve(dir, "openapi.json"), "utf8"));
     const mappings = mapOpsToExports(ir, tree, "ts");
     expect(mappings.filter((row) => mappedTarget(row)).length).toBe(mappings.length);
     const byPath = new Map(mappings.map((row) => [`${row.method} ${row.path}`, row]));
@@ -247,7 +247,7 @@ describe("adapt draft", () => {
   });
 
   it("does not borrow a registry package that only shares a path with this spec", () => {
-    const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const harbor = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const registry = loadRegistry(defaultRegistryPath());
     expect(matchingRegistryPackages(harbor, registry)).toEqual([]);
     const polar = registry.packages["ts:@polar-sh/sdk@1.0.0-alpha.17"];
@@ -257,7 +257,7 @@ describe("adapt draft", () => {
   });
 
   it("scores Polar slice coverage from the adapt registry", () => {
-    const ir = parseOpenApi("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
+    const ir = specView("polar-slice", readFileSync(resolve("test/fixtures/polar-slice.yaml"), "utf8"));
     const hits = matchingRegistryPackages(ir, loadRegistry(defaultRegistryPath()));
     expect(hits.map((entry) => entry.package).sort()).toEqual(["@polar-sh/sdk", "polar-sdk"]);
     const lag = surfaceLag(ir, hits[0]!.mappings, hits[0]!.package);
@@ -267,7 +267,7 @@ describe("adapt draft", () => {
   });
 
   it("does not write a path/verb-only fortune map into the adapter (F18)", () => {
-    const ir = parseOpenApi("paykit", readFileSync(resolve("experiments/dogfood/scratch-maint/openapi.json"), "utf8"));
+    const ir = specView("paykit", readFileSync(resolve("experiments/dogfood/scratch-maint/openapi.json"), "utf8"));
     const tree = {
       cli: { sessions: { store: { list: "fn" as const, get: "fn" as const } } },
       store: { get: "fn" as const, list: "fn" as const },
@@ -365,7 +365,7 @@ describe("adapt draft", () => {
   });
 
   it("keeps honest PayKit static exports at 0/5 (F19)", () => {
-    const ir = parseOpenApi("paykit", readFileSync(resolve("experiments/dogfood/scratch-maint/openapi.json"), "utf8"));
+    const ir = specView("paykit", readFileSync(resolve("experiments/dogfood/scratch-maint/openapi.json"), "utf8"));
     const tree = JSON.parse(readFileSync(resolve("experiments/dogfood/scratch-maint/static-exports-ts.json"), "utf8"));
     const mappings = mapOpsToExports(ir, tree, "ts");
     expect(mappings.filter((row) => row.target).length).toBe(0);
@@ -399,7 +399,7 @@ describe("adapt records the installed version", () => {
   });
 
   it("carries the version onto the registry entry so audit can bind it", () => {
-    const ir = parseOpenApi("jikan", JIKAN_SPEC);
+    const ir = specView("jikan", JIKAN_SPEC);
     const entry = adaptPublished({
       ir,
       pkg: "jikanpy",
@@ -419,7 +419,7 @@ describe("adapt records the installed version", () => {
     const sandbox = mkdtempSync(join(tmpdir(), "lockstep-adapt-wiring-"));
     mkdirSync(join(sandbox, "jikanpy-9.9.9.dist-info"), { recursive: true });
     const draft = adaptDraft({
-      ir: parseOpenApi("jikan", JIKAN_SPEC),
+      ir: specView("jikan", JIKAN_SPEC),
       pkg: "jikanpy",
       language: "py",
       className: "JikanPublished",
@@ -436,7 +436,7 @@ describe("adapt records the installed version", () => {
 
     // No install to read: the flag fills the gap instead of leaving the mapping unversioned.
     const flagOnly = adaptDraft({
-      ir: parseOpenApi("jikan", JIKAN_SPEC),
+      ir: specView("jikan", JIKAN_SPEC),
       pkg: "jikanpy",
       language: "py",
       className: "JikanPublished",
@@ -447,7 +447,7 @@ describe("adapt records the installed version", () => {
     });
     expect(flagOnly.entry.version).toBe("4.3.2");
     expect(adaptDraft({
-      ir: parseOpenApi("jikan", JIKAN_SPEC),
+      ir: specView("jikan", JIKAN_SPEC),
       pkg: "jikanpy",
       language: "py",
       className: "JikanPublished",
@@ -471,7 +471,7 @@ describe("adapt records the installed version", () => {
     expect(fromInstall.installRoot).toBe(sandbox);
     expect(Object.keys(fromInstall.tree)).toContain("widgets");
 
-    const ir = parseOpenApi("toy", TOY_SPEC);
+    const ir = specView("toy", TOY_SPEC);
     const draft = (surface: AdaptSurface, versionFlag?: string) =>
       adaptDraft({ ir, pkg: "toy-sdk", language: "ts", className: "ToyPublished", surface, versionFlag });
     // Read off the install, and the flag cannot restamp it.
@@ -484,7 +484,7 @@ describe("adapt records the installed version", () => {
   }, 60_000);
 
   it("keeps two builds of one package name apart instead of merging them", () => {
-    const ir = parseOpenApi("jikan", JIKAN_SPEC);
+    const ir = specView("jikan", JIKAN_SPEC);
     const draft = (language: "ts" | "py", version: string) =>
       adaptPublished({
         ir,

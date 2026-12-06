@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
@@ -133,6 +133,11 @@ function ownedGeneratorRoot(): string {
     cpSync(realpathSync(resolve("node_modules/.pnpm/node_modules", name)), join(modules, name), { recursive: true });
   }
   cpSync(realpathSync(resolve("node_modules/.pnpm/node_modules/undici-types")), join(modules, "undici-types"), { recursive: true });
+  // @modelcontextprotocol/server is the generator's fourth dependency (campaign 2 PR 7, decision D2): the kit runtime's
+  // MCP server builds against it and generation vendors its import closure, core and zod, into each kit.
+  const mcp = dirname(realpathSync(resolve("node_modules/@modelcontextprotocol/server")));
+  for (const name of ["server", "core"] as const) cpSync(realpathSync(join(mcp, name)), join(modules, "@modelcontextprotocol", name), { recursive: true });
+  cpSync(realpathSync(join(mcp, "..", "zod")), join(modules, "zod"), { recursive: true });
   cpSync(realpathSync(resolve("node_modules/@types/node")), join(modules, "@types/node"), { recursive: true });
   cpSync(resolve("node_modules/.pnpm/lock.yaml"), join(modules, ".pnpm/lock.yaml"));
   sharedOwnedGeneratorRoot = generatorRoot;
@@ -1062,6 +1067,35 @@ describe("cold-start probe black box", () => {
 
     const verified = verify(fixture);
     expect(verified.status, verified.stderr).toBe(0);
+  });
+
+  it("exempts upstream emails in a kit's vendored MCP server package, and nothing else in the kit", () => {
+    const vendor = (kit: string) => join(kit, "agent", "runtime", "node_modules", "zod");
+    const vendored = makeFixture();
+    for (const kit of [vendored.kitA, vendored.kitB]) {
+      mkdirSync(vendor(kit), { recursive: true });
+      writeFileSync(join(vendor(kit), "package.json"), '{"name":"zod","author":"Maintainer <maintainer@acme.com>"}\n');
+    }
+    const accepted = prepare(vendored);
+    expect(accepted.status, accepted.stderr).toBe(0);
+
+    const outside = makeFixture();
+    for (const kit of [outside.kitA, outside.kitB]) {
+      mkdirSync(join(kit, "agent", "table"), { recursive: true });
+      writeFileSync(join(kit, "agent", "table", "index.json"), '{"contact":"maintainer@acme.com"}\n');
+    }
+    const refused = prepare(outside);
+    expect(refused.status).not.toBe(0);
+    expect(refused.stderr).toContain("prepared trees contain the configured token or a credential pattern");
+
+    const leaked = makeFixture();
+    for (const kit of [leaked.kitA, leaked.kitB]) {
+      mkdirSync(vendor(kit), { recursive: true });
+      writeFileSync(join(vendor(kit), "index.js"), 'const t = "ghp_0123456789abcdefghijklmnop";\n');
+    }
+    const keyRefused = prepare(leaked);
+    expect(keyRefused.status).not.toBe(0);
+    expect(keyRefused.stderr).toContain("prepared trees contain the configured token or a credential pattern");
   });
 
   it("still fails on key patterns inside node_modules source files", () => {

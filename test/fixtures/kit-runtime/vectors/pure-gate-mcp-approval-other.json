@@ -1,0 +1,32 @@
+{
+  "id": "pure-gate-mcp-approval-other",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "an approval for other arguments is refused",
+  "table": "money-moves",
+  "op": "POST /charges/{charge_id}/refunds",
+  "raw": {
+    "values": {
+      "path:charge_id": "ch_1",
+      "body:amount": 100
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "approval_required",
+      "sent": "none"
+    },
+    "bridgeCalls": 0
+  },
+  "context": {
+    "surface": "mcp",
+    "consent": {
+      "surface": "mcp",
+      "approval": {
+        "id": "ap_1",
+        "argsDigest": "other"
+      }
+    }
+  }
+}

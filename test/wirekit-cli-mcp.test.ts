@@ -6,6 +6,7 @@ import type { OpBinding } from "../src/wirekit/protocol.js";
 import { WirekitError } from "../src/wirekit/protocol.js";
 import { startRecordingServer, type RecordingServer } from "../src/wirekit/server.js";
 import { startWorker, type LoadSpec, type WorkerClient } from "../src/wirekit/worker.js";
+import { readSurfaceManifest } from "../src/surface/manifest.js";
 import {
   CREATE_CUSTOMER,
   GET_CUSTOMER,
@@ -132,6 +133,27 @@ describe("wirekit cli host on the Harbor kit", () => {
     await worker.load(spec);
   });
 
+  it("asks for one call's value with the binding's callFlag, and with --json when a kit from before PR 7 names none", async () => {
+    // The kit's own manifest names --raw; an older kit's CLI knows no --raw, so a binding without the flag gets --json.
+    const { manifest } = readSurfaceManifest(kit.dir);
+    expect(manifest.operations.find((operation) => operation.key === GET_CUSTOMER)?.cli).toMatchObject({ callFlag: "--raw" });
+    const echo = join(kit.dir, "echo-argv.mjs");
+    writeFileSync(echo, "process.stdout.write(JSON.stringify(process.argv.slice(2)));\n");
+    const old: OpBinding = { kind: "cli", argv: ["customers", "get"], positionals: ["id"], flags: {} };
+    for (const [binding, flag] of [[old, "--json"], [{ ...old, callFlag: "--raw" }, "--raw"]] as const) {
+      const echoing = await startWorker(server, { ...spec, entry: echo, bindings: { [GET_CUSTOMER]: binding } });
+      try {
+        const result = await echoing.call(GET_CUSTOMER, { path: { id: "cus_1" } }, "call");
+        expect(result.outcome.kind).toBe("value");
+        const argv = result.outcome.kind === "value" ? (result.outcome.value as string[]) : [];
+        expect(argv.slice(0, 2)).toEqual(["customers", "get"]);
+        expect(argv.filter((word) => word === "--raw" || word === "--json")).toEqual([flag]);
+      } finally {
+        await echoing.close();
+      }
+    }
+  });
+
   it("reports a host that prints a non-protocol line as host-crash", async () => {
     const fake = await startWorker(server, { ...spec, hostCommand: garbageHost("cli") });
     try {
@@ -210,43 +232,9 @@ describe("wirekit mcp host on the Harbor kit", () => {
     await worker.load(spec);
   });
 
-  it("drives code mode through the execute tool of the kit's code-mode module", async () => {
-    // The kit ships code mode as a library (dist/mcp.mjs: listTools, callTool). This shim only frames
-    // it as a stdio JSON-RPC server; the execute tool and the SDK it runs are the kit's own.
-    const shim = join(kit.dir, "code-mode-server.mjs");
-    writeFileSync(
-      shim,
-      [
-        'import { createInterface } from "node:readline";',
-        'import { listTools, callTool } from "./dist/mcp.mjs";',
-        'createInterface({ input: process.stdin }).on("line", async (line) => {',
-        "  const m = JSON.parse(line);",
-        "  if (m.id === undefined) return;",
-        '  const send = (body) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: m.id, ...body }) + "\\n");',
-        '  if (m.method === "tools/list") send({ result: { tools: listTools() } });',
-        '  else if (m.method === "tools/call") send({ result: await callTool(m.params.name, m.params.arguments) });',
-        '  else send({ error: { code: -32601, message: "no method " + m.method } });',
-        "});",
-      ].join("\n"),
-    );
-    const code = await startWorker(server, {
-      target: "mcp",
-      entry: shim,
-      credentials: { apiKey: "canary-1" },
-      client: { options: { baseUrlEnv: "HARBOR_BASE_URL", credentialEnv: "HARBOR_API_KEY" } },
-      bindings: { [GET_CUSTOMER]: { kind: "mcp", mode: "code", call: ["customers", "get"] } },
-    });
-    try {
-      const value = await code.call(GET_CUSTOMER, { path: { id: "cus_1" } }, "call", { script: getCustomerScript });
-      expect(value.outcome).toEqual({ kind: "value", value: customer });
-      expect(header(value.wire[0]!.request, "authorization")).toBe("Bearer canary-1");
-      const missing = await code.call(GET_CUSTOMER, { path: { id: "cus_404" } }, "call", { script: notFoundScript });
-      expect(missing.outcome).toMatchObject({ kind: "error", error: { className: "ToolError", status: 404 } });
-    } finally {
-      await code.close();
-    }
-  });
-
+  // "drives code mode through the execute tool of the kit's code-mode module" was deleted at stage x1-switch-cut: a kit
+  // ships no code-mode module (dist/mcp.mjs) since code mode went by design (design-pr7 5.15). The host's `mode: "code"`
+  // binding has no producer in Lockstep now; tool mode is covered above and in test/kit-mcp-server.test.ts.
   it("reports a host that prints a non-protocol line as host-crash", async () => {
     const fake = await startWorker(server, { ...spec, hostCommand: garbageHost("mcp") });
     try {

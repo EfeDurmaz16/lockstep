@@ -47,22 +47,22 @@ describe("gates started before the kit is written", () => {
   }, 300_000);
 
   it("checks the written kit again when the TypeScript files checked early are not the ones written", async () => {
-    const files = ["cli.ts", "mcp.ts", "mcp-server.ts", "sdk.ts", "package.json", "sdk/resources/orders.ts"];
+    const files = ["agent/cli.ts", "agent/mcp-server.ts", "sdk.ts", "package.json", "sdk/resources/orders.ts"];
     // Checked early with an error the written kit does not have: the written kit is clean.
     const clean = startTsChecks(createRuntimeContext().spawn);
     if (typeof clean === "string") throw new Error(clean);
-    clean.early(kit, new Map([...rendered(files, { "cli.ts": `${readFileSync(join(kit, "cli.ts"), "utf8")}${PLANTED}` })].map(([path, file]) => [path, file.text])));
+    clean.early(kit, new Map([...rendered(files, { "agent/cli.ts": `${readFileSync(join(kit, "agent/cli.ts"), "utf8")}${PLANTED}` })].map(([path, file]) => [path, file.text])));
     expect((await clean.run(kit)).map((outcome) => [outcome.id, outcome.ok, outcome.output])).toEqual([["tsc-strict", true, ""], ["kit-surfaces", true, ""]]);
-    // Checked early clean, while the written kit has an error in an MCP module and an SDK module.
+    // Checked early clean, while the written kit has an error in the MCP server module and an SDK module.
     const broken = startTsChecks(createRuntimeContext().spawn);
     if (typeof broken === "string") throw new Error(broken);
     broken.early(kit, new Map([...rendered(files)].map(([path, file]) => [path, file.text])));
-    appendFileSync(join(kit, "mcp.ts"), PLANTED);
+    appendFileSync(join(kit, "agent/mcp-server.ts"), PLANTED);
     appendFileSync(join(kit, "sdk/resources/orders.ts"), PLANTED);
     try {
       const [sdk, surfaces] = await broken.run(kit);
       expect(sdk!.output).toMatch(/^sdk\/resources\/orders\.ts\(\d+,\d+\): error TS2322: /m);
-      expect(surfaces!.output).toMatch(/^mcp\.ts\(\d+,\d+\): error TS2322: /m);
+      expect(surfaces!.output).toMatch(/^agent\/mcp-server\.ts\(\d+,\d+\): error TS2322: /m);
     } finally {
       const fresh = await runAsync(process.execPath, [CLI, "generate", HARBOR, "--out", kit, "--skip-gates"], { cwd: root, timeoutMs: 300_000 });
       expect(fresh.status, fresh.stderr).toBe(0);

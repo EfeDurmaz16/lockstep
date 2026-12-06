@@ -197,9 +197,11 @@ describe("the TypeScript kit layout and surface", () => {
     const pkg = JSON.parse(result.packageFiles!.find((file) => file.path === "package.json")!.text()) as Record<string, unknown>;
     expect(pkg).toMatchObject({ name: "harbor", type: "module", engines: { node: ">=22.12" } });
     // The npm allowlist is what release-manifest.json's npmFiles says the package holds (the publish proof binds it).
+    // Founder default D10 (campaign 2 PR 7): the agent runtime, the examples and the docs ship in the package too.
     expect(pkg.files).toEqual([
-      "dist", "bin", "tests/smoke.mjs", "README.md", "CLI.md", "MCP.md", "CHANGELOG.md", "quickstart.mjs",
-      "artifact-manifest.json", "release-manifest.json", "surface-manifest.json",
+      "dist", "bin", "agent", "tests/smoke.mjs", "README.md", "CLI.md", "MCP.md", "AGENTS.md", "api.md", "llms.txt",
+      "reference", "examples", "CHANGELOG.md", "quickstart.mjs", "artifact-manifest.json", "release-manifest.json",
+      "surface-manifest.v2.json",
     ]);
   });
 
@@ -235,6 +237,35 @@ describe("the TypeScript kit layout and surface", () => {
     const { ctx } = build("harbor", join(ROOT, "examples/harbor/openapi.yaml"));
     expect(tsPack.example(ctx, "GET /v1/orders/{id}")).toBe('const result = await client.orders.get("id_123");');
   });
+
+  test("the example call sends the optional fields, items, entries and union variant the example gives", () => {
+    const ctx = contextOf(join(ROOT, "test/fixtures/emit-ts/example-values.yaml"));
+    expect(tsPack.example(ctx, "POST /volumes")).toBe('const result = await client.volumes.create({ name: "db", size: 42, labels: { team: "core" }, tags: ["a", "b"], target: { kind: "server", server: 7 } });');
+  });
+
+  test("the example call follows a deep example, an open object's own members, an empty list, an enum variant, a null and a raw body", () => {
+    const spec = join(scratch, "example-shapes.yaml");
+    writeFileSync(spec, EXAMPLE_SHAPES);
+    const { ctx, dir } = build("example-shapes", spec);
+    const example = tsPack.example(ctx, "POST /policies");
+    // Five levels down: the depth bound is for values built from the type, not for what the example gives.
+    expect(example).toContain('rules: [{ type: "actors", parameters: { allowed: [{ id: 1234, kind: "Team" }] } }]');
+    // A free-form object takes the example's members; an open one with declared members takes the others spread in.
+    expect(example).toContain('metadata: { name: "notes.txt", text: "Some notes" }');
+    expect(example).toContain('resources: [{ resource_type: "file" }, { ...({ id: 789, _destroy: true } as object) }, { resource_type: "repository", ...{ id: 456 } }]');
+    expect(example).toContain("recipients: []");
+    expect(example).toContain('pricing: "ProductPricing"');
+    expect(example).toContain("cve_id: null");
+    // Body members no field names are spread into the params, which the runtime sends in the JSON body.
+    expect(tsPack.example(ctx, "POST /publish")).toContain('{ private: false, ...{ repository: "mona-hello" } }');
+    // A raw bytes body is its bytes, with no file name the wire would not carry.
+    expect(tsPack.example(ctx, "POST /assets")).toContain('body: new Blob(["@example.zip"])');
+    // The values type-check in the kit's own tests, which send them, and those tests pass.
+    const checked = run(process.execPath, [TSC, "-p", "tsconfig.sdk.json"], dir);
+    expect(checked.output).toBe("");
+    const tested = run(process.execPath, ["--experimental-strip-types", "--test", "--test-reporter=tap", "tests/ts/**/*.test.ts"], dir);
+    expect(tested.status, tested.output.slice(-4000)).toBe(0);
+  }, 300_000);
 
   test("an SDK name that differs from the wire name is renamed in the call and in the binding, and the kit still passes its gates", () => {
     const planned = contextOf(join(ROOT, "examples/harbor/openapi.yaml"));
@@ -279,3 +310,79 @@ describe("the TypeScript kit layout and surface", () => {
     expect(() => kitPlan(clashing)).toThrow(CodegenCollision);
   });
 });
+
+/** GitHub's example shapes the TypeScript example call used to drop (actions policies, copilot spaces, budgets, advisories). */
+const EXAMPLE_SHAPES = `openapi: 3.0.3
+info: { title: Shapes, version: "1" }
+servers: [{ url: "https://api.shapes.test" }]
+paths:
+  /policies:
+    post:
+      operationId: createPolicy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                rules:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type: { type: string }
+                      parameters:
+                        type: object
+                        properties:
+                          allowed:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id: { type: integer }
+                                kind: { type: string, enum: [Team, User] }
+                metadata: { type: object, additionalProperties: true }
+                resources:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      resource_type: { type: string, enum: [repository, file] }
+                recipients: { type: array, items: { type: string } }
+                pricing:
+                  oneOf:
+                    - { type: string, enum: [BundlePricing] }
+                    - { type: string, enum: [ProductPricing] }
+                cve_id: { type: string, nullable: true }
+            example:
+              name: "Require approved actors"
+              rules: [{ type: actors, parameters: { allowed: [{ id: 1234, kind: Team }] } }]
+              metadata: { name: notes.txt, text: Some notes }
+              resources: [{ resource_type: file }, { id: 789, _destroy: true }, { resource_type: repository, id: 456 }]
+              recipients: []
+              pricing: ProductPricing
+              cve_id: null
+      responses: { "201": { description: ok } }
+  /publish:
+    post:
+      operationId: publishCodespace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { name: { type: string }, private: { type: boolean } } }
+            example: { repository: mona-hello, private: false }
+      responses: { "201": { description: ok } }
+  /assets:
+    post:
+      operationId: uploadAsset
+      requestBody:
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+            example: "@example.zip"
+      responses: { "201": { description: ok } }
+`;

@@ -1,0 +1,52 @@
+{
+  "id": "pure-drift-kept-as-received",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a value that breaks its type is reported as drift and is not stripped",
+  "table": "harbor",
+  "op": "GET /v1/customers/{id}",
+  "raw": {
+    "values": {
+      "path:id": "cus_1"
+    }
+  },
+  "expect": {
+    "ok": true,
+    "data": {
+      "id": "cus_1",
+      "email": 42,
+      "name": "Ada",
+      "phone": null,
+      "created_at": "2026-11-18T00:00:00Z",
+      "x": 1
+    },
+    "meta": {
+      "drift": [
+        {
+          "where": "response",
+          "instancePath": "/email",
+          "got": "integer"
+        }
+      ]
+    }
+  },
+  "context": {
+    "surface": "mcp",
+    "consent": {
+      "surface": "mcp"
+    },
+    "strip": true
+  },
+  "bridge": [
+    {
+      "value": {
+        "id": "cus_1",
+        "email": 42,
+        "name": "Ada",
+        "phone": null,
+        "created_at": "2026-11-18T00:00:00Z",
+        "x": 1
+      }
+    }
+  ]
+}

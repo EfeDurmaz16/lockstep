@@ -18,6 +18,7 @@ import { generateKit, kitFiles, writeKit } from "../src/kit/generate.js";
 import { resolveInputs } from "../src/kit/inputs.js";
 import { loadProjectFile, type ProjectConfig } from "../src/project.js";
 import { createRuntimeContext, type RuntimeContext } from "../src/runtime/context.js";
+import { parseLlmsTxt } from "../src/surfaces/docs/llms.js";
 import { startRecordingServer, type RecordingServer } from "../src/wirekit/index.js";
 
 const SPECS = resolve("test/fixtures/change/oasdiff/specs");
@@ -233,6 +234,10 @@ describe("lockstep bump", () => {
         "",
       ].join("\n"),
     );
+    // The README and llms.txt link the guide when the kit has one (the PR 7 docs renderer; moved here from the
+    // retired --previous case in test/kit-docs.test.ts).
+    expect(files["README.md"]).toContain("[MIGRATION.md](MIGRATION.md)");
+    expect(parseLlmsTxt(files["llms.txt"] ?? "").doc?.sections.at(-1)?.links.map((link) => link.url)).toContain("MIGRATION.md");
   }, 120_000);
 
   it("needs a base", async () => {

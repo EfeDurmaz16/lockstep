@@ -1,0 +1,136 @@
+openapi: 3.1.0
+info:
+  title: Kinds
+  version: 1.0.0
+  description: |
+    A small API with one operation of each kind the example catalog treats differently.
+
+    ```bash
+    curl https://example.test/not-an-include
+    ```
+servers:
+  - url: https://api.kinds.test/v1
+components:
+  securitySchemes:
+    key:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+  schemas:
+    Note:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        tags: { type: array, items: { type: string } }
+security:
+  - key: []
+paths:
+  /notes:
+    get:
+      operationId: listNotes
+      summary: List notes
+      parameters:
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, maximum: 100 }
+          example: 10
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Note" }
+                  next_cursor: { type: [string, "null"] }
+    post:
+      operationId: createNote
+      summary: Create a note
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string, example: "Groceries" }
+                tags: { type: array, items: { type: string }, example: ["home", "weekly"] }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+  /notes/{note_id}:
+    get:
+      operationId: getNote
+      summary: Fetch a note
+      parameters:
+        - name: note_id
+          in: path
+          required: true
+          schema: { type: string }
+          example: note_42
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+  /search:
+    get:
+      operationId: searchNotes
+      summary: Search notes
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+          example: milk & eggs
+        - name: X-Client
+          in: header
+          required: true
+          schema: { type: string }
+          example: docs
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Note" }
+  /render:
+    post:
+      operationId: renderText
+      summary: Render plain text
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            text/html:
+              schema: { type: string }
+  /events:
+    get:
+      operationId: streamEvents
+      summary: Stream note events
+      responses:
+        "200":
+          description: ok
+          content:
+            text/event-stream:
+              schema: { type: string }

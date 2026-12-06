@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { startReferenceServer } from "../src/serve.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { manifestOperations, pyProbe, tsProbe, writeKit } from "./helpers/kit-probe.js";
 
 /** The method names one resource holds in a target, from the kit's manifest. */
@@ -19,8 +19,8 @@ function methods(files: Readonly<Record<string, string>>, target: "ts" | "python
 
 describe("resource alias collisions", () => {
   it("disambiguates PUT/PATCH and sibling GETs without integer suffixes", () => {
-    const ir = parseOpenApi("collision-widgets", readFileSync(resolve("test/fixtures/collision-widgets.yaml"), "utf8"));
-    const files = generateSurfaces(ir).files;
+    const ir = specView("collision-widgets", readFileSync(resolve("test/fixtures/collision-widgets.yaml"), "utf8"));
+    const files = viewKit(ir).files;
     const aliases = methods(files, "ts", "widgets");
 
     // PATCH is the update. The PUT beside it keeps the author's verb: replaceWidget is replace.
@@ -41,11 +41,11 @@ export const calls = [client.widgets.get, client.widgets.update, client.widgets.
   });
 
   it("binds namespace aliases when an operation id has the namespace name", async () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "resource-op-collision",
       readFileSync(resolve("test/fixtures/resource-op-collision.yaml"), "utf8"),
     );
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     // An operation whose id is the namespace's name is that namespace's list, on every surface.
     const row = manifestOperations(files).find((operation) => operation.operationId === "exchanges")!;
     expect(row.ts?.path).toEqual(["exchanges", "list"]);
@@ -53,7 +53,7 @@ export const calls = [client.widgets.get, client.widgets.update, client.widgets.
     expect(row.go).toMatchObject({ service: "Exchanges", method: "List" });
     const dir = writeKit(files, "exchanges");
     // The CLI calls the method the SDK has: the CLI module strict-compiles against the kit.
-    expect(strictTypeErrors(dir, ["cli.ts"])).toEqual([]);
+    expect(strictTypeErrors(dir, ["agent/cli.ts"])).toEqual([]);
     const server = await startReferenceServer(ir);
     try {
       const listed = await pyProbe(dir, `import json
@@ -80,8 +80,8 @@ const AUTHORED_STYLE = JSON.stringify({
 
 describe("authored aliases keep each surface's house style", () => {
   it("camelizes on js and snake_cases on py", () => {
-    const ir = parseOpenApi("s", AUTHORED_STYLE);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const ir = specView("s", AUTHORED_STYLE);
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     const ts = manifestOperations(files).map((operation) => operation.ts?.path.at(-1) ?? "");
     const py = manifestOperations(files).map((operation) => operation.python?.path.at(-1) ?? "");
     expect(ts.some((name) => /^describe(Alpha|Beta)$/.test(name))).toBe(true);

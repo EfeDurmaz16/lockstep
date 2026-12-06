@@ -1,15 +1,15 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fidelityLines, fidelitySummary } from "../src/fidelity.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import type { Omission } from "../src/ir.js";
 
 const fixture = (name: string): string => readFileSync(new URL(`./fixtures/parse-fidelity/${name}`, import.meta.url), "utf8");
 
 describe("reduced fidelity is said where the buyer looks", () => {
   it("the kit README lists auth and base URL rows in full and counts the rest", () => {
-    const ir = parseOpenApi("stripe.json", fixture("stripe.json"));
-    const readme = generateSurfaces(ir, { sanitizeIds: true }).files["README.md"] ?? "";
+    const ir = specView("stripe.json", fixture("stripe.json"));
+    const readme = viewKit(ir, { sanitizeIds: true }).files["README.md"] ?? "";
     const summary = fidelitySummary(ir);
     expect(summary?.degraded).toBeGreaterThan(0);
     expect(readme).toContain(`- Reduced fidelity: ${summary?.degraded} constructs the kit keeps with less fidelity than the spec states`);

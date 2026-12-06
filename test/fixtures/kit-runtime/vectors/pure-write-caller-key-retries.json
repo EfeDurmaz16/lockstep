@@ -1,0 +1,34 @@
+{
+  "id": "pure-write-caller-key-retries",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "the caller's key makes the write retryable, and the key is reported",
+  "table": "money-moves",
+  "op": "POST /charges",
+  "raw": {
+    "values": {
+      "body:amount": 500,
+      "body:currency": "usd",
+      "body:card": "card_1"
+    }
+  },
+  "expect": {
+    "ok": true,
+    "bridgeCalls": 1,
+    "bridgeOptions": [
+      {
+        "maxRetries": 2,
+        "idempotencyKey": "k-caller"
+      }
+    ],
+    "meta": {
+      "idempotencyKey": "k-caller"
+    }
+  },
+  "context": {
+    "consent": {
+      "yes": true
+    },
+    "idempotencyKey": "k-caller"
+  }
+}

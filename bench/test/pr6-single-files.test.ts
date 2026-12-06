@@ -2,13 +2,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isPyReexport, isTsReexport } from "../gates/pr6/kits.js";
-import { generateSurfaces, parseOpenApi } from "../../test/helpers/compat.js";
+import { viewKit, specView } from "../../test/helpers/kit-gen.js";
 
 // G6-15 (design-pr6 decision 13): sdk.ts and sdk.py stay as re-export files. The
 // scorer reads the files a real generate writes, not a hand-made sample.
 describe("G6-15 single files", () => {
   const spec = resolve("examples/harbor/openapi.yaml");
-  const files = generateSurfaces(parseOpenApi(spec, readFileSync(spec, "utf8"))).files;
+  const files = viewKit(specView(spec, readFileSync(spec, "utf8"))).files;
 
   it("accepts the re-export files generate writes", () => {
     expect(isTsReexport(files["sdk.ts"]!)).toBe(true);

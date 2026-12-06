@@ -1,0 +1,94 @@
+{
+  "id": "pure-collect-limit-pages",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "--limit 5 on a page size of 2 asks 2, 2 and 1 rows over 3 pages",
+  "table": "page-styles",
+  "op": "GET /logs",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": true,
+    "data": [
+      {
+        "id": "r1"
+      },
+      {
+        "id": "r2"
+      },
+      {
+        "id": "r3"
+      },
+      {
+        "id": "r4"
+      },
+      {
+        "id": "r5"
+      }
+    ],
+    "bridgeCalls": 3,
+    "bridgeOptions": [
+      {
+        "pageSize": 2
+      },
+      {
+        "pageSize": 2,
+        "token": "t1"
+      },
+      {
+        "pageSize": 1,
+        "token": "t2"
+      }
+    ],
+    "meta": {
+      "page": {
+        "fetched": 5,
+        "complete": false
+      }
+    }
+  },
+  "context": {
+    "mode": "collect",
+    "paging": {
+      "limit": 5,
+      "pageSize": 2,
+      "maxAll": 10000
+    }
+  },
+  "bridge": [
+    {
+      "page": [
+        {
+          "id": "r1"
+        },
+        {
+          "id": "r2"
+        }
+      ],
+      "hasNext": true,
+      "token": "t1"
+    },
+    {
+      "page": [
+        {
+          "id": "r3"
+        },
+        {
+          "id": "r4"
+        }
+      ],
+      "hasNext": true,
+      "token": "t2"
+    },
+    {
+      "page": [
+        {
+          "id": "r5"
+        }
+      ],
+      "hasNext": true,
+      "token": "t3"
+    }
+  ]
+}

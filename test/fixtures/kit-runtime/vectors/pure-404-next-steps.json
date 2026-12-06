@@ -1,0 +1,37 @@
+{
+  "id": "pure-404-next-steps",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a get that is not found points at the list that holds its id",
+  "table": "money-moves",
+  "op": "GET /charges/{charge_id}",
+  "raw": {
+    "values": {
+      "path:charge_id": "ch_404"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "not_found",
+      "status": 404,
+      "sent": "yes",
+      "next": [
+        {
+          "op": "GET /charges",
+          "args": {}
+        }
+      ]
+    }
+  },
+  "bridge": [
+    {
+      "failure": {
+        "kind": "api",
+        "status": 404,
+        "sent": "yes",
+        "message": "404: no such charge"
+      }
+    }
+  ]
+}

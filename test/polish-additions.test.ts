@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { orderOperations } from "../src/legacy-emit/shared.js";
 
 const spec = `
@@ -74,7 +74,7 @@ describe("W2 additions", () => {
   });
 
   it("carries spec descriptions onto the IR", () => {
-    const ir = parseOpenApi("pets.yaml", spec);
+    const ir = specView("pets.yaml", spec);
     const get = ir.resources[0]?.operations.find((op) => op.kind === "get");
     expect(get?.description).toBe("Fetch one pet by id.");
     expect(get?.pathParams[0]?.description).toBe("Pet id");
@@ -82,7 +82,7 @@ describe("W2 additions", () => {
   });
 
   it("conventionalOrder orders create, get, delete, list instead of spec order", () => {
-    const ir = parseOpenApi("pets.yaml", spec);
+    const ir = specView("pets.yaml", spec);
     expect(orderOperations(ir.resources[0]!.operations, true).map((op) => op.kind)).toEqual(["create", "get", "delete", "list"]);
   });
 
@@ -102,10 +102,10 @@ describe("W2 additions", () => {
 
   it("keeps Harbor generate bytes identical when flags stay off", () => {
     const path = resolve("examples/harbor/openapi.yaml");
-    const ir = parseOpenApi(path, readFileSync(path, "utf8"));
+    const ir = specView(path, readFileSync(path, "utf8"));
     // Every kit file, not the sdk.ts re-export alone: the module trees and the vendored runtimes too.
-    const a = generateSurfaces(ir).files;
-    const b = generateSurfaces(ir).files;
+    const a = viewKit(ir).files;
+    const b = viewKit(ir).files;
     expect(Object.keys(a).length).toBeGreaterThan(50);
     expect(b).toEqual(a);
   });

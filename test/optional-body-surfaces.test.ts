@@ -1,15 +1,18 @@
+// Ported at stage x1-switch-cut: the CLI and MCP legs run the contract kit's bins (bin/<cli>.mjs, bin/<cli>-mcp.mjs)
+// instead of the legacy dist/cli.mjs and the classic dist/mcp.mjs module. The AGENTS.md call pin moved to the tested
+// TypeScript example the README quickstart includes (examples/ts/widgets.ts).
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { buildSurfacePlan } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { tableRows } from "./helpers/cli-surface.js";
+import type { IdentityRow } from "../src/kit-runtime/core/row.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
-import { cliProcessEnv } from "../src/cli-kit/model.js";
+import { MODERN, startKit, textOf } from "./fixtures/kit-mcp/client.js";
 import { manifestOps, pyKit, tsKit } from "./helpers/kit-wire.js";
 
 const SPEC = JSON.stringify({
@@ -78,19 +81,20 @@ describe("optional request bodies across generated surfaces", () => {
   // requires is a required param, even when the document leaves the body itself optional (Adyen marks 1 of 24
   // bodies required). So the old "omit the body" call is gone; what stays is that every surface sends the same
   // body and query, and none offers a pager over a POST that carries a body.
-  it("sends the same body in TS, Python, CLI, and classic MCP and refuses an unsafe pager", async () => {
-    const ir = parseOpenApi("optional-body.json", SPEC);
+  it("sends the same body in TS, Python, CLI, and MCP and refuses an unsafe pager", async () => {
+    const ir = specView("optional-body.json", SPEC);
     const operation = ir.resources.flatMap((resource) => resource.operations).find((op) => op.id === "listWidgets")!;
-    const plan = buildSurfacePlan(ir).operations.find((row) => row.operationId === "listWidgets")!;
     expect(operation.bodyRequired).toBe(false);
 
-    const files = generateSurfaces(ir, { sanitizeIds: true, mcpMode: "classic" }).files;
+    const files = viewKit(ir, { sanitizeIds: true }).files;
+    const row = tableRows(files).find((candidate) => candidate.key === "POST /widgets/list")!;
+    const { identity } = JSON.parse(files["agent/table/index.json"] ?? "{}") as { identity: IdentityRow };
     const dir = mkdtempSync(join(tmpdir(), "lockstep-optional-body-"));
     writeGenerated(dir, files);
-    expect(strictTypeErrors(dir, ["sdk.ts", "cli.ts", "mcp.ts"])).toEqual([]);
+    expect(strictTypeErrors(dir, ["sdk.ts", "agent/cli.ts", "agent/mcp-server.ts"])).toEqual([]);
     const binding = manifestOps(files).find((op) => op.key === "POST /widgets/list")!;
     expect(binding.pageable).toBe(false);
-    expect(files["AGENTS.md"]).toContain('client.widgets.list({ filter: "Example filter" })');
+    expect(files["examples/ts/widgets.ts"]).toContain('client.widgets.list({ filter: "example filter" })');
 
     const seen: Array<{ url: string; body: string }> = [];
     const server = createServer((request, response) => {
@@ -115,26 +119,30 @@ describe("optional request bodies across generated surfaces", () => {
       expect(resource.paginate).toBeUndefined();
       await resource[binding.ts.path[1]!]!({ cursor: "ts", filter: "f" });
 
+      const home = mkdtempSync(join(tmpdir(), "lockstep-optional-body-home-"));
+      const env = { HOME: home, [identity.baseUrlEnv]: baseUrl };
       const cli = await collect(spawn(process.execPath, [
-        join(dir, "dist", "cli.mjs"),
-        plan.cli.resource,
-        plan.cli.command,
+        join(dir, "bin", `${identity.bins.cli}.mjs`),
+        ...row.cli.path,
         "--cursor",
         "cli",
         "--filter",
         "f",
         "--json",
-      ], { env: { ...process.env, ...cliProcessEnv(files, baseUrl) } }));
+      ], { env: { PATH: process.env.PATH ?? "", ...env } }));
       expect(cli.status, cli.stderr).toBe(0);
 
-      const mcp = await import(`${pathToFileURL(join(dir, "dist", "mcp.mjs")).href}?optional-body=${Date.now()}`) as {
-        tools: Array<{ name: string; inputSchema: { required?: readonly string[] } }>;
-        callTool: (name: string, args: Record<string, unknown>) => Promise<{ isError?: boolean; content: Array<{ text: string }> }>;
-      };
-      const tool = mcp.tools.find((candidate) => candidate.name === `${plan.mcp.resource}_${plan.mcp.verb}`)!;
-      expect(tool.inputSchema.required ?? []).not.toContain("body");
-      const result = await mcp.callTool(tool.name, { cursor: "mcp", body: { filter: "f" } });
-      expect(result.isError, result.content[0]?.text).toBeUndefined();
+      const mcp = await startKit(join(dir, "bin", `${identity.bins.mcp}.mjs`), { version: MODERN, env });
+      try {
+        const listed = await mcp.request("tools/list");
+        const tool = (listed.result?.tools as Array<{ name: string; inputSchema: { required?: readonly string[] } }>).find((candidate) => candidate.name === row.mcp.tool)!;
+        expect(tool.inputSchema.required ?? []).not.toContain("body");
+        const result = await mcp.request("tools/call", { name: tool.name, arguments: { cursor: "mcp", body: { filter: "f" } } });
+        expect(result.result?.isError, textOf(result)).not.toBe(true);
+      } finally {
+        await mcp.close();
+        rmSync(home, { recursive: true, force: true });
+      }
 
       const python = await pyKit(files, baseUrl, [
         `resource = client.${binding.python.path[0]}`,

@@ -2502,3 +2502,339 @@ ledger entry carries `by: founder`.
 What it gives up: a mixed change that rides in through the other parent is judged where that parent wrote it, not
 in the merge; a guard run over that parent's branch is the place that catches it. What would flip it: a PR that
 smuggles an owned criterion and a product change through a merged side branch that no guard run covered.
+
+## DRAFT for founder review: the decisions PR 7 rests on, D1 to D11 (2026-12-05)
+
+Status: draft. These entries record the defaults PR 7 (agent surfaces from the same contract) is built on
+(design-pr7 section 12) and what its first stage, T0, did differently from the design. The founder confirms or
+changes each one; until then the code ships the default. When one is confirmed it moves into its own dated entry
+above and its line here goes. No agent writes a ledger accept entry for any of them.
+
+### Defaults taken
+
+- D1. MCP work beyond the entry "Do not add MCP features" is allowed for exactly six things: schemas, output
+  contracts, safety, conformance, install, and change control. Nothing else.
+- D2. The generated MCP server depends on the official MCP server package, under the offline rule of stage
+  m1-mcp-front. Only `src/kit-runtime/mcp/server.ts` imports it; the SDK and the CLI stay free of it.
+- D3. Money and destructive operations need consent by default: `--yes` in the CLI (an environment variable, a
+  config value or a piped `y` never counts), an approval a model cannot grant itself in MCP. Tools stay listed so
+  an agent can plan; `--read-only` removes them.
+- D4. Under `--json` every list command prints `{data, next}`; `--raw` prints the API body. This narrows the
+  2026-11-17 entry that pinned `--json` to the SDK's return value.
+- D5. Piped output with no agent detected is TSV; with an agent detected, or with `--json`, it is JSON.
+- D6. CLI names become nested groups from the resource tree with the standard verb per kind. Every old spelling
+  stays a hidden alias that warns once. A kit whose lock pins names keeps them until its lockstep.yaml says
+  `cli: { verbs: standard }` (parsed since stage T0; read by stage c1-cli-front).
+- D9. A kit's package.json says `private: true` and its docs print from-source install lines until the project
+  sets `publish.npm.name`.
+- D10. `examples/`, `agent/` and the docs ship inside the kit packages.
+- D11. One default approval text, shown to a human before a money or destructive call. The founder reviews the
+  wording once before stage m1-mcp-front merges.
+
+### Defaults not taken
+
+- D7. The generated-docs rows (docs/DOC1 to DOC5, X2, AG1, AG2, AG3, AG5, AG6) stay with PR 9. Guard rule G5 and
+  AUTHORING rule 9 forbid changing a row's owner once the owner PR has started. PR 7 gates on the docs rows it
+  owns today.
+- D8. No model call anywhere in PR 7, recording included. The recorded agent tasks are data written by hand, and
+  mcp/Q4 stays unknown.
+
+### What stage T0 did differently from the design, and why
+
+- The kit runtime bundle (`dist/kit-runtime-bundle.json`, written by `pnpm build`) is used only when its
+  TypeScript entries are exactly the current `src/kit-runtime` sources. Otherwise `loadKitRuntimeBundle` compiles
+  those sources in process, once per process, with the same function the build uses, so tests and stages that
+  edit the runtime work without a build. An installed package has no `src/kit-runtime` and uses the file. A file
+  whose digest does not cover its own files is never used. The same pattern as `src/emit/ts/runtime-dist.ts`.
+- `GenerationInputs.agentRuntime` is a function that loads the bundle on first call, so a generation with the
+  legacy renderers never reads or compiles it. It and the two evidence inputs (`recordings`, `contracts`) are
+  optional fields only so the test compat inputs still type; `resolveInputs` always sets `agentRuntime`.
+- The kit table row carries the operation's PR 6 descriptor (`OperationRow.sdk.descriptor`), because generated
+  resources keep their descriptors private and the PR 6 client calls by descriptor, not by key. `sdk.path` is
+  absent for an operation the TypeScript SDK has no method for.
+- The row types gain what the graph has and the design left out, so the projection is total: object
+  `requiredUndeclared` and `discriminator`, enum `deprecated` and `format`, a field's `default`, `bytes` and
+  `text` bodies, a stream's event type, a byte answer's media type, the stream flag, and a link's `parent`.
+- The output-contract evidence types (`ContractEvidenceFile` and the rest) live in `src/kit-runtime/core/row.ts`
+  beside the table, so the generator and the kit runtime share one definition.
+- Context parameters count only required string or integer inputs that are not an operation's own identity,
+  paging or idempotency input; a path input is the same input only where the route names it after the same
+  collection word; and a context must be taken across at least two root resources. Without the last two rules
+  Hetzner's per-collection `{id}` and Widget's `email` and `name` came out as context. Measured: GitHub owner
+  (0.44), repo (0.44) and org (0.31); Adyen merchant-account (0.71); Harbor, Widget, Hetzner, Resend and Stripe
+  none.
+- The `openapi-link` rule of operation links reads declared response links a caller passes in. The graph does
+  not carry response links (PR 5's contract reads them from the raw document), so `planClient` passes none and
+  generated kits have no openapi-link feeds yet.
+- The example id rule (`exampleIdOf`, `examplePurposesOf`) sits in `src/examples/types.ts` so the table and the
+  catalog of stage d1 agree without sharing state. The MCP tool title rule (`toolTitles`) sits in
+  `src/kit-table/build.ts`, because the table may not import `src/surfaces`.
+- `SURFACES` holds the three contract renderers; which renderer a kit gets is `selectRenderers` over the switch
+  files and the generation's overrides. Under the legacy renderers the CLI launcher stays in the packages group,
+  which compiles the SDK a non-native launcher bundles. The legacy docs group also writes `MAINTAINING.md`,
+  `tests/smoke.mjs`, `tests/smoke.py` and `tests/typecheck.py`; their writers stay beside the contract docs
+  renderer, as `CHANGELOG.md`'s and `MIGRATION.md`'s do.
+- The hidden `generate --renderer <surface>=<legacy|contract>` flag is parsed and checked in
+  `src/commands/generate.ts`, but `generate` takes the shared legacy flag set, so the flag reaches generation only
+  once `src/commands/flags.ts` lists it and `src/commands/generate-kit.ts` passes it on (two one-line edits outside
+  this stage's files). It goes with the legacy renderers in stage x1-switch-cut.
+- Not met: the design's budget of 3 MB for GitHub's table files. Measured 7.6 MB in 50 files (largest 1.0 MB);
+  Stripe 11.1 MB, Hetzner 2.0 MB, Adyen 0.8 MB. On GitHub, doc text is 2.0 MB (0.9 MB of it unique), type ids
+  inside references about 0.9 MB, and the descriptor repeats about 0.3 MB of the row. Interning doc text and type
+  ids in the files would bring GitHub to about 5.5 MB; reaching 3 MB needs the docs in separate files that only
+  help and describe read. That is a format decision for the founder and stage m1-mcp-front, not taken here.
+
+What would flip a T0 choice: a total-budget pager in PR 6's runtime (then the core passes one budget instead of
+one per attempt); response links in the graph (then planClient feeds the openapi-link rule); a founder decision on
+the table format for large APIs.
+
+### What stage m1-mcp-front did differently from the design, and why
+
+- D2 as built: `@modelcontextprotocol/server` is pinned at exactly 2.4.0 (with `@modelcontextprotocol/core` 2.4.0
+  and `zod` 4.6.7 under it). The generator copies the package's import closure into each kit at
+  `agent/runtime/node_modules/` (122 files, 1.75 MB of runtime modules against a 2 MB budget, licenses kept), so a
+  kit's MCP server starts with no install and no network. The closure follows `export * as` too: zod reaches its
+  locales only that way. Only `src/kit-runtime/mcp/server.ts` imports the package.
+- A 2025-era client over HTTP gets a session (`mcp-session-id`), not the package's stateless fallback: on
+  2025-11-25 the server pushes elicitation and sampling requests to the client, and a stateless exchange has no
+  stream to push them on. At most 64 sessions, each closed after 30 idle minutes; a request body over 4 MiB gets
+  413. A 2026-07-28 request stays stateless.
+- Tool calls use the core's `call` mode with the API's own cursor arguments, not a `collect` mode with a cursor and
+  limit of its own: one tool call is one API request, and the next page is the API's cursor under `page`. An
+  event-stream operation is read to its end or to 200 events or to the result budget, whichever comes first, and a
+  cut says so.
+- Operations whose request body is raw text or bytes get no tool, as the client model plans no MCP name for them.
+- The surface (one tool per operation, or search) is chosen by the token budget alone (12,000 by default), measured
+  at generate time on the same function the server runs; `searchThreshold` is not read.
+- A field's notes and its type come as one schema (`{ type, minimum, description }`), not as
+  `{ description, allOf: [type] }`: it is shorter, and a client that reads a property's own keywords sees the
+  bounds. A `$ref` keeps the allOf. The integrate stage moved this into the core's `field()`, so the CLI's agent
+  schema and the MCP tool schema have one shape.
+- The conformance fixtures (`--conformance`) seal their request state with an HMAC under a key drawn at start and
+  refuse any state that is not the exact text they minted. The approval seal got the same exact-text check: Node's
+  base64url decoder skips characters outside its alphabet, so a seal with junk appended used to decode to the
+  same MAC.
+- Not met, and not this stage's to fix: GitHub's `agent/table` is 7.56 MB against the 3 MB budget (the T0 entry
+  above); the MCP entry adds 2.3 KB.
+
+### What the PR 7 integrate-g3 stage changed when it joined C1, M1, M2 and P1
+
+- One gating rule: `isGated` and `consentLevel` in `src/kit-runtime/core/safety.ts`. `gate()`, the CLI's help, agent
+  schema and cli-surface.json, the MCP tool annotations and descriptions, and CLI.md and MCP.md all read it. Before,
+  the CLI and the MCP front each had their own copy.
+- One config directory rule: `configDirOf` in `src/kit-runtime/core/credentials.ts`. The MCP server used to look
+  under the API slug while `auth login` wrote under the CLI bin, so a profile the CLI saved was not found by the MCP
+  server.
+- An alias warning names the alias on the surface that was called (the MCP tool name or the CLI words).
+- `surface-contract.json` takes its CLI and MCP sections from the contract renderers that wrote them; a legacy
+  surface leaves its section empty.
+- `src/kit-runtime/mcp/server.ts` (the HTTP transport) and `src/kit-runtime/mcp/approval.ts` (the loopback approval
+  page) are on the lint's server allowlist, in a stick-only commit with its ledger entry, for founder review.
+- The MCP server's HTTP transport listens on a loopback address only, and `--host` or `<PREFIX>_MCP_HOST` naming any
+  other host fails at start. The token verifier (`verify-token.ts`) is built and tested but not yet called by the
+  transport, so serving a network would serve it unchecked. Design 5.15 lets another host bind once a token check
+  is configured; that waits for the verifier to be wired in.
+
+## The kit's agent surfaces come from one contract; code mode, classic mode and the legacy emitters are gone (2026-12-05). This replaces "Classic MCP mode is opt in (2026-08-24)" and the code-mode lines above
+
+Stage x1-switch-cut of PR 7 deleted the second way of writing a kit's CLI, MCP server and docs. It rests on the draft
+defaults D1 to D11 above; it does not decide any of them again.
+
+What is gone: `src/cli-kit/**`, `src/mcp-server.ts`, `src/mcp-server-runtime.ts`, `src/mcp-budget.ts`,
+`src/kit-docs.ts`, `src/llms-txt.ts` (moved), `src/legacy-emit/cli.ts` and `mcp-code.ts`, the renderer switch and
+its hidden `--renderer` flag, the v1 `surface-manifest.json` writer, and the test and lab compat helpers. A kit has
+no `cli.ts`, `mcp.ts` or `mcp-server.ts`: the CLI and the MCP server are `bin/<name>.mjs` and `bin/<name>-mcp.mjs`
+over the kit table and the kit runtime. The MCP server lists one tool per operation while the list fits the token
+budget and four search tools otherwise; nothing runs caller code, so the code-mode sandbox rules (the worker that
+holds no token, the ambient marker) have nothing left to guard. The earlier lines that call code mode the default
+(the MCP lines near the top of this file, "Classic MCP mode is opt in", and the code-mode sandbox entry) describe
+kits generated before this stage.
+
+What stays, and why:
+
+- `generate.mcp` and `--mcp` are still parsed (`code` or `classic`) and recorded in `surface-manifest.v2.json`, so
+  an existing `lockstep.yaml` still loads. They change nothing. `mcp.searchThreshold` and `mcp.groups` are parsed and
+  not read: the token budget picks the surface. (`mcp.destructive` is read again; see the review fixes of
+  2026-12-06 below.)
+- `src/doc-calls.ts` stays for `src/kit-changelog.ts` (PR 8's). `src/legacy-emit/docs.ts` stays for the
+  quickstarts and the release notes. `src/example-synth.ts` stays for `src/client/examples.ts`,
+  `src/graph/legacy.ts`, `src/legacy-emit/plan.ts` and `src/legacy-emit/docs.ts`. Each goes when its last reader
+  moves.
+
+What generate pays for it, and how it pays less:
+
+- A kit now writes 1.7 to 2 times the files (864 against 491 on Adyen Checkout): the vendored MCP server
+  package, the kit runtime, the kit table, examples and reference pages. `pnpm build` writes
+  `dist/mcp-vendor-index.json`, the vendored package's import closure with a sha256 per file, so generate reads
+  those files instead of loading TypeScript to walk the closure. It uses the index only when every package
+  resolves and every file has the bytes the build walked; otherwise it walks, as before. The CLI and MCP launchers
+  compile on the transpile workers, so under generate the compiler stays off generate's own thread.
+- Measured paired against the base: petstore at 0.96x the base and 1.01x the anchor (bench perf); Harbor, widget,
+  Hetzner Cloud and GitHub at or under the base; Resend at 1.07x and Adyen Checkout at 1.09x over it, from the
+  extra file writes.
+- The cold-start probe's secret scan (`scripts/cold-start-probe.mjs`) refused the prepared Harbor kits for the
+  maintainer email in the vendored `zod/package.json`. Emails under a kit's `agent/runtime/node_modules/` are now
+  tolerated, as they are in a consumer's installed `node_modules`; tokens and credential patterns are not.
+
+What a kit says differently, and why:
+
+- The README's quickstart is the golden path of design-pr3 3.10, which ranks a safe list before a create. The
+  legacy README led with the write. A call that would need a made-up value for a required header is not a
+  quickstart step.
+- The README has a "Not in this kit" section: operations the spec declares and the kit omits, and operations only
+  the SDKs cover (a raw text or byte body). Design 5.11 has no such section; a reader should not find out from a
+  missing command.
+- An example value of a secret-named field reads `your-<name>`, never the spec's sample.
+- `MAINTAINING.md` no longer prints the install-by-path lines or the publish flags: publishing is PR 8's. It
+  keeps the `.lockstep-initial-release.json` content the kit's release job reads, in a code span, and the
+  spec-change steps.
+- The README's idempotency section is prose: how many writes require the key and its name on each surface. The
+  legacy section held a hand-written call per language, which the fence lint now refuses.
+- A resource `lockstep.yaml` renames (`names:` or `naming:`) names the CLI group too; every other CLI group is the
+  route's literals (design 5.5).
+
+Not met here, each for its owner:
+
+- `src/impact.ts` names the MCP surface by the TypeScript method, not the tool. (The publish gate and
+  `src/github/kit.ts` paths listed here before were fixed in the review fixes of 2026-12-06.)
+- A secret-named field's declared default still reaches `agent/table`, `cli-surface.json`, `surface-contract.json`
+  and the MCP input schema.
+- `ExampleValues` carries no cookies, so a required cookie is missing from the Python, Go and CLI examples.
+- `ExampleValues` gives a required `Idempotency-Key` no value (it counts the header as one the client sends on its
+  own, which the never-mint default does not), so the Python, Go, CLI and MCP examples of such a write omit it.
+  TypeScript's type requires it, so its example carries `"example"`.
+- A planted build in the bench (`plantCopy`, `bench/criteria/check-engine/support.ts`) copies no
+  `dist/kit-runtime-bundle.json`, so every criterion that plants a bug in a build fails to generate
+  (`bench/test/spec-truth.test.ts`). That file is the stick.
+- The CLI help example of a binary multipart field is refused by the CLI itself, with a message that names
+  TypeScript types. It fails closed (nothing is sent).
+- `--dry-run` on a command that needs `--yes` still asks for `--yes`: the confirmation gate in
+  `src/kit-runtime/cli` runs before the dry run. Nothing is sent, but the AGENTS.md surface map line of such a
+  command with no arguments (Resend's `suppressions batch remove`) does not run as written (bench `cli/AGT-2`).
+- `AGENTS.md` ships in the npm package (D10) and names the `lockstep` commands that maintain the kit, so bench
+  `ts-sdk/N5` reads a generator name in a shipped document. Moving those lines to `MAINTAINING.md`, which does not
+  ship, is the likely fix; it changes the docs, so it waits for a decision.
+- The Polar perf budget cannot run: the cached Polar spec's sha256 is not the one `bench/data` pins.
+
+## PR 7 review fixes: what the two adversarial reviews changed (2026-12-06)
+
+Each line is a finding of the PR 7 reviews at 630a9ee8 and what was done about it. None of them takes or changes a
+founder default (D1 to D11 above).
+
+- The kit's CI runs no tool it fetches by name. The MCP job used to run `npx -y @modelcontextprotocol/inspector@2.18.0`
+  and `npx -y @modelcontextprotocol/conformance@0.2.0-alpha.12`. npx resolves each package's dependency ranges when
+  it runs, so the version pin did not fix the bytes, and the npm release of the suite (gitHead f44482b, 2026-10-01)
+  is not the commit gate G7-01 measures (96a6f94). Now tools/list runs through a stdio client of a few lines written
+  into the job (initialize, then tools/list; an empty list, an error, a server that exits or a stdout line that is
+  not JSON-RPC fails), and the suite is fetched at the gate's commit by its full sha, installed with `npm ci
+  --ignore-scripts` from its own lockfile (every package checked against its integrity hash) and built with its own
+  build script. `KIT_CI_PINS` in `src/surfaces/kit-ci.ts` and `conformance` in `bench/data/gates/pr7.json` are one
+  pin: a test fails when they differ, so whoever moves the gate's pin (a stick change, through the ledger) moves the
+  kit's in the same change. The suite's code still runs in the customer's CI, with `contents: read` and placeholder
+  credentials only. Bench criterion `mcp/Q2` looks for the inspector by name, so it now reads "no inspector
+  tools/list" where it read "the inspector runs without --strict": partial both times. What would flip this: a
+  founder decision that a kit's CI runs no third-party code by default, which makes the MCP job opt in.
+- No kit declares a typed output schema by default yet, and its docs now say so. `--output-schemas verified` types a
+  result only for an operation whose `.lockstep/contracts.json` entry is verified, and no lockstep command writes
+  that file: `check` does not, and generate builds no evidence from the spec's own examples. Building that evidence
+  is design-pr7 4.7's and was not done here; the review's other option was taken. MCP.md states, per kit, how many
+  tools declare an output schema by default (none, for every kit generated today) and that `--output-schemas always`
+  declares the spec's type on every tool. `docs/mcp-server.md` says the same.
+- generate over a kit from the release before PR 7 removes what PR 7 replaced: `cli.ts`, `mcp.ts`, `mcp-server.ts`,
+  `surface-manifest.json` and `dist/cli.*`, `dist/mcp.*`, `dist/mcp-server.*`. Before, they stayed, and `dist` ships
+  in the npm package, so the code-mode module went out with an upgraded kit. The rule is the one `ir.json` already
+  had, widened to a fixed list (`isRetiredKitFile` in `src/kit/generate.ts`): a file goes only when the folder's
+  artifact-manifest.json records it with the bytes it still has; an edited one, or one no record names, stays and
+  generate says so. It is a fixed list, not "everything the old record names that this generation does not write",
+  because some files are written only on some runs (`MIGRATION.md` with `--previous`), and those must not go.
+  `verify` reports a retired file that is still there as orphaned by an earlier release, whatever the record says,
+  and prints the `git rm` line; before, it called the dist files hand-added and did not see the root files.
+  Since the merge of main after PR 8 and PR 9, generate writes through `applyKit`, which removes every file the
+  old record lists with its bytes that this generation does not write, retired or not. The fixed list now serves
+  `writeKit` (the bench and vector subjects), generate's notice of a retired file `applyKit` kept, and verify
+  (`src/kit/verify.ts`). The GitHub release's file rule for `agent/` and `mcp/` moved with PR 8 from
+  `src/github/kit.ts` to `ownerOfFile` in `src/change/changeset.ts`.
+- `lockstep parity` counts the http column apart. That column is PR 5's control sending the spec's own request,
+  judged against the same contract, so it matches by construction; counted in the totals it made one cell in seven
+  of every match count the oracle compared with itself. `totals` and the excluded share now cover the kit's
+  surfaces only, `control` holds the http column (an additive field of `lockstep.parity/1`), and the text report
+  prints it on its own line. Bench G7-06 reads the cells and still counts http in its denominators; that is the
+  stick's to change.
+- `lockstep parity` says which files each column ran (`ran` in the JSON, two lines in the text): ts, cli and mcp run
+  the compiled `dist/sdk` and the bundled `bin/` files, python and go their source. A TypeScript source edited after
+  generation therefore reaches no parity cell; `lockstep verify` is what finds it. Refusing to run when the record
+  shows the compiled files and their sources apart was the review's other option; it was not built here.
+- The money and destructive class is decided from the spec text as well as the names, and `mcp.destructive` is read
+  again. The review found 14 of 33 labeled money or destructive Hetzner operations, 2 of 18 in the GitHub sample and
+  3 of 15 Adyen ones sent with no consent on both fronts (rebuild, poweroff, disable_backup, zone import, payment
+  sessions, donations). `safetyOf` now also reads the summary for money words, "is billed" or "increases the price"
+  for money, rebuild, erase, overwrite and power off as destructive verbs, and "permanently", "cannot be undone",
+  "deletes all" and the like for destructive, in the summary and the description above its first heading. What a
+  word rule cannot see stays a miss, and generate prints each write still sent with no consent: on the labels, 8
+  Hetzner creates that are priced (servers, volumes, floating and primary IPs, load balancers, two change_type and
+  a volume resize) and GitHub's forced ref update. Those are for `safety:` or `mcp.destructive`; bench G7-03.labels
+  counts them, and it is not met until they are set. `mcp.destructive` selectors (operationId, `METHOD /path`, a
+  dotted or tool name, `prefix.*`) class a write destructive on the CLI and in MCP; a selector that selects nothing
+  stops generate, because the write it meant would run without consent.
+- The approval link of the loopback page goes to the server's log (stderr), never into the tool result. Before, the
+  refusal text handed the model the URL with its path secret, and two HTTP requests approved its own call. The
+  model now gets an approval id, the expiry and the summary. At most 32 approvals wait at once, and expired or used
+  ones are dropped. The honest limit is in MCP.md and docs/mcp-server.md: an agent that can read the log or run
+  commands as the user can still approve its own call; `--no-approval-page` closes the page.
+- An older CLI line still runs. PR 7 made owner, repo and org context flags, so a line that gave every path
+  parameter as a word (`repos list-for-org octo-org`) was refused under the old name and the new one. When the words
+  outnumber the positionals and exactly fill the path parameters not given as flags, they fill them in path order;
+  the new grammar would refuse such a line, so there is no second reading. CLI.md says so. Bench G7-21 now replays
+  the old lines in the old grammar and leaves out spellings the kit still uses as its own name.
+- The wirekit CLI host sends the flag the CLI binding names for one call's value (`callFlag`, `--raw` on a PR 7
+  kit's surface manifest), else `--json`. Before, it sent `--raw` to every CLI, and `lockstep check` on a kit of an
+  earlier release went from 12 of 12 proven to 1 of 12 on the CLI. Parity's cli column reads the flag from the
+  manifest too.
+- A list page whose envelope breaks the spec (the items field missing or not an array) is drift, not an empty list:
+  the CLI prints one drift warning (how many places, the first path and the expected kind, never a value), and MCP
+  returns the notes beside the result as before. A body the spec types as nullable is sent as null.
+- Smaller fixes: `lockstep publish` requires and strict-compiles `agent/cli.ts` and `agent/mcp-server.ts` (it asked
+  for the deleted `cli.ts` and `mcp.ts` and refused every new kit); the GitHub release files `agent/` and `mcp/` under
+  the CLI and MCP surfaces, so a change there bumps the kit; in search mode the server instructions name the four
+  search tools, and a test covers the read tool refusing writes.
+
+## The kit table's files are packed: format lockstep.kit-table/2 (2026-12-06)
+
+G7-14 allows GitHub's table and MCP entry 3 MB. Format 1 wrote the rows as plain JSON: 7,634,204 bytes in 50 files
+for GitHub's 1,281 operations and 4,835 types. Measured on that kit before choosing: 41% of the bytes were strings
+written more than once, 25% were JSON keys, and only 2,795 of 4,835 type shapes, 1,672 of 4,974 inputs and 4,952 of
+19,381 type uses were distinct. Prose (summaries, descriptions, field docs) was 28% and almost all of it distinct, so
+no scheme that only drops repeats shrinks it much.
+
+Format 2 keeps the rows and the loader's API as they were (`tableFromFiles`, `TableSource` and every row type) and
+changes the bytes. index.json is the same but for `keys`, the key list of every packed object. A group file holds
+`strings` (every string its rows and types use, sorted and front coded), `values` (numbers, and each object or array
+the file uses twice or more, written once), one token per row in `rows` and one per type in `types`. A token is
+base-64 digits naming null, a boolean, an object (its key list, then a token per key), an array, or a reference into
+`strings` or `values`. The decoder (`Unpacker` in `src/kit-runtime/core/row.ts`) builds new objects on every read, as
+JSON.parse does, so no caller changes one row through another; it decodes a row or a type the first time it is asked
+for, and refuses a file whose rows are not where index.json says. The encoder is `src/kit-table/pack.ts`, pure and
+deterministic.
+
+A group file also keeps a plain JSON copy of each operation's key, MCP tool name and inputs (`in`, `wire`, `arg`).
+Readers outside the kit runtime read those fields as plain JSON (`readTable` in bench/gates/pr7/kit.ts, which G7-12
+and G7-13 use for argument names), and the copy costs 413,894 bytes on GitHub. Tests read and rewrite a kit's table
+through `readKitTable` and `test/helpers/kit-table.ts`, never as text.
+
+GitHub after: 2,724,975 bytes in 50 files (index 391,899; groups 2,284,245; shared 48,831), and G7-14 measures 2.73
+MB with the MCP entry. Paired against format 1 on GitHub, interleaved, 10 rounds at load 7.7 to 8.3: CLI `--help`
+(+0.2 ms), the MCP server's time to tools/list (-1.9 ms in search mode, +4.2 ms in tools mode, inside a spread of
+-34 to +21 ms) and tools mode RSS (+0.8 MB) did not move. Search mode RSS is 2.3 MB higher (2.3 to 3.5 MB over four
+runs) although its heap after GC is 1.2 MB lower: V8 grows its young generation for the decoder's allocations, and
+with the young generation held at 1 MB the new kit uses 7.4 MB less. Our reading, not measured inside V8: JSON.parse
+of a file over 100 KB allocates its objects in old space, the decoder in the young generation. `lockstep generate`
+on GitHub, 4 interleaved pairs at load 7.5 to 9.1: wall time 7.66 s before and 7.56 s after (medians, paired
+difference -0.2 s), peak RSS 1,305 MB before and 1,270 MB after. The table write is about 75 ms against 31 ms, and
+the same table gives the same bytes in two generate runs.
+
+Not taken: compressing the files with node:zlib (no dependency, but the bytes depend on the zlib Node bundles, so the
+same table could give different files on two machines, and every plain JSON reader would have to inflate); dropping
+fields the runtime does not read today (the rows are the contract, and the tests compare them field by field);
+moving prose out of agent/table (that passes the gate by moving bytes, not by removing them). What would flip this:
+a reader outside the kit runtime that needs more than the plain copy holds. It reads through `readKitTable`, or the
+copy grows.

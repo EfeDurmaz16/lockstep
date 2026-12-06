@@ -13,15 +13,23 @@
  *
  * `SubjectCall.operationKey` is fenceKey(fence); `input` is not read. A fence that sends no
  * request is not-provable.
+ *
+ * A kit with examples/catalog.yaml (the contract docs renderer) proves its fences through parity (design-pr7 seam
+ * S5-3): a fence marked `<!-- example: <id> <lang> -->` is an excerpt of a tested example program, so the subject
+ * runs that program's example on the session (src/parity/fences.ts) instead of the excerpt, once its text is the
+ * example's. A curl fence still runs as written. A fence marked `<!-- static: <kind> -->` is not an example.
  */
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import ts from "typescript";
+import { CATALOG_FILE } from "../examples/catalog.js";
 import { pythonArgv } from "../python-floor.js";
 import type { SpawnResult } from "../runtime/spawn.js";
 import type { JsonValue } from "../source/json.js";
 import { readSurfaceManifest, type SurfaceManifestV2, type SurfaceName } from "../surface/manifest.js";
 import { strictTypeErrors } from "../typecheck.js";
+import type { FenceRunner } from "../parity/fences.js";
+import type { EvidenceRecord } from "../targets/types.js";
 import type { Outcome } from "../wirekit/protocol.js";
 import { DOCS_ID, FAKE_CREDENTIAL, clip as clipTo, words as wordsTo } from "./text.js";
 import type { DocsFence, DocsSubject, NotProvable, SubjectCall, SubjectDeps, SubjectResult, SubjectSource, SubjectSpec, Unbound } from "./types.js";
@@ -54,18 +62,32 @@ interface RawFence {
   body: string;
   /** Marked `<!-- setup -->`: runs before every later fence of its language that builds no client of its own. */
   setup: boolean;
+  /** The include marker on the line before it, when it has one. */
+  mark?: FenceMark;
+}
+
+/** `<!-- example: <id> <lang> -->`: the fence is the tagged text of a tested example. `<!-- static: <kind> [<id>] -->`: a static kind the fence lint checks. */
+export type FenceMark = { kind: "example"; id: string; lang: string } | { kind: "static"; what: string };
+
+/** The marker as the generator's fence lint reads it (src/surfaces/docs/lint.ts); an example marker without its language is none. */
+function markOf(text: string): FenceMark | undefined {
+  const marker = /^<!--\s*(example|static):\s*(.*?)\s*-->$/.exec(text);
+  if (!marker) return undefined;
+  const [first, second] = marker[2]!.split(/\s+/).filter(Boolean);
+  if (marker[1] === "static") return { kind: "static", what: first ?? "" };
+  return first && second ? { kind: "example", id: first, lang: second } : undefined;
 }
 
 /** Every fence of a markdown text outside verbatim blocks, with the line it opens on. */
 function scanFences(file: string, markdown: string): RawFence[] {
   const out: RawFence[] = [];
   let verbatim = false;
-  let open: { lang: string; line: number; body: string[]; setup: boolean } | undefined;
+  let open: { lang: string; line: number; body: string[]; setup: boolean; mark: FenceMark | undefined } | undefined;
   let lastText = "";
   for (const [index, line] of markdown.split(/\r?\n/).entries()) {
     if (open) {
       if (/^```\s*$/.test(line)) {
-        out.push({ file, line: open.line, lang: open.lang, body: `${open.body.join("\n")}\n`, setup: open.setup });
+        out.push({ file, line: open.line, lang: open.lang, body: `${open.body.join("\n")}\n`, setup: open.setup, ...(open.mark ? { mark: open.mark } : {}) });
         open = undefined;
         lastText = "";
       } else open.body.push(line);
@@ -80,7 +102,7 @@ function scanFences(file: string, markdown: string): RawFence[] {
       continue;
     }
     const fence = /^```([A-Za-z0-9]*)\s*$/.exec(line);
-    if (fence) open = { lang: (fence[1] ?? "").toLowerCase(), line: index + 1, body: [], setup: /<!--\s*setup\s*-->$/.test(lastText) };
+    if (fence) open = { lang: (fence[1] ?? "").toLowerCase(), line: index + 1, body: [], setup: /<!--\s*setup\s*-->$/.test(lastText), mark: markOf(lastText) };
     else if (line.trim()) lastText = line.trim();
   }
   return out;
@@ -93,7 +115,7 @@ function family(lang: string): "sh" | "ts" | "python" | undefined {
   return undefined;
 }
 
-/** POSIX-ish words: single quotes literal, double quotes and bare words expand $NAME. */
+/** POSIX-ish words: single quotes literal, double quotes and bare words expand $NAME, a backslash outside quotes keeps the next character (`'isn'\''t'` is one word). */
 export function shellWords(line: string, env: Readonly<Record<string, string | undefined>>): string[] {
   const words: string[] = [];
   let current = "";
@@ -127,9 +149,14 @@ export function shellWords(line: string, env: Readonly<Record<string, string | u
       if (started) words.push(current);
       current = "";
       started = false;
+    } else if (char === "\\" && index + 1 < line.length) {
+      current += line[index + 1];
+      index += 1;
+      started = true;
     } else {
       let end = index;
-      while (end < line.length && !/[\s'"]/.test(line[end]!)) end += 1;
+      while (end < line.length && !/[\s'"\\]/.test(line[end]!)) end += 1;
+      if (end === index) end += 1;
       current += expand(line.slice(index, end));
       index = end - 1;
       started = true;
@@ -163,7 +190,7 @@ function labeledUnrunnable(body: string): boolean {
 
 function isExample(fence: RawFence): boolean {
   const lang = family(fence.lang);
-  if (!lang || fence.setup) return false;
+  if (!lang || fence.setup || fence.mark?.kind === "static") return false;
   return lang !== "sh" || !shellSetupOnly(fence.body);
 }
 
@@ -223,6 +250,19 @@ function readDocs(kitDir: string): KitDocs {
 /** The example fences of a kit's README and quickstart, with file and line. Setup, install, output and Go fences are not examples. */
 export function docsFences(kitDir: string): DocsFence[] {
   return readDocs(kitDir).examples.map((row) => row.fence);
+}
+
+/** Every fence with a language in a kit's README and quickstart (outside verbatim blocks), with its marker: what parity's fence check reads. */
+export function markedFences(kitDir: string): Array<{ file: string; line: number; lang: string; code: string; mark?: FenceMark }> {
+  const out: Array<{ file: string; line: number; lang: string; code: string; mark?: FenceMark }> = [];
+  for (const file of DOCS_FILES) {
+    const path = join(kitDir, file);
+    if (!existsSync(path)) continue;
+    for (const raw of scanFences(file, readFileSync(path, "utf8"))) {
+      if (raw.lang) out.push({ file, line: raw.line, lang: raw.lang, code: raw.body, ...(raw.mark ? { mark: raw.mark } : {}) });
+    }
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------- run */
@@ -330,7 +370,9 @@ const PYTHON_RUNNER = "import runpy, sys\nsys.path.insert(0, sys.argv[1])\nrunpy
 interface Plan {
   fence: DocsFence;
   key: string;
-  runner?: "curl" | "cli" | "ts" | "python";
+  runner?: "curl" | "cli" | "ts" | "python" | "parity";
+  /** The example a catalog kit's fence includes, run by parity's driver for its language. */
+  include?: { id: string; lang: string };
   body: string;
   command: string;
   unbound?: Unbound;
@@ -356,15 +398,21 @@ export function docsSubject(kitDir: string, deps: SubjectDeps, source: Extract<S
     return { ...(names?.baseUrl ? { [names.baseUrl]: session.baseUrl } : {}), ...(names?.credential ? { [names.credential]: token } : {}) };
   };
   const classOf = { ts: manifest?.packages.ts?.clientExport, python: manifest?.packages.python?.clientClass };
+  // S5-3: a kit with an example catalog proves its fences through parity.
+  const catalogKit = existsSync(join(kit, CATALOG_FILE));
 
   const plans = new Map<string, Plan>();
-  for (const { fence } of docs.examples) {
+  for (const { fence, raw } of docs.examples) {
     const key = fenceKey(fence);
     const plan: Plan = { fence, key, body: fence.code, command: "" };
     const cannot = (reason: NotProvable, detail: string): void => {
       plan.unbound = { reason, detail };
     };
     if (!manifest) cannot("load-failed", `the kit has no readable surface manifest: ${unreadable}`);
+    else if (catalogKit && raw.mark?.kind === "example" && raw.mark.lang !== "curl") {
+      plan.runner = "parity";
+      plan.include = { id: raw.mark.id, lang: raw.mark.lang };
+    } else if (catalogKit && !raw.mark) cannot("no-binding", "the fence is not an include of a tested example (LS-PARITY-FENCE): a kit with examples/catalog.yaml marks each example fence <!-- example: <id> <lang> -->");
     else if (labeledUnrunnable(fence.code)) cannot("no-binding", "the example is labeled unrunnable");
     else if (fence.lang === "sh") {
       plan.command = shellCommand(fence.code);
@@ -459,6 +507,33 @@ export function docsSubject(kitDir: string, deps: SubjectDeps, source: Extract<S
 
   const run = (plan: Plan): Promise<Ran> => (plan.runner === "curl" ? runCurl(plan) : plan.runner === "cli" ? runCli(plan) : plan.runner === "ts" ? runTs(plan) : runPython(plan));
 
+  /** Runs a fence as written on the session: one window around the run. */
+  async function asWritten(plan: Plan, call: SubjectCall): Promise<Ran & { records: EvidenceRecord[]; ms: number }> {
+    session.begin(call.callId, call.script);
+    const started = Date.now();
+    let ran: Ran;
+    try {
+      ran = await run(plan);
+    } catch (error) {
+      ran = { failed: "load-failed", detail: words(error) };
+    }
+    const ms = Date.now() - started;
+    return { ...ran, records: await session.end(), ms };
+  }
+
+  // Loaded on the first catalog fence only: parity brings the wirekit hosts with it.
+  let parity: Promise<FenceRunner> | undefined;
+  /** Runs the tested example a fence includes, through parity's driver for its language, on the session. */
+  async function byParity(plan: Plan, call: SubjectCall): Promise<Ran & { records: EvidenceRecord[]; ms: number }> {
+    try {
+      parity ??= import("../parity/fences.js").then(({ fenceRunner }) => fenceRunner(kit, { session, runtime, scratch: join(deps.scratch, "parity"), goCacheDir: deps.goCacheDir, credential: token }));
+      const proved = await (await parity).run(plan.fence.code, plan.include!, call);
+      return "failed" in proved ? { ...proved, records: [], ms: 0 } : proved;
+    } catch (error) {
+      return { failed: "load-failed", detail: words(error), records: [], ms: 0 };
+    }
+  }
+
   const spec: SubjectSpec = {
     id: DOCS_ID,
     target: "docs",
@@ -485,16 +560,7 @@ export function docsSubject(kitDir: string, deps: SubjectDeps, source: Extract<S
       if (call.mode !== "call") return Promise.resolve(notProvable("unsupported-mode", `a docs example runs as written; it has no ${call.mode} mode`));
       if (closed) return Promise.resolve(notProvable("load-failed", "the docs subject is closed"));
       const work = async (): Promise<SubjectResult> => {
-        session.begin(call.callId, call.script);
-        const started = Date.now();
-        let ran: Ran;
-        try {
-          ran = await run(plan);
-        } catch (error) {
-          ran = { failed: "load-failed", detail: words(error) };
-        }
-        const ms = Date.now() - started;
-        const records = await session.end();
+        const { records, ms, ...ran } = plan.runner === "parity" ? await byParity(plan, call) : await asWritten(plan, call);
         if ("failed" in ran) return notProvable(ran.failed, ran.detail);
         if (records.length === 0) {
           const said = ran.outcome.kind === "error" ? `: ${ran.outcome.error.message}` : "";
@@ -509,6 +575,7 @@ export function docsSubject(kitDir: string, deps: SubjectDeps, source: Extract<S
     async close() {
       closed = true;
       await queue;
+      if (parity) await (await parity.catch(() => undefined))?.close();
     },
   };
 }

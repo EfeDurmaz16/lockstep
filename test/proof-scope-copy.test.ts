@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { parseGraphql } from "../src/graphql.js";
 
 const USER_DOCS = [
@@ -38,12 +38,14 @@ describe("generated-kit proof scope copy", () => {
     expect(text).not.toContain("four sampled checks");
     expect(text).toContain("judges a kit against the spec on real HTTP");
     expect(text).toContain("does not run the README examples of a kit");
-    expect(text).toContain("`mcp.ts` dispatch module");
-    expect(text).toContain("no JSON-RPC transport or server entrypoint");
+    // The code-mode `mcp.ts` module is gone (campaign 2 PR 7): the docs point at the server, not the module.
+    expect(text).not.toContain("`mcp.ts` dispatch module");
+    expect(text).not.toContain("`search` and `execute`");
+    expect(text).toContain("[mcp-server.md](mcp-server.md)");
     expect(text).toContain("`openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL");
     expect(text).not.toContain("GraphQL output is not a regeneration-ready kit project");
-    expect(text).toContain("one tool definition and dispatch branch per modeled operation");
-    expect(text).toContain("refuses more than 15 modeled operations");
+    expect(text).not.toContain("one tool definition and dispatch branch per modeled operation");
+    expect(text).toContain("a fixed search, describe, read, write set when it does not");
     expect(text).not.toContain("one handler per operation");
   });
 
@@ -83,13 +85,12 @@ describe("generated-kit proof scope copy", () => {
       "                items: { type: string }",
       "",
     ].join("\n");
-    const ir = parseOpenApi("sample", spec);
-    const readme = generateSurfaces(ir, { specText: spec }).files["MAINTAINING.md"] ?? "";
+    const ir = specView("sample", spec);
+    const readme = viewKit(ir, { specText: spec }).files["MAINTAINING.md"] ?? "";
 
-    expect(readme).toContain("four sampled checks");
-    expect(readme).toContain("sampled evidence about a fresh temporary regeneration, not the exact files in this folder");
-    expect(readme).toContain("A fresh temporary generation represents both in `lockstep check`");
-    expect(readme).toContain("When generation starts from an OpenAPI file");
+    // The contract MAINTAINING.md (design-pr7 5.11) says what verify and check do, as commands, with no proof claim.
+    expect(readme).toContain("`lockstep check` sends the spec's cases");
+    expect(readme).not.toMatch(/\bproo?f|\bprove[sn]?\b/i);
     expect(readme).not.toContain("This kit ships proof");
     expect(readme).not.toContain("both pass `lockstep check`");
   });
@@ -97,7 +98,7 @@ describe("generated-kit proof scope copy", () => {
   it("emits a GraphQL project that regenerates from the preserved SDL", () => {
     const sdl = "type Query { ping: String! }\n";
     const ir = parseGraphql("schema.graphql", sdl);
-    const files = generateSurfaces(ir, { specText: sdl }).files;
+    const files = viewKit(ir, { specText: sdl }).files;
     const readme = files["MAINTAINING.md"] ?? "";
     const agents = files["AGENTS.md"] ?? "";
     const project = files["lockstep.yaml"] ?? "";
@@ -107,10 +108,9 @@ describe("generated-kit proof scope copy", () => {
     expect(files["schema.graphql"]).toBe(sdl);
     expect(files["openapi.yaml"]).toBeUndefined();
     expect(project).toContain("spec: ./schema.graphql");
-    expect(readme).toContain("Keep `schema.graphql` and `lockstep.yaml` in this folder");
-    expect(readme).toContain("`schema.graphql` is a copy of that input SDL");
+    expect(readme).toContain("Keep `schema.graphql`, the copy of the spec this kit was generated from, and `lockstep.yaml` in this folder");
     expect(readme).toContain("lockstep generate");
-    expect(agents).toContain("update `schema.graphql`, regenerate, check");
+    expect(agents).toContain("change `schema.graphql` or `lockstep.yaml` and run `lockstep generate`");
     expect(workflow).toMatch(/uses: EfeDurmaz16\/lockstep@[0-9a-f]{40} # lockstep-action/);
     expect(workflow).toContain('verify: "true"');
     expect(workflow).toContain('check: "true"');
@@ -119,12 +119,4 @@ describe("generated-kit proof scope copy", () => {
     expect(readme).not.toContain("When generation starts from an OpenAPI file");
   });
 
-  it("describes classic MCP as one dispatch branch per modeled operation", () => {
-    const spec = "openapi: 3.0.3\ninfo: { title: Classic, version: '1' }\npaths: {}\n";
-    const ir = parseOpenApi("classic", spec);
-    const files = generateSurfaces(ir, { mcpMode: "classic" }).files;
-
-    expect(files["AGENTS.md"]).toContain("one tool definition and dispatch branch per modeled operation");
-    expect(files["AGENTS.md"]).toContain("through shared `callTool`");
-  });
 });

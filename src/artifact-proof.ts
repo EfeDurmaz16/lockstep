@@ -718,10 +718,13 @@ export function runArtifactProof(dir: string, options: ArtifactProofOptions = {}
       runOrThrow(runner, bin, ["--help"], consumer, env);
       return `fresh ${expected.npm.bin} executable`;
     });
+    // The MCP server is the package's second bin over the kit runtime (campaign 2 PR 7); there is no ./mcp export.
     prove("npm.mcp.smoke", () => {
       const expected = requireNpmConsumer();
-      runOrThrow(runner, "node", ["--input-type=module", "--eval", `import * as mcp from ${JSON.stringify(`${expected.npm.name}/mcp`)}; if (typeof mcp.callTool !== "function") throw new Error("callTool export missing")`], consumer, env);
-      return "fresh MCP subpath import exposes callTool";
+      const name = `${expected.npm.bin}-mcp`;
+      const bin = join(consumer, "node_modules", ".bin", process.platform === "win32" ? `${name}.cmd` : name);
+      runOrThrow(runner, bin, ["--help"], consumer, env);
+      return `fresh ${name} executable`;
     });
 
     const pythonDist = join(temp, "python-dist");

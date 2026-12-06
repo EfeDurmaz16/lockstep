@@ -1,0 +1,50 @@
+{
+  "id": "pure-collect-failure-after-rows",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a page that fails after some rows says how many were fetched and that requests were sent",
+  "table": "page-styles",
+  "op": "GET /logs",
+  "raw": {
+    "values": {}
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "network",
+      "sent": "yes",
+      "detail": {
+        "fetched": 2
+      }
+    }
+  },
+  "context": {
+    "mode": "collect",
+    "paging": {
+      "limit": 10,
+      "pageSize": 2,
+      "maxAll": 10000
+    }
+  },
+  "bridge": [
+    {
+      "page": [
+        {
+          "id": "r1"
+        },
+        {
+          "id": "r2"
+        }
+      ],
+      "hasNext": true,
+      "token": "t1"
+    },
+    {
+      "failure": {
+        "kind": "network",
+        "sent": "maybe",
+        "message": "reset"
+      }
+    }
+  ]
+}

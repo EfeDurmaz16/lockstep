@@ -1,0 +1,9 @@
+{
+  "id": "target-stdin-empty",
+  "kind": "target",
+  "why": "an empty credential from stdin is config_invalid",
+  "expect": {
+    "failure": "config_invalid"
+  },
+  "stdinToken": "\n"
+}

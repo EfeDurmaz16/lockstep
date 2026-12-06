@@ -17,9 +17,12 @@ export const PY_DEPENDENCIES = ["httpx>=0.27.0", "pydantic>=2.11,<2.14", "typing
 export const PY_DEV = ["pyright==1.1.411", "pytest==8.3.5"] as const;
 
 /** The sdist members besides PKG-INFO, the same list release-manifest.json's sdistFiles is computed from. */
+// The docs of every surface ship in the sdist too (design-pr7 D9): the reference pages, CLI.md, MCP.md, api.md,
+// llms.txt and the tested examples they include, anchored to the kit root. src/release-artifacts.ts sdistFiles lists the same paths.
 const SDIST_INCLUDE = (packageRoot: string): string[] => [
   `${packageRoot}/**`, "README.md", "CHANGELOG.md", "pyproject.toml", "quickstart.py", "quickstart_async.py",
-  "tests/smoke.py", "tests/typecheck.py", "artifact-manifest.json", "release-manifest.json", "surface-manifest.json",
+  "tests/smoke.py", "tests/typecheck.py", "artifact-manifest.json", "release-manifest.json", "/surface-manifest.v2.json",
+  "/CLI.md", "/MCP.md", "/api.md", "/llms.txt", "/reference/**", "/examples/**",
 ];
 
 function toml(value: string): string {

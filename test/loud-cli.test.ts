@@ -10,7 +10,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { startReferenceServer } from "../src/serve.js";
 import { specUrlCommands } from "../src/spec-source.js";
 
@@ -235,7 +235,7 @@ describe("vacuous success becomes exit 2", () => {
   });
 
   it("audit with scenarios but no client exits 2 and points at adapt", async () => {
-    const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const harbor = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const server = await startReferenceServer(harbor);
     const dir = project("audit-noclient");
     writeFileSync(join(dir, "scenarios.yaml"), "name: Harbor\nscenarios:\n  - id: health\n    name: health\n    auth: false\n    steps:\n      - id: get-health\n        operation: getHealth\n        name: health\n        auth: false\n");

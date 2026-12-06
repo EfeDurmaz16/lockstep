@@ -60,9 +60,9 @@ interface ChildEnv {
   extra: Record<string, string | null>;
 }
 
-async function runChild(ctx: RuntimeContext, program: string, args: readonly string[], env: ChildEnv, options: { timeoutMs: number; stdin?: string; cwd: string }): Promise<SpawnResult | { error: string }> {
+async function runChild(ctx: RuntimeContext, program: string, args: readonly string[], env: ChildEnv, options: { timeoutMs: number; stdin?: string; stdinOpenUntil?: (stdout: string) => boolean; cwd: string }): Promise<SpawnResult | { error: string }> {
   try {
-    return await ctx.spawn.run(program, args, { cwd: options.cwd, envAllow: env.allow, env: env.extra, timeoutMs: options.timeoutMs, ...(options.stdin !== undefined ? { stdin: options.stdin } : {}), outputCapBytes: 8 * 1024 * 1024 });
+    return await ctx.spawn.run(program, args, { cwd: options.cwd, envAllow: env.allow, env: env.extra, timeoutMs: options.timeoutMs, ...(options.stdin !== undefined ? { stdin: options.stdin } : {}), ...(options.stdinOpenUntil ? { stdinOpenUntil: options.stdinOpenUntil } : {}), outputCapBytes: 8 * 1024 * 1024 });
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   }
@@ -129,7 +129,10 @@ async function stdioRequest(
   let last = "";
   for (const era of options.era ? [options.era] : (["modern", "legacy"] as const)) {
     const { text, id } = rpcLines(era, method, params);
-    const ran = await runChild(ctx, program, args, env, { timeoutMs: options.timeoutMs, stdin: text, cwd: options.cwd });
+    // Once the era is known the server answers it, so stdin stays open until the reply: a server on the official
+    // SDK drops a request still in flight when stdin ends (a tools/call that waits on the API). The era probe
+    // still closes stdin at once, so a server that ignores the wrong era's request exits instead of timing out.
+    const ran = await runChild(ctx, program, args, env, { timeoutMs: options.timeoutMs, stdin: text, ...(options.era ? { stdinOpenUntil: (stdout: string) => replyOf(stdout, id) !== undefined } : {}), cwd: options.cwd });
     if ("error" in ran) return { error: ran.error };
     const reply = replyOf(ran.stdout, id);
     if (reply && !reply.error) return { reply, era };
@@ -270,12 +273,19 @@ export interface HelpPage {
 /** The help and completion commands cobra, commander and clap add to every CLI. */
 const BUILT_IN_COMMANDS = new Set(["help", "completion"]);
 const HEADER = /^ {0,2}([A-Za-z][A-Za-z -]*?)\s*:?\s*$/;
+/**
+ * Lockstep's own kit CLI (src/kit-runtime/cli/help.ts) packs its root groups several to a line, each with its
+ * command count ("customers (4) health (1) whoami"), and writes a flag's type in a padded column
+ * ("--status   enum: a|b"). A packed line has at least one counted name and nothing but names.
+ */
+const PACKED_ROW = /^\s+[A-Za-z0-9][\w:.-]*(?: \(\d+\))?(?:\s+[A-Za-z0-9][\w:.-]*(?: \(\d+\))?)*\s*$/;
+const TYPE_COLUMN = /^\s{2,}(string|integer|number|boolean|object|array|enum:|one of:)(?=[\s:(]|$)/;
 
 function sectionKind(label: string): "commands" | "flags" | "other-flags" | undefined {
   const text = label.toLowerCase().trim();
   if (/^(global|inherited|persistent|common)\b/.test(text) && /(flags|options)$/.test(text)) return "other-flags";
   if (/(flags|options|arguments and options)$/.test(text)) return "flags";
-  if (/(commands|subcommands|resources|topics)$/.test(text) || text === "command") return "commands";
+  if (/(commands|subcommands|resources|topics|groups)$/.test(text) || text === "command") return "commands";
   return undefined;
 }
 
@@ -300,6 +310,12 @@ export function parseHelp(text: string): HelpPage {
       continue;
     }
     if (section === "commands") {
+      if (/ \(\d+\)/.test(line) && PACKED_ROW.test(line)) {
+        for (const name of line.trim().replace(/ \(\d+\)/g, "").split(/\s+/)) {
+          if (!BUILT_IN_COMMANDS.has(name) && !page.commands.some((command) => command.name === name)) page.commands.push({ name });
+        }
+        continue;
+      }
       const row = /^\s+([A-Za-z0-9][\w:.-]*)((?:[|,]\s*[\w-]+)*)(.*)$/.exec(line);
       if (!row) continue;
       const name = row[1]!;
@@ -312,7 +328,8 @@ export function parseHelp(text: string): HelpPage {
       const flag = row[1]!;
       if (flag === "--help" || flag === "--version") continue;
       const value = row[2];
-      const takesValue = value !== undefined && /^(<.*>|\[.*\]|[A-Z][A-Z_]*|string|strings|int|int\d*|uint|float\d*|duration|stringArray|stringSlice|value|number|path|file|text|integer)$/.test(value);
+      const column = value === undefined ? TYPE_COLUMN.exec(row[3] ?? "")?.[1] : undefined;
+      const takesValue = (value !== undefined && /^(<.*>|\[.*\]|[A-Z][A-Z_]*|string|strings|int|int\d*|uint|float\d*|duration|stringArray|stringSlice|value|number|path|file|text|integer)$/.test(value)) || (column !== undefined && column !== "boolean");
       const rest = `${takesValue ? "" : (value ?? "")}${row[3] ?? ""}`.trim();
       page.flags.push({ flag, takesValue, required: /\brequired\b/i.test(rest), ...(rest ? { description: rest } : {}) });
     }

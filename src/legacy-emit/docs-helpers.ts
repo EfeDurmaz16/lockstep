@@ -208,7 +208,7 @@ export function pyType(
  * every reference; the class form is under `from __future__ import annotations` and does
  * not need to. Either way a declaration may sit anywhere in the file.
  */
-export function pyTypedDict(
+function pyTypedDict(
   ident: string,
   schema: Extract<Schema, { kind: "object" }>,
   aliases: Map<string, string>,

@@ -10,7 +10,7 @@ import { createRuntimeContext } from "../src/runtime/context.js";
 import { parseScenarioDoc } from "../src/scenario.js";
 import { header } from "../src/wirekit/exchange.js";
 import type { Script } from "../src/wirekit/script.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { callOf, subjectsOnSessions } from "./support/subjects-on-sessions.js";
 
 const ROOT = resolve("examples/whop");
@@ -59,7 +59,7 @@ describe("Whop Fern adapter contract", () => {
       }>;
     };
     const client = config.clients.find((item) => item.id === "published-ts");
-    const ir = parseOpenApi(resolve(ROOT, "openapi.yaml"), text(`${ROOT}/openapi.yaml`));
+    const ir = specView(resolve(ROOT, "openapi.yaml"), text(`${ROOT}/openapi.yaml`));
 
     expect(pkg.dependencies["@whop/sdk"]).toBe(VERSION);
     expect(lock.packages["node_modules/@whop/sdk"]).toMatchObject({ version: VERSION, integrity: NPM_INTEGRITY });

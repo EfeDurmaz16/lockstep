@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -331,6 +332,27 @@ func TestCrossOriginDownloadDropsCredentials(t *testing.T) {
 	}
 }
 
+// A 3xx the runtime does not follow (a 302 with no Location, a 304) is the
+// answer, as TypeScript and Python read it: only a status of 400 or more is an
+// error. GitHub declares such a 302 as the success of its log and archive
+// downloads.
+func TestUnfollowedRedirectIsTheAnswer(t *testing.T) {
+	s := server(t, ScriptedResponse{Status: 302}, ScriptedResponse{Status: 304})
+	c := client(t, testConstants(s.URL))
+	op := &Operation{ID: "files.download", Method: "get", Path: "/v1/files/{id}", Fields: []Param{{Wire: "id", In: "path"}}, Response: "bytes", Retry: "safe"}
+	var data []byte
+	if err := c.Call(context.Background(), op, Input{Path: []any{"f"}}, &data); err != nil || len(data) != 0 {
+		t.Fatalf("302 with no Location: %v, %d bytes", err, len(data))
+	}
+	var item map[string]any
+	if err := c.Call(context.Background(), getItem, Input{Path: []any{"1"}}, &item); err != nil || item != nil {
+		t.Fatalf("304: %v, %v", err, item)
+	}
+	if len(s.Requests()) != 2 {
+		t.Fatalf("%d requests, want 2 (no retry)", len(s.Requests()))
+	}
+}
+
 func TestErrorFieldsAndRedaction(t *testing.T) {
 	s := server(t, status(401, `{"error":{"type":"invalid_key","message":"The key sk_test_123 is not valid"}}`, "X-Github-Request-Id", "GH:1"))
 	err := client(t, testConstants(s.URL)).Call(context.Background(), getItem, Input{Path: []any{"1"}}, nil)
@@ -606,6 +628,44 @@ func TestACursorWhoseNextIsALinkFollowsTheLinkQueryAndAnotherPathEnds(t *testing
 	// The link's whole query replaces the query (Go encodes it in key order).
 	if strings.Join(sent, " ") != "/v1/items?limit=2 /v1/items?cursor=B&limit=1&snapshot=xyz /v1/items?" {
 		t.Fatalf("sent %v", sent)
+	}
+}
+
+// GitHub's after, cursor and since lists name a cursor input and no response
+// field; their next page is in the Link header, followed on this origin only.
+func TestACursorWithNoNamedFieldGoesOnInTheLinkHeaderOnThisOriginOnly(t *testing.T) {
+	other := server(t, json200(`[{"id":99}]`))
+	s := server(t,
+		status(200, `[{"id":1}]`, "Link", `</v1/items?since=46>; rel="next"`),
+		json200(`[{"id":46}]`),
+		status(200, `[{"id":2}]`, "Link", "<"+other.URL+`/v1/items?since=2>; rel="next"`),
+	)
+	op := &Operation{ID: "users.list", Method: "get", Path: "/v1/items", Response: "json", Retry: "safe",
+		Fields: []Param{{Wire: "since", In: "query"}},
+		Page:   &PageSpec{Items: []any{}, Step: PageStep{Kind: "cursor", Param: &Slot{In: "query", Name: "since"}, Next: []any{}}}}
+	c := client(t, testConstants(s.URL))
+	walk := func() []string {
+		var ids []string
+		for item, err := range Paginate[map[string]any](context.Background(), c, op, Input{}).All() {
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, fmt.Sprint(item["id"]))
+		}
+		return ids
+	}
+	if ids := walk(); strings.Join(ids, ",") != "1,46" {
+		t.Fatalf("walked %v", ids)
+	}
+	if ids := walk(); strings.Join(ids, ",") != "2" {
+		t.Fatalf("walked %v", ids)
+	}
+	var sent []string
+	for _, r := range s.Requests() {
+		sent = append(sent, r.Path+"?"+r.RawQuery)
+	}
+	if strings.Join(sent, " ") != "/v1/items? /v1/items?since=46 /v1/items?" || len(other.Requests()) != 0 {
+		t.Fatalf("sent %v, other origin saw %d", sent, len(other.Requests()))
 	}
 }
 

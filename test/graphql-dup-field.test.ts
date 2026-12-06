@@ -3,9 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseGraphql } from "../src/graphql.js";
-import { generateSurfaces } from "./helpers/compat.js";
+import { viewKit } from "./helpers/kit-gen.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
+import { tableRows } from "./helpers/cli-surface.js";
 
 // Query.review and Mutation.review are legal SDL (separate root namespaces).
 // Every naming path must use the type-graph resource, or both ops collapse
@@ -24,7 +25,7 @@ describe("same-named fields on different resources stay distinct", () => {
     const dir = mkdtempSync(join(tmpdir(), "dup-"));
     const path = join(dir, "dup.graphql");
     writeFileSync(path, SDL);
-    const files = generateSurfaces(parseGraphql(path, SDL), { sanitizeIds: true }).files;
+    const files = viewKit(parseGraphql(path, SDL), { sanitizeIds: true }).files;
     // Each review lands on its own resource with its own params type; nothing collapses into a root resource.
     const manifest = JSON.parse(files["surface-manifest.v2.json"] ?? "{}") as { operations: { key: string; ts?: { path: string[] } }[] };
     const paths = manifest.operations.map((row) => row.ts?.path.join(".")).sort();
@@ -37,7 +38,8 @@ export type Both = [TeamsReviewParams, UsersReviewParams];
 export type Root = import("./sdk.ts").RootReviewParams;
 `);
     expect(strictTypeErrors(kit, ["probe.ts"])).toEqual([]);
-    const mcp = files["mcp.ts"] ?? "";
-    expect(mcp).not.toContain('"root"');
+    // The MCP server lists its tools from the kit table: each review is its own resource's tool and toolset.
+    const tools = tableRows(files).map((row) => [row.mcp.toolset, row.cli.path.join(" ")]).sort();
+    expect(tools).toEqual([["teams", "teams review"], ["users", "users review"]]);
   });
 });

@@ -1,0 +1,16 @@
+{
+  "id": "coerce-literal",
+  "kind": "coerce",
+  "why": "a literal only takes its own text",
+  "use": {
+    "scalar": {
+      "k": "literal",
+      "value": "v2"
+    }
+  },
+  "text": "v2",
+  "expect": {
+    "ok": true,
+    "value": "v2"
+  }
+}

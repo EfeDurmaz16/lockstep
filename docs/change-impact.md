@@ -18,7 +18,7 @@ It is a spec diff, not HTTP. If the spec lies, the report lies.
 
 ## Surfaces named
 
-The CLI command and flag (`acme widgets list --region`), the MCP tool and its properties (the code-mode `mcp.ts` catalog entry or classic tool definition), and, per TypeScript, Python and Go package, the level and version. SDK method names come with the language lanes, which are not built yet.
+The CLI command and flag (`acme widgets list --region`), the MCP tool and its properties (the tool the kit's MCP server lists for the operation), and, per TypeScript, Python and Go package, the level and version. SDK method names come with the language lanes, which are not built yet.
 
 ## The engine
 

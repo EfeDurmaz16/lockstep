@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { specView, viewKit } from "../../test/helpers/kit-gen.js";
 import { bundleExternalRefs } from "../../src/source/bundle.js";
 import { HTTP_METHODS } from "../../src/ir.js";
 import { loadCorpus, type CorpusEntry } from "./generation-lab.js";
@@ -315,8 +315,8 @@ export function resolveCorpusPath(entry: CorpusEntry, root: string): string | un
 }
 
 export function measureGeneratedMq(text: string, filePath: string): DocCompleteness {
-  const ir = parseOpenApi(filePath, text);
-  const sdk = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "";
+  const ir = specView(filePath, text);
+  const sdk = viewKit(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "";
   return measureDocCompleteness(sdk);
 }
 

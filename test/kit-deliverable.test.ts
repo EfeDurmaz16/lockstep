@@ -2,13 +2,23 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 import { engineCheck } from "./helpers/engine-check.js";
 import { loadProjectFile } from "../src/project.js";
 import { renderReleaseWorkflow } from "../src/ci-workflow.js";
 import { renderCanonicalNpmScript } from "../src/canonical-npm.js";
 import { packageNames } from "../src/package-artifacts.js";
+import { installPlan } from "../src/surfaces/mcp/install.js";
+import type { KitIdentity } from "../src/client/model.js";
+
+type ContractIdentity = Pick<KitIdentity, "bins" | "packages" | "credentialEnv" | "baseUrlEnv">;
+
+/** The packed-kit CLI and MCP jobs the contract renderers add to the kit workflow (campaign 2 PR 7), for an unpublished kit. */
+function agentSurfaces(files: Record<string, string>) {
+  const identity = { ...(JSON.parse(files["surface-contract.json"]!) as { identity: ContractIdentity }).identity, extraCredentialEnv: {} };
+  return { identity, plan: installPlan(identity, { npm: false, pypi: false }), renderers: { cli: "contract", mcp: "contract" } };
+}
 
 const specPath = resolve("test/fixtures/kit-cold.yaml");
 const specText = readFileSync(specPath, "utf8");
@@ -16,14 +26,14 @@ const sow = readFileSync(resolve("docs/gtm/sow.md"), "utf8");
 
 describe("kit deliverable", () => {
   it("writes a self-owned folder from a cold spec and a stranger can regenerate", async () => {
-    const ir = parseOpenApi(specPath, specText);
-    const first = generateSurfaces(ir, { specText }).files;
+    const ir = specView(specPath, specText);
+    const first = viewKit(ir, { specText }).files;
     expect(first["openapi.yaml"]).toContain("Cold Notes");
     expect(first["lockstep.yaml"]).toContain("spec: ./openapi.yaml");
     expect(first["lockstep.yaml"]).toContain("out: .");
     // The kit's nightly job reads the kit's own variables (surface-contract.json identity).
     const identity = (JSON.parse(first["surface-contract.json"]!) as { identity: { credentialEnv: string; baseUrlEnv: string } }).identity;
-    expect(first["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(ir), version: "0.1.0", auth: (ir.authScheme?.kind ?? ir.auth) !== "none", credentialEnv: identity.credentialEnv, baseUrlEnv: identity.baseUrlEnv }));
+    expect(first["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(ir), version: "0.1.0", auth: (ir.authScheme?.kind ?? ir.auth) !== "none", credentialEnv: identity.credentialEnv, baseUrlEnv: identity.baseUrlEnv, agentSurfaces: agentSurfaces(first) }));
     expect(first["ci/canonicalize-npm.mjs"]).toBe(renderCanonicalNpmScript());
     // Maintainer mechanics live beside the user README, never inside it.
     expect(first["MAINTAINING.md"]).toContain("## Ownership");
@@ -34,7 +44,8 @@ describe("kit deliverable", () => {
     expect(first["MAINTAINING.md"]).toContain("lockstep audit");
     expect(first["MAINTAINING.md"]).toContain("does not claim to beat a hand-written SDK");
     expect(first["README.md"]).not.toMatch(/\blockstep (generate|check|publish|audit)\b/);
-    expect(first["README.md"]).toContain("[`MAINTAINING.md`](MAINTAINING.md)");
+    // The contract README (design-pr7 5.11) links the maintainers' page under Contributing.
+    expect(first["README.md"]).toContain("[MAINTAINING.md](MAINTAINING.md) is for the team that owns it");
     expect(first["README.md"]).not.toMatch(/beats the (vendor|hand-written)/i);
     expect(first["AGENTS.md"]).toContain("lockstep diff --observe");
     // Both SDKs offer the operation: the surface contract names its TypeScript and Python methods (sdk.ts and sdk.py
@@ -53,7 +64,7 @@ describe("kit deliverable", () => {
     expect(project.generateOut).toBe(dir);
 
     const copied = readFileSync(join(dir, "openapi.yaml"), "utf8");
-    const again = generateSurfaces(parseOpenApi(join(dir, "openapi.yaml"), copied), { specText: copied }).files;
+    const again = viewKit(specView(join(dir, "openapi.yaml"), copied), { specText: copied }).files;
     expect(methodsOf(again, "getNote")).toEqual({ ts: 2, python: 2 });
     expect(again["ci/lockstep.yml"]).toBe(first["ci/lockstep.yml"]);
 
@@ -64,9 +75,9 @@ describe("kit deliverable", () => {
   it("keeps a correct Harbor kit green after the kit files are added", async () => {
     const harborPath = resolve("examples/harbor/openapi.yaml");
     const harborText = readFileSync(harborPath, "utf8");
-    const harbor = parseOpenApi(harborPath, harborText);
-    const files = generateSurfaces(harbor).files;
-    expect(files["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(harbor), version: "0.1.0", auth: true, credentialEnv: "HARBOR_API_KEY", baseUrlEnv: "HARBOR_BASE_URL" }));
+    const harbor = specView(harborPath, harborText);
+    const files = viewKit(harbor).files;
+    expect(files["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(harbor), version: "0.1.0", auth: true, credentialEnv: "HARBOR_API_KEY", baseUrlEnv: "HARBOR_BASE_URL", agentSurfaces: agentSurfaces(files) }));
     expect(files["openapi.yaml"]).toBeUndefined();
     expect(files["MAINTAINING.md"]).toContain("You own this folder");
     const report = await engineCheck(harborPath);

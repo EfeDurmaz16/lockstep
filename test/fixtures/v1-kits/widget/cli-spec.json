@@ -1,0 +1,231 @@
+{
+  "bin": "widget",
+  "title": "Widget",
+  "version": "0.1.0",
+  "apiVersion": "0.1.0",
+  "description": "Tiny users API used as the Lockstep fixture.",
+  "baseUrl": "http://127.0.0.1:8787",
+  "auth": "bearer",
+  "secretNames": [],
+  "env": {
+    "apiKey": "WIDGET_API_KEY",
+    "baseUrl": "WIDGET_BASE_URL",
+    "profile": "WIDGET_PROFILE",
+    "configDir": "WIDGET_CONFIG_DIR",
+    "debug": "WIDGET_DEBUG"
+  },
+  "resources": [
+    {
+      "name": "users",
+      "summary": "user records"
+    }
+  ],
+  "commands": [
+    {
+      "key": "users list",
+      "resource": "users",
+      "name": "list",
+      "aliases": [],
+      "summary": "List users",
+      "method": "GET",
+      "path": "/users",
+      "kind": "list",
+      "options": [],
+      "output": "list",
+      "columns": [
+        "id",
+        "name",
+        "email"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "users list",
+        "users list --json --fields id,name"
+      ],
+      "auth": false
+    },
+    {
+      "key": "users create",
+      "resource": "users",
+      "name": "create",
+      "aliases": [],
+      "summary": "Create a user",
+      "method": "POST",
+      "path": "/users",
+      "kind": "create",
+      "options": [
+        {
+          "flag": "email",
+          "wire": "email",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "bodyPath": [
+            "email"
+          ]
+        },
+        {
+          "flag": "name",
+          "wire": "name",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "bodyPath": [
+            "name"
+          ]
+        }
+      ],
+      "body": {
+        "required": true,
+        "encoding": "json",
+        "fields": true,
+        "requiredFields": [
+          "email",
+          "name"
+        ]
+      },
+      "output": "object",
+      "columns": [
+        "id",
+        "name",
+        "email"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "users create --email user1@example.com --name name_1",
+        "users create --data @user.json --dry-run"
+      ],
+      "auth": false
+    },
+    {
+      "key": "users get",
+      "resource": "users",
+      "name": "get",
+      "aliases": [],
+      "summary": "Fetch a user",
+      "method": "GET",
+      "path": "/users/{id}",
+      "kind": "get",
+      "options": [
+        {
+          "flag": "id",
+          "wire": "id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "positional": true
+        }
+      ],
+      "output": "object",
+      "columns": [
+        "id",
+        "name",
+        "email"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "users get user_1",
+        "users get user_1 --json --fields id,name"
+      ],
+      "auth": false
+    },
+    {
+      "key": "users update",
+      "resource": "users",
+      "name": "update",
+      "aliases": [],
+      "summary": "Update a user",
+      "method": "PATCH",
+      "path": "/users/{id}",
+      "kind": "update",
+      "options": [
+        {
+          "flag": "id",
+          "wire": "id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "positional": true
+        },
+        {
+          "flag": "email",
+          "wire": "email",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "bodyPath": [
+            "email"
+          ]
+        },
+        {
+          "flag": "name",
+          "wire": "name",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "bodyPath": [
+            "name"
+          ]
+        }
+      ],
+      "body": {
+        "required": false,
+        "encoding": "json",
+        "fields": true,
+        "requiredFields": [
+          "email",
+          "name"
+        ]
+      },
+      "output": "object",
+      "columns": [
+        "id",
+        "name",
+        "email"
+      ],
+      "destructive": false,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "users update user_1 --email user1@example.com --name name_1",
+        "users update user_1 --data @user.json --dry-run"
+      ],
+      "auth": false
+    },
+    {
+      "key": "users delete",
+      "resource": "users",
+      "name": "delete",
+      "aliases": [],
+      "summary": "Delete a user",
+      "method": "DELETE",
+      "path": "/users/{id}",
+      "kind": "delete",
+      "options": [
+        {
+          "flag": "id",
+          "wire": "id",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "positional": true
+        }
+      ],
+      "output": "empty",
+      "destructive": true,
+      "deprecated": false,
+      "idempotent": false,
+      "examples": [
+        "users delete user_1",
+        "users delete user_1 --yes"
+      ],
+      "auth": false
+    }
+  ]
+}

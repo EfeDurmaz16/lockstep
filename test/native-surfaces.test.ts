@@ -1,15 +1,14 @@
-import { pySdkSource, readMcpCatalog } from "./helpers/kit-source.js";
+import { pySdkSource } from "./helpers/kit-source.js";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { buildSurfacePlan } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { legacyNames } from "../src/legacy-emit/adapter.js";
 import { pythonImportArgs, spawnSyncPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
-import { readCliSpec } from "../src/cli-kit/emit.js";
-import { kebab } from "../src/cli-kit/model.js";
+import { cliSurface, tableRows } from "./helpers/cli-surface.js";
 
 const SPEC = JSON.stringify({
   openapi: "3.0.3",
@@ -77,53 +76,46 @@ const PY_ENV = { ...process.env, UV_CACHE_DIR: process.env.UV_CACHE_DIR ?? "/tmp
 
 describe("one native surface plan", () => {
   it("drives the SDKs, CLI, MCP, docs, and deterministic manifest", async () => {
-    const ir = parseOpenApi("native.json", SPEC);
-    const first = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const second = generateSurfaces(parseOpenApi("native.json", SPEC), { sanitizeIds: true }).files;
-    const manifest = JSON.parse(first["surface-manifest.json"] ?? "{}") as {
-      version: number;
-      operations: Array<{
-        operationId: string;
-        raw: { ts: string; py: string };
-        semantic: { ts: { resource: string; method: string; resourceClass: string }; py: { resource: string; method: string } };
-        cli: { resource: string; command: string };
-        mcp: { resource: string; verb: string };
-        docs: { resource: string; method: string };
-      }>;
-    };
-    const row = manifest.operations.find((operation) => operation.operationId === "getUser")!;
-
-    expect(manifest.version).toBe(1);
-    expect(first["surface-manifest.json"]).toBe(second["surface-manifest.json"]);
-    // The CLI uses the same words in CLI casing: kebab-case of the MCP resource and verb.
-    expect(row.cli.resource).toBe(kebab(row.mcp.resource));
-    expect(row.cli.command).toBe(kebab(row.mcp.verb));
-    expect(row.docs).toEqual({ resource: row.semantic.ts.resource, method: row.semantic.ts.method });
-    // The SDKs take the plan's names: the surface contract gives the same method paths the v1 plan does.
-    const contract = JSON.parse(first["surface-contract.json"] ?? "{}") as { operations: Array<{ operationId: string; names: { ts?: { path: string[] }; python?: { path: string[] } } }> };
+    const ir = specView("native.json", SPEC);
+    const first = viewKit(ir, { sanitizeIds: true }).files;
+    const second = viewKit(specView("native.json", SPEC), { sanitizeIds: true }).files;
+    // One plan names every surface (surface-contract.json); surface-manifest.v2.json binds each name to its call.
+    const contract = JSON.parse(first["surface-contract.json"] ?? "{}") as { operations: Array<{ operationId: string; names: Record<"ts" | "python" | "cli" | "mcp" | "docs", { name: string; path: string[] }> }> };
     const names = contract.operations.find((operation) => operation.operationId === "getUser")!.names;
-    expect(names.ts?.path).toEqual([row.semantic.ts.resource, row.semantic.ts.method]);
-    expect(names.python?.path).toEqual([row.semantic.py.resource, row.semantic.py.method]);
+    const manifest = JSON.parse(first["surface-manifest.v2.json"] ?? "{}") as { operations: Array<{ operationId: string; ts?: { path: string[] }; python?: { path: string[] }; cli?: { argv: string[] }; mcp?: { tool?: string }; docs?: { resource: string; method: string } }> };
+    const row = manifest.operations.find((operation) => operation.operationId === "getUser")!;
+    expect(first["surface-manifest.v2.json"]).toBe(second["surface-manifest.v2.json"]);
+    expect(first["surface-contract.json"]).toBe(second["surface-contract.json"]);
+    // The CLI and MCP take the plan's words: the CLI path, and the MCP tool named after it.
+    expect(row.cli?.argv).toEqual(names.cli.path);
+    expect(row.mcp?.tool).toBe(names.mcp.name);
+    expect(names.mcp.name).toBe(`native_${names.cli.path.join("_").replace(/-/g, "_")}`);
+    expect(row.ts?.path).toEqual(names.ts.path);
+    expect(row.python?.path).toEqual(names.python.path);
+    expect(row.docs).toEqual({ resource: names.ts.path[0], method: names.ts.path[1] });
     expect(pySdkSource(first)).not.toContain("SimpleNamespace");
-    // The TypeScript resource class the plan names; the raw response is per call (asResponse, withResponse), not a
-    // `raw` namespace of positional methods (design-pr6 4.12).
+    // The TypeScript resource class at the plan's accessor; the raw response is per call (asResponse, withResponse),
+    // not a `raw` namespace of positional methods (design-pr6 4.12).
     const dir = mkdtempSync(join(tmpdir(), "lockstep-native-ts-"));
     writeGenerated(dir, first);
     const mod = await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href) as Record<string, unknown>;
     const Client = mod.NativeClient as new (options: { baseUrl: string }) => Record<string, { constructor: { name: string }; [method: string]: unknown }>;
     const client = new Client({ baseUrl: "https://native.example" });
-    expect(client[row.semantic.ts.resource]!.constructor.name).toBe(row.semantic.ts.resourceClass);
-    expect(typeof client[row.semantic.ts.resource]![row.semantic.ts.method]).toBe("function");
+    const [accessor, method] = names.ts.path as [string, string];
+    expect(client[accessor]!.constructor.name).not.toBe("Object");
+    expect(typeof client[accessor]![method]).toBe("function");
     const promise = (mod.APIPromise as { prototype: Record<string, unknown> }).prototype;
     expect([typeof promise.asResponse, typeof promise.withResponse]).toEqual(["function", "function"]);
-    expect(readCliSpec(first["cli.ts"] ?? "")?.commands.map((command) => command.key)).toContain(`${row.cli.resource} ${row.cli.command}`);
-    expect(readMcpCatalog(first["mcp.ts"] ?? "").find((entry) => entry.operationId === "getUser")).toMatchObject({ resource: row.mcp.resource, verb: row.mcp.verb });
-    expect(first["README.md"]).toContain(row.docs.method);
+    // The CLI's command table and the kit table the MCP server reads list the same names.
+    expect(cliSurface(first).commands.map((command) => command.path.join(" "))).toContain(names.cli.path.join(" "));
+    expect(tableRows(first).find((entry) => entry.operationId === "getUser")?.mcp.tool).toBe(names.mcp.name);
+    // The docs give the operation its own reference section under the plan's docs name.
+    expect(Object.entries(first).some(([path, text]) => path.startsWith("reference/") && text.includes(`## ${names.docs.path.join(".")}\n`))).toBe(true);
   });
 
   it("exports permissive Pydantic v2 semantic models with opt-in strict parsing", () => {
-    const ir = parseOpenApi("native.json", SPEC);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const ir = specView("native.json", SPEC);
+    const files = viewKit(ir, { sanitizeIds: true }).files;
     expect(files["pyproject.toml"]).toContain('"pydantic>=2.11,<2.14"');
 
     // The kit's own package, imported from src/ the way sdk.py and an installed wheel do (design-pr6 1.3). Field
@@ -178,9 +170,9 @@ describe("one native surface plan", () => {
   });
 
   it("keeps semantic and raw Python calls equal on live HTTP", () => {
-    const ir = parseOpenApi("native.json", SPEC);
+    const ir = specView("native.json", SPEC);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-native-py-http-"));
-    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    writeGenerated(dir, viewKit(ir, { sanitizeIds: true }).files);
     const probe = [
       "import json, sys, threading",
       "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
@@ -216,8 +208,8 @@ describe("one native surface plan", () => {
   });
 
   it("keeps the exported plan immutable and collision-stable", () => {
-    const ir = parseOpenApi("collisions", readFileSync(resolve("test/fixtures/collision-widgets.yaml"), "utf8"));
-    const plan = buildSurfacePlan(ir);
+    const ir = specView("collisions", readFileSync(resolve("test/fixtures/collision-widgets.yaml"), "utf8"));
+    const plan = legacyNames(ir).surface;
     const names = plan.operations.map((row) => `${row.semantic.ts.resource}.${row.semantic.ts.method}`);
 
     expect(Object.isFrozen(plan)).toBe(true);
@@ -226,9 +218,9 @@ describe("one native surface plan", () => {
   });
 
   it("imports a schema-rich generated Python kit with resolved annotations", () => {
-    const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+    const ir = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const dir = mkdtempSync(join(tmpdir(), "lockstep-native-harbor-"));
-    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    writeGenerated(dir, viewKit(ir, { sanitizeIds: true }).files);
     const imported = spawnSyncPython(pythonImportArgs(join(dir, "sdk.py")), { encoding: "utf8", env: PY_ENV });
     expect(imported.status, String(imported.stderr || imported.stdout)).toBe(0);
   });

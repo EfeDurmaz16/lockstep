@@ -18,7 +18,7 @@ import type { ValuePath } from "../../graph/types.js";
 import type { EmitContext } from "../pack.js";
 import { INDEX_MODULE, member, NODE, propertyKey, TESTS_ROOT, TESTS_SUPPORT, TS_KIT_WRITER, coreValue, tsPath } from "./layout.js";
 import { fieldName, kitPlan, type MethodPlan } from "./plan.js";
-import { inputValue, outputJson, type Value } from "./values.js";
+import { holdsNull, inputValue, outputJson, type Value } from "./values.js";
 
 const writer = TS_KIT_WRITER;
 const HARNESS = `${TESTS_SUPPORT}/harness`;
@@ -54,22 +54,57 @@ function fieldValue(ctx: EmitContext, method: MethodPlan, field: WireField): Val
     : field.in === "query" ? examples.query[field.wire]
     : field.in === "header" ? examples.headers[field.wire]
     : field.id === "body" ? examples.body : body?.[field.wire];
-  return inputValue(ctx, field.type, example);
+  // A body member the example gives as null, of a type that holds null, is sent as null.
+  if (example === null && nullBodyMember(ctx, field)) return { code: "null", json: null };
+  // A raw body has no field name on the wire: its bytes are not a named file.
+  const raw = field.id === "body" && method.contract.body?.encoding === "bytes";
+  return inputValue(ctx, field.type, example, raw ? undefined : field.wire);
+}
+
+function nullBodyMember(ctx: EmitContext, field: WireField): boolean {
+  return field.in === "body" && field.id !== "body" && holdsNull(ctx, field.type);
 }
 
 interface Invocation { readonly call: Code; readonly sent: readonly { field: WireField; value: Value }[] }
 
-/** `client.a.b(path..., { params })` with the required fields only, or with every field. */
-export function invocation(ctx: EmitContext, method: MethodPlan, all: boolean, client: string): Invocation {
+/** True when the operation's example values give this field a value: a null one only for a body member that holds null. */
+function givenByExample(ctx: EmitContext, method: MethodPlan, field: WireField): boolean {
+  const examples = method.contract.examples;
+  const body = examples.body !== null && typeof examples.body === "object" && !Array.isArray(examples.body) ? examples.body : undefined;
+  const value = field.in === "query" ? examples.query[field.wire] : field.in === "header" ? examples.headers[field.wire] : field.id === "body" ? examples.body : field.in === "path" ? undefined : body?.[field.wire];
+  return value !== undefined && (value !== null || nullBodyMember(ctx, field));
+}
+
+/** The members of the example's JSON body that no field of the method names, in the example's order. */
+function undeclaredBodyMembers(method: MethodPlan): Array<[string, JsonValue]> {
+  const body = method.contract.examples.body;
+  if (method.valueBody || method.contract.body?.encoding !== "json" || body === null || typeof body !== "object" || Array.isArray(body)) return [];
+  const named = new Set(method.paramFields.filter((field) => field.in === "body").map((field) => field.wire));
+  return Object.entries(body).filter(([key, item]) => !named.has(key) && item !== undefined);
+}
+
+/**
+ * `client.a.b(path..., { params })` with the required fields only, or with every field. `fromExample` adds the
+ * optional fields the example values give, so the example call sends what the other surfaces' examples send.
+ */
+export function invocation(ctx: EmitContext, method: MethodPlan, all: boolean, client: string, fromExample = false): Invocation {
   const args: Part[] = method.pathFields.map((field) => fieldValue(ctx, method, field).code);
   const sent: { field: WireField; value: Value }[] = [];
   if (method.params) {
     const entries: Part[] = [];
     for (const field of method.paramFields) {
-      if (!all && !field.required && !(field === method.valueBody && method.contract.body?.required)) continue;
+      if (!all && !field.required && !(field === method.valueBody && method.contract.body?.required) && !(fromExample && givenByExample(ctx, method, field))) continue;
       const value = fieldValue(ctx, method, field);
       entries.push(code`${propertyKey(fieldName(field))}: ${value.code}`);
       sent.push({ field, value });
+    }
+    // The example's body members no field names (an open body schema): the runtime sends a params key no field
+    // names in the JSON body, and a spread member is not an excess property. With nothing beside them the spread is
+    // an `object`: a params type whose members are all optional refuses a literal that shares none of them.
+    const extra = fromExample ? undeclaredBodyMembers(method) : [];
+    if (extra.length) {
+      const written = join(extra.map(([key, item]) => code`${propertyKey(key)}: ${TS_KIT_WRITER.literal(item)}`), ", ");
+      entries.push(entries.length ? code`...{ ${written} }` : code`...({ ${written} } as object)`);
     }
     if (entries.length || method.params.required) args.push(code`{ ${join(entries, ", ")} }`);
   }
@@ -79,10 +114,11 @@ export function invocation(ctx: EmitContext, method: MethodPlan, all: boolean, c
 
 /**
  * The example call of a method, the one LanguagePack.example answers and the method's @example shows: the required
- * fields, valued from the spec's examples where they fit, awaited, a list walked with `for await`.
+ * fields and the optional ones the example values give, valued from the spec's examples where they fit, awaited, a
+ * list walked with `for await`.
  */
 export function methodExample(ctx: EmitContext, method: MethodPlan): string {
-  const call = renderPart(invocation(ctx, method, false, "client").call, TS_KIT_WRITER);
+  const call = renderPart(invocation(ctx, method, false, "client", true).call, TS_KIT_WRITER);
   return method.entry === "list" ? `for await (const item of ${call}) console.log(item);` : `const result = await ${call};`;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 
 const swagger2 = `{
   "swagger": "2.0",
@@ -49,7 +49,7 @@ const swagger2 = `{
 }`;
 
 describe("swagger 2", () => {
-  const ir = parseOpenApi("echo", swagger2);
+  const ir = specView("echo", swagger2);
 
   it("reads host, definitions, path params, and apiKey", () => {
     expect(ir.baseUrl).toBe("https://example.com/v1");
@@ -62,7 +62,7 @@ describe("swagger 2", () => {
   });
 
   it("generates compilable-looking identifiers", () => {
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     // Native methods are named by the model (nested); the operation id the kit keeps is in its surface manifest.
     expect(files["surface-manifest.v2.json"]).toContain('"operationId": "listItems"');
     expect(files["surface-manifest.v2.json"]).toContain('"operationId": "getItem"');

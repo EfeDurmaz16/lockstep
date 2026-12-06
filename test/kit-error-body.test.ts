@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { spawnPython } from "../src/python-floor.js";
 import { goToolEnv } from "../src/wirekit/env.js";
 import { writeGenerated } from "../src/write.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { runAsync } from "./helpers/run-async.js";
 
 const ERROR_SCHEMA = {
@@ -68,7 +68,7 @@ async function errorServer(): Promise<{ url: string; close: () => Promise<void> 
 
 function kitDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-error-body-"));
-  writeGenerated(dir, generateSurfaces(parseOpenApi("shelf.json", SPEC)).files);
+  writeGenerated(dir, viewKit(specView("shelf.json", SPEC)).files);
   return dir;
 }
 

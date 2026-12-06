@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { startHarborServer } from "../examples/harbor/server.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 import { renderRepositoryWorkflowExample } from "../src/ci-workflow.js";
 import { runClean, runWorkflowJob, type JobResult } from "./helpers/workflow-runner.js";
@@ -27,7 +27,7 @@ afterAll(() => {
 function harborKit(): string {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-ci-kit-"));
   dirs.push(dir);
-  writeGenerated(dir, generateSurfaces(parseOpenApi(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true }).files);
+  writeGenerated(dir, viewKit(specView(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true }).files);
   return dir;
 }
 

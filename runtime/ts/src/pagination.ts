@@ -160,6 +160,18 @@ export interface StepInput {
   readonly warn: (message: string) => void;
 }
 
+/** The Link header's next: followed on this origin only, else the list ends with a warning. */
+function linkHeaderStep(input: StepInput): NextStep {
+  const target = linkNext(input.headers.get("link"));
+  if (!target) return { done: true };
+  const next = new URL(target, input.url);
+  if (next.origin !== input.url.origin) {
+    input.warn(`the next page link points at another origin (${next.origin}); the list stops here`);
+    return { done: true };
+  }
+  return { done: false, edit: { kind: "url", url: next.toString() } };
+}
+
 /** The six steppers. */
 export function nextStep(input: StepInput): NextStep {
   const { step, request, url, body, items } = input;
@@ -180,7 +192,11 @@ export function nextStep(input: StepInput): NextStep {
         return { done: false, edit: { kind: "url", url: next.toString() } };
       }
       const cursor = step.next.length ? pathValue(body, step.next) : looseCursor(body);
-      if (cursor === undefined || cursor === null || cursor === "") return done;
+      if (cursor === undefined || cursor === null || cursor === "") {
+        // A cursor the spec names no field for (GitHub's after, cursor and since lists) may go on in the Link header,
+        // read as the linkHeader kind reads it: its next, on this origin only.
+        return step.next.length ? done : linkHeaderStep(input);
+      }
       return set(step.param, cursor);
     }
     case "afterId": {
@@ -214,16 +230,8 @@ export function nextStep(input: StepInput): NextStep {
       if (Number.isFinite(total) && offset + items.length >= total) return done;
       return set(step.param, offset + items.length);
     }
-    case "linkHeader": {
-      const target = linkNext(input.headers.get("link"));
-      if (!target) return done;
-      const next = new URL(target, url);
-      if (next.origin !== url.origin) {
-        input.warn(`the next page link points at another origin (${next.origin}); the list stops here`);
-        return done;
-      }
-      return { done: false, edit: { kind: "url", url: next.toString() } };
-    }
+    case "linkHeader":
+      return linkHeaderStep(input);
     case "nextUrl": {
       const target = pathValue(body, step.next);
       if (typeof target !== "string" || !target) return done;

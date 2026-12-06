@@ -135,7 +135,7 @@ describe("corpus gate: a kit that is less than a kit", () => {
     expect(run.pythonStage(child("ok 14 20\n"))).toMatchObject({ status: "pass" });
   });
 
-  it("fails typecheck when generate stops emitting cli.ts or mcp.ts", async () => {
+  it("fails typecheck when generate stops emitting the CLI or MCP server module", async () => {
     // A stand-in CLI: inspect and check succeed, generate writes only sdk.ts.
     const dir = mkdtempSync(join(tmpdir(), "corpus-gate-thin-kit-"));
     const cli = join(dir, "cli.mjs");
@@ -172,7 +172,7 @@ describe("corpus gate: a kit that is less than a kit", () => {
       log: () => {},
     });
     expect(result.stages.generate.status).toBe("pass");
-    expect(result.stages.typecheck).toMatchObject({ status: "fail", class: "typecheck-missing", detail: "kit has no cli.ts, mcp.ts" });
+    expect(result.stages.typecheck).toMatchObject({ status: "fail", class: "typecheck-missing", detail: "kit has no agent/cli.ts, agent/mcp-server.ts" });
   }, 60_000);
 });
 

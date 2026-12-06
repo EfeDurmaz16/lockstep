@@ -1,0 +1,57 @@
+{
+  "id": "wire-two-second-budget",
+  "kind": "invoke",
+  "subject": "wire",
+  "why": "one 2 s budget across a Retry-After wait and a hung retry ends within 2.3 s",
+  "table": "harbor",
+  "op": "GET /v1/customers/{id}",
+  "raw": {
+    "values": {
+      "path:id": "cus_1"
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "timeout"
+    },
+    "exchanges": 2,
+    "elapsedMs": {
+      "min": 1900,
+      "max": 2300
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {},
+        "fault": {
+          "kind": "hang",
+          "ms": 30000
+        },
+        "faultOn": [
+          1,
+          2,
+          3
+        ],
+        "respond": [
+          {
+            "status": 503,
+            "headers": {
+              "retry-after": "1"
+            },
+            "body": {
+              "json": {
+                "error": "busy"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "context": {
+    "deadlineMs": 2000,
+    "maxRetries": 5
+  }
+}

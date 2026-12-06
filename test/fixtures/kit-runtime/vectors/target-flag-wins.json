@@ -1,0 +1,16 @@
+{
+  "id": "target-flag-wins",
+  "kind": "target",
+  "why": "the --base-url flag wins over the env",
+  "expect": {
+    "baseUrl": "https://flag.example",
+    "baseUrlSource": "flag",
+    "production": false
+  },
+  "flags": {
+    "baseUrl": "https://flag.example"
+  },
+  "env": {
+    "HARBOR_BASE_URL": "https://env.example"
+  }
+}

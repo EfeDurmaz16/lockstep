@@ -1,0 +1,29 @@
+{
+  "id": "pure-gate-cli-approval-ignored",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "on the CLI an approval does not stand in for --yes",
+  "table": "money-moves",
+  "op": "POST /charges/{charge_id}/refunds",
+  "raw": {
+    "values": {
+      "path:charge_id": "ch_1",
+      "body:amount": 100
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "confirmation_required"
+    },
+    "bridgeCalls": 0
+  },
+  "context": {
+    "consent": {
+      "approval": {
+        "id": "ap_1",
+        "argsDigest": "match"
+      }
+    }
+  }
+}

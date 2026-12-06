@@ -32,6 +32,8 @@ import type { NameRule } from "./names/solve.js";
 import type { TargetId } from "./targets/registry.js";
 import type { LedgerRow } from "./ledger.js";
 import type { TransportPlan } from "./transport.js";
+import type { ContextParam } from "./context.js";
+import type { OperationLinks } from "./links.js";
 
 export const CLIENT_FORMAT = "lockstep.client/1" as const;
 
@@ -156,6 +158,8 @@ export interface ExampleValues {
   readonly path: Readonly<Record<string, string | number | boolean>>;
   readonly query: Readonly<Record<string, JsonValue>>;
   readonly headers: Readonly<Record<string, string>>;
+  /** WireField ids of the path, query and header values the spec gave none for, so the kit made them up. Absent: none. */
+  readonly synthesized?: readonly string[];
   readonly body?: JsonValue;
   /** A response body the reference server can answer with, when the spec gives one. */
   readonly response?: JsonValue;
@@ -234,4 +238,8 @@ export interface ClientModel {
   readonly style: { readonly nesting: "flat" | "nested"; readonly maxDepth: number; readonly mcpMode: McpMode };
   /** The API-dependent transport decisions every SDK runtime shares (src/client/transport.ts). */
   readonly transport: TransportPlan;
+  /** Inputs most operations take with one value per user, most shared first (src/client/context.ts). */
+  readonly context: readonly ContextParam[];
+  /** Per operation: its list, its get, its parent and where its path inputs' values come from (src/client/links.ts). */
+  readonly links: ReadonlyMap<OperationKey, OperationLinks>;
 }

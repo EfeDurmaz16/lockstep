@@ -1,15 +1,15 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { specView, viewKit } from "./kit-gen.js";
 import type { Script } from "../../src/wirekit/script.js";
 import { writeGenerated } from "../../src/write.js";
 
 /** The Harbor reference kit written to a temp directory, the way `lockstep generate` writes it. */
 export function writeHarborKit(): { dir: string; cleanup: () => void } {
-  const ir = parseOpenApi("examples/harbor/openapi.yaml", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+  const ir = specView("examples/harbor/openapi.yaml", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
   const dir = mkdtempSync(join(tmpdir(), "wirekit-harbor-"));
-  writeGenerated(dir, generateSurfaces(ir).files);
+  writeGenerated(dir, viewKit(ir).files);
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 

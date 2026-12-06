@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import ts from "typescript";
-import { parseOpenApi, generateSurfaces } from "./compat.js";
+import { specView, viewKit } from "../../test/helpers/kit-gen.js";
 import { writeGenerated } from "../../src/write.js";
 import { needsSanitizing } from "../../src/ident.js";
 import type { ApiIR } from "../../src/ir.js";
@@ -273,7 +273,7 @@ export async function processApi(
     return report;
   }
 
-  const parsed = timed(() => parseOpenApi(candidate.id, text));
+  const parsed = timed(() => specView(candidate.id, text));
   if (parsed.error || !parsed.value) {
     stages.parse = stage("fail", parsed.ms, parsed.error);
     report.lockstep_status = "parse_fail";
@@ -296,7 +296,7 @@ export async function processApi(
   report.openapi = ir.source.openapi;
   report.ids_need_sanitize = countUnsafeIds(ir);
 
-  const generated = timed(() => generateSurfaces(ir, { sanitizeIds: opts.sanitizeIds }));
+  const generated = timed(() => viewKit(ir, { sanitizeIds: opts.sanitizeIds }));
   if (generated.error || !generated.value) {
     stages.generate = stage("fail", generated.ms, generated.error);
     report.lockstep_status = "generate_fail";

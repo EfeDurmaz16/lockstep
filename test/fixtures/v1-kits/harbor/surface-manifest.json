@@ -1,0 +1,692 @@
+{
+  "version": 1,
+  "operations": [
+    {
+      "operationId": "listCustomers",
+      "method": "GET",
+      "path": "/v1/customers",
+      "kind": "list",
+      "sourceResource": "customers",
+      "raw": {
+        "ts": "listCustomers",
+        "py": "listCustomers"
+      },
+      "semantic": {
+        "ts": {
+          "resource": "customers",
+          "method": "list",
+          "resourceClass": "CustomersResource"
+        },
+        "py": {
+          "resource": "customers",
+          "method": "list",
+          "resourceClass": "CustomersResource",
+          "asyncResourceClass": "AsyncCustomersResource",
+          "inputs": {
+            "path": [],
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "customers",
+        "command": "list"
+      },
+      "mcp": {
+        "resource": "customers",
+        "verb": "list"
+      },
+      "docs": {
+        "resource": "customers",
+        "method": "list"
+      }
+    },
+    {
+      "operationId": "createCustomer",
+      "method": "POST",
+      "path": "/v1/customers",
+      "kind": "create",
+      "sourceResource": "customers",
+      "raw": {
+        "ts": "createCustomer",
+        "py": "createCustomer"
+      },
+      "requestBody": {
+        "required": true,
+        "nullable": false
+      },
+      "semantic": {
+        "ts": {
+          "resource": "customers",
+          "method": "create",
+          "resourceClass": "CustomersResource"
+        },
+        "py": {
+          "resource": "customers",
+          "method": "create",
+          "resourceClass": "CustomersResource",
+          "asyncResourceClass": "AsyncCustomersResource",
+          "inputs": {
+            "path": [],
+            "body": {
+              "kind": "fields",
+              "required": true,
+              "optional": false,
+              "extraBody": "extra_body",
+              "fields": [
+                {
+                  "wire": "email",
+                  "name": "email",
+                  "required": true
+                },
+                {
+                  "wire": "name",
+                  "name": "name",
+                  "required": true
+                },
+                {
+                  "wire": "phone",
+                  "name": "phone",
+                  "required": false
+                }
+              ]
+            },
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "customers",
+        "command": "create"
+      },
+      "mcp": {
+        "resource": "customers",
+        "verb": "create"
+      },
+      "docs": {
+        "resource": "customers",
+        "method": "create"
+      }
+    },
+    {
+      "operationId": "getCustomer",
+      "method": "GET",
+      "path": "/v1/customers/{id}",
+      "kind": "get",
+      "sourceResource": "customers",
+      "raw": {
+        "ts": "getCustomer",
+        "py": "getCustomer"
+      },
+      "semantic": {
+        "ts": {
+          "resource": "customers",
+          "method": "get",
+          "resourceClass": "CustomersResource"
+        },
+        "py": {
+          "resource": "customers",
+          "method": "get",
+          "resourceClass": "CustomersResource",
+          "asyncResourceClass": "AsyncCustomersResource",
+          "inputs": {
+            "path": [
+              {
+                "wire": "id",
+                "name": "id",
+                "required": true
+              }
+            ],
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "customers",
+        "command": "get"
+      },
+      "mcp": {
+        "resource": "customers",
+        "verb": "get"
+      },
+      "docs": {
+        "resource": "customers",
+        "method": "get"
+      }
+    },
+    {
+      "operationId": "updateCustomer",
+      "method": "PATCH",
+      "path": "/v1/customers/{id}",
+      "kind": "update",
+      "sourceResource": "customers",
+      "raw": {
+        "ts": "updateCustomer",
+        "py": "updateCustomer"
+      },
+      "requestBody": {
+        "required": false,
+        "nullable": false
+      },
+      "semantic": {
+        "ts": {
+          "resource": "customers",
+          "method": "update",
+          "resourceClass": "CustomersResource"
+        },
+        "py": {
+          "resource": "customers",
+          "method": "update",
+          "resourceClass": "CustomersResource",
+          "asyncResourceClass": "AsyncCustomersResource",
+          "inputs": {
+            "path": [
+              {
+                "wire": "id",
+                "name": "id",
+                "required": true
+              }
+            ],
+            "body": {
+              "kind": "fields",
+              "required": false,
+              "optional": true,
+              "extraBody": "extra_body",
+              "bodySelector": {
+                "name": "body",
+                "accepts": [
+                  "object"
+                ]
+              },
+              "fields": [
+                {
+                  "wire": "email",
+                  "name": "email",
+                  "required": true
+                },
+                {
+                  "wire": "name",
+                  "name": "name",
+                  "required": true
+                },
+                {
+                  "wire": "phone",
+                  "name": "phone",
+                  "required": false
+                }
+              ]
+            },
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "customers",
+        "command": "update"
+      },
+      "mcp": {
+        "resource": "customers",
+        "verb": "update"
+      },
+      "docs": {
+        "resource": "customers",
+        "method": "update"
+      }
+    },
+    {
+      "operationId": "getHealth",
+      "method": "GET",
+      "path": "/v1/health",
+      "kind": "action",
+      "sourceResource": "health",
+      "raw": {
+        "ts": "getHealth",
+        "py": "getHealth"
+      },
+      "semantic": {
+        "ts": {
+          "resource": "health",
+          "method": "get",
+          "resourceClass": "HealthResource"
+        },
+        "py": {
+          "resource": "health",
+          "method": "get",
+          "resourceClass": "HealthResource",
+          "asyncResourceClass": "AsyncHealthResource",
+          "inputs": {
+            "path": [],
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "health",
+        "command": "get"
+      },
+      "mcp": {
+        "resource": "health",
+        "verb": "get"
+      },
+      "docs": {
+        "resource": "health",
+        "method": "get"
+      }
+    },
+    {
+      "operationId": "listOrders",
+      "method": "GET",
+      "path": "/v1/orders",
+      "kind": "list",
+      "sourceResource": "orders",
+      "raw": {
+        "ts": "listOrders",
+        "py": "listOrders"
+      },
+      "semantic": {
+        "ts": {
+          "resource": "orders",
+          "method": "list",
+          "resourceClass": "OrdersResource"
+        },
+        "py": {
+          "resource": "orders",
+          "method": "list",
+          "resourceClass": "OrdersResource",
+          "asyncResourceClass": "AsyncOrdersResource",
+          "inputs": {
+            "path": [],
+            "query": [
+              {
+                "wire": "cursor",
+                "name": "cursor",
+                "required": false
+              },
+              {
+                "wire": "limit",
+                "name": "limit",
+                "required": false
+              },
+              {
+                "wire": "status",
+                "name": "status",
+                "required": false
+              },
+              {
+                "wire": "sort",
+                "name": "sort",
+                "required": false
+              }
+            ],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "orders",
+        "command": "list"
+      },
+      "mcp": {
+        "resource": "orders",
+        "verb": "list"
+      },
+      "docs": {
+        "resource": "orders",
+        "method": "list"
+      }
+    },
+    {
+      "operationId": "createOrder",
+      "method": "POST",
+      "path": "/v1/orders",
+      "kind": "create",
+      "sourceResource": "orders",
+      "raw": {
+        "ts": "createOrder",
+        "py": "createOrder"
+      },
+      "requestBody": {
+        "required": true,
+        "nullable": false
+      },
+      "semantic": {
+        "ts": {
+          "resource": "orders",
+          "method": "create",
+          "resourceClass": "OrdersResource"
+        },
+        "py": {
+          "resource": "orders",
+          "method": "create",
+          "resourceClass": "OrdersResource",
+          "asyncResourceClass": "AsyncOrdersResource",
+          "inputs": {
+            "path": [],
+            "body": {
+              "kind": "fields",
+              "required": true,
+              "optional": false,
+              "extraBody": "extra_body",
+              "fields": [
+                {
+                  "wire": "customer_id",
+                  "name": "customer_id",
+                  "required": true
+                },
+                {
+                  "wire": "status",
+                  "name": "status",
+                  "required": false
+                }
+              ]
+            },
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "orders",
+        "command": "create"
+      },
+      "mcp": {
+        "resource": "orders",
+        "verb": "create"
+      },
+      "docs": {
+        "resource": "orders",
+        "method": "create"
+      }
+    },
+    {
+      "operationId": "getOrder",
+      "method": "GET",
+      "path": "/v1/orders/{id}",
+      "kind": "get",
+      "sourceResource": "orders",
+      "raw": {
+        "ts": "getOrder",
+        "py": "getOrder"
+      },
+      "semantic": {
+        "ts": {
+          "resource": "orders",
+          "method": "get",
+          "resourceClass": "OrdersResource"
+        },
+        "py": {
+          "resource": "orders",
+          "method": "get",
+          "resourceClass": "OrdersResource",
+          "asyncResourceClass": "AsyncOrdersResource",
+          "inputs": {
+            "path": [
+              {
+                "wire": "id",
+                "name": "id",
+                "required": true
+              }
+            ],
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "orders",
+        "command": "get"
+      },
+      "mcp": {
+        "resource": "orders",
+        "verb": "get"
+      },
+      "docs": {
+        "resource": "orders",
+        "method": "get"
+      }
+    },
+    {
+      "operationId": "listOrderItems",
+      "method": "GET",
+      "path": "/v1/orders/{id}/items",
+      "kind": "list",
+      "sourceResource": "orders",
+      "raw": {
+        "ts": "listOrderItems",
+        "py": "listOrderItems"
+      },
+      "semantic": {
+        "ts": {
+          "resource": "orders",
+          "method": "listItems",
+          "resourceClass": "OrdersResource"
+        },
+        "py": {
+          "resource": "orders",
+          "method": "list_items",
+          "resourceClass": "OrdersResource",
+          "asyncResourceClass": "AsyncOrdersResource",
+          "inputs": {
+            "path": [
+              {
+                "wire": "id",
+                "name": "id",
+                "required": true
+              }
+            ],
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "orders",
+        "command": "list-items"
+      },
+      "mcp": {
+        "resource": "orders",
+        "verb": "listItems"
+      },
+      "docs": {
+        "resource": "orders",
+        "method": "listItems"
+      }
+    },
+    {
+      "operationId": "addOrderItem",
+      "method": "POST",
+      "path": "/v1/orders/{id}/items",
+      "kind": "create",
+      "sourceResource": "orders",
+      "raw": {
+        "ts": "addOrderItem",
+        "py": "addOrderItem"
+      },
+      "requestBody": {
+        "required": true,
+        "nullable": false
+      },
+      "semantic": {
+        "ts": {
+          "resource": "orders",
+          "method": "addItem",
+          "resourceClass": "OrdersResource"
+        },
+        "py": {
+          "resource": "orders",
+          "method": "add_item",
+          "resourceClass": "OrdersResource",
+          "asyncResourceClass": "AsyncOrdersResource",
+          "inputs": {
+            "path": [
+              {
+                "wire": "id",
+                "name": "id",
+                "required": true
+              }
+            ],
+            "body": {
+              "kind": "fields",
+              "required": true,
+              "optional": false,
+              "extraBody": "extra_body",
+              "fields": [
+                {
+                  "wire": "sku",
+                  "name": "sku",
+                  "required": true
+                },
+                {
+                  "wire": "quantity",
+                  "name": "quantity",
+                  "required": true
+                }
+              ]
+            },
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "orders",
+        "command": "add-item"
+      },
+      "mcp": {
+        "resource": "orders",
+        "verb": "addItem"
+      },
+      "docs": {
+        "resource": "orders",
+        "method": "addItem"
+      }
+    },
+    {
+      "operationId": "createShipment",
+      "method": "POST",
+      "path": "/v1/shipments",
+      "kind": "create",
+      "sourceResource": "shipments",
+      "raw": {
+        "ts": "createShipment",
+        "py": "createShipment"
+      },
+      "requestBody": {
+        "required": true,
+        "nullable": false
+      },
+      "semantic": {
+        "ts": {
+          "resource": "shipments",
+          "method": "create",
+          "resourceClass": "ShipmentsResource"
+        },
+        "py": {
+          "resource": "shipments",
+          "method": "create",
+          "resourceClass": "ShipmentsResource",
+          "asyncResourceClass": "AsyncShipmentsResource",
+          "inputs": {
+            "path": [],
+            "body": {
+              "kind": "fields",
+              "required": true,
+              "optional": false,
+              "extraBody": "extra_body",
+              "fields": [
+                {
+                  "wire": "order_id",
+                  "name": "order_id",
+                  "required": true
+                },
+                {
+                  "wire": "carrier",
+                  "name": "carrier",
+                  "required": true
+                }
+              ]
+            },
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "shipments",
+        "command": "create"
+      },
+      "mcp": {
+        "resource": "shipments",
+        "verb": "create"
+      },
+      "docs": {
+        "resource": "shipments",
+        "method": "create"
+      }
+    },
+    {
+      "operationId": "getShipment",
+      "method": "GET",
+      "path": "/v1/shipments/{id}",
+      "kind": "get",
+      "sourceResource": "shipments",
+      "raw": {
+        "ts": "getShipment",
+        "py": "getShipment"
+      },
+      "semantic": {
+        "ts": {
+          "resource": "shipments",
+          "method": "get",
+          "resourceClass": "ShipmentsResource"
+        },
+        "py": {
+          "resource": "shipments",
+          "method": "get",
+          "resourceClass": "ShipmentsResource",
+          "asyncResourceClass": "AsyncShipmentsResource",
+          "inputs": {
+            "path": [
+              {
+                "wire": "id",
+                "name": "id",
+                "required": true
+              }
+            ],
+            "query": [],
+            "headers": [],
+            "cookies": []
+          }
+        }
+      },
+      "cli": {
+        "resource": "shipments",
+        "command": "get"
+      },
+      "mcp": {
+        "resource": "shipments",
+        "verb": "get"
+      },
+      "docs": {
+        "resource": "shipments",
+        "method": "get"
+      }
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "../../../test/helpers/compat.js";
+import { specView, viewKit } from "../../../test/helpers/kit-gen.js";
 import { clientClassName } from "../../../src/legacy-emit/plan.js";
 import { writeGenerated } from "../../../src/write.js";
 import { startReferenceServer } from "../../../src/serve.js";
@@ -40,7 +40,7 @@ describe("incident classification", () => {
 });
 
 describe("incident rules on generated output", () => {
-  const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+  const ir = specView("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
   const { kit, verdicts } = scoreIncidentKit(ir);
 
   it("fails a poisoned snippet for each rule", () => {
@@ -61,6 +61,12 @@ describe("incident rules on generated output", () => {
       expect(poisoned, rule.id).toBeDefined();
       expect(checkIncidentRule(rule, poisoned!).ok, rule.id).toBe(false);
     }
+  });
+
+  it("reads toISOString on a Date built in place as a date, and on any other value as wd-080", () => {
+    const rule = INCIDENT_RULES.find((row) => row.id === "IR-07")!;
+    expect(checkIncidentRule(rule, poison(kit, { mcp: `${kit.mcp}\nconst at = new Date(expiresAt).toISOString();\n` })).ok).toBe(true);
+    expect(checkIncidentRule(rule, poison(kit, { mcp: `${kit.mcp}\nconst at = expiresAt.toISOString();\n` })).ok).toBe(false);
   });
 
   it("allows last-id continuation only inside the has_more fallback", () => {
@@ -94,9 +100,9 @@ describe("incident rules on generated output", () => {
 
   it("keeps an explicit null on the wire against the reference server (wd-034)", async () => {
     const spec = readFileSync(resolve("test/fixtures/null-clear.yaml"), "utf8");
-    const clear = parseOpenApi("null-clear", spec);
+    const clear = specView("null-clear", spec);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-null-"));
-    writeGenerated(dir, generateSurfaces(clear).files);
+    writeGenerated(dir, viewKit(clear).files);
     // The reference server is the stand-in. No operation of this spec lists, creates or reads an item, so no
     // caller can learn an id it holds and the PATCH answers 404; what the client put on the wire is read
     // from the server's own record of the request.

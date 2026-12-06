@@ -75,13 +75,14 @@ export const SLOW_SUITE: readonly string[] = [
   "test/idempotency.test.ts", // 21.0
   "test/install.test.ts", // 55.9
   "test/judge-specs.test.ts", // 4.5 warm; every derived case of the pinned regrade specs over a real socket
+  "test/kit-cli-behavior.test.ts", // 15.2 (2026-12-05, Node 26); seven kits, child processes, Python ptys
   "test/kit-deliverable.test.ts", // 12.3
-  "test/mcp-classic.test.ts", // 7.5
-  "test/mcp-sandbox.test.ts", // 5.2
+  "test/kit-mcp-server.test.ts", // 19.0 (2026-12-05, Node 26); inline kits over stdio and HTTP
   "test/multipart-write.test.ts", // 13.9
   "test/pager-coverage.test.ts", // 11.5
   "test/paginate.test.ts", // 15.8
   "test/parse-generate.test.ts", // 5.8
+  "test/parity-matrix.test.ts", // the Harbor kit and three broken kits on all seven surfaces, docs fences through check (needs dist, go and uv)
   "test/post-only.test.ts", // 5.2
   "test/python-transport.test.ts", // 8.5
   "test/redact.test.ts", // 15.8

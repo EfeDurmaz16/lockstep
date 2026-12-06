@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { ApiIR, Operation, Resource } from "../../src/ir.js";
-import { parseOpenApi, generateSurfaces, tsSdkSource } from "./compat.js";
+import { specView, viewKit } from "../../test/helpers/kit-gen.js";
+import { tsSdkSource } from "./sdk-source.js";
 import { writeGenerated } from "../../src/write.js";
 /** One line of the sampled check a pair was run through. */
 export interface ClaimResult {
@@ -340,10 +341,10 @@ function decodeShip(score: PanelScore, oursFirst: boolean): "ours" | "theirs" | 
 
 export async function runPair(repo: string, pair: BenchmarkPair): Promise<{ result: PairResult; oursExcerpt: string; theirsExcerpt: string }> {
   const spec = await loadSpecText(repo, pair);
-  const full = parseOpenApi(pair.id, spec.text);
+  const full = specView(pair.id, spec.text);
   const specOps = full.source.operationCount;
   const sliced = sliceIr(full, pair.prefer);
-  const files = generateSurfaces(sliced, { sanitizeIds: true }).files;
+  const files = viewKit(sliced, { sanitizeIds: true }).files;
   const out = resolve(repo, "experiments/benchmark/out", pair.id);
   mkdirSync(out, { recursive: true });
   writeGenerated(out, files);

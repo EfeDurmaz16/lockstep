@@ -1,0 +1,53 @@
+{
+  "id": "wire-strip-for-mcp",
+  "kind": "invoke",
+  "subject": "wire",
+  "why": "MCP gets the value without the field the type does not declare",
+  "table": "harbor",
+  "op": "GET /v1/customers/{id}",
+  "raw": {
+    "values": {
+      "path:id": "cus_1"
+    }
+  },
+  "expect": {
+    "ok": true,
+    "data": {
+      "id": "cus_1",
+      "email": "ada@example.com",
+      "name": "Ada",
+      "phone": null,
+      "created_at": "2026-11-18T00:00:00Z"
+    },
+    "exchanges": 1
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {},
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "cus_1",
+                "email": "ada@example.com",
+                "name": "Ada",
+                "phone": null,
+                "created_at": "2026-11-18T00:00:00Z",
+                "internal_score": 9
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "context": {
+    "surface": "mcp",
+    "consent": {
+      "surface": "mcp"
+    },
+    "strip": true
+  }
+}

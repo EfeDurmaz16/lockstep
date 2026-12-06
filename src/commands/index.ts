@@ -28,6 +28,14 @@ const VECTORS_FLAGS: readonly FlagSpec[] = [
   { name: "--pure", kind: "boolean", summary: "also run the pure cases through each runtime's own tests" },
 ];
 
+const PARITY_FLAGS: readonly FlagSpec[] = [
+  { name: "--surfaces", kind: "value", summary: "only these surfaces, comma separated (http always runs): http, ts, python, python-async, go, cli, mcp" },
+  { name: "--shard", kind: "value", summary: "run shard i of n (i/n): the examples whose id hashes to i" },
+  { name: "--jobs", kind: "value", summary: "parallel jobs, each with its own recording server and hosts (default one per two cores, at most 4)" },
+  { name: "--record", kind: "boolean", summary: "write examples/recordings.json from the http column" },
+  { name: "--json", kind: "boolean", summary: "print lockstep.parity/1 JSON" },
+];
+
 const READ_FLAGS: readonly FlagSpec[] = [
   { name: "--spec", kind: "value", summary: "the reference: an OpenAPI file (repeat for an API split over several files)" },
   { name: "--docs", kind: "value", summary: "the reference: a docs URL or folder, instead of --spec" },
@@ -284,7 +292,7 @@ export const COMMANDS: readonly Command[] = [
   // Provider loop
   { name: "inspect", group: "provider", summary: "read the model", flags: legacy, load: lazy(() => import("./inspect.js")) },
   { name: "names", group: "provider", summary: "every operation, its name, the rule that chose it", flags: legacy, load: lazy(() => import("./names.js")) },
-  { name: "generate", group: "provider", summary: "kit: SDKs, CLI, mcp.ts, docs, CI, project file", flags: GENERATE_FLAGS, startsTypecheck: true, load: lazy(() => import("./generate.js")) },
+  { name: "generate", group: "provider", summary: "kit: SDKs, CLI, MCP server, docs, CI, project file", flags: GENERATE_FLAGS, startsTypecheck: true, load: lazy(() => import("./generate.js")) },
   { name: "verify", group: "provider", summary: "drift gate: fail when the committed kit is stale", flags: VERIFY_FLAGS, load: lazy(() => import("./verify.js")) },
   { name: "publish", group: "provider", summary: "prove then upload; dry run unless --live", flags: PUBLISH_FLAGS, load: lazy(() => import("./publish.js")) },
   { name: "polish", group: "provider", summary: "prose-only docs into lockstep.lock", flags: legacy, load: lazy(() => import("./polish.js")) },
@@ -315,6 +323,7 @@ export const COMMANDS: readonly Command[] = [
   // Integrator
   { name: "trust", group: "integrator", summary: "spec vs live GET, plus published-SDK lag", flags: legacy, load: lazy(() => import("./trust.js")) },
   { name: "read", group: "integrator", summary: "Read the requests an SDK, CLI or MCP source sends", flags: READ_FLAGS, readsSource: true, load: lazy(() => import("./read.js")) },
+  { name: "parity", group: "integrator", summary: "Run every tested example of a kit on every surface against the spec's request", flags: PARITY_FLAGS, load: lazy(() => import("./parity.js")) },
   // Also
   { name: "analyze", group: "also", summary: "spec summary, optionally the IR to a file", flags: legacy, load: lazy(() => import("./analyze.js")) },
   { name: "init", group: "also", summary: "write lockstep.yaml, adapters and a scenario file", flags: INIT_FLAGS, load: lazy(() => import("./init.js")) },

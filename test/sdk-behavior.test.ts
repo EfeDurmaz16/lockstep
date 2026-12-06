@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { seededIds } from "./helpers/reference.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { validateValue } from "../src/legacy-emit/shared.js";
@@ -15,7 +15,7 @@ import { scoreDirectory } from "../bench/lab/dx-score.js";
 import { startReferenceServer } from "../src/serve.js";
 
 const spec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
-const ir = parseOpenApi("harbor", spec);
+const ir = specView("harbor", spec);
 
 type RequestOpts = { maxRetries?: number; timeout?: number; signal?: AbortSignal; idempotencyKey?: string };
 type HarborClient = {
@@ -29,7 +29,7 @@ type HarborClient = {
 
 async function loadHarborClient() {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-sdk-"));
-  writeGenerated(dir, generateSurfaces(ir).files);
+  writeGenerated(dir, viewKit(ir).files);
   const source = readFileSync(join(dir, "sdk.ts"), "utf8");
   const js = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -80,7 +80,7 @@ describe("generated TypeScript client behavior", () => {
     expect(phone.properties.phone).toEqual({ kind: "string", nullable: true });
     expect(validateValue(phone.properties.phone!, null)).toBe(null);
     expect(() => validateValue({ kind: "string", nullable: false }, null)).toThrow(/expected string/);
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     expect(files["sdk/models/customers.ts"]).toMatch(/phone\??: string \| null/);
     expect(files["src/harbor/types/customers.py"]).toMatch(/phone: Optional\[str\]|phone: NotRequired\[Optional\[str\]\]|phone: str \| None|phone: NotRequired\[str \| None\]/);
   });
@@ -255,7 +255,7 @@ describe("generated TypeScript client behavior", () => {
   });
 
   it("puts every spec summary on the generated method (TS-14)", () => {
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     const source = tsSdkSource(files);
     const summaries = ir.resources.flatMap((resource) => resource.operations.map((op) => op.summary).filter((row): row is string => Boolean(row)));
     expect(summaries.length).toBeGreaterThan(3);
@@ -266,7 +266,7 @@ describe("generated TypeScript client behavior", () => {
   });
 
   it("declares resource method signatures and examples instead of operation-id passthrough", () => {
-    const files = generateSurfaces(ir).files;
+    const files = viewKit(ir).files;
     const source = tsSdkSource(files);
     expect(source).not.toMatch(/Parameters</);
     expect(source).not.toMatch(/ReturnType</);
@@ -280,7 +280,7 @@ describe("generated TypeScript client behavior", () => {
 
   it("scores Harbor TS-02 through TS-06, TS-10, and TS-14 through TS-18 pass", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-dx-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
+    writeGenerated(dir, viewKit(ir).files);
     const report = scoreDirectory(dir);
     for (const id of ["TS-02", "TS-03", "TS-04", "TS-05", "TS-06", "TS-10", "TS-14", "TS-15", "TS-16", "TS-17", "TS-18"]) {
       expect(report.results.find((row) => row.id === id)?.status, id).toBe("pass");

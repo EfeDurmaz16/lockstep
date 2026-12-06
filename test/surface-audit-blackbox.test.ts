@@ -11,7 +11,7 @@ import { crawlHelp, listMcp, mergeListed, parseHelp, replyOf, rpcLines, toolEntr
 import { auditSurface } from "../src/surface-audit/index.js";
 import type { SurfaceEntry } from "../src/surface-audit/types.js";
 import { writeGenerated } from "../src/write.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 
 const HELP = resolve("test/fixtures/surface-audit/blackbox/help");
 const help = (name: string): string => readFileSync(join(HELP, name), "utf8");
@@ -36,6 +36,19 @@ describe("parseHelp", () => {
     expect(clap.commands.map((command) => command.name)).toEqual(["create", "list"]);
     expect(clap.flags).toEqual([{ flag: "--token", takesValue: true, required: false, description: "API token" }]);
     expect(parseHelp(help("oclif.txt")).commands.map((command) => command.name)).toEqual(["notes", "notes:create"]);
+  });
+
+  it("reads Lockstep's own kit CLI: groups packed on one line with their counts, a Groups section, a type column", () => {
+    const root = parseHelp("Groups and commands:\n  customers (4) orders (5) whoami\n\nAlso:\n  search <words>             find a command\n");
+    expect(root.commands.map((command) => command.name)).toEqual(["customers", "orders", "whoami"]);
+    const group = parseHelp("Groups:\n  items                      2 commands\n\nCommands:\n  create                     Create an order\n");
+    expect(group.commands.map((command) => command.name)).toEqual(["items", "create"]);
+    const leaf = parseHelp("Flags:\n  --status                   enum: draft|paid\n  --pinned                   boolean\n  --name                     string (required)  the name\n\nGlobal flags: --help --all\n");
+    expect(leaf.flags.map(({ flag, takesValue, required }) => ({ flag, takesValue, required }))).toEqual([
+      { flag: "--status", takesValue: true, required: false },
+      { flag: "--pinned", takesValue: false, required: false },
+      { flag: "--name", takesValue: true, required: true },
+    ]);
   });
 
   it("a help text with no commands or flags section is not recognized", () => {
@@ -70,7 +83,7 @@ describe("Lockstep's own generated MCP server and CLI, as a black box", () => {
 
   beforeAll(() => {
     dir = mkdtempSync(join(tmpdir(), "lockstep-surface-kit-"));
-    writeGenerated(dir, generateSurfaces(parseOpenApi("harbor", readFileSync(spec, "utf8")), {}).files);
+    writeGenerated(dir, viewKit(specView("harbor", readFileSync(spec, "utf8"))).files);
   });
   afterAll(async () => {
     await runtime.workspace.dispose().catch(() => undefined);
@@ -81,7 +94,8 @@ describe("Lockstep's own generated MCP server and CLI, as a black box", () => {
     const listed = await listMcp({ kind: "mcp-stdio", command: join(dir, "bin/harbor-mcp.mjs"), args: [] }, runtime);
     expect(listed.ok).toBe(true);
     if (!listed.ok) return;
-    expect(listed.listed.entries).toHaveLength(12);
+    // The 12 Harbor operations and the kit's own harbor_whoami.
+    expect(listed.listed.entries).toHaveLength(13);
     expect(listed.listed.era).toBe("modern");
     const list = listed.listed.entries.find((entry) => entry.name === "harbor_customers_list");
     expect(list).toMatchObject({ kind: "tool", source: "listed", hints: { readOnly: true, destructive: false } });
@@ -94,9 +108,12 @@ describe("Lockstep's own generated MCP server and CLI, as a black box", () => {
     if (!crawled.ok) return;
     const names = crawled.listed.entries.map((entry) => entry.name).sort();
     expect(names).toEqual(["customers create", "customers get", "customers list", "customers update", "health get", "orders add-item", "orders create", "orders get", "orders list", "orders list-items", "shipments create", "shipments get"]);
+    // The command's own flags, each with its type in a column; --all and --limit are global flags, left out.
     const list = crawled.listed.entries.find((entry) => entry.name === "orders list");
-    expect(list?.inputs.map((input) => input.flag)).toEqual(expect.arrayContaining(["--status", "--page-size", "--all"]));
-    expect(list?.inputs.find((input) => input.flag === "--all")?.type).toBe("boolean");
+    expect(list?.inputs.map((input) => input.flag)).toEqual(["--cursor", "--page-size", "--status", "--sort"]);
+    expect(list?.inputs.every((input) => input.type === undefined)).toBe(true);
+    const create = crawled.listed.entries.find((entry) => entry.name === "orders create");
+    expect(create?.inputs.find((input) => input.flag === "--customer-id")).toMatchObject({ required: true });
   });
 
   it("a binary that does not start is blackbox-failed, with the reason", async () => {
@@ -117,9 +134,10 @@ describe("Lockstep's own generated MCP server and CLI, as a black box", () => {
       runtime,
     );
     expect(report.inventory.mode.blackbox).toBe("call");
-    // Every tool whose readOnlyHint is true was called; each reached the GET its spec operation names.
+    // Every tool whose readOnlyHint is true was called; each reached the GET its spec operation names. The kit's own
+    // harbor_whoami is read-only too and names no operation: it is called and sends nothing.
     const observed = report.inventory.entries.filter((entry) => entry.requests.length > 0);
-    const readOnly = report.inventory.entries.filter((entry) => entry.hints?.readOnly === true);
+    const readOnly = report.inventory.entries.filter((entry) => entry.hints?.readOnly === true && entry.name !== "harbor_whoami");
     expect(observed.map((entry) => entry.name).sort()).toEqual(readOnly.map((entry) => entry.name).sort());
     const facts = report.inventory.model.requests.filter((fact) => fact.provenance.verb === "observed");
     expect(facts.every((fact) => fact.verb === "GET")).toBe(true);

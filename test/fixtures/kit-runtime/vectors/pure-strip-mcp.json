@@ -1,0 +1,42 @@
+{
+  "id": "pure-strip-mcp",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "MCP strips a field the type does not declare from a value that holds",
+  "table": "harbor",
+  "op": "GET /v1/customers/{id}",
+  "raw": {
+    "values": {
+      "path:id": "cus_1"
+    }
+  },
+  "expect": {
+    "ok": true,
+    "data": {
+      "id": "cus_1",
+      "email": "ada@example.com",
+      "name": "Ada",
+      "phone": null,
+      "created_at": "2026-11-18T00:00:00Z"
+    }
+  },
+  "context": {
+    "surface": "mcp",
+    "consent": {
+      "surface": "mcp"
+    },
+    "strip": true
+  },
+  "bridge": [
+    {
+      "value": {
+        "id": "cus_1",
+        "email": "ada@example.com",
+        "name": "Ada",
+        "phone": null,
+        "created_at": "2026-11-18T00:00:00Z",
+        "internal_score": 9
+      }
+    }
+  ]
+}

@@ -29,6 +29,8 @@ import { loadProjectFile, type ProjectConfig } from "./project.js";
 import { RUNTIME_STAMP_FILE, userOwnedOfStamp } from "./emit/vendor.js";
 import { irSha256Of, parseArtifactManifest } from "./release-artifacts.js";
 import { gatePublicSdkSurface } from "./sdk-quality-surface.js";
+import { operationKey } from "./match/key.js";
+import { parseSurfaceManifest, SURFACE_MANIFEST_V2_FILE } from "./surface/manifest.js";
 import { legacyNamesOfKit } from "./legacy-emit/adapter.js";
 import { writeGenerated } from "./write.js";
 
@@ -466,9 +468,12 @@ export const PUBLIC_SDK_SURFACE_CHECK_IDS = [
 
 export function publicSdkSurfaceValidation(context: SdkSurfaceValidationContext): SdkSurfaceValidation {
   const plan = legacyNamesOfKit(context.api, context.files).surface;
-  const text = context.files["surface-manifest.json"];
-  if (!text) throw new Error("surface-manifest.json is missing");
-  if (text !== `${JSON.stringify(plan, null, 2)}\n`) throw new Error("surface manifest differs from IR-derived surface plan");
+  // The kit's surface manifest (v2, design-pr7 5.14) must name every operation the IR-derived plan names.
+  const text = context.files[SURFACE_MANIFEST_V2_FILE];
+  if (!text) throw new Error(`${SURFACE_MANIFEST_V2_FILE} is missing`);
+  const listed = new Set(parseSurfaceManifest(text).operations.map((row) => row.key.split("#")[0]));
+  const missing = plan.operations.filter((row) => !listed.has(operationKey(row.method, row.path)));
+  if (missing.length) throw new Error(`${SURFACE_MANIFEST_V2_FILE} lacks ${missing.length} operations of the IR-derived surface plan (${missing.slice(0, 3).map((row) => `${row.method.toUpperCase()} ${row.path}`).join(", ")})`);
   const result = gatePublicSdkSurface(context.api, context.files, plan);
   if (!result.ok) {
     const evidence = result.mismatches
@@ -741,10 +746,9 @@ function evaluateKit(
 
     try {
       if (!firstFiles || !api) throw new Error("generated files and IR are required");
-      const text = firstFiles["surface-manifest.json"];
-      if (text === undefined) throw new Error("surface-manifest.json is missing");
-      const parsed = JSON.parse(text) as { version?: unknown; operations?: unknown };
-      if (parsed.version !== 1 || !Array.isArray(parsed.operations)) throw new Error("surface manifest is not format 1");
+      const text = firstFiles[SURFACE_MANIFEST_V2_FILE];
+      if (text === undefined) throw new Error(`${SURFACE_MANIFEST_V2_FILE} is missing`);
+      const parsed = parseSurfaceManifest(text);
       manifests ??= { generatedLockSha256: "", surfaceManifestSha256: "", artifactManifestSha256: "" };
       manifests.surfaceManifestSha256 = sha256(text);
       record(passedCheck("manifest.surface", `${parsed.operations.length} surface operations hashed`));

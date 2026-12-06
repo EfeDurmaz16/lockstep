@@ -1,0 +1,26 @@
+{
+  "id": "pure-validation-missing-required",
+  "kind": "invoke",
+  "subject": "pure",
+  "why": "a body without its required fields is refused before the bridge",
+  "table": "money-moves",
+  "op": "POST /charges",
+  "raw": {
+    "values": {
+      "body:amount": 500
+    }
+  },
+  "expect": {
+    "ok": false,
+    "failure": {
+      "reason": "validation",
+      "sent": "none"
+    },
+    "bridgeCalls": 0
+  },
+  "context": {
+    "consent": {
+      "yes": true
+    }
+  }
+}

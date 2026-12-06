@@ -3,20 +3,20 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { contractDigest } from "../src/graph/hash.js";
 import { indexGraph } from "../src/graph/index.js";
-import { legacyOperationKey } from "../src/graph/legacy.js";
-import { graphOf, parseOpenApi } from "./helpers/compat.js";
+import { legacyOperationKey, graphOfView } from "../src/graph/legacy.js";
+import { specView } from "./helpers/kit-gen.js";
 
 const fixture = readFileSync(resolve("test/fixtures/auth-authority.openapi.json"), "utf8");
 
-function operation(ir: ReturnType<typeof parseOpenApi>, id: string) {
+function operation(ir: ReturnType<typeof specView>, id: string) {
   const found = ir.resources.flatMap((resource) => resource.operations).find((item) => item.id === id);
   if (!found) throw new Error(`missing operation ${id}`);
   return found;
 }
 
 /** The lock's contract digest of one operation (lock format 2): what decides whether its polished docs are reused. */
-function operationContract(ir: ReturnType<typeof parseOpenApi>, id: string): string {
-  return contractDigest(indexGraph(graphOf(ir)), { operation: legacyOperationKey(operation(ir, id))! });
+function operationContract(ir: ReturnType<typeof specView>, id: string): string {
+  return contractDigest(indexGraph(graphOfView(ir)), { operation: legacyOperationKey(operation(ir, id))! });
 }
 
 function minimalDoc(extra: Record<string, unknown>): string {
@@ -37,7 +37,7 @@ function minimalDoc(extra: Record<string, unknown>): string {
 
 describe("OpenAPI auth authority", () => {
   it("preserves scheme wire details and global OR plus per-alternative AND", () => {
-    const ir = parseOpenApi("auth-authority.openapi.json", fixture);
+    const ir = specView("auth-authority.openapi.json", fixture);
 
     expect(ir.authSchemes).toEqual({
       BasicAuth: { kind: "basic", in: "header", name: "Authorization", scheme: "basic" },
@@ -59,7 +59,7 @@ describe("OpenAPI auth authority", () => {
   });
 
   it("distinguishes inheritance, explicit no-auth, override, and anonymous auth alternative", () => {
-    const ir = parseOpenApi("auth-authority.openapi.json", fixture);
+    const ir = specView("auth-authority.openapi.json", fixture);
 
     expect(operation(ir, "getPublic").authRequirements).toEqual([]);
     expect(operation(ir, "getQuery").authRequirements).toEqual([
@@ -78,8 +78,8 @@ describe("OpenAPI auth authority", () => {
         B: { type: "apiKey", in: "header", name: "X-B" },
       },
     };
-    const first = parseOpenApi("first.json", minimalDoc({ components, security: [{ B: [], A: ["write", "read", "read"] }] }));
-    const second = parseOpenApi("second.json", minimalDoc({ components, security: [{ A: ["read", "write"], B: [] }] }));
+    const first = specView("first.json", minimalDoc({ components, security: [{ B: [], A: ["write", "read", "read"] }] }));
+    const second = specView("second.json", minimalDoc({ components, security: [{ A: ["read", "write"], B: [] }] }));
 
     expect(first.authRequirements).toEqual([
       {
@@ -94,13 +94,13 @@ describe("OpenAPI auth authority", () => {
   });
 
   it("makes effective auth part of the lock contract", () => {
-    const ir = parseOpenApi("auth-authority.openapi.json", fixture);
+    const ir = specView("auth-authority.openapi.json", fixture);
     expect(operationContract(ir, "getInherited")).not.toBe(operationContract(ir, "getPublic"));
     expect(operationContract(ir, "getInherited")).not.toBe(operationContract(ir, "getQuery"));
   });
 
   it("supports Swagger 2 basic and apiKey requirements with operation no-auth override", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "swagger.json",
       JSON.stringify({
         swagger: "2.0",
@@ -137,7 +137,7 @@ describe("OpenAPI auth authority", () => {
   });
 
   it("keeps the first declared usable scheme when the spec has no security block", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "declared-only.json",
       minimalDoc({
         components: {
@@ -153,7 +153,7 @@ describe("OpenAPI auth authority", () => {
     expect(operation(ir, "getItems").authRequirements).toEqual(ir.authRequirements);
     expect(ir.authScheme).toEqual({ kind: "apiKey", in: "header", name: "X-Key" });
 
-    const allUnsupported = parseOpenApi(
+    const allUnsupported = specView(
       "declared-unsupported.json",
       minimalDoc({
         components: { securitySchemes: { Legacy: { type: "http", scheme: "digest" } } },
@@ -165,7 +165,7 @@ describe("OpenAPI auth authority", () => {
 
   it("names malformed, unknown, and unsupported security instead of refusing the spec", () => {
     const degradedOf = (extra: Record<string, unknown>) => {
-      const ir = parseOpenApi("bad.json", minimalDoc(extra));
+      const ir = specView("bad.json", minimalDoc(extra));
       expect(operation(ir, "getItems").id).toBe("getItems");
       return { ir, rows: (ir.degraded ?? []).filter((row) => row.construct?.startsWith("auth.")) };
     };
@@ -194,7 +194,7 @@ describe("OpenAPI auth authority", () => {
   });
 
   it("resolves referenced security scheme declarations", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "ref.json",
       minimalDoc({
         components: {

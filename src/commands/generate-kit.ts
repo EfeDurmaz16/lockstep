@@ -9,7 +9,7 @@ import { formatGates, gateLevel, gatesFailed, startKitGates, tscErrors, type Gat
 import { sdkNotices } from "../emit/registry.js";
 import type { TsChecks } from "../emit/ts-check.js";
 import { applyKit, applyLines, conflictLines, customSummary } from "../kit/apply.js";
-import { generateKit, StrictError, type WriteKitHooks } from "../kit/generate.js";
+import { generateKit, retiredKitFilesIn, StrictError, type WriteKitHooks } from "../kit/generate.js";
 import { isStatePath } from "../kit/ownership.js";
 import { exitAfterOutput } from "./exit.js";
 import { InvalidModelName } from "../emit/pack.js";
@@ -131,6 +131,11 @@ async function generateAndWrite(argv: string[], runtime: CommandContext["runtime
     process.stdout.write(`${wrote}\n`);
     if (argv.includes("--pristine") && result.removed.some(isStatePath)) rest.splice(rest[0]?.startsWith("removed ") ? 1 : 0, 0, "--pristine: dropped every sealed edit and custom delete");
     for (const line of rest) process.stdout.write(`${line}\n`);
+    // A file an earlier release wrote and no release writes now (the CLI and MCP modules PR 7 replaced) that applyKit
+    // kept, because it changed since or no record names it: it would still ship, so say so (verify fails on it too).
+    const writtenNow = new Set(result.outcomes.filter((row) => row.result !== "removed" && row.result !== "kept-orphan").map((row) => row.path));
+    const leftover = retiredKitFilesIn(out).filter((path) => !writtenNow.has(path));
+    if (leftover.length) process.stderr.write(`kept ${leftover.length} files an earlier Lockstep release wrote, because they changed since or no record names them: ${leftover.join(", ")}. No release writes them now; delete them so they do not ship.\n`);
   }
   for (const line of ledgerCounts(kit.ledger)) process.stdout.write(`ledger ${line}\n`);
   for (const line of fidelityLines(view)) process.stdout.write(`${line}\n`);

@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
-import { generateSurfaces, graphOf, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
+import { graphOfView } from "../src/graph/legacy.js";
 import { kitIdentity } from "../src/client/identity.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -29,12 +30,12 @@ const spec = JSON.stringify({
 
 /** The kit on disk, its compiled entry, and the stream method's path from the kit's own manifest. */
 function writeKit(): { dir: string; className: string; method: string[] } {
-  const ir = parseOpenApi("ticker.json", spec);
+  const ir = specView("ticker.json", spec);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-ts-stream-owner-"));
-  const files = generateSurfaces(ir).files;
+  const files = viewKit(ir).files;
   writeGenerated(dir, files);
   const manifest = JSON.parse(files["surface-manifest.v2.json"] ?? "{}") as { operations: { key: string; ts: { path: string[] } }[] };
-  return { dir, className: kitIdentity(graphOf(ir)).clientClass.ts, method: manifest.operations.find((row) => row.key === "GET /ticks/stream")!.ts.path };
+  return { dir, className: kitIdentity(graphOfView(ir)).clientClass.ts, method: manifest.operations.find((row) => row.key === "GET /ticks/stream")!.ts.path };
 }
 
 type StreamLike = AsyncIterable<unknown> & { close(): Promise<void> };

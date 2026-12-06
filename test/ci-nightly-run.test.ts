@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startHarborServer } from "../examples/harbor/server.js";
 import { renderRepositoryWorkflowExample } from "../src/ci-workflow.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 import { writeGenerated } from "../src/write.js";
 import { runWorkflowJob, type JobResult } from "./helpers/workflow-runner.js";
 
@@ -101,7 +101,7 @@ function nightly(workflow: string, job: string, workspace: string, secrets: Reco
 describe("nightly jobs on a clean runner", () => {
   it("fails nightly trust when the API rejects the token, instead of passing on 401s", async () => {
     const kit = scratch("lockstep-ci-kit-");
-    writeGenerated(kit, generateSurfaces(parseOpenApi(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true }).files);
+    writeGenerated(kit, viewKit(specView(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true }).files);
     const workflow = readFileSync(join(kit, "ci/lockstep.yml"), "utf8");
     // A kit's nightly job reads the kit's own variables (cold-start/CS-06: no LOCKSTEP_ name in a kit).
     const result = await nightly(workflow, "nightly", kit, { HARBOR_API_KEY: "expired-or-wrong", HARBOR_BASE_URL: server.url });

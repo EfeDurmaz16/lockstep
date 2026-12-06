@@ -24,7 +24,7 @@ import { vendorRuntime } from "../vendor.js";
 import { emitApiMd } from "./apimd.js";
 import { declareRoot, emitClient, emitErrors, emitHooks, emitOptions, emitPackageDoc } from "./client.js";
 import { constantsFile } from "./constants.js";
-import { exampleSource } from "./examples.js";
+import { exampleSource, type GoUnions } from "./examples.js";
 import { GO_OTEL_DIR, GO_ROOT, GO_RUNTIME_DIR, goKitOf } from "./kit.js";
 import { GoModels } from "./models.js";
 import { emitPackage, withOtelModule } from "./package.js";
@@ -41,6 +41,8 @@ interface GoEmit {
   readonly apiMd: string;
   /** Go struct name to the wire members its schema declares, for the check harness. */
   readonly declared: Readonly<Record<string, readonly string[]>>;
+  /** The variants of each declared union, for the examples. */
+  readonly unions: GoUnions;
 }
 
 const EMITS = new WeakMap<EmitContext, GoEmit>();
@@ -87,13 +89,14 @@ function build(ctx: EmitContext): GoEmit {
     methods: new Map(resources.methods.map((method) => [method.key, method] as const)),
     apiMd,
     declared: models.declaredMembers(),
+    unions: models.unionVariants(),
   };
   EMITS.set(ctx, out);
   return out;
 }
 
 /** One pack run's methods and declared struct members, for the check harness plan (harness-plan.ts). */
-export function goEmitOf(ctx: EmitContext): Pick<GoEmit, "methods" | "declared"> {
+export function goEmitOf(ctx: EmitContext): Pick<GoEmit, "methods" | "declared" | "unions"> {
   return build(ctx);
 }
 
@@ -120,7 +123,7 @@ export const goPack: LanguagePack = {
     return build(ctx).result;
   },
   example(ctx, key) {
-    return exampleSource(methodOf(ctx, key), ctx.model.identity.packages.goPackage);
+    return exampleSource(methodOf(ctx, key), ctx.model.identity.packages.goPackage, build(ctx).unions);
   },
   binding(ctx, key): OpBinding {
     return methodOf(ctx, key).binding;

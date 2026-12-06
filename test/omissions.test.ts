@@ -5,7 +5,7 @@ import { formatInspect } from "../src/adapter.js";
 import { operationsOf } from "../src/ir.js";
 import { DIAGNOSTIC_CODE_TABLE as UNMODELED, formatOmissionRows as formatDegraded, omissionSeverity } from "../src/graph/diagnostics.js";
 import { scanUnmodeled } from "../src/graph/legacy-loss.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 
 const fixture = (name: string): string => readFileSync(new URL(`./fixtures/parse-fidelity/${name}`, import.meta.url), "utf8");
 
@@ -63,10 +63,10 @@ describe("no silent drops", () => {
   });
 
   it("puts the scan into the IR and into inspect, and keeps operation rows separate", () => {
-    const ir = parseOpenApi("unmodeled.yaml", fixture("unmodeled.yaml"));
+    const ir = specView("unmodeled.yaml", fixture("unmodeled.yaml"));
     expect(ir.omitted).toBeUndefined();
     expect(operationsOf(ir).map((op) => op.id).sort()).toEqual(["createThing", "listEvents", "listLines"]);
-    const swagger2 = parseOpenApi("unmodeled-swagger2.yaml", fixture("unmodeled-swagger2.yaml"));
+    const swagger2 = specView("unmodeled-swagger2.yaml", fixture("unmodeled-swagger2.yaml"));
     expect(new Set([...(ir.degraded ?? []), ...(swagger2.degraded ?? [])].map((row) => row.construct))).toEqual(new Set(Object.keys(UNMODELED)));
     expect(ir.degraded?.every((row) => omissionSeverity(row) !== "operation")).toBe(true);
 
@@ -79,7 +79,7 @@ describe("no silent drops", () => {
 
   it("prints nothing when nothing was reduced", () => {
     expect(formatDegraded(undefined)).toEqual([]);
-    const ir = parseOpenApi("clean.json", JSON.stringify({
+    const ir = specView("clean.json", JSON.stringify({
       openapi: "3.0.3",
       info: { title: "Clean", version: "1" },
       paths: { "/ping": { get: { operationId: "ping", responses: { "200": { description: "ok" } } } } },
@@ -89,8 +89,8 @@ describe("no silent drops", () => {
   });
 
   it("writes the same list for the same document", () => {
-    const first = parseOpenApi("unmodeled.yaml", fixture("unmodeled.yaml")).degraded;
-    const second = parseOpenApi("unmodeled.yaml", fixture("unmodeled.yaml")).degraded;
+    const first = specView("unmodeled.yaml", fixture("unmodeled.yaml")).degraded;
+    const second = specView("unmodeled.yaml", fixture("unmodeled.yaml")).degraded;
     expect(second).toEqual(first);
     const severities = (first ?? []).map(omissionSeverity);
     expect(severities).toEqual([...severities].sort((a, b) => (a === b ? 0 : a === "degraded" ? -1 : 1)));

@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "files": ["test/helpers/compat.ts"],
+  "files": ["test/helpers/kit-gen.ts"],
   "include": ["src/**/*.ts", "bench/**/*.ts", "examples/widget/server.ts", "examples/harbor/server.ts"],
   "exclude": ["dist", "node_modules", "generated", "apps", "test", "bench/test", "bench/data/labels/**/callers"]
 }

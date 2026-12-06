@@ -11,7 +11,7 @@ import type { ApiIR } from "../src/ir.js";
 import { initialReleaseEntry } from "../src/kit/generate.js";
 import { formatRelease, parseChangelog, parseRelease, readRelease, RELEASE_FILE, RELEASE_SCHEMA, renderChangelog, renderMigration, withEntry, type ReleaseState } from "../src/kit/release.js";
 import type { ProjectConfig } from "../src/project.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 
 const HARBOR = resolve("examples/harbor/openapi.yaml");
 const WIDGET = resolve("examples/widget/openapi.yaml");
@@ -32,13 +32,13 @@ function kitDir(files: Record<string, string> = {}): string {
 }
 
 function api(path: string): ApiIR {
-  return parseOpenApi(path, readFileSync(path, "utf8"));
+  return specView(path, readFileSync(path, "utf8"));
 }
 
 /** CHANGELOG.md as today's generate writes it, with the options the generate command passes. */
 function todays(current: ApiIR, options: { history?: string; previous?: string } = {}): string {
   const previous = options.previous ? { api: api(options.previous), specText: readFileSync(options.previous, "utf8") } : undefined;
-  return generateSurfaces(current, { sanitizeIds: true, ...(options.history ? { changelogHistory: options.history } : {}), ...(previous ? { previous } : {}) }).files["CHANGELOG.md"]!;
+  return viewKit(current, { sanitizeIds: true, ...(options.history ? { changelogHistory: options.history } : {}), ...(previous ? { previous } : {}) }).files["CHANGELOG.md"]!;
 }
 
 /** What the new path renders for a kit folder: the legacy state, plus the entry generation adds on top. */
@@ -172,7 +172,7 @@ describe("readRelease", () => {
 
   it("matches the version the kit is generated with", () => {
     const current = api(HARBOR);
-    const files = generateSurfaces(current, { sanitizeIds: true }).files;
+    const files = viewKit(current, { sanitizeIds: true }).files;
     expect(JSON.parse(files["package.json"]!).version).toBe(readRelease(kitDir(), undefined, current.version).state.version);
   });
 });

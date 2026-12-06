@@ -22,7 +22,7 @@ The runtime does the work: auth, retries, timeouts, redirects, decode, paginatio
 
 Each method in `resources/` holds one operation descriptor (`const _OP_<NAME> = {...} as const satisfies OperationDescriptor`) and one call to the runtime (`call`, `list`, `stream` or `callOrStream`). No method carries transport logic of its own.
 
-`sdk.ts` re-exports the module tree, so `cli.ts`, `mcp.ts` and older imports keep working. It goes in a later release.
+`sdk.ts` re-exports the module tree, so older imports keep working. It goes in a later release. The kit's CLI and MCP server (`agent/cli.ts`, `agent/mcp-server.ts`) import `sdk/index.ts` and the package name, not `sdk.ts`.
 
 The npm package ships the compiled tree:
 

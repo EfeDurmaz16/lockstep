@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { parseGraphql } from "../src/graphql.js";
 import { listen, runPythonProbe, sendJson, writeNativeKit } from "./helpers/native-kit.js";
@@ -36,7 +36,7 @@ import type { ApiIR } from "../src/ir.js";
  */
 
 function writeKit(name: string, source: string): { dir: string; className: string } {
-  const ir = parseOpenApi(name, source);
+  const ir = specView(name, source);
   return { dir: writeNativeKit(ir, "lockstep-python-transport-").dir, className: clientClassName(ir) };
 }
 

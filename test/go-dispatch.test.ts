@@ -9,7 +9,7 @@ import type { Script } from "../src/wirekit/script.js";
 import { startRecordingServer } from "../src/wirekit/server.js";
 import { startWorker } from "../src/wirekit/worker.js";
 import { writeGenerated } from "../src/write.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { viewKit, specView } from "./helpers/kit-gen.js";
 
 const fixture = (name: string): string => readFileSync(new URL(`./fixtures/parse-fidelity/${name}`, import.meta.url), "utf8");
 
@@ -46,7 +46,7 @@ async function goRequests(files: Record<string, string>, keys: readonly string[]
 
 describe.skipIf(!go)("Go surface sends the wire constants that select an operation", () => {
   it("sends ?beta=true on the beta twin and nothing extra on the GA operation", async () => {
-    const files = generateSurfaces(parseOpenApi("anthropic.json", fixture("anthropic.json")), { sanitizeIds: true }).files;
+    const files = viewKit(specView("anthropic.json", fixture("anthropic.json")), { sanitizeIds: true }).files;
     // The beta twin and the GA operation share the route; only the constant tells them apart.
     const script: Script = { steps: [{ match: { method: "POST", path: "/v1/messages" }, respond: [{ status: 200, body: { json: {} } }] }] };
     const [beta, ga] = await goRequests(files, ["POST /v1/messages#beta_messages_post", "POST /v1/messages#messages_post"], script);
@@ -69,7 +69,7 @@ describe.skipIf(!go)("Go surface sends the wire constants that select an operati
         },
       },
     });
-    const files = generateSurfaces(parseOpenApi("target", spec), { sanitizeIds: true }).files;
+    const files = viewKit(specView("target", spec), { sanitizeIds: true }).files;
     const script: Script = { steps: [{ match: { method: "POST", path: "/" }, respond: [{ status: 200, body: { json: {} } }] }] };
     const [request] = await goRequests(files, ["POST /"], script);
     expect(header(request!, "x-amz-target")).toBe("DynamoDB_20120810.ListTables");

@@ -15,6 +15,8 @@ import type { KitFile } from "../../kit/generate.js";
 import { startTsSdkModules } from "../../ts-sdk-modules.js";
 import { typescriptVersion } from "../../typescript-lazy.js";
 import type { EmitContext } from "../pack.js";
+import { SURFACE_MANIFEST_V2_FILE } from "../../surface/manifest.js";
+import { installPlan, serverJson } from "../../surfaces/mcp/install.js";
 import { SDK_REEXPORT_FILE, TESTS_ROOT } from "./layout.js";
 
 export const BUILD_CONFIG = "tsconfig.build.json";
@@ -23,7 +25,9 @@ export const CHECK_CONFIG = "tsconfig.sdk.json";
 /** The pyright the Python package pins too (src/emit/python/package.ts PY_DEV). */
 const PYRIGHT_VERSION = "1.1.411";
 const NODE_TYPES = "24.13.3";
-const ENGINES_NODE = ">=22.12";
+/** The oldest Node the TypeScript package, the CLI and the MCP server run on (the engines floor). */
+export const NODE_FLOOR = "22.12";
+const ENGINES_NODE = `>=${NODE_FLOOR}`;
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
@@ -45,6 +49,8 @@ export function packageJson(ctx: EmitContext): Record<string, unknown> {
   const bins = identity.bins;
   const entry = { types: "./dist/sdk/index.d.mts", default: "./dist/sdk/index.mjs" };
   const repository = publish?.repository;
+  const server = serverJson(identity, installPlan(identity, ctx.inputs.options.registries), repository ? { repository } : {});
+  const mcpName = server ? (JSON.parse(server) as { name: string }).name : undefined;
   return {
     name: identity.packages.npm,
     version: identity.version,
@@ -59,10 +65,6 @@ export function packageJson(ctx: EmitContext): Record<string, unknown> {
       ".": entry,
       "./core": { types: "./dist/sdk/core/index.d.mts", default: "./dist/sdk/core/index.mjs" },
       "./resources/*": { types: "./dist/sdk/resources/*.d.mts", default: "./dist/sdk/resources/*.mjs" },
-      "./cli": { types: "./dist/cli.d.mts", import: "./dist/cli.mjs" },
-      "./mcp": { types: "./dist/mcp.d.mts", import: "./dist/mcp.mjs" },
-      // The mcp group writes the MCP server and its bin into every kit.
-      "./mcp-server": { types: "./dist/mcp-server.d.mts", import: "./dist/mcp-server.mjs" },
     },
     main: entry.default,
     types: entry.types,
@@ -70,12 +72,10 @@ export function packageJson(ctx: EmitContext): Record<string, unknown> {
       [bins.cli]: `./bin/${bins.cli}.mjs`,
       [bins.mcp]: `./bin/${bins.mcp}.mjs`,
     },
-    // What src/release-artifacts.ts npmFiles says the package holds: the docs of every surface, the runnable
-    // quickstart and smoke test, and the manifests the publish proof binds (every kit carries the MCP server).
-    files: [
-      "dist", "bin", "tests/smoke.mjs", "README.md", "CLI.md", "MCP.md", "CHANGELOG.md", "quickstart.mjs",
-      "artifact-manifest.json", "release-manifest.json", "surface-manifest.json",
-    ],
+    // What src/release-artifacts.ts npmFiles says the package holds (design-pr7 D9, D10): the SDK, the CLI and MCP
+    // launchers and the agent runtime and table they load, the docs of every surface with the reference pages and
+    // the tested examples they include, the runnable quickstart and smoke test, and the manifests the publish proof binds.
+    files: [...NPM_FILES],
     scripts: {
       build: `tsc -p ${BUILD_CONFIG}`,
       typecheck: `tsc -p ${CHECK_CONFIG}`,
@@ -86,8 +86,18 @@ export function packageJson(ctx: EmitContext): Record<string, unknown> {
     devDependencies: { "@types/node": NODE_TYPES, pyright: PYRIGHT_VERSION, typescript: typescriptVersion() },
     sideEffects: false,
     engines: { node: ENGINES_NODE },
+    // The MCP registry accepts a server.json only when the npm package names the same server here.
+    ...(mcpName ? { mcpName } : {}),
+    // A kit that declared no npm name is not published: npm refuses `npm publish` of a private package (D10).
+    ...(ctx.inputs.options.registries.npm ? {} : { private: true }),
   };
 }
+
+/** The npm `files` list; src/release-artifacts.ts npmFiles selects the same paths. */
+export const NPM_FILES: readonly string[] = Object.freeze([
+  "dist", "bin", "agent", "tests/smoke.mjs", "README.md", "CLI.md", "MCP.md", "AGENTS.md", "api.md", "llms.txt", "reference", "examples",
+  "CHANGELOG.md", "quickstart.mjs", "artifact-manifest.json", "release-manifest.json", SURFACE_MANIFEST_V2_FILE,
+]);
 
 function firstLine(text: string): string {
   const end = text.indexOf("\n");

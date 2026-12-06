@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { specView, viewKit } from "./helpers/kit-gen.js";
 import { parseLock, type LockV2 } from "../src/lock/v2.js";
 
 const harborPath = resolve("examples/harbor/openapi.yaml");
@@ -31,17 +31,17 @@ function sdkTree(files: Record<string, string>): string {
 
 describe("W3 lockfile MSTAB", () => {
   it("keeps every method name when the naming policy changes and the lockfile is present", () => {
-    const ir = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
-    const first = generateSurfaces(ir);
+    const ir = specView(harborPath, readFileSync(harborPath, "utf8"));
+    const first = viewKit(ir);
     const lock = parseLock(JSON.parse(first.files["lockstep.lock"] ?? "{}"));
     expect(methodsOf(first.files, "customers")).toContain("get");
     expect(methodsOf(first.files, "customers")).not.toContain("retrieve");
 
-    const bumped = generateSurfaces(ir, { naming: bump });
+    const bumped = viewKit(ir, { naming: bump });
     expect(methodsOf(bumped.files, "customers")).toContain("retrieve");
     expect(methodsOf(bumped.files, "customers")).not.toContain("get");
 
-    const frozen = generateSurfaces(ir, { naming: bump, lockfile: lock });
+    const frozen = viewKit(ir, { naming: bump, lockfile: lock });
     expect(methodsOf(frozen.files, "customers")).toContain("get");
     expect(methodsOf(frozen.files, "customers")).not.toContain("retrieve");
     expect(sdkTree(frozen.files)).toBe(sdkTree(first.files));
@@ -57,10 +57,10 @@ describe("W3 lockfile MSTAB", () => {
   });
 
   it("is deterministic with the same spec and lockfile", () => {
-    const ir = parseOpenApi(harborPath, readFileSync(harborPath, "utf8"));
-    const first = generateSurfaces(ir);
+    const ir = specView(harborPath, readFileSync(harborPath, "utf8"));
+    const first = viewKit(ir);
     const lock = parseLock(JSON.parse(first.files["lockstep.lock"] ?? "{}"));
-    const again = generateSurfaces(ir, { lockfile: lock });
+    const again = viewKit(ir, { lockfile: lock });
     expect(sdkTree(again.files)).toBe(sdkTree(first.files));
     expect(again.files["lockstep.lock"]).toBe(first.files["lockstep.lock"]);
   });

@@ -1,0 +1,53 @@
+{
+  "id": "wire-body-from-data-and-flags",
+  "kind": "invoke",
+  "subject": "wire",
+  "why": "the body is --data with field flags over it",
+  "table": "harbor",
+  "op": "PATCH /v1/customers/{id}",
+  "raw": {
+    "values": {
+      "path:id": "cus_1",
+      "body:name": "Ada"
+    },
+    "body": {
+      "email": "ada@example.com",
+      "name": "Old"
+    }
+  },
+  "expect": {
+    "ok": true,
+    "exchanges": 1,
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/v1/customers/cus_1",
+        "body": {
+          "email": "ada@example.com",
+          "name": "Ada"
+        }
+      }
+    ]
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {},
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "cus_1",
+                "email": "ada@example.com",
+                "name": "Ada",
+                "phone": null,
+                "created_at": "2026-11-18T00:00:00Z"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

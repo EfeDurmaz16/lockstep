@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "./helpers/compat.js";
+import { specView } from "./helpers/kit-gen.js";
 
 // One stray "-" turns paths into a YAML list. Coercing it to {} used to produce
 // "0 operations, 0 omitted", which check then read as a spec that declares
@@ -15,13 +15,13 @@ paths:
 
 describe("OpenAPI document validation", () => {
   it("rejects a declared paths value that is not an object", () => {
-    expect(() => parseOpenApi("malformed-paths.yaml", MALFORMED_PATHS)).toThrow(
+    expect(() => specView("malformed-paths.yaml", MALFORMED_PATHS)).toThrow(
       "malformed-paths.yaml is not an OpenAPI document: paths must be an object.",
     );
   });
 
   it("still accepts a webhooks-only document, which declares no paths at all", () => {
-    const ir = parseOpenApi(
+    const ir = specView(
       "webhooks-only.yaml",
       `openapi: 3.1.0
 info:
