@@ -52,6 +52,19 @@ describe("judged kinds", () => {
     expect(judgedKindOf({ tool: "fleet", kind: "entry-path-differs" })).toBeUndefined();
   });
 
+  it("maps the check engine's request and response kinds from a sandbox run, and only for tool check", () => {
+    expect(judgedKindOf({ tool: "check", kind: "wrong-method" })).toBe("verb-or-path-differs");
+    expect(judgedKindOf({ tool: "check", kind: "wrong-route" })).toBe("verb-or-path-differs");
+    expect(judgedKindOf({ tool: "check", kind: "param-missing" })).toBe("params-differ");
+    expect(judgedKindOf({ tool: "check", kind: "body-schema" })).toBe("params-differ");
+    expect(judgedKindOf({ tool: "check", kind: "response-schema" })).toBe("types-differ");
+    expect(judgedKindOf({ tool: "check", kind: "auth-placement" })).toBeUndefined();
+    expect(judgedKindOf({ tool: "fleet", kind: "body-schema" })).toBeUndefined();
+    // RegExp members: the precision cell "wrong-method" stays a docs cell.
+    expect(judgedKindOfName("wrong-method")).toBe("docs-sample-wrong");
+    expect(judgedKindOfName("body-schema")).toBeUndefined();
+  });
+
   it("names every docs-check sample kind and every surface-audit drift kind, so their precision cells map", () => {
     const docsNotSamples = new Set(["llms-dead-link", "twin-lossy", "spec-advertised-differs", "spec-schema-unsatisfiable"]);
     for (const kind of Object.keys(DOCS_CODES)) {

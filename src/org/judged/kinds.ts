@@ -92,9 +92,18 @@ const SURFACE_AUDIT_KINDS = [
   "output-schema-contradicted",
 ] as const;
 
+/**
+ * PR 5's check engine kinds (tool "check", src/judge/codes.ts) that the sandbox-evidence probe turns into judged
+ * kinds. RegExp members, so they match the engine's findings only and never map a precision cell: "wrong-method" is
+ * also a docs-check kind, and judgedKindOfName must keep giving docs-sample-wrong for that cell.
+ */
+const CHECK_ROUTE = /^(wrong-route|wrong-method|wrong-operation)$/;
+const CHECK_PARAMS = /^(param-missing|param-schema|query-undeclared|body-schema)$/;
+const CHECK_TYPES = /^response-schema$/;
+
 export const KINDS: readonly KindRow[] = Object.freeze([
   { kind: "endpoint-missing-in-sdk", headline: true, members: [{ kind: "missing-in-sdk" }], basis: "finding", maxSeverity: "high", labelBudget: HEADLINE_BUDGET, staleArtifact: "sdk" },
-  { kind: "verb-or-path-differs", headline: true, members: [{ kind: "verb-drift" }, { kind: "path-drift" }, { kind: "prefix-drift" }], basis: "finding", maxSeverity: "high", labelBudget: HEADLINE_BUDGET, staleArtifact: "by-blame" },
+  { kind: "verb-or-path-differs", headline: true, members: [{ kind: "verb-drift" }, { kind: "path-drift" }, { kind: "prefix-drift" }, { tool: "check", kind: CHECK_ROUTE }], basis: "finding", maxSeverity: "high", labelBudget: HEADLINE_BUDGET, staleArtifact: "by-blame" },
   { kind: "api-version-lag", headline: true, members: [{ kind: "api-version-lag" }], basis: "finding", maxSeverity: "high", labelBudget: HEADLINE_BUDGET, staleArtifact: "sdk-generator-input" },
   { kind: "generator-input-lag", headline: true, members: [{ kind: "generator-input-lag" }, { kind: "manifest-endpoint-gap" }], basis: "finding", maxSeverity: "high", labelBudget: HEADLINE_BUDGET, staleArtifact: "sdk-generator-input" },
   { kind: "surface-pins-old-sdk", headline: true, members: [{ kind: "surface-pins-old-sdk" }], basis: "finding", maxSeverity: "medium", labelBudget: HEADLINE_BUDGET, staleArtifact: "by-blame" },
@@ -113,8 +122,8 @@ export const KINDS: readonly KindRow[] = Object.freeze([
   { kind: "registry-vs-repo-mismatch", headline: false, members: [{ kind: "registry-vs-repo-mismatch" }], basis: "fact", maxSeverity: "info", labelBudget: OTHER_BUDGET, staleArtifact: "sdk" },
   { kind: "dead-package-pointer", headline: false, members: [{ kind: "dead-package-pointer" }], basis: "fact", maxSeverity: "info", labelBudget: OTHER_BUDGET, staleArtifact: "sdk" },
   { kind: "mcp-tool-stale", headline: false, members: SURFACE_AUDIT_KINDS.map((kind) => ({ tool: "audit-surface" as const, kind })), basis: "finding", maxSeverity: "medium", labelBudget: OTHER_BUDGET, staleArtifact: "by-blame" },
-  { kind: "types-differ", headline: false, members: [{ kind: "types-differ" }], basis: "finding", maxSeverity: "medium", labelBudget: OTHER_BUDGET, staleArtifact: "by-blame" },
-  { kind: "params-differ", headline: false, members: [{ kind: "param-drift" }], basis: "finding", maxSeverity: "medium", labelBudget: OTHER_BUDGET, staleArtifact: "by-blame" },
+  { kind: "types-differ", headline: false, members: [{ kind: "types-differ" }, { tool: "check", kind: CHECK_TYPES }], basis: "finding", maxSeverity: "medium", labelBudget: OTHER_BUDGET, staleArtifact: "by-blame" },
+  { kind: "params-differ", headline: false, members: [{ kind: "param-drift" }, { tool: "check", kind: CHECK_PARAMS }], basis: "finding", maxSeverity: "medium", labelBudget: OTHER_BUDGET, staleArtifact: "by-blame" },
 ] satisfies KindRow[]);
 
 const BY_KIND: ReadonlyMap<JudgedKind, KindRow> = new Map(KINDS.map((row) => [row.kind, row]));
