@@ -1,13 +1,14 @@
 // The probe registry (design PR 10 section 3.3): runProbes runs what it can, says why it did not run the rest, and
-// turns a probe that throws into one typed not-judged row instead of failing the report. Until stages J1 and J2
-// land, every adapter answers with one upstream-absent row.
+// turns a probe that throws into one typed not-judged row instead of failing the report. Every built adapter runs on
+// real reads with nothing to judge against and answers with typed rows, never by throwing.
 import { describe, expect, it } from "vitest";
 import { makeFinding } from "../src/findings/index.js";
 import type { ReadResult } from "../src/read/index.js";
 import type { RuntimeContext } from "../src/runtime/index.js";
 import { PROBES, runProbes, type ProbeContext, type ProbeDef } from "../src/org/judged/probes.js";
-import { DEFAULT_JUDGED_BUDGET } from "../src/org/judged/types.js";
+import { DEFAULT_JUDGED_BUDGET, NOT_JUDGED_SIDE } from "../src/org/judged/types.js";
 import type { ApiFamily, OrgInventory } from "../src/org/types.js";
+import { harborContext } from "./fixtures/org-judged/core/harbor.js";
 
 const family: ApiFamily = { id: "orders", name: "Orders", specs: [], surfaces: [] };
 
@@ -125,12 +126,20 @@ describe("PROBES", () => {
     ]);
   });
 
-  it("runs every adapter as a contract stub: 0 candidates and one upstream-absent row from the reader side", async () => {
-    const options = { prove: false, budget: DEFAULT_JUDGED_BUDGET, sandbox: { baseUrl: "http://127.0.0.1:9" }, probe: {} as NonNullable<ProbeContext["options"]["probe"]> };
-    const result = await runProbes(context({ options }));
-    expect(result.candidates).toEqual([]);
-    expect(result.ran.every((row) => row.ran && row.candidates === 0 && row.notJudged === 1)).toBe(true);
-    expect(result.notJudged).toHaveLength(PROBES.length);
-    for (const row of result.notJudged) expect(row).toMatchObject({ family: "orders", code: "upstream-absent", side: "reader", evidence: [] });
-  });
+  it("runs every adapter on real reads with no reference, no docs and no live answer: none throws, each row is typed", async () => {
+    const { context: read } = await harborContext();
+    const probeResult: NonNullable<ProbeContext["options"]["probe"]> = { baseUrl: "http://127.0.0.1:9", baseUrlFrom: "test", sent: 0, skipped: 0, observations: [] };
+    const options = { ...read.options, spec: [], docs: undefined, sandbox: { baseUrl: "http://127.0.0.1:9" }, probe: probeResult };
+    const result = await runProbes(context({ runtime: read.runtime, inventory: read.inventory, family: read.family, reads: read.reads, options }));
+    expect(result.ran.map((row) => [row.probe, row.ran])).toEqual(PROBES.map((row) => [row.id, true]));
+    // No adapter stopped: a thrown error would be an upstream-absent row that says "the <id> probe stopped".
+    expect(result.notJudged.filter((row) => row.detail.includes("probe stopped"))).toEqual([]);
+    for (const row of result.notJudged) {
+      expect(row.family).toBe(read.family.id);
+      expect(PROBES.some((probe) => probe.id === row.probe)).toBe(true);
+      expect(row.side).toBe(NOT_JUDGED_SIDE[row.code]);
+    }
+    // With no reference, nothing is judged against one; every candidate names its family and a surface the family has.
+    for (const candidate of result.candidates) expect([...read.family.surfaces.map((surface) => surface.id), "docs"]).toContain(candidate.surface);
+  }, 60_000);
 });
