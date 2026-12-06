@@ -525,8 +525,10 @@ export function evidenceText(row: Evidence): string {
 // The fleet view's summary and notes (lockstep.fleet/v1).
 // ------------------------------------------------------------------------------------------------
 
-export function verdictReason(input: { verdict: "no-drift" | "drift" | "cannot-judge"; complete: boolean; stoppedBy?: string; shown: number; high: number; held: number }): string {
-  if (input.verdict === "cannot-judge") return input.complete ? "No surface could be read and compared with a reference." : `The run stopped early (${input.stoppedBy ?? "incomplete"}); the report is partial.`;
+export function verdictReason(input: { verdict: "no-drift" | "drift" | "cannot-judge"; complete: boolean; stoppedBy?: string; shown: number; high: number; held: number; unread?: readonly string[] }): string {
+  if (input.verdict === "cannot-judge" && !input.complete) return `The run stopped early (${input.stoppedBy ?? "incomplete"}); the report is partial.`;
+  if (input.verdict === "cannot-judge" && input.unread?.length) return `No difference clears the measured bar, but ${listed(input.unread.map(surfaceName))} could not be judged, so the run cannot say the surfaces agree. Fix or drop ${input.unread.length === 1 ? "that source" : "those sources"} and run again.`;
+  if (input.verdict === "cannot-judge") return "No surface could be read and compared with a reference.";
   if (input.verdict === "drift") return `${counted(input.shown, "difference")} can be stated with measured confidence; ${input.high} at high.`;
   return `No difference clears the measured bar; ${counted(input.held, "candidate")} ${input.held === 1 ? "is" : "are"} held back with the reason in report.json.`;
 }

@@ -125,6 +125,7 @@ function everySentence(): string[] {
     openFixLine({ title: "node lacks POST /v1/shipments.", repo: "harbor-labs/harbor-node", number: 12, ageDays: 3 }),
     handEditedLine({ surface: "local/node", files: 2 }),
     ...(["no-drift", "drift", "cannot-judge"] as const).flatMap((verdict) => [verdictReason({ verdict, complete: true, shown: 2, high: 1, held: 1 }), verdictReason({ verdict, complete: false, stoppedBy: "budget", shown: 1, high: 0, held: 3 })]),
+    verdictReason({ verdict: "cannot-judge", complete: true, shown: 0, high: 0, held: 2, unread: ["local/opaque", "sdk:empty"] }),
     ...VIEW_NOTES,
   ];
 }

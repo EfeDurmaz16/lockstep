@@ -115,7 +115,12 @@ describe("fleet view (lockstep.fleet/v1)", () => {
     expect(judgedExit(report)).toBe(1);
     expect(view.summary.findings.high).toBe(1);
     expect(view.summary.inEverySurface).toBe(report.matrix.rows.filter((row) => row.presentIn.includes("local/node") && row.presentIn.includes("local/python")).length);
-    const quiet = toFleetV1(emptyLedgerReport());
+    // Nothing clears the bar while opaque is not judged: the run cannot say no drift (docs/fleet.md), and says why.
+    const held = toFleetV1(emptyLedgerReport());
+    expect(held.summary).toMatchObject({ verdict: "cannot-judge", exit: 2 });
+    expect(held.summary.reason).toMatch(/opaque could not be judged/);
+    const empty = emptyLedgerReport();
+    const quiet = toFleetV1({ ...empty, notJudged: empty.notJudged.filter((row) => row.surface !== "local/opaque"), matrix: { ...empty.matrix, columns: empty.matrix.columns.filter((column) => column.surface !== "local/opaque") } });
     expect(quiet.summary).toMatchObject({ verdict: "no-drift", exit: 0 });
     expect(quiet.summary.reason).toMatch(/held back/);
     const partial = buildHarbor({ limits: harborLimits({ complete: false, stoppedBy: "budget" }) });

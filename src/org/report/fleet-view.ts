@@ -115,6 +115,14 @@ export function judgedExit(report: Pick<JudgedReport, "limits" | "matrix" | "ref
   return report.findings.some((row) => row.disposition === "shown" && AT_HIGH.has(listedSeverity(row))) ? 1 : 0;
 }
 
+/**
+ * The fleet view's exit code, which the fleet command returns: judgedExit, and 2 when a source could not be judged and
+ * no finding is shown, since the run cannot say "no drift" while that source is in it (docs/fleet.md).
+ */
+function fleetExitOf(judged: 0 | 1 | 2, shown: number, unread: number): 0 | 1 | 2 {
+  return judged === 0 && shown === 0 && unread > 0 ? 2 : judged;
+}
+
 /** View ids per family: a column's viewId, qualified with its family when two families use the same one. */
 function viewIds(columns: readonly MatrixColumn[]): (family: string, name: string) => string {
   const families = new Map<string, Set<string>>();
@@ -285,8 +293,12 @@ export function toFleetV1(report: JudgedReport): FleetV1 {
     row.id = `F${String(index + 1).padStart(2, "0")}`;
   });
 
-  const exit = judgedExit(report);
   const shown = findings.filter((row) => row.disposition === "shown");
+  // A source that could not be judged keeps the run from saying "no drift" (docs/fleet.md; main's fleet said
+  // cannot-judge): with nothing shown, the view says cannot-judge and the command exits 2.
+  const unreadIds = [...unread.values()].map((group) => group.id);
+  const judged = judgedExit(report);
+  const exit = fleetExitOf(judged, shown.length, unreadIds.length);
   const verdict = exit === 2 ? "cannot-judge" : shown.length ? "drift" : "no-drift";
   const counts = Object.fromEntries(SEVERITIES.map((severity) => [severity, findings.filter((row) => row.severity === severity).length])) as Record<Severity, number>;
   const judgedByFamily = new Map<string, string[]>();
@@ -315,6 +327,8 @@ export function toFleetV1(report: JudgedReport): FleetV1 {
         shown: report.findings.filter((row) => row.disposition === "shown").length,
         high: report.findings.filter((row) => row.disposition === "shown" && AT_HIGH.has(listedSeverity(row))).length,
         held: report.findings.filter((row) => row.disposition === "hidden").length,
+        // Named only when they are why the run cannot judge; a stop or a missing reference keeps its own reason.
+        ...(judged !== exit ? { unread: unreadIds } : {}),
       }),
       exit,
       operations: report.matrix.rows.length,

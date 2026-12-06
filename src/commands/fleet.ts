@@ -163,7 +163,7 @@ export async function runFleet(argv: readonly string[], runtime: RuntimeContext,
   const docs = last("--docs");
   const now = runtime.now();
   const resolving = explicitInventory(typed, runtime, { registry, store: memoryFactStore(() => now), ...(title ? { title } : {}), ...(docs ? { docs } : {}) });
-  const [[{ buildJudgedReport }, { deriveFacts }, { buildFactsReport }, { toFleetV1, judgedExit }, { renderJudgedText }, { HOST_PROOF_WARNING }], { inventory, sources }] = await Promise.all([rest, resolving]);
+  const [[{ buildJudgedReport }, { deriveFacts }, { buildFactsReport }, { toFleetV1 }, { renderJudgedText }, { HOST_PROOF_WARNING }], { inventory, sources }] = await Promise.all([rest, resolving]);
   // The typed sources are read all at once, as the old fleet read them; the reader's worker pool caps the count.
   options = { ...options, budget: { ...options.budget, readConcurrency: Math.max(sources.size, 1) } };
   for (const skipped of inventory.skipped) io.err(`lockstep fleet: ${skipped.repo} could not be read: ${skipped.detail ?? skipped.reason}\n`);
@@ -188,8 +188,9 @@ export async function runFleet(argv: readonly string[], runtime: RuntimeContext,
     io.err(`wrote ${join(dir, "fleet.json")}, report.json and report.html\n`);
   }
   io.out(parsed.booleans.has("--json") ? viewJson : renderJudgedText(report));
-  // An unread source makes the run incomplete, as a partial org run is.
-  return inventory.skipped.length ? 2 : judgedExit(report);
+  // The exit code the view states: an unread source makes the run partial (judgeInventory), and a source that is not
+  // judged keeps the run from saying "no drift" (docs/fleet.md).
+  return view.summary.exit;
 }
 
 export async function run({ argv, runtime, stdout, stderr }: CommandContext): Promise<number> {

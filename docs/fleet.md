@@ -291,9 +291,13 @@ each local folder or checkout.
 
 | Code | Meaning |
 | --- | --- |
-| 0 | no shown finding is high or critical |
+| 0 | no shown finding is high or critical, and the run could judge every source or shows a finding |
 | 1 | a shown finding is high or critical |
-| 2 | a source could not be read, no family could be judged (one SDK and no reference), or a flag is wrong |
+| 2 | a source could not be read, no family could be judged (one SDK and no reference), a source is not judged and no finding is shown (the run cannot say "no drift"), or a flag is wrong |
+
+The exit code is the one `fleet.json` states in `summary.exit`, and the verdict
+matches it: `cannot-judge` for exit 2. A typed source that cannot be read is a
+`not-judged` row of the view that names it, and the report says it is partial.
 
 ### Flags that are gone
 

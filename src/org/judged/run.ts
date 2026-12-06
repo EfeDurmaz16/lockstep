@@ -27,6 +27,7 @@ import { annotationActive, applyAnnotations, loadAnnotations, SCOPE_REASONS, typ
 import { groupByCause } from "./cause.js";
 import { checkEvidence } from "./evidence-check.js";
 import { judgedKindOf, kindRow } from "./kinds.js";
+import { splitLabel } from "./labels.js";
 import { openLedger, type Ledger } from "./ledger.js";
 import { omissionRulingFor } from "./omission.js";
 import { byText, compareJudged, compareNotJudged, severityRank, undecided } from "./order.js";
@@ -346,6 +347,19 @@ export async function judgeInventory(inputs: JudgedInputs, runtime: RuntimeConte
   const surfaces = new Map<string, OrgSurface>();
   const docsRoots = new Map<string, string>();
   const roots = new Map<string, string>();
+
+  // A partial inventory makes the judged run partial: the report, the view and the exit code then say the same (R5).
+  if (!inventory.limits.complete) {
+    limits.complete = false;
+    if (inventory.limits.stoppedBy) limits.stoppedBy = inventory.limits.stoppedBy;
+  }
+  // A typed source that could not be resolved (the fleet door) is a not-judged line that names it, never silence.
+  if (inputs.sources) {
+    for (const row of inventory.skipped) {
+      const { label, source } = splitLabel(row.repo);
+      notJudged.push(notJudgedRow(inventory.apis[0]?.id ?? "", "read", "reader-failed", `${source} could not be read: ${row.detail ?? row.reason}`, `local/${label ?? source}`));
+    }
+  }
 
   // Checkouts first: the annotation files live in the repositories, and a scope annotation keeps a surface from being read.
   const overBudget = (): boolean => Date.now() - started > READ_SHARE * judged.budget.wallMs;
