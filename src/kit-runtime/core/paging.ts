@@ -145,13 +145,17 @@ export async function collect(row: OperationRow, input: SdkCallInput, req: Pagin
   const limitSpec = row.page?.limit ? row.inputs.find((spec) => spec.id === row.page!.limit) : undefined;
   const cap = numberOf(row.page?.maxPageSize);
   const base = numberOf(req.pageSize) ?? (limitSpec ? numberOf(valueOf(input, limitSpec)) ?? numberOf(limitSpec.default) : undefined);
+  // --all with no page size from the caller sends none: the API's own page size, as the SDK's walk does. A token
+  // with no size came from such a walk, so the resumed walk sends none either.
+  const apiSize = base === undefined && (Boolean(req.all) || req.next !== undefined);
   // A page-numbered list keeps one page size for the whole walk, or page n would mean other rows.
   const fixed = kind === "page" && limitSpec
-    ? tokenSize ?? (base !== undefined ? Math.min(base, cap ?? base) : want <= (cap ?? FALLBACK_ASK) ? want : cap)
+    ? tokenSize ?? (base !== undefined ? Math.min(base, cap ?? base) : apiSize ? undefined : want <= (cap ?? FALLBACK_ASK) ? want : cap)
     : undefined;
   const sizeFor = (remaining: number): number | undefined => {
     if (!limitSpec) return undefined;
     if (kind === "page") return fixed;
+    if (base === undefined && req.all) return undefined;
     let size = base !== undefined ? Math.min(base, remaining) : remaining <= (cap ?? FALLBACK_ASK) ? remaining : cap;
     if (size !== undefined && cap !== undefined) size = Math.min(size, cap);
     return size !== undefined && size >= 1 ? size : undefined;

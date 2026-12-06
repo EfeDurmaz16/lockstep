@@ -152,6 +152,30 @@ describe("output", () => {
     expect(json.requests).toHaveLength(2);
   });
 
+  // lockstep check on Resend caught the CLI walk sending limit=100, the declared maximum, that no caller gave; the
+  // SDK walks send none. Harbor's limit with a maximum, as Resend's has.
+  it("sends a page size under --all only when the caller gives one", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kit-cli-capped-"));
+    const spec = join(dir, "harbor.yaml");
+    const text = readFileSync("examples/harbor/openapi.yaml", "utf8");
+    const capped = text.replace("        - name: limit\n          in: query\n          schema: { type: integer }", "        - name: limit\n          in: query\n          schema: { type: integer, maximum: 100 }");
+    expect(capped).not.toBe(text);
+    writeFileSync(spec, capped);
+    const kit = writeContractKit(spec);
+    try {
+      const limits = (run: { requests: Array<{ request: { query: string } }> }) => run.requests.map((entry) => new URLSearchParams(entry.request.query).get("limit"));
+      const all = await runCli(kit, server, ["orders", "list", "--all", "--json"], { script: twoPages });
+      expect(all.exit, all.stderr).toBe(0);
+      expect(limits(all)).toEqual([null, null]);
+      const sized = await runCli(kit, server, ["orders", "list", "--all", "--page-size", "2", "--json"], { script: twoPages });
+      expect(sized.exit, sized.stderr).toBe(0);
+      expect(limits(sized)).toEqual(["2", "2"]);
+    } finally {
+      kit.cleanup();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("says so when a list answers 200 without its items, instead of printing an empty list in silence", async () => {
     const malformed = (json: unknown): Script => ({ steps: [{ match: { path: "/v1/orders" }, respond: [{ status: 200, body: { json } }] }] });
     // The required data field is missing; then data is there but is not an array.
