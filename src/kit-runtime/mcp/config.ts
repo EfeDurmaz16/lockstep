@@ -75,6 +75,9 @@ export const LOOPBACK_HOSTS: readonly string[] = Object.freeze(["127.0.0.1", "lo
  * and `profile` name the kit's own BASE_URL and PROFILE variables) and what it does. A flag beats its twin.
  */
 export interface McpOption { readonly flag: string; readonly value?: string; readonly env?: string; readonly doc: string }
+/** Key scope advice: the gates of this server limit what a model may call, never what the key may do. */
+export const KEY_SCOPE = "Give the server the least-privilege key that does the job: a restricted or read-only key when the API offers one. The server can do anything its key allows; --read-only and the approval gate limit what a model may call, not what the key may do.";
+
 export const MCP_OPTIONS: readonly McpOption[] = Object.freeze([
   { flag: "--transport", value: "<stdio|http>", env: "TRANSPORT", doc: "how a client connects (default stdio)" },
   { flag: "--port", value: "<n>", env: "PORT", doc: "the HTTP port (default 3000)" },

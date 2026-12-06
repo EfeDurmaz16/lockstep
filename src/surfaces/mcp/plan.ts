@@ -11,7 +11,8 @@ import type { GenerationInputs } from "../../kit/inputs.js";
 import type { ContractEvidenceFile, KitTable, OperationRow, OutputContract } from "../../kit-runtime/core/row.js";
 import { typeLookup, type TypeLookup } from "../../kit-runtime/core/shapes.js";
 import type { McpKitDefaults } from "../../kit-runtime/mcp/config.js";
-import { DEFAULT_MAX_LIST_TOKENS, planToolList, type ListPlan, type SurfaceMode } from "../../kit-runtime/mcp/search.js";
+import { DEFAULT_MAX_LIST_TOKENS, metaToolNames, planToolList, type ListPlan, type SurfaceMode } from "../../kit-runtime/mcp/search.js";
+import { whoamiTool } from "../../kit-runtime/mcp/whoami.js";
 import { listedRows, serverInstructions, toolDescription } from "./describe.js";
 
 /** The contract of an operation with no evidence. */
@@ -56,7 +57,8 @@ export function mcpPlan(table: KitTable, contracts: ContractEvidenceFile | undef
   const describe = (row: OperationRow): string => toolDescription(row, table);
   const mode: SurfaceMode | "auto" = config?.mode ?? "auto";
   const maxListTokens = DEFAULT_MAX_LIST_TOKENS;
-  const list = planToolList({ rows, typesFor: () => types, describe, contractOf, outputSchemas: "verified" }, { mode, maxListTokens });
+  const alwaysListed = [whoamiTool(metaToolNames(table.identity).whoami, table.identity)];
+  const list = planToolList({ rows, typesFor: () => types, describe, contractOf, outputSchemas: "verified", alwaysListed }, { mode, maxListTokens });
   const allow = config?.allowDestructive?.filter((selector) => selector.trim() !== "") ?? [];
   const defaults: McpKitDefaults = {
     ...(mode !== "auto" ? { mode } : {}),

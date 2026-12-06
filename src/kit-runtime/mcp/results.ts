@@ -13,7 +13,7 @@
  */
 import { JSON_SCHEMA_DIALECT, toJsonSchema, type JsonSchema } from "../core/json-schema.js";
 import type { CommandResult, DriftNote, Failure, Warning } from "../core/result.js";
-import type { OperationRow, OutputContract, PathRow } from "../core/row.js";
+import type { OpKey, OperationRow, OutputContract, PathRow } from "../core/row.js";
 import { untrusted, untrustedDeep } from "../core/sanitize.js";
 import { isPlainObject, validateValue, valueAt, withValueAt, type TypeLookup } from "../core/shapes.js";
 import type { RawArgs } from "../core/validate.js";
@@ -75,6 +75,18 @@ export function envelopeSchema(row: OperationRow, types: TypeLookup, contract: O
     additionalProperties: false,
     ...(defs && Object.keys(defs).length ? { $defs: defs } : {}),
   };
+}
+
+/**
+ * The schema of a result with no envelope: an empty response is `{result: null, status}`, a bytes response is its
+ * size and media type. Fixed shapes, so they are typed whatever the contract.
+ */
+export function plainResultSchema(row: Pick<OperationRow, "response">): JsonSchema {
+  const common = { warnings: { type: "array", items: { type: "object" } }, idempotencyKey: { type: "string" } };
+  if (row.response.kind === "bytes") {
+    return { type: "object", properties: { bytes: { type: ["integer", "null"] }, media: { type: "string" }, ...common }, required: ["bytes"], additionalProperties: false };
+  }
+  return { type: "object", properties: { result: { type: "null" }, status: { type: ["integer", "null"] }, ...common }, required: ["result", "status"], additionalProperties: false };
 }
 
 /* ------------------------------------------------------------------------
@@ -235,7 +247,7 @@ export function shapeResult(result: CommandResult, row: OperationRow, era: EraFe
     // An empty success still has a `result` (null), as every other success does, so a model reads one shape.
     const value = row.response.kind === "bytes" ? bytesSummary(result.data, row) : { result: null, status: meta.status ?? null };
     const body: Record<string, unknown> = { ...value, ...(warnings ? { warnings } : {}), ...(meta.idempotencyKey !== undefined ? { idempotencyKey: meta.idempotencyKey } : {}) };
-    return textResult(JSON.stringify(body));
+    return textResult(JSON.stringify(body), era.structuredContent ? { structuredContent: body } : {});
   }
   const drift = meta.drift?.length ? meta.drift : undefined;
   const value = untrustedDeep(projected, "model");
@@ -285,8 +297,21 @@ const LOOKED_UP_CHARS = 120;
  * give tool steps for a few reasons only). A not-found names the path values it looked up; a failed write says it
  * may have been applied. Undefined for a reason whose message already says what to do.
  */
-export function reasonStep(row: OperationRow, failure: Failure, raw?: RawArgs): RenderedStep | undefined {
+export function reasonStep(row: OperationRow, failure: Failure, raw?: RawArgs, toolOf?: (key: OpKey) => string | undefined): RenderedStep | undefined {
   switch (failure.reason) {
+    case "validation": {
+      // The values the model gave for the fields that failed (never a header or cookie), and where valid ids come from.
+      const given: string[] = [];
+      const sources: string[] = [];
+      for (const field of (failure.fields ?? []).slice(0, 3)) {
+        const input = row.inputs.find((candidate) => candidate.arg === field.path && candidate.in !== "header" && candidate.in !== "cookie");
+        const value = input ? raw?.values[input.id] : givenInBody(raw?.body, field.path);
+        if (value !== undefined) given.push(`${field.path} = ${JSON.stringify(value).slice(0, LOOKED_UP_CHARS)}`);
+        const feed = input?.role === "identity" && toolOf ? (row.links?.feeds ?? []).filter((candidate) => candidate.input === input.id).map((candidate) => toolOf(candidate.from)).find((tool) => tool !== undefined) : undefined;
+        if (feed) sources.push(`${field.path} values come from ${feed}`);
+      }
+      return { text: [...(given.length ? [`You passed ${given.join(", ")}.`] : []), ...(sources.length ? [`Valid ${sources.join("; valid ")}.`] : []), "Fix the arguments the message names to match the input schema, then call again."].join(" ") };
+    }
     case "not_found": {
       const looked = row.inputs
         .filter((input) => input.in === "path")
@@ -311,6 +336,18 @@ export function reasonStep(row: OperationRow, failure: Failure, raw?: RawArgs): 
     default:
       return undefined;
   }
+}
+
+/** The value at a dotted `body.a.b` path of the body the model gave, or undefined. */
+function givenInBody(body: unknown, path: string): unknown {
+  const parts = path.split(".");
+  if (parts[0] !== "body" || parts.length < 2) return undefined;
+  let node: unknown = body;
+  for (const part of parts.slice(1)) {
+    if (!isPlainObject(node) || !Object.hasOwn(node, part)) return undefined;
+    node = node[part];
+  }
+  return node;
 }
 
 /** A failure as an isError result: the reason, the message, the field errors, the next steps, and whether anything was sent. */

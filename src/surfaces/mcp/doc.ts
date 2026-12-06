@@ -10,7 +10,7 @@
  */
 import type { ExampleSet } from "../../examples/render.js";
 import type { KitTable, OperationRow } from "../../kit-runtime/core/row.js";
-import { DEFAULT_MAX_RESULT_TOKENS, DEFAULT_TIMEOUT_MS } from "../../kit-runtime/mcp/config.js";
+import { DEFAULT_MAX_RESULT_TOKENS, DEFAULT_TIMEOUT_MS, KEY_SCOPE } from "../../kit-runtime/mcp/config.js";
 import { isGated } from "../../kit-runtime/core/safety.js";
 import { DEFAULT_MAX_LIST_TOKENS, metaToolNames } from "../../kit-runtime/mcp/search.js";
 import { exampleFence, staticFence } from "../docs/include.js";
@@ -160,6 +160,8 @@ function envSection(table: KitTable): string[] {
     `The server reads the same credential as the SDK and the CLI, and the CLI's stored profile when the environment has none:`,
     "",
     staticFence("env", "bash", [`export ${identity.credentialEnv}="your-key"`, `export ${identity.baseUrlEnv}="${identity.baseUrl}"`].join("\n")),
+    "",
+    KEY_SCOPE,
     "",
     "Every flag below can also be set in the environment:",
     "",

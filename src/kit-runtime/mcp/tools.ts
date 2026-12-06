@@ -20,7 +20,7 @@ import { isPlainObject, type TypeLookup } from "../core/shapes.js";
 import type { RawArgs } from "../core/validate.js";
 import { isGated } from "../core/safety.js";
 import type { EraFeatures } from "./era.js";
-import { envelopeSchema, type OutputSchemas } from "./results.js";
+import { envelopeSchema, plainResultSchema, type OutputSchemas } from "./results.js";
 
 /** Moved from src/mcp-budget.ts:6, the one estimate every budget in this front uses. */
 export function estimateTokens(text: string): number {
@@ -158,6 +158,33 @@ function inlineRoot(document: JsonSchema, keepDialect: boolean): JsonSchema {
   };
 }
 
+/**
+ * The advertised `body` argument written out in place when it is a reference to a def used nowhere else: a client or a
+ * model that does not follow `$ref` still sees the body's fields. A def that is shared or recursive stays a reference.
+ */
+function inlineBody(schema: JsonSchema): JsonSchema {
+  const properties = schema.properties as Record<string, JsonSchema> | undefined;
+  const body = properties?.body;
+  const defs = schema.$defs as Record<string, JsonSchema> | undefined;
+  if (!properties || !body || !defs) return schema;
+  const ref = typeof body.$ref === "string" ? body.$ref : undefined;
+  const name = ref?.startsWith("#/$defs/") ? decodePointer(ref.slice("#/$defs/".length)) : undefined;
+  const target = name !== undefined ? defs[name] : undefined;
+  if (!ref || name === undefined || !target) return schema;
+  const uses = JSON.stringify(schema).split(JSON.stringify(ref)).length - 1;
+  if (uses !== 1) return schema;
+  const { [name]: _moved, ...rest } = defs;
+  void _moved;
+  const { title: _title, ...shape } = target;
+  void _title;
+  const { $ref: _ref, ...annotations } = body;
+  void _ref;
+  const out: JsonSchema = { ...schema, properties: { ...properties, body: { ...shape, ...annotations } } };
+  if (Object.keys(rest).length) out.$defs = rest;
+  else delete out.$defs;
+  return out;
+}
+
 /** Keywords that only annotate: merged into a node they validate nothing in it. */
 function withShaping(schema: JsonSchema, layout: ArgLayout): JsonSchema {
   const properties = { ...((schema.properties as Record<string, JsonSchema> | undefined) ?? {}) };
@@ -178,7 +205,7 @@ export function toolSchemas(row: OperationRow, types: TypeLookup, options: { max
   const prefix = `#/$defs/arguments`;
   const cuts = advertised.cuts.map((cut) => (cut.path.startsWith(prefix) ? { ...cut, path: `#${cut.path.slice(prefix.length)}` } : cut));
   return {
-    advertised: withShaping(inlineRoot(advertised.schema, false), layout),
+    advertised: withShaping(inlineBody(inlineRoot(advertised.schema, false)), layout),
     runtime: withShaping(inlineRoot(runtime.schema, true), layout),
     cuts,
   };
@@ -220,7 +247,7 @@ export function mcpCallable(row: Pick<OperationRow, "body">): boolean {
   return !row.body || (row.body.encoding !== "bytes" && row.body.encoding !== "text");
 }
 
-/** Whether a row's results carry the envelope of design-pr7 5.9 (and so declare an output schema). */
+/** Whether a row's results carry the envelope of design-pr7 5.9 (an empty or bytes result is a fixed plain shape). */
 export function hasEnvelope(row: OperationRow): boolean {
   return row.response.kind === "json" || row.response.kind === "jsonOrSse" || row.response.kind === "text" || row.response.kind === "sse";
 }
@@ -232,7 +259,7 @@ export function hasEnvelope(row: OperationRow): boolean {
 export function toolDefinition(row: OperationRow, types: TypeLookup, contract: OutputContract, era: EraFeatures, options: { maxAdvertisedChars: number; description: string; outputSchemas?: OutputSchemas }): ToolDefinition {
   const schemas = toolSchemas(row, types, { maxAdvertisedChars: options.maxAdvertisedChars });
   const outputSchemas = options.outputSchemas ?? "verified";
-  const output = era.outputSchema && outputSchemas !== "never" && hasEnvelope(row) ? envelopeSchema(row, types, contract, outputSchemas) : undefined;
+  const output = era.outputSchema && outputSchemas !== "never" ? (hasEnvelope(row) ? envelopeSchema(row, types, contract, outputSchemas) : plainResultSchema(row)) : undefined;
   return {
     name: row.mcp.tool,
     title: row.mcp.title,

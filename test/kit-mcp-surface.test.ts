@@ -101,7 +101,28 @@ describe("what each protocol revision sees", () => {
     const current = await listAll(await startKit(HARBOR_BIN, { version: "2025-11-25", env: { HARBOR_API_KEY: "k", HARBOR_BASE_URL: server.url } }).then((client) => (open.push(client), client)));
     expect(current.map((tool) => tool.name)).toEqual(old.map((tool) => tool.name));
     expect(current.filter((tool) => typeof tool.title !== "string").map((tool) => tool.name)).toEqual([]);
-    expect(current.filter((tool) => typeof tool.outputSchema !== "object").map((tool) => tool.name)).toEqual(["harbor_whoami"]);
+    expect(current.filter((tool) => typeof tool.outputSchema !== "object").map((tool) => tool.name)).toEqual([]);
+  });
+
+  it("returns structuredContent that fits the declared schema for whoami and for an empty (204) result", async () => {
+    const client = await vault({ capabilities: { elicitation: {} } });
+    const tools = await listAll(client);
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    const schemaOf = (name: string) => ajv.compile(tools.find((tool) => tool.name === name)?.outputSchema as Record<string, unknown>);
+    const who = await call(client, "vault_whoami", {});
+    const whoSchema = schemaOf("vault_whoami");
+    expect(whoSchema(who.result?.structuredContent), JSON.stringify(whoSchema.errors)).toBe(true);
+    expect(JSON.parse(textOf(who))).toEqual(who.result?.structuredContent);
+    server.load({ steps: [{ match: { method: "DELETE", path: "/items/it_5" }, respond: [{ status: 204 }] }] });
+    const ask = await call(client, "vault_items_delete", { id: "it_5" });
+    const key = Object.keys(ask.result?.inputRequests as Record<string, unknown>)[0]!;
+    const done = await wire("empty-result", () => call(client, "vault_items_delete", { id: "it_5" }, { inputResponses: { [key]: { action: "accept", content: { approve: true } } }, requestState: ask.result?.requestState }));
+    expect(done.sent).toHaveLength(1);
+    const deleteSchema = schemaOf("vault_items_delete");
+    expect(done.reply.result?.structuredContent).toMatchObject({ result: null, status: 204 });
+    expect(deleteSchema(done.reply.result?.structuredContent), JSON.stringify(deleteSchema.errors)).toBe(true);
+    expect(JSON.parse(textOf(done.reply))).toEqual(done.reply.result?.structuredContent);
+    server.reset();
   });
 
   it("lists exactly the snapshot it shipped (mcp/tools.snapshot.json)", async () => {
