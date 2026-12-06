@@ -9,6 +9,7 @@ import { fencesOf } from "../gates/pr7/docs.js";
 import { shellWords, snippetOf } from "../gates/pr7/kit.js";
 import { exclusionProblem, readExclusions } from "../gates/pr7/parity.js";
 import { isPathActionVerb } from "../gates/pr7/surface.js";
+import { shownMarker } from "../gates/pr7/cli-behavior.js";
 import { argumentPath } from "../gates/pr7/mcp.js";
 import { cleanup, dataRoot, FIXTURES, inputs, kitCopy, readJson, REPO, SPEC, status, temp, writeJson } from "./fixtures/gates-pr7/support.js";
 
@@ -278,5 +279,13 @@ describe("scorer helpers", () => {
     expect(argumentPath(field, op, table, { properties: { body: {} } })).toEqual(["body", "accountInfo", "accountAgeIndicator"]);
     const flat = { identity: {}, context: [], operations: [{ key: "POST /donations", inputs: [{ id: "a", in: "body", wire: "accountInfo", arg: "account_info" }] }] } as never;
     expect(argumentPath(field, op, flat, { properties: { account_info: {} } })).toEqual(["account_info", "accountAgeIndicator"]);
+  });
+
+  it("G7-19: the marker is a word a terminal-safe surface shows, never one read from inside an escape sequence", () => {
+    expect(shownMarker("été\u001b[31mhello")).toBe("hello");
+    expect(shownMarker("ok\u001b_payload\u001b\\ world")).toBe("world");
+    expect(shownMarker("ok\u001b]8;;https://evil.test\u0007click\u001b]8;;\u0007")).toBe("click");
+    expect(shownMarker("ab\u0007cdef")).toBe("cdef");
+    expect(shownMarker("\u009b2Jzz")).toBeUndefined();
   });
 });

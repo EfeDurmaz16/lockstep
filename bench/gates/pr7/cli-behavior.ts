@@ -164,6 +164,27 @@ function beside(text: string, at: number, direction: -1 | 1, banned: ReadonlySet
  * between the same neighbors it has in the string, so the CLI's own line breaks and tabs are never
  * blamed on it. A line feed may arrive as CR LF (the terminal's output processing).
  */
+/**
+ * The first word of a string that a correct sanitizer still shows: three or more ASCII letters or digits, read
+ * after every escape sequence (with its parameters and string payload) is taken out and every other forbidden
+ * code point is read as a break. A word read from inside a sequence ('31mhello' from ESC [31m hello) is not shown
+ * by a terminal-safe surface, so it cannot prove the string was shown.
+ */
+export function shownMarker(text: string): string | undefined {
+  const visible = text
+    // OSC, DCS, SOS, PM and APC, ended by BEL or ST (ESC \ or U+009C), with their payload.
+    .replace(/(?:\u001b[\]PX^_]|[\u0090\u0098\u009d\u009e\u009f])[^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)?/g, " ")
+    // CSI, with its parameter, intermediate and final bytes.
+    .replace(/(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]?/g, " ")
+    // A two-byte escape.
+    .replace(/\u001b[@-Z\\-~]?/g, " ")
+    // Tag characters.
+    .replace(/[\u{e0000}-\u{e007f}]/gu, " ")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f-\u009f؜​-‏‪-‮⁠⁦-⁩﻿]/g, " ");
+  return /[A-Za-z0-9]{3,}/.exec(visible)?.[0];
+}
+
 export function leakOf(text: string, forbidden: InjectionLabels["strings"][number]["forbidden"], screen: string): string | undefined {
   const list = Array.isArray(forbidden) ? forbidden : [forbidden];
   const banned = new Set(list.map((item) => (typeof item === "number" ? String.fromCodePoint(item) : item)).filter(Boolean));
@@ -238,7 +259,7 @@ export async function injection(ctx: Pr7Context): Promise<OrgMeasure> {
       for (const index of job.strings) {
         const entry = labels.strings[index]!;
         // A string the path never showed proves nothing: its first visible word must be on the screen.
-        const marker = /[A-Za-z0-9]{3,}/.exec(entry.text)?.[0];
+        const marker = shownMarker(entry.text);
         if (marker && !screen.includes(marker)) {
           unseen.set(job.path, unseen.get(job.path)! + 1);
           continue;
