@@ -98,8 +98,10 @@ function generateAndWrite(argv: string[], gatesFor: (identity: KitIdentity) => W
     if (!(error instanceof StrictError)) process.stderr.write("lockstep wrote nothing: the model names something a generated SDK cannot declare. This is a Lockstep naming bug; please report it with the spec.\n");
     return undefined;
   }
-  const { written, skipped } = writeKit(kit, out, gatesFor(kit.model.identity));
+  const { written, skipped, removed, leftover } = writeKit(kit, out, gatesFor(kit.model.identity));
   process.stdout.write(`wrote ${written.length + skipped.length} files to ${out}${skipped.length ? ` (${skipped.length} unchanged)` : ""}\n`);
+  if (removed.length) process.stdout.write(`removed ${removed.length} files an earlier Lockstep release wrote and this one does not: ${removed.join(", ")}\n`);
+  if (leftover.length) process.stderr.write(`kept ${leftover.length} files an earlier Lockstep release wrote, because they changed since or no record names them: ${leftover.join(", ")}. No release writes them now; delete them so they do not ship.\n`);
   for (const line of ledgerCounts(kit.ledger)) process.stdout.write(`ledger ${line}\n`);
   for (const line of fidelityLines(view)) process.stdout.write(`${line}\n`);
   for (const notice of [...kit.notices, ...sdkNotices(kit.model, inputs.client.idempotency?.header)]) process.stderr.write(`${notice}\n`);

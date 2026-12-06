@@ -18,7 +18,7 @@
  * (src/kit/release.ts); generateKit never reads the file.
  */
 import { createHash } from "node:crypto";
-import { unlinkSync } from "node:fs";
+import { readdirSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { lockFrom, type LockV2 } from "../lock/v2.js";
 import { planClient } from "../client/plan.js";
@@ -37,6 +37,7 @@ import { kitGroups } from "../legacy-emit/kit.js";
 import type { GenerateOptions } from "../legacy-emit/plan.js";
 import { PROJECT_FILE, viewInputs, type GenerationInputs } from "./inputs.js";
 import { MCP_CLASSIC_MAX } from "./options.js";
+import { LAYOUT } from "../surfaces/layout.js";
 
 export interface KitFile {
   readonly path: string;
@@ -203,19 +204,46 @@ export function kitFiles(kit: GeneratedKit): Record<string, string> {
   return out;
 }
 
-/** Files older kits wrote that graph.ndjson replaces (design-pr3 G4.8). */
-const RETIRED_FILES = ["ir.json", "ir.skipped.txt"] as const;
+/**
+ * Files earlier kits wrote and no generation writes now: ir.json and ir.skipped.txt, which graph.ndjson replaced
+ * (design-pr3 G4.8), and the CLI module, MCP server and code-mode module, their compiled dist files and the v1
+ * surface manifest, which the agent surfaces replaced (PR 7).
+ */
+const RETIRED_FILES: ReadonlySet<string> = new Set(["ir.json", "ir.skipped.txt", LAYOUT.cli.legacyModule, LAYOUT.mcp.legacyServer, LAYOUT.mcp.legacyCodeMode, "surface-manifest.json"]);
+const RETIRED_DIST = /^dist\/(cli|mcp|mcp-server)\.(mjs|cjs|js|d\.mts|d\.cts|d\.ts)(\.map)?$/;
+
+/** True for a path an earlier kit wrote that no generation writes now. */
+export function isRetiredKitFile(path: string): boolean {
+  return RETIRED_FILES.has(path) || RETIRED_DIST.test(path);
+}
+
+/** The retired files `outDir` holds as regular files, sorted. */
+export function retiredKitFilesIn(outDir: string): string[] {
+  const found: string[] = [];
+  for (const [dir, prefix] of [[outDir, ""], [join(outDir, "dist"), "dist/"]] as const) {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) if (entry.isFile() && isRetiredKitFile(`${prefix}${entry.name}`)) found.push(`${prefix}${entry.name}`);
+  }
+  return found.sort();
+}
 
 /**
  * Writes the kit. Every group renders first, bind and the manifests included, so a generation that fails (a
  * BindError, a StrictError, an emitter that throws or runs out of memory) leaves the folder exactly as it was:
  * no half-written kit, no migrated lock beside old SDK files. Then each file is compared with what the folder
  * holds, and a file whose bytes are already there is not written again, so a second generate of an unchanged
- * kit writes nothing. Never writes lockstep.yaml when it exists. A retired ir.json or ir.skipped.txt is removed
- * when the folder's artifact-manifest.json says Lockstep wrote it with these exact bytes, so an upgraded kit
- * does not keep a stale IR its manifest no longer lists. Returns the paths written, left and removed.
+ * kit writes nothing. Never writes lockstep.yaml when it exists. A retired file (isRetiredKitFile) this generation
+ * does not write is removed when the folder's artifact-manifest.json says Lockstep wrote it with these exact bytes,
+ * so an upgraded kit does not keep, or ship in dist/, a stale IR or the CLI and MCP modules PR 7 replaced. One whose
+ * bytes changed since, or that no record names, is left and returned as `leftover`. Returns the paths written,
+ * left, removed and left over.
  */
-export function writeKit(kit: GeneratedKit, outDir: string, hooks: WriteKitHooks = {}): { written: string[]; skipped: string[]; removed: string[] } {
+export function writeKit(kit: GeneratedKit, outDir: string, hooks: WriteKitHooks = {}): { written: string[]; skipped: string[]; removed: string[]; leftover: string[] } {
   const files: Record<string, string> = {};
   const userOwned = new Set<string>();
   const rendered = new Map<string, RenderedKitFile>();
@@ -226,7 +254,9 @@ export function writeKit(kit: GeneratedKit, outDir: string, hooks: WriteKitHooks
     if (afterGroup) rendered.set(file.path, { text: files[file.path]!, userOwned: file.ownership === "user" });
   }
   ensureSafeDirectory(outDir);
-  const retired = files["graph.ndjson"] !== undefined ? retiredFiles(outDir) : [];
+  const present = retiredKitFilesIn(outDir).filter((path) => files[path] === undefined);
+  const retired = unchangedSinceGenerated(outDir, present);
+  const leftover = present.filter((path) => !retired.includes(path));
   const written: string[] = [];
   const skipped: string[] = [];
   for (const [path, text] of Object.entries(files)) {
@@ -249,7 +279,7 @@ export function writeKit(kit: GeneratedKit, outDir: string, hooks: WriteKitHooks
     written.push(path);
   }
   for (const path of retired) unlinkSync(join(outDir, path));
-  return { written, skipped, removed: retired };
+  return { written, skipped, removed: retired, leftover };
 }
 
 /** A kit file as rendered, before writeKit writes anything. */
@@ -286,15 +316,16 @@ export function textAfterWrite(outDir: string, path: string, file: RenderedKitFi
   return file.text;
 }
 
-/** The retired files the folder's own artifact-manifest.json lists with the bytes they still have. */
-function retiredFiles(outDir: string): string[] {
+/** The `paths` the folder's own artifact-manifest.json lists with the bytes they still have. */
+function unchangedSinceGenerated(outDir: string, paths: readonly string[]): string[] {
+  if (!paths.length) return [];
   let manifest: ArtifactManifest;
   try {
     manifest = parseArtifactManifest(JSON.parse(readRegularFileWithin(outDir, "artifact-manifest.json", "artifact manifest").toString("utf8")));
   } catch {
     return [];
   }
-  return RETIRED_FILES.filter((path) => {
+  return paths.filter((path) => {
     const entry = manifest.files.find((row) => row.path === path);
     if (!entry) return false;
     try {

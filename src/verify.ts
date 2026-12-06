@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { McpMode } from "./kit/options.js";
-import { generateKit, kitFiles } from "./kit/generate.js";
+import { generateKit, isRetiredKitFile, kitFiles, retiredKitFilesIn } from "./kit/generate.js";
 import { inputsOf, projectLoadOptions, readKitSources, type GenerationInputs } from "./kit/inputs.js";
 import { isGraphqlSource } from "./graphql.js";
 import type { ApiIR } from "./ir.js";
@@ -416,10 +416,17 @@ export function verifyKit(options: VerifyOptions): VerifyReport {
       drift.push({ path, state: "orphaned", cause: movedCause, detail: "an earlier generation wrote it; generation no longer does" });
     }
   }
+  // A file an earlier Lockstep release wrote and no release writes now (the CLI and MCP modules PR 7 replaced, an
+  // old IR) is orphaned whether or not the record still names it: a regeneration rewrites the record without it.
+  const reported = new Set(drift.map((row) => row.path));
+  for (const path of retiredKitFilesIn(out)) {
+    if (path in expected || reported.has(path)) continue;
+    drift.push({ path, state: "orphaned", cause: "generator", detail: "an earlier Lockstep release wrote it; no release writes it now" });
+  }
 
   for (const dir of ownedDirectories(expected)) {
     for (const path of listFiles(out, dir)) {
-      if (path in expected || recorded?.has(path)) continue;
+      if (path in expected || recorded?.has(path) || isRetiredKitFile(path)) continue;
       drift.push({ path, state: "untracked", cause: "hand-added", detail: "generation never wrote it; it would ship in the package" });
     }
   }

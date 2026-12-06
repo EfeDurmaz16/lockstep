@@ -5,7 +5,8 @@
 // generate. Fresh kits hold graph.ndjson and the two v2 manifest files, and no ir.json. The CLI runs end to end
 // once: a v1 lock is migrated on the first generate and its notes print once.
 import { spawnSync } from "node:child_process";
-import fs, { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import fs, { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
@@ -197,6 +198,52 @@ describe.each(SPECS)("generateKit on %s", (id, path) => {
     const report = verifyKit({ spec: loaded.spec!, out: kit, project: loaded, cwd: kit });
     expect(report.drift).toEqual([]);
     expect(report.ok).toBe(true);
+  });
+});
+
+describe("generate over a kit an earlier release wrote", () => {
+  it("removes the CLI and MCP modules PR 7 replaced when the record has their bytes, keeps the rest, and verify names what is left", () => {
+    const spec = resolve("examples/harbor/openapi.yaml");
+    const kit = scratch("retired");
+    const first = generation(kit, spec);
+    writeKit(generateKit(graphOfView(first.view), first.inputs, { view: first.view }), kit);
+    // The files a kit of the release before PR 7 held, recorded in its artifact-manifest.json as that release did.
+    const old: Record<string, string> = {
+      "cli.ts": "export const cli = 1;\n",
+      "mcp.ts": "export const codeMode = 1;\n",
+      "mcp-server.ts": "export const server = 1;\n",
+      "surface-manifest.json": "{}\n",
+      "dist/cli.mjs": "export {};\n",
+      "dist/mcp.mjs": "export {};\n",
+      "dist/mcp-server.mjs": "export {};\n",
+    };
+    const manifestPath = join(kit, "artifact-manifest.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { files: Array<{ path: string; bytes: number; sha256: string }> };
+    for (const [path, body] of Object.entries(old)) {
+      writeFileSync(join(kit, path), body);
+      manifest.files.push({ path, bytes: Buffer.byteLength(body), sha256: createHash("sha256").update(body).digest("hex") });
+    }
+    manifest.files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    // Edited since that generation, and one no record names: both stay.
+    writeFileSync(join(kit, "mcp-server.ts"), "export const server = 2;\n");
+    writeFileSync(join(kit, "dist/mcp.d.mts"), "export {};\n");
+
+    const second = generation(kit, spec);
+    const result = writeKit(generateKit(graphOfView(second.view), second.inputs, { view: second.view }), kit);
+    expect(result.removed).toEqual(["cli.ts", "dist/cli.mjs", "dist/mcp-server.mjs", "dist/mcp.mjs", "mcp.ts", "surface-manifest.json"]);
+    expect(result.leftover).toEqual(["dist/mcp.d.mts", "mcp-server.ts"]);
+    for (const path of result.removed) expect(existsSync(join(kit, path)), path).toBe(false);
+    for (const path of result.leftover) expect(existsSync(join(kit, path)), path).toBe(true);
+
+    const report = verifyKit({ spec, out: kit, cwd: kit });
+    const rows = report.drift.filter((row) => result.leftover.includes(row.path));
+    expect(rows).toEqual([
+      { path: "dist/mcp.d.mts", state: "orphaned", cause: "generator", detail: "an earlier Lockstep release wrote it; no release writes it now" },
+      { path: "mcp-server.ts", state: "orphaned", cause: "generator", detail: "an earlier Lockstep release wrote it; no release writes it now" },
+    ]);
+    // Nothing else drifted: the rest of the kit is what this release writes.
+    expect(report.drift.map((row) => row.path).sort()).toEqual(["dist/mcp.d.mts", "mcp-server.ts"]);
   });
 });
 

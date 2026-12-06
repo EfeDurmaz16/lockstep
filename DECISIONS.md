@@ -2621,3 +2621,12 @@ founder default (D1 to D11 above).
   is design-pr7 4.7's and was not done here; the review's other option was taken. MCP.md states, per kit, how many
   tools declare an output schema by default (none, for every kit generated today) and that `--output-schemas always`
   declares the spec's type on every tool. `docs/mcp-server.md` says the same.
+- generate over a kit from the release before PR 7 removes what PR 7 replaced: `cli.ts`, `mcp.ts`, `mcp-server.ts`,
+  `surface-manifest.json` and `dist/cli.*`, `dist/mcp.*`, `dist/mcp-server.*`. Before, they stayed, and `dist` ships
+  in the npm package, so the code-mode module went out with an upgraded kit. The rule is the one `ir.json` already
+  had, widened to a fixed list (`isRetiredKitFile` in `src/kit/generate.ts`): a file goes only when the folder's
+  artifact-manifest.json records it with the bytes it still has; an edited one, or one no record names, stays and
+  generate says so. It is a fixed list, not "everything the old record names that this generation does not write",
+  because some files are written only on some runs (`MIGRATION.md` with `--previous`), and those must not go.
+  `verify` reports a retired file that is still there as orphaned by an earlier release, whatever the record says,
+  and prints the `git rm` line; before, it called the dist files hand-added and did not see the root files.
