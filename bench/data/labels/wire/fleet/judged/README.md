@@ -52,10 +52,15 @@ Bench maps a finding to this key before it compares (`bench/truth/tools/org-judg
   `docs` or `spec`, the artifact a correct report names as behind; `kind` is the judged kind.
 - `abstain-orgs.json` (G10-07): `{ "orgs": [{ "org", "codes": ["<NotJudgedCode>", ...] }] }`, orgs with no SDK or
   no readable source, and the not-judged codes a correct report gives as its reason.
+- `founder-sample.json`: not a label file. `{ "rows": [...], "flagged": [...] }`, 50 PR 10 label rows drawn with
+  `stratifiedSample` across judged kinds for the founder to read, each with `signed: false` and `by` naming the
+  agent that drew it; `flagged` lists the rows the skeptic pass disagreed on. Only the founder sets `signed`.
 
 ## Who labels
 
 Labeling agents write new cases from candidates drawn by `stratifiedSample` over orgs, shown or hidden. A second
-agent re-derives 20 percent of every file without seeing the first labels. The founder signs a sample of 50.
+agent re-derives 20 percent of every file without seeing the first labels and writes what it found in the
+file's top-level `skeptic` record (seed, sample ids, disagreements per kind and part, how each was resolved, the
+action); a file or kind over 10 percent is re-derived in full. The founder signs a sample of 50.
 A row written by an agent says so in `labeledBy` ("PR 10 agent, for founder review"); no row is attributed to
 the founder unless the founder wrote it.
