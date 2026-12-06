@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const KIT_TABLE_FORMAT = "lockstep.kit-table/1" as const;
+export const KIT_TABLE_FORMAT = "lockstep.kit-table/2" as const;
 /** An OperationKey as text. The kit runtime cannot import src/match. */
 export type OpKey = string;
 /** A TypeId as text. */
@@ -227,17 +227,193 @@ export interface TableIndexFile {
   goldenPath: OpKey[];
   /** Every operation key in graph order, so all() keeps the table's order across files. */
   order: OpKey[];
-  /** One entry per root group file. */
+  /** One entry per root group file. A file's rows are in the order of its entry's `operations`. */
   files: Array<{ file: string; operations: OpKey[]; cliPaths: string[][]; tools: string[] }>;
   /** The file of the types more than one root group reaches, when there are any. */
   shared?: string;
+  /** The key list of every object in the packed files: a packed object names its list by position here. */
+  keys: string[][];
 }
+
+/**
+ * The values of a packed file. Every row and every type is one token (see PACK_DIGITS) that decodes to the value
+ * JSON.parse would give for the row; `strings` and `values` are what a token's references point at.
+ */
+export interface TablePackedFile {
+  /** Every string the file's tokens use, sorted, front coded (PACK_PREFIX_BASE). */
+  strings: string[];
+  /** The numbers the tokens use, and each object or array they use more than once, as its own token. */
+  values: Array<string | number>;
+}
+/** One operation of a group file as plain JSON, for readers that do not decode rows: a copy of three row fields. */
+export interface TableOperationView { key: OpKey; mcp: { tool: string }; inputs: Array<Pick<InputRow, "in" | "wire" | "arg">> }
 /** agent/table/<root>.json: one root group's operations and the types only they reach. */
-export interface TableGroupFile { format: typeof KIT_TABLE_FORMAT; operations: OperationRow[]; types: TypeRow[] }
+export interface TableGroupFile extends TablePackedFile {
+  format: typeof KIT_TABLE_FORMAT;
+  /** The plain copy. The loader reads `rows`. */
+  operations: TableOperationView[];
+  /** One token per operation, in the order of the file's index entry. */
+  rows: string[];
+  types: string[];
+}
 /** agent/table/shared.json. */
-export interface TableSharedFile { format: typeof KIT_TABLE_FORMAT; types: TypeRow[] }
+export interface TableSharedFile extends TablePackedFile {
+  format: typeof KIT_TABLE_FORMAT;
+  types: string[];
+}
 
 export const TABLE_INDEX_FILE = "index.json";
+
+/**
+ * A token is a run of PACK_DIGITS, which JSON writes without escapes. A number in a token is written high digits
+ * first, five bits per digit; a digit of 32 or more says another digit follows. A token starts with a code:
+ * PACK_NULL, PACK_FALSE or PACK_TRUE alone; PACK_OBJECT, the position of its key list in index.json `keys`, then one
+ * token per key; PACK_ARRAY, the length, then one token per item; or PACK_REF plus a position in `strings` or, past
+ * the strings, in `values` (a number, or a token read in place).
+ */
+export const PACK_DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+export const PACK_NULL = 0;
+export const PACK_FALSE = 1;
+export const PACK_TRUE = 2;
+export const PACK_OBJECT = 3;
+export const PACK_ARRAY = 4;
+export const PACK_REF = 5;
+/** Front coding: the first character's code minus this is how many characters a string keeps of the one before. */
+export const PACK_PREFIX_BASE = 35;
+/** The most characters a string keeps, so the first character stays printable ASCII ("~" at most). */
+export const PACK_PREFIX_MAX = 126 - PACK_PREFIX_BASE;
+
+const DIGIT_OF = new Int8Array(128).fill(-1);
+for (let at = 0; at < PACK_DIGITS.length; at += 1) DIGIT_OF[PACK_DIGITS.charCodeAt(at)] = at;
+/** Eight digits hold 40 bits: more than any position or length in a file, and exact in a double. */
+const MAX_DIGITS = 8;
+
+/** The strings of a packed file, back from front coding. */
+export function unpackStrings(entries: readonly unknown[], file: string): string[] {
+  const out: string[] = [];
+  let previous = "";
+  for (const entry of entries) {
+    if (typeof entry !== "string" || !entry.length) throw new Error(`${file}: a packed string is empty or not a string`);
+    const kept = entry.charCodeAt(0) - PACK_PREFIX_BASE;
+    if (kept < 0 || kept > previous.length) throw new Error(`${file}: a packed string keeps ${kept} characters of one ${previous.length} long`);
+    previous = previous.slice(0, kept) + entry.slice(1);
+    out.push(previous);
+  }
+  return out;
+}
+
+/** Reads the tokens of one packed file. Every read builds new objects and arrays, as JSON.parse does. */
+export class Unpacker {
+  private readonly keys: readonly (readonly string[])[];
+  private readonly strings: readonly string[];
+  private readonly values: readonly unknown[];
+  private readonly file: string;
+  /** The values being read now: a value that contains itself is an error, not a stack overflow. */
+  private readonly open: Uint8Array;
+  private text = "";
+  private at = 0;
+
+  constructor(keys: readonly (readonly string[])[], packed: { strings: readonly unknown[]; values: readonly unknown[] }, file: string) {
+    this.keys = keys;
+    this.strings = unpackStrings(packed.strings, file);
+    this.values = packed.values;
+    this.file = file;
+    this.open = new Uint8Array(packed.values.length);
+  }
+
+  /** The value of a token. */
+  read(token: string): unknown {
+    const { text, at } = this;
+    this.text = token;
+    this.at = 0;
+    try {
+      const value = this.value();
+      if (this.at !== token.length) throw this.error("a token goes on past its value");
+      return value;
+    } finally {
+      this.text = text;
+      this.at = at;
+    }
+  }
+
+  /** The `id` of an object token whose first key is `id`, read without the rest of the object; else undefined. */
+  idOf(token: string): string | undefined {
+    const { text, at } = this;
+    this.text = token;
+    this.at = 0;
+    try {
+      if (this.number() !== PACK_OBJECT || this.keyList()[0] !== "id") return undefined;
+      const id = this.value();
+      return typeof id === "string" ? id : undefined;
+    } finally {
+      this.text = text;
+      this.at = at;
+    }
+  }
+
+  private number(): number {
+    let n = 0;
+    for (let digits = 1; ; digits += 1) {
+      const code = this.text.charCodeAt(this.at);
+      this.at += 1;
+      const digit = code < 128 ? DIGIT_OF[code]! : -1;
+      if (digit < 0) throw this.error(Number.isNaN(code) ? "a token ends inside a number" : "a token has a character that is not a digit");
+      n = n * 32 + (digit & 31);
+      if (digit < 32) return n;
+      if (digits === MAX_DIGITS) throw this.error("a number in a token is too long");
+    }
+  }
+
+  private keyList(): readonly string[] {
+    const keys = this.keys[this.number()];
+    if (!keys) throw this.error("an object names a key list index.json does not have");
+    return keys;
+  }
+
+  private value(): unknown {
+    const code = this.number();
+    if (code >= PACK_REF) return this.ref(code - PACK_REF);
+    if (code === PACK_NULL) return null;
+    if (code === PACK_FALSE) return false;
+    if (code === PACK_TRUE) return true;
+    if (code === PACK_OBJECT) {
+      const out: Record<string, unknown> = {};
+      for (const key of this.keyList()) {
+        const value = this.value();
+        // An own "__proto__" key, as JSON.parse makes it, not the prototype.
+        if (key === "__proto__") Object.defineProperty(out, key, { value, enumerable: true, writable: true, configurable: true });
+        else out[key] = value;
+      }
+      return out;
+    }
+    const length = this.number();
+    // Every item takes at least one character.
+    if (length > this.text.length - this.at) throw this.error("an array is longer than its token");
+    const out: unknown[] = [];
+    for (let n = 0; n < length; n += 1) out.push(this.value());
+    return out;
+  }
+
+  private ref(position: number): unknown {
+    if (position < this.strings.length) return this.strings[position];
+    const slot = position - this.strings.length;
+    if (slot >= this.values.length) throw this.error("a reference points past the file's values");
+    const value = this.values[slot];
+    if (typeof value === "number") return value;
+    if (typeof value !== "string") throw this.error("a packed value is neither a number nor a token");
+    if (this.open[slot]) throw this.error("a packed value contains itself");
+    this.open[slot] = 1;
+    try {
+      return this.read(value);
+    } finally {
+      this.open[slot] = 0;
+    }
+  }
+
+  private error(message: string): Error {
+    return new Error(`${this.file}: ${message}`);
+  }
+}
 
 /** Lazy access for large kits: the root holds identity, context and groups; operations and types load per root group. */
 export interface TableSource {
@@ -255,8 +431,82 @@ function cliKey(path: readonly string[]): string {
   return path.join("\u0000");
 }
 
-function checkFormat(value: { format?: unknown }, file: string): void {
-  if (value.format !== KIT_TABLE_FORMAT) throw new Error(`${file}: not a ${KIT_TABLE_FORMAT} file (format ${JSON.stringify(value.format)})`);
+function parseTableFile<T extends { format?: unknown }>(text: string, file: string): T {
+  const value = JSON.parse(text) as T;
+  if (value?.format !== KIT_TABLE_FORMAT) throw new Error(`${file}: not a ${KIT_TABLE_FORMAT} file (format ${JSON.stringify(value?.format)})`);
+  return value;
+}
+
+function parseIndex(text: string): TableIndexFile {
+  const index = parseTableFile<TableIndexFile>(text, TABLE_INDEX_FILE);
+  const strings = (list: unknown): boolean => Array.isArray(list) && list.every((item) => typeof item === "string");
+  if (!Array.isArray(index.keys) || !index.keys.every(strings)) throw new Error(`${TABLE_INDEX_FILE}: keys is not a list of key lists`);
+  return index;
+}
+
+const isTokenList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
+
+/** One packed file, read: its rows and types decode the first time they are asked for, then stay. */
+class PackedFile {
+  private readonly file: string;
+  private readonly unpack: Unpacker;
+  private readonly rowTokens: string[];
+  private readonly rowKeys: readonly OpKey[];
+  private readonly rows: Array<OperationRow | undefined> = [];
+  private readonly typeTokens: string[];
+  private readonly types: Array<TypeRow | undefined> = [];
+  private typeAt: Map<TypeKey, number> | undefined;
+
+  /** `rowKeys`: the index's operation keys of the file, in row order (none for shared.json). */
+  constructor(file: string, text: string, keys: readonly (readonly string[])[], rowKeys: readonly OpKey[]) {
+    const data = parseTableFile<Partial<TableGroupFile>>(text, file);
+    const rows = data.rows ?? [];
+    if (!isTokenList(rows) || !isTokenList(data.types) || !Array.isArray(data.strings) || !Array.isArray(data.values)) {
+      throw new Error(`${file}: not a packed table file (rows, types, strings and values)`);
+    }
+    if (rows.length !== rowKeys.length) throw new Error(`${file}: ${rows.length} rows, the index lists ${rowKeys.length} operations`);
+    this.file = file;
+    this.unpack = new Unpacker(keys, { strings: data.strings, values: data.values }, file);
+    this.rowTokens = rows;
+    this.rowKeys = rowKeys;
+    this.typeTokens = data.types;
+  }
+
+  row(at: number): OperationRow {
+    let row = this.rows[at];
+    if (!row) {
+      row = this.unpack.read(this.rowTokens[at]!) as OperationRow;
+      if (row?.key !== this.rowKeys[at]) throw new Error(`${this.file}: row ${at} is ${JSON.stringify(row?.key)}, the index says ${this.rowKeys[at]}`);
+      this.rows[at] = row;
+    }
+    return row;
+  }
+
+  type(id: TypeKey): TypeRow | undefined {
+    if (!this.typeAt) {
+      this.typeAt = new Map();
+      for (let at = 0; at < this.typeTokens.length; at += 1) {
+        const token = this.typeTokens[at]!;
+        const key = this.unpack.idOf(token) ?? this.typeRow(at).id;
+        if (!this.typeAt.has(key)) this.typeAt.set(key, at);
+      }
+    }
+    const at = this.typeAt.get(id);
+    return at === undefined ? undefined : this.typeRow(at);
+  }
+
+  allTypes(): TypeRow[] {
+    return this.typeTokens.map((_, at) => this.typeRow(at));
+  }
+
+  private typeRow(at: number): TypeRow {
+    let row = this.types[at];
+    if (!row) {
+      row = this.unpack.read(this.typeTokens[at]!) as TypeRow;
+      this.types[at] = row;
+    }
+    return row;
+  }
 }
 
 /**
@@ -264,20 +514,17 @@ function checkFormat(value: { format?: unknown }, file: string): void {
  * returns the text of a file of agent/table by its name. A kit at run time uses tableFromFiles, which reads lazily.
  */
 export function readKitTable(read: (file: string) => string): KitTable {
-  const parse = <T extends { format?: unknown }>(file: string): T => {
-    const value = JSON.parse(read(file)) as T;
-    checkFormat(value, file);
-    return value;
-  };
-  const index = parse<TableIndexFile>(TABLE_INDEX_FILE);
+  const index = parseIndex(read(TABLE_INDEX_FILE));
   const byKey = new Map<OpKey, OperationRow>();
   const types: TypeRow[] = [];
   for (const entry of index.files) {
-    const group = parse<TableGroupFile>(entry.file);
-    for (const row of group.operations) if (!byKey.has(row.key)) byKey.set(row.key, row);
-    types.push(...group.types);
+    const file = new PackedFile(entry.file, read(entry.file), index.keys, entry.operations);
+    entry.operations.forEach((key, at) => {
+      if (!byKey.has(key)) byKey.set(key, file.row(at));
+    });
+    types.push(...file.allTypes());
   }
-  if (index.shared) types.push(...parse<TableSharedFile>(index.shared).types);
+  if (index.shared) types.push(...new PackedFile(index.shared, read(index.shared), index.keys, []).allTypes());
   return {
     format: index.format,
     graph: index.graph,
@@ -319,47 +566,50 @@ export function tableFromMemory(table: KitTable): TableSource {
 
 /**
  * The table from agent/table/ in a kit: index.json is read now, a root group's file the first time one of its
- * operations or types is asked for, shared.json the first time a type is not in a loaded group file.
+ * operations or types is asked for, shared.json the first time a type is not in a loaded group file. A row or a
+ * type decodes the first time it is asked for.
  */
 export function tableFromFiles(dir: string): TableSource {
-  const read = <T extends { format?: unknown }>(file: string): T => {
-    const value = JSON.parse(readFileSync(join(dir, file), "utf8")) as T;
-    checkFormat(value, file);
-    return value;
-  };
-  const index = read<TableIndexFile>(TABLE_INDEX_FILE);
-  const fileOfKey = new Map<OpKey, string>();
-  const fileOfCli = new Map<string, string>();
-  const fileOfTool = new Map<string, string>();
-  for (const entry of index.files) {
-    for (const key of entry.operations) fileOfKey.set(key, entry.file);
-    for (const path of entry.cliPaths) if (path.length && !fileOfCli.has(cliKey(path))) fileOfCli.set(cliKey(path), entry.file);
-    for (const tool of entry.tools) if (tool && !fileOfTool.has(tool)) fileOfTool.set(tool, entry.file);
-  }
-  interface LoadedGroup { operations: Map<OpKey, OperationRow>; byCli: Map<string, OperationRow>; byTool: Map<string, OperationRow>; types: Map<TypeKey, TypeRow> }
-  const loaded = new Map<string, LoadedGroup>();
-  const load = (file: string): LoadedGroup => {
-    let group = loaded.get(file);
-    if (!group) {
-      const data = read<TableGroupFile>(file);
-      group = { operations: new Map(), byCli: new Map(), byTool: new Map(), types: new Map(data.types.map((row) => [row.id, row] as const)) };
-      for (const row of data.operations) {
-        group.operations.set(row.key, row);
-        if (row.cli.path.length && !group.byCli.has(cliKey(row.cli.path))) group.byCli.set(cliKey(row.cli.path), row);
-        if (row.mcp.tool && !group.byTool.has(row.mcp.tool)) group.byTool.set(row.mcp.tool, row);
-      }
-      loaded.set(file, group);
+  const read = (file: string): string => readFileSync(join(dir, file), "utf8");
+  const index = parseIndex(read(TABLE_INDEX_FILE));
+  /** Where an operation is: its file's position in index.files, and its row's position in that file. */
+  type Place = readonly [file: number, at: number];
+  const placeOfKey = new Map<OpKey, Place>();
+  const placeOfCli = new Map<string, Place>();
+  const placeOfTool = new Map<string, Place>();
+  index.files.forEach((entry, file) => {
+    entry.operations.forEach((key, at) => placeOfKey.set(key, [file, at]));
+    entry.cliPaths.forEach((path, at) => {
+      if (path.length && !placeOfCli.has(cliKey(path))) placeOfCli.set(cliKey(path), [file, at]);
+    });
+    entry.tools.forEach((tool, at) => {
+      if (tool && !placeOfTool.has(tool)) placeOfTool.set(tool, [file, at]);
+    });
+  });
+  /** Files read so far, in the order they were read. */
+  const loaded = new Map<number, PackedFile>();
+  const load = (file: number): PackedFile => {
+    let packed = loaded.get(file);
+    if (!packed) {
+      const entry = index.files[file]!;
+      packed = new PackedFile(entry.file, read(entry.file), index.keys, entry.operations);
+      loaded.set(file, packed);
     }
-    return group;
+    return packed;
   };
-  let shared: Map<TypeKey, TypeRow> | undefined;
-  const sharedTypes = (): Map<TypeKey, TypeRow> => {
-    if (!shared) shared = index.shared ? new Map(read<TableSharedFile>(index.shared).types.map((row) => [row.id, row] as const)) : new Map();
-    return shared;
+  let shared: PackedFile | undefined;
+  const sharedTypes = (id: TypeKey): TypeRow | undefined => {
+    if (!index.shared) return undefined;
+    shared ??= new PackedFile(index.shared, read(index.shared), index.keys, []);
+    return shared.type(id);
   };
-  const byFile = (file: string | undefined, pick: (group: LoadedGroup) => OperationRow | undefined): Promise<OperationRow | undefined> => {
+  /** The row at a place, checked against what the index says sits there. */
+  const rowAt = (place: Place | undefined, check?: (row: OperationRow) => boolean): Promise<OperationRow | undefined> => {
     try {
-      return Promise.resolve(file ? pick(load(file)) : undefined);
+      if (!place) return Promise.resolve(undefined);
+      const row = load(place[0]).row(place[1]);
+      if (check && !check(row)) throw new Error(`${index.files[place[0]]!.file}: row ${place[1]} (${row.key}) does not match ${TABLE_INDEX_FILE}`);
+      return Promise.resolve(row);
     } catch (error) {
       return Promise.reject(error);
     }
@@ -368,21 +618,21 @@ export function tableFromFiles(dir: string): TableSource {
     identity: index.identity,
     context: index.context,
     groups: index.groups,
-    operation: (key) => byFile(fileOfKey.get(key), (group) => group.operations.get(key)),
-    byCliPath: (path) => byFile(fileOfCli.get(cliKey(path)), (group) => group.byCli.get(cliKey(path))),
-    byTool: (name) => byFile(fileOfTool.get(name), (group) => group.byTool.get(name)),
+    operation: (key) => rowAt(placeOfKey.get(key)),
+    byCliPath: (path) => rowAt(placeOfCli.get(cliKey(path)), (row) => cliKey(row.cli.path) === cliKey(path)),
+    byTool: (name) => rowAt(placeOfTool.get(name), (row) => row.mcp.tool === name),
     type: (id) => {
       try {
-        for (const group of loaded.values()) {
-          const found = group.types.get(id);
+        for (const packed of loaded.values()) {
+          const found = packed.type(id);
           if (found) return Promise.resolve(found);
         }
-        const fromShared = sharedTypes().get(id);
+        const fromShared = sharedTypes(id);
         if (fromShared) return Promise.resolve(fromShared);
-        // A type only one group reaches lives in that group's file: load the groups not read yet, in index order.
-        for (const entry of index.files) {
-          if (loaded.has(entry.file)) continue;
-          const found = load(entry.file).types.get(id);
+        // A type only one group reaches lives in that group's file: read the groups not read yet, in index order.
+        for (let file = 0; file < index.files.length; file += 1) {
+          if (loaded.has(file)) continue;
+          const found = load(file).type(id);
           if (found) return Promise.resolve(found);
         }
         return Promise.reject(new Error(`kit table: no type ${id}`));
@@ -392,9 +642,8 @@ export function tableFromFiles(dir: string): TableSource {
     },
     all: async function* () {
       for (const key of index.order) {
-        const file = fileOfKey.get(key);
-        const row = file ? load(file).operations.get(key) : undefined;
-        if (row) yield row;
+        const place = placeOfKey.get(key);
+        if (place) yield load(place[0]).row(place[1]);
       }
     },
   };

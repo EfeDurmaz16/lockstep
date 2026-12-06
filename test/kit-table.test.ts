@@ -16,8 +16,25 @@ import { isTypeRef, type ApiGraph, type GraphIndex, type TypeId, type Use } from
 import { inputsOf } from "../src/kit/inputs.js";
 import { buildKitTable, confirmLevel, rowRefs, toolTitles, TOOL_TITLE_MAX } from "../src/kit-table/build.js";
 import { KEY_MAP, refsOfShape, type ScalarKindsMatch, type ShapeKindsMatch } from "../src/kit-table/shapes.js";
+import { packFiles, packNumber } from "../src/kit-table/pack.js";
 import { tableFiles, tableKitFiles, TABLE_DIR } from "../src/kit-table/write.js";
-import { tableFromFiles, tableFromMemory, type KitTable, type OperationRow, type SdkDescriptorRow, type ShapeRow, type UseRow } from "../src/kit-runtime/core/row.js";
+import {
+  PACK_ARRAY,
+  PACK_DIGITS,
+  PACK_OBJECT,
+  PACK_REF,
+  readKitTable,
+  tableFromFiles,
+  tableFromMemory,
+  TABLE_INDEX_FILE,
+  Unpacker,
+  type KitTable,
+  type OperationRow,
+  type SdkDescriptorRow,
+  type ShapeRow,
+  type TableGroupFile,
+  type UseRow,
+} from "../src/kit-runtime/core/row.js";
 import { resolveUse, typeLookup, validateValue } from "../src/kit-runtime/core/shapes.js";
 import type { SdkCallInput } from "../src/kit-runtime/core/sdk-bridge.js";
 import type { CallArgs } from "../src/wirekit/protocol.js";
@@ -145,7 +162,7 @@ function checkOperation(row: OperationRow, contract: OperationContract, p: Plann
 
 function checkTable(p: Planned): void {
   const { model, table, graph, index } = p;
-  expect(table.format).toBe("lockstep.kit-table/1");
+  expect(table.format).toBe("lockstep.kit-table/2");
   expect(table.graph).toBe(model.graph);
   expect(table.goldenPath).toEqual([...model.goldenPath]);
 
@@ -208,6 +225,14 @@ async function checkFilesRoundTrip(name: string, table: KitTable): Promise<void>
     expect(text.trimEnd().split("\n"), path).toHaveLength(1);
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
+  }
+  // A group file's plain copy (what readers that do not decode rows see, bench/gates/pr7/kit.ts) says what the rows say.
+  const views = Object.values(tableFiles(table).groups).flatMap((text) => (JSON.parse(text) as Partial<TableGroupFile>).operations ?? []);
+  expect(views).toHaveLength(table.operations.length);
+  const rowOf = new Map(table.operations.map((row) => [row.key, row] as const));
+  for (const view of views) {
+    const row = rowOf.get(view.key)!;
+    expect(view).toEqual({ key: row.key, mcp: { tool: row.mcp.tool }, inputs: row.inputs.map((input) => ({ in: input.in, wire: input.wire, arg: input.arg })) });
   }
   const fromFiles = tableFromFiles(join(dir, TABLE_DIR));
   const memory = tableFromMemory(table);
@@ -282,11 +307,11 @@ describe("kit table on Adyen Checkout", () => {
   it("round-trips through its files, the shared types once", async () => {
     await checkFilesRoundTrip("adyen", p.table);
     const files = tableFiles(p.table);
-    const shared = files.groups["shared.json"] ? (JSON.parse(files.groups["shared.json"]) as { types: { id: string }[] }).types.map((row) => row.id) : [];
-    const inGroups = Object.entries(files.groups).filter(([name]) => name !== "shared.json")
-      .flatMap(([, text]) => (JSON.parse(text) as { types: { id: string }[] }).types.map((row) => row.id));
-    expect(new Set([...shared, ...inGroups]).size).toBe(shared.length + inGroups.length);
-    expect(new Set([...shared, ...inGroups])).toEqual(new Set(p.table.types.map((row) => row.id)));
+    expect(files.groups["shared.json"]).toBeDefined();
+    // readKitTable lists each file's types in turn: a type in two files would show twice.
+    const ids = readKitTable((file) => (file === TABLE_INDEX_FILE ? files.root : files.groups[file]!)).types.map((row) => row.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(ids)).toEqual(new Set(p.table.types.map((row) => row.id)));
   });
 });
 
@@ -303,12 +328,85 @@ const PINNED = [
   return path && existsSync(path) ? [[entry.name, path] as const] : [];
 });
 
+/**
+ * G7-14: GitHub's table and MCP entry at most 3 MB. The entry (agent/mcp-server.ts, bin/<name>-mcp.mjs) is about
+ * 5 KB, so the table alone keeps 50 KB under the line.
+ */
+const TABLE_BYTES_MAX: Readonly<Record<string, number>> = { github: 2_950_000 };
+
 describe.each(PINNED)("kit table on pinned %s", (name, spec) => {
   it("equals the model field by field and round-trips through its files", async () => {
     const p = planned(spec);
     checkTable(p);
     await checkFilesRoundTrip(name, p.table);
+    const max = TABLE_BYTES_MAX[name];
+    if (max !== undefined) {
+      const bytes = Object.values(tableKitFiles(p.table)).reduce((sum, text) => sum + Buffer.byteLength(text), 0);
+      expect(bytes).toBeLessThanOrEqual(max);
+    }
   }, 600_000);
+});
+
+describe("packed table files", () => {
+  /** Packs values as one file's roots and reads every root back. */
+  const roundTrip = (values: unknown[]): unknown[] => {
+    const packed = packFiles([[values]]);
+    const file = packed.files[0]!;
+    const unpacker = new Unpacker(packed.keys, file, "test.json");
+    return file.roots[0]!.map((token) => unpacker.read(token));
+  };
+
+  it("read back as JSON.parse reads the values written as JSON", () => {
+    const shared = { k: "string", format: "date-time" };
+    const values: unknown[] = [
+      { id: "x", doc: "", nested: [[], {}, [[0, 1, -2.5, 1e21, 2 ** 40, 0.1]], null, true, false], shared, again: shared },
+      ["\u{1F600} smile", "\u{1F600} smirk", "\u{1F600}", "", "a".repeat(120) + "b", "a".repeat(120) + "c", "\u00fc", "\u0000\n\"\\"],
+      { skipped: undefined, kept: [undefined, Number.NaN, Number.POSITIVE_INFINITY], fn: () => 1 },
+      JSON.parse('{"__proto__": {"polluted": true}, "a": 1}'),
+      [shared, shared, [shared], { same: [shared] }, { same: [shared] }],
+      "a root string",
+      7,
+      null,
+    ];
+    const back = roundTrip(values);
+    expect(back).toStrictEqual(JSON.parse(JSON.stringify(values)));
+    expect(Object.getPrototypeOf(back[3])).toBe(Object.prototype);
+    expect(Object.keys(back[3] as object)).toEqual(["__proto__", "a"]);
+  });
+
+  it("gives every read its own objects, so a caller that changes one row changes no other", () => {
+    const shared = { list: [1, 2] };
+    const [first, second] = roundTrip([{ x: shared }, { y: shared }]) as [{ x: typeof shared }, { y: typeof shared }];
+    first.x.list.push(3);
+    expect(second.y.list).toEqual([1, 2]);
+  });
+
+  it("refuses a token or a file that does not decode, naming the file", () => {
+    const keys = [["id"]];
+    const read = (token: string, strings: unknown[] = ["#id"], values: unknown[] = []): unknown => new Unpacker(keys, { strings, values }, "group.json").read(token);
+    const object = PACK_DIGITS[PACK_OBJECT]!;
+    const array = PACK_DIGITS[PACK_ARRAY]!;
+    const firstValue = packNumber(PACK_REF + 1);
+    expect(() => read(`${object}A!`)).toThrow(/^group\.json: a token has a character that is not a digit/);
+    expect(() => read(`${object}g`)).toThrow(/^group\.json: a token ends inside a number/);
+    expect(() => read(`${object}A${packNumber(PACK_REF)}A`)).toThrow(/^group\.json: a token goes on past its value/);
+    expect(() => read(`${object}B${packNumber(PACK_REF)}`)).toThrow(/^group\.json: an object names a key list index\.json does not have/);
+    expect(() => read(`${array}${packNumber(40)}AAA`)).toThrow(/^group\.json: an array is longer than its token/);
+    expect(() => read(firstValue)).toThrow(/^group\.json: a reference points past the file's values/);
+    expect(() => read(firstValue, ["#id"], [firstValue])).toThrow(/^group\.json: a packed value contains itself/);
+    expect(() => read(firstValue, ["#id"], [{}])).toThrow(/^group\.json: a packed value is neither a number nor a token/);
+    expect(() => read("A", ["$id"])).toThrow(/^group\.json: a packed string keeps 1 characters of one 0 long/);
+  });
+
+  it("refuses a group file whose rows are not where index.json says", () => {
+    const { table } = planned(join(ROOT, "examples/harbor/openapi.yaml"));
+    const files = tableFiles(table);
+    const [name, text] = Object.entries(files.groups).find(([, json]) => ((JSON.parse(json) as Partial<TableGroupFile>).rows ?? []).length > 1)!;
+    const group = JSON.parse(text) as TableGroupFile;
+    group.rows = [group.rows[1]!, group.rows[0]!, ...group.rows.slice(2)];
+    const swapped: Record<string, string> = { ...files.groups, [name]: JSON.stringify(group), [TABLE_INDEX_FILE]: files.root };
+    expect(() => readKitTable((file) => swapped[file]!)).toThrow(new RegExp(`^${name.replace(".", "\\.")}: row 0 is`));
+  });
 });
 
 describe("confirmLevel and tool titles", () => {

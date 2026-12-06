@@ -4,8 +4,10 @@
  * agent/table/<root>.json per root group holds its operations and the types only they reach; the types more than
  * one root group reaches go to agent/table/shared.json. A CLI call loads the index and one group file.
  *
- * Stable order: operations keep the table's (graph) order, types the graph's. Compact JSON, one value per file.
- * Pure: no file read, no environment.
+ * Rows and types are packed (src/kit-table/pack.ts): the files hold the same values as the rows in a fraction of
+ * the bytes, and a group file keeps a plain copy of each operation's key, tool name and inputs for readers that do
+ * not decode rows. Stable order: operations keep the table's (graph) order, types the graph's. Compact JSON, one
+ * value per file. Pure: no file read, no environment.
  */
 import {
   KIT_TABLE_FORMAT,
@@ -15,10 +17,13 @@ import {
   type OperationRow,
   type TableGroupFile,
   type TableIndexFile,
+  type TableOperationView,
   type TableSharedFile,
   type TypeKey,
+  type TypeRow,
 } from "../kit-runtime/core/row.js";
 import { reachableTypes, rowRefs } from "./build.js";
+import { packFiles } from "./pack.js";
 
 /** Where the table lives in a kit. */
 export const TABLE_DIR = "agent/table";
@@ -92,21 +97,29 @@ export function tableFiles(table: KitTable): TableFiles {
   }
   const sharedTypes = table.types.filter((row) => (reachedBy.get(row.id)?.size ?? 0) > 1);
 
-  const groups: Record<string, string> = {};
-  const entries: TableIndexFile["files"] = [];
+  const files: Array<{ stem: string; rows: OperationRow[]; types: TypeRow[] }> = [];
   for (const [stem, rows] of rowsOf) {
     if (!rows.length) continue;
-    const file = `${stem}.json`;
-    const own = table.types.filter((row) => {
-      const files = reachedBy.get(row.id);
-      return files?.size === 1 && files.has(stem);
+    const types = table.types.filter((row) => {
+      const reached = reachedBy.get(row.id);
+      return reached?.size === 1 && reached.has(stem);
     });
-    const group: TableGroupFile = { format: KIT_TABLE_FORMAT, operations: rows, types: own };
+    files.push({ stem, rows, types });
+  }
+  const packed = packFiles([...files.map((file) => [file.rows, file.types]), [sharedTypes]]);
+
+  const groups: Record<string, string> = {};
+  const entries: TableIndexFile["files"] = [];
+  files.forEach(({ stem, rows }, at) => {
+    const file = `${stem}.json`;
+    const { strings, values, roots } = packed.files[at]!;
+    const group: TableGroupFile = { format: KIT_TABLE_FORMAT, operations: rows.map(operationView), strings, values, rows: roots[0]!, types: roots[1]! };
     groups[file] = json(group);
     entries.push({ file, operations: rows.map((row) => row.key), cliPaths: rows.map((row) => row.cli.path), tools: rows.map((row) => row.mcp.tool) });
-  }
+  });
   if (sharedTypes.length) {
-    const shared: TableSharedFile = { format: KIT_TABLE_FORMAT, types: sharedTypes };
+    const { strings, values, roots } = packed.files[files.length]!;
+    const shared: TableSharedFile = { format: KIT_TABLE_FORMAT, strings, values, types: roots[0]! };
     groups[TABLE_SHARED_FILE] = json(shared);
   }
   const index: TableIndexFile = {
@@ -119,8 +132,14 @@ export function tableFiles(table: KitTable): TableFiles {
     order: table.operations.map((row) => row.key),
     files: entries,
     ...(sharedTypes.length ? { shared: TABLE_SHARED_FILE } : {}),
+    keys: packed.keys,
   };
   return { root: json(index), groups };
+}
+
+/** The plain copy of an operation a group file keeps beside its packed row. */
+function operationView(row: OperationRow): TableOperationView {
+  return { key: row.key, mcp: { tool: row.mcp.tool }, inputs: row.inputs.map((input) => ({ in: input.in, wire: input.wire, arg: input.arg })) };
 }
 
 /** The table's kit files, keyed by kit path. */
