@@ -158,6 +158,33 @@ function inlineRoot(document: JsonSchema, keepDialect: boolean): JsonSchema {
   };
 }
 
+/**
+ * The advertised `body` argument written out in place when it is a reference to a def used nowhere else: a client or a
+ * model that does not follow `$ref` still sees the body's fields. A def that is shared or recursive stays a reference.
+ */
+function inlineBody(schema: JsonSchema): JsonSchema {
+  const properties = schema.properties as Record<string, JsonSchema> | undefined;
+  const body = properties?.body;
+  const defs = schema.$defs as Record<string, JsonSchema> | undefined;
+  if (!properties || !body || !defs) return schema;
+  const ref = typeof body.$ref === "string" ? body.$ref : undefined;
+  const name = ref?.startsWith("#/$defs/") ? decodePointer(ref.slice("#/$defs/".length)) : undefined;
+  const target = name !== undefined ? defs[name] : undefined;
+  if (!ref || name === undefined || !target) return schema;
+  const uses = JSON.stringify(schema).split(JSON.stringify(ref)).length - 1;
+  if (uses !== 1) return schema;
+  const { [name]: _moved, ...rest } = defs;
+  void _moved;
+  const { title: _title, ...shape } = target;
+  void _title;
+  const { $ref: _ref, ...annotations } = body;
+  void _ref;
+  const out: JsonSchema = { ...schema, properties: { ...properties, body: { ...shape, ...annotations } } };
+  if (Object.keys(rest).length) out.$defs = rest;
+  else delete out.$defs;
+  return out;
+}
+
 /** Keywords that only annotate: merged into a node they validate nothing in it. */
 function withShaping(schema: JsonSchema, layout: ArgLayout): JsonSchema {
   const properties = { ...((schema.properties as Record<string, JsonSchema> | undefined) ?? {}) };
@@ -178,7 +205,7 @@ export function toolSchemas(row: OperationRow, types: TypeLookup, options: { max
   const prefix = `#/$defs/arguments`;
   const cuts = advertised.cuts.map((cut) => (cut.path.startsWith(prefix) ? { ...cut, path: `#${cut.path.slice(prefix.length)}` } : cut));
   return {
-    advertised: withShaping(inlineRoot(advertised.schema, false), layout),
+    advertised: withShaping(inlineBody(inlineRoot(advertised.schema, false)), layout),
     runtime: withShaping(inlineRoot(runtime.schema, true), layout),
     cuts,
   };

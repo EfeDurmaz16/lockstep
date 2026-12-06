@@ -1,9 +1,11 @@
 // Tool text from the spec's own words (design-pr7 4.10, 5.7): the lead of the operation's description joins the
 // summary, read on into the next prose paragraph, without saying "deprecated" twice and without dropping the approval
-// note, all inside DESCRIPTION_MAX_CHARS.
+// note, all inside DESCRIPTION_MAX_CHARS. The body argument is advertised in place when its def is used once.
 import { describe, expect, it } from "vitest";
-import type { OperationRow } from "../src/kit-runtime/core/row.js";
+import type { OperationRow, TypeRow } from "../src/kit-runtime/core/row.js";
+import { typeLookup } from "../src/kit-runtime/core/shapes.js";
 import { DESCRIPTION_MAX_CHARS, toolDescription } from "../src/kit-runtime/mcp/describe.js";
+import { toolSchemas } from "../src/kit-runtime/mcp/tools.js";
 
 function row(over: Partial<OperationRow>): OperationRow {
   return {
@@ -39,5 +41,23 @@ describe("tool descriptions carry the spec's own description", () => {
     expect(text.length).toBeLessThanOrEqual(DESCRIPTION_MAX_CHARS);
     expect(text).toContain("Moves the funds of the payment");
     expect(text.endsWith("Needs human approval for each call: it moves money.")).toBe(true);
+  });
+});
+
+describe("the advertised body argument", () => {
+  const item: TypeRow = { id: "c:Item", name: "Item", shape: { k: "object", extra: "closed", fields: [{ wire: "name", type: { scalar: { k: "string", maxLength: 64 } }, required: true, doc: "The item's name." }, { wire: "parent", type: { ref: "c:Item" } }] } };
+  const note: TypeRow = { id: "c:Note", name: "Note", shape: { k: "object", extra: "closed", fields: [{ wire: "text", type: { scalar: { k: "string", minLength: 1 } }, required: true, doc: "The note." }] } };
+  const create = (type: string): OperationRow => row({ body: { encoding: "json", required: true, type: { ref: type }, mode: "value" } });
+
+  it("is written out in place when its def is used once, so a client that does not follow $ref sees its fields", () => {
+    const schema = toolSchemas(create("c:Note"), typeLookup([note]), { maxAdvertisedChars: 8000 }).advertised as { properties: Record<string, { $ref?: string; properties?: Record<string, { minLength?: number; description?: string }> }>; $defs?: unknown };
+    expect(schema.properties.body!.$ref).toBeUndefined();
+    expect(schema.properties.body!.properties?.text).toMatchObject({ minLength: 1, description: "The note." });
+    expect(schema.$defs).toBeUndefined();
+  });
+
+  it("stays a reference when its def is recursive", () => {
+    const schema = toolSchemas(create("c:Item"), typeLookup([item]), { maxAdvertisedChars: 8000 }).advertised as { properties: Record<string, { $ref?: string }> };
+    expect(schema.properties.body!.$ref).toMatch(/^#\/\$defs\//);
   });
 });
