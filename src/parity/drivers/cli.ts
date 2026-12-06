@@ -1,8 +1,8 @@
 /**
  * The cli column: the example's printed command line, run by the wirekit CLI host. The line is split into words as
  * a POSIX shell would (src/subjects/docs.ts shellWords), the first word, the bin, is dropped, and the host appends
- * --raw for a call (--json for a page walk or a stream) and points the CLI at the job's server through the kit's
- * environment names.
+ * the flag the kit's manifest names for one call's value (--raw) for a call (--json for a page walk or a stream) and
+ * points the CLI at the job's server through the kit's environment names.
  */
 import { loadSpecFor } from "../../surface/manifest.js";
 import { shellWords } from "../../subjects/docs.js";
@@ -24,7 +24,8 @@ export function cliPlan(kit: ParityKit, credential: string): HostPlan {
         return { refused: `the CLI line does not parse: ${message(error)}` };
       }
       if (words.length < 2) return { refused: `the CLI line names no command: ${line.trim()}` };
-      return { binding: { kind: "cli", argv: words.slice(1), positionals: [], flags: {} }, args: {} };
+      const callFlag = kit.manifest.operations.find((operation) => operation.key === example.operation.key)?.cli?.callFlag;
+      return { binding: { kind: "cli", argv: words.slice(1), positionals: [], flags: {}, ...(callFlag ? { callFlag } : {}) }, args: {} };
     },
   };
 }
