@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "2f42809dbf786c05cd08416c450f91d4975132f3be5ce0216bbe24e925cdbbc5",
+  "corpusHash": "b809f4727417641ee40b1841144c3f096e9fd7ae28d14b57aadef05df8970aa7",
   "files": {
     "surface/change-impact/callers/compile.sh": "b343968d4e4c6ee4716ddafae09460c573602ce197f0a1201005b04b0e7c4899",
     "surface/change-impact/callers/go/main.go": "d517a13959d8a96852ae54f30f522189457d96925f79ab04907221ff07249b11",
@@ -162,11 +162,12 @@
     "wire/fleet/findings.json": "e9737c891170edf64b1408d76a5d8d5bd138725139433fd1bf82680bfd9f271e",
     "wire/fleet/jotform-matrix.json": "6c33e83eb501ce3fe184ceb6008928574112453610b05845a247da9834698c28",
     "wire/fleet/jotform-samples.json": "58112098487c7e1d539615b1fdb3fa94d0233cebefb0398ba3b261b4588a01ed",
-    "wire/fleet/judged/README.md": "73b6da5a8062bf2aa98f9f5cfe7ad91742d866ef1ee07bbf1e05f3be083611da",
+    "wire/fleet/judged/README.md": "b05dff903be876cbe555d3f6f13c3f016b6837a4707bf6892c76522a20d89f7e",
     "wire/fleet/judged/abstain-orgs.json": "d379ea1505da95697ded5a94272eae9fb5c263110dee2a80974f1c2866b0bb3f",
     "wire/fleet/judged/deprecated-still-shipped.json": "f8f6170c5b174ff09e0151f02e8cd31c162269b76f38beb7efaedd45901d0dad",
     "wire/fleet/judged/endpoint-missing-in-sdk.json": "c2c7ed957570d8bd1a504bbb413e6eb8b9e9a6f381f498567bda69dcac32f6b4",
     "wire/fleet/judged/five-orgs.json": "8965a68b59d7f5ecbc62489e39c7a7fead24fab98adbb6dfc43770c2bf0beb62",
+    "wire/fleet/judged/founder-sample.json": "0b3da51021b92769bafefe68955e0255d4d4fbdffc24e8053fe36287c889883c",
     "wire/fleet/judged/known-drift-artifacts.json": "ea44e2ebaecb2bc000d0a8c45a49a25bb1139f52d272696c53e7aca82226ddcf",
     "wire/fleet/judged/params-differ.json": "0b6bd3ba2e14d0d860c4c05eac0c956a484892fce27a0c869a0e5f3f8fdee02e",
     "wire/fleet/judged/sdk-calls-undocumented.json": "f94a6776faba1a50c49807bd6e1ae646152b0f9f4e82a71a3aaaafc6ace81314",

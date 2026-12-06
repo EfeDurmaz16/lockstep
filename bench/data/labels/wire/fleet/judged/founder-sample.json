@@ -1,0 +1,972 @@
+{
+  "schema": "bench.founder-sample/v1",
+  "id": "wire/fleet/judged/founder-sample",
+  "purpose": "PR 10 design 7.4: the founder reads and signs a sample of 50 PR 10 label rows. Nothing in this file is signed: every row has signed false and was drawn by the PR 10 agent. No row here is a label; the labels stay in the files the rows name.",
+  "drawnBy": "PR 10 agent, for founder review",
+  "drawnAt": "2026-12-06",
+  "method": "stratifiedSample (src/stats/sample.ts) over every PR 10 row of the judged files (a judged row of a kind file or five-orgs.json, an item of known-drift-artifacts.json, an org of abstain-orgs.json; 1140 in all), seed \"pr10-s1-2026-12-06/founder-sample\", total 50, strata by judged kind (abstain-orgs.json is its own stratum), largest remainder with a floor of 1",
+  "howToSign": "the founder reads each row against the file it names and sets signed to true with his verdict (agree, or the class or artifact he gives); an agent never sets signed",
+  "strata": [
+    {
+      "kind": "abstain (not judged)",
+      "population": 7,
+      "drawn": 1
+    },
+    {
+      "kind": "deprecated-still-shipped",
+      "population": 24,
+      "drawn": 1
+    },
+    {
+      "kind": "docs-sample-wrong",
+      "population": 1,
+      "drawn": 1
+    },
+    {
+      "kind": "endpoint-missing-in-sdk",
+      "population": 726,
+      "drawn": 30
+    },
+    {
+      "kind": "params-differ",
+      "population": 19,
+      "drawn": 1
+    },
+    {
+      "kind": "release-lag",
+      "population": 2,
+      "drawn": 1
+    },
+    {
+      "kind": "sdk-calls-undocumented",
+      "population": 287,
+      "drawn": 12
+    },
+    {
+      "kind": "verb-or-path-differs",
+      "population": 74,
+      "drawn": 3
+    }
+  ],
+  "rows": [
+    {
+      "n": 1,
+      "file": "abstain-orgs.json",
+      "id": "transferwise",
+      "kind": "abstain (not judged)",
+      "org": "transferwise",
+      "codes": [
+        "no-source-in-repo"
+      ],
+      "side": "source",
+      "note": "Wise has no SDK: a Postman collection and TypeScript samples only. No NotJudgedCode names an org that publishes no SDK; no-source-in-repo is the nearest (source side). A coreChangeRequest asks for a code of its own.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 2,
+      "file": "deprecated-still-shipped.json",
+      "id": "l2/elevenlabs/003",
+      "kind": "deprecated-still-shipped",
+      "org": "elevenlabs",
+      "match": {
+        "kind": "deprecated-still-shipped",
+        "subject": "elevenlabs/elevenlabs-python",
+        "operationKey": "POST /v1/dubbing/resource/{}/migrate-segments"
+      },
+      "class": "true-not-defect",
+      "note": "true, and kept on purpose: the pinned spec marks POST /v1/dubbing/resource/{dubbing_id}/migrate-segments deprecated with no removal date and still lists it, and elevenlabs-python, generated from the vendor's definition, keeps the method (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/dubbing/resource/raw_client.py:114) so existing callers keep working. Deprecation without removal is the vendor's chosen path, not a lag in the SDK.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 3,
+      "file": "known-drift-artifacts.json",
+      "id": "corpus-messaging-04",
+      "kind": "docs-sample-wrong",
+      "org": "sendgrid",
+      "operation": "PATCH /mail_settings/spam_check",
+      "artifact": {
+        "role": "docs"
+      },
+      "surfaces": "docs",
+      "note": "sendgrid-python USAGE.md documents PATCH /mail_settings/spam_check, which Twilio's sendgrid-oai spec does not have; that the endpoint was retired is INFERRED, not read",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic disagreed (blind: artifact role sdk, any of the four SendGrid SDK repos (low confidence)); first label kept",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 4,
+      "file": "five-orgs.json",
+      "id": "l2/five/github/219",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "github",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "octokit/go-sdk",
+        "operationKey": "PUT /enterprises/{}/actions/cache/storage-limit"
+      },
+      "class": "defect",
+      "note": "true, and a defect: octokit/go-sdk has no method for PUT /enterprises/{enterprise}/actions/cache/storage-limit (absent: no Kiota request builder with URL template {+baseurl}/enterprises/{enterprise}/actions/cache/storage-limit in octokit/go-sdk@5fcaee5 pkg/ (grep -rnE over *.go)). The README says the SDK is generated from github/rest-api-description with Kiota for the standard GitHub.com product, and the pinned description has the operation (api.github.com.json:22614, operationId actions/set-actions-cache-storage-limit-for-enterprise). The SDK was last generated at 5fcaee5 on 2024-12-23 (\"feat: Updates to generated code\") and has had no commit since, so it lags the description; regenerating adds the method. The repository may be dormant (README: alpha, not yet stable), which does not make the gap deliberate.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 5,
+      "file": "five-orgs.json",
+      "id": "l2/five/cloudflare/010",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "cloudflare",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "cloudflare/cloudflare-python",
+        "operationKey": "DELETE /accounts/{}/firewall/access_rules/rules/{}"
+      },
+      "class": "false",
+      "note": "false: cloudflare-python does send DELETE /accounts/{AccountID}/firewall/access_rules/rules/{ruleID}. The method delete builds the shared route /{account_or_zone}/{account_or_zone_id}/firewall/access_rules/rules/{rule_id} and sets account_or_zone to \"accounts\" when account_id is passed (cloudflare/cloudflare-python@f9186cf src/cloudflare/resources/firewall/access_rules.py:267 and :277). The reader did not expand that path variable, so it did not see the /accounts/ route. Go and TypeScript list the same shared route (firewall/api.md:75, src/resources/firewall/api.md:61).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 6,
+      "file": "five-orgs.json",
+      "id": "l2/five/github/224",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "github",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "octokit/go-sdk",
+        "operationKey": "PUT /orgs/{}/settings/immutable-releases"
+      },
+      "class": "defect",
+      "note": "true, and a defect: octokit/go-sdk has no method for PUT /orgs/{org}/settings/immutable-releases (absent: no Kiota request builder with URL template {+baseurl}/orgs/{org}/settings/immutable-releases in octokit/go-sdk@5fcaee5 pkg/ (grep -rnE over *.go)). The README says the SDK is generated from github/rest-api-description with Kiota for the standard GitHub.com product, and the pinned description has the operation (api.github.com.json:56063, operationId orgs/set-immutable-releases-settings). The SDK was last generated at 5fcaee5 on 2024-12-23 (\"feat: Updates to generated code\") and has had no commit since, so it lags the description; regenerating adds the method. The repository may be dormant (README: alpha, not yet stable), which does not make the gap deliberate.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 7,
+      "file": "five-orgs.json",
+      "id": "l2/five/github/093",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "github",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "octokit/go-sdk",
+        "operationKey": "POST /orgs/{}/agents/variables"
+      },
+      "class": "defect",
+      "note": "true, and a defect: octokit/go-sdk has no method for POST /orgs/{org}/agents/variables (absent: no Kiota request builder with URL template {+baseurl}/orgs/{org}/agents/variables in octokit/go-sdk@5fcaee5 pkg/ (grep -rnE over *.go)). The README says the SDK is generated from github/rest-api-description with Kiota for the standard GitHub.com product, and the pinned description has the operation (api.github.com.json:35363, operationId agents/create-org-variable). The SDK was last generated at 5fcaee5 on 2024-12-23 (\"feat: Updates to generated code\") and has had no commit since, so it lags the description; regenerating adds the method. The repository may be dormant (README: alpha, not yet stable), which does not make the gap deliberate.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 8,
+      "file": "five-orgs.json",
+      "id": "l2/five/stripe/026",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "stripe",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "stripe/stripe-node",
+        "operationKey": "POST /v1/accounts/{}/people"
+      },
+      "class": "true-not-defect",
+      "note": "true, and by design: POST /v1/accounts/{account}/people is the legacy people alias of the persons route, /v1/accounts/{account}/persons, which stripe-node sends (stripe/stripe-node@6237106 src/resources/Accounts.ts:390). None of the four pinned Stripe SDKs (go, node, python, ruby) sends this path; all four are generated from stripe/openapi (OPENAPI_VERSION v2596, ApiVersion 2026-10-28.endive). Vendor source: stripe/openapi@a045100 latest/openapi.spec3.json #/paths/~1v1~1accounts~1{account}~1people/post. openapi.spec3.sdk.json (the SDK variant whose x-stripeOperations list what the SDKs generate) is not on disk and was not fetched (no egress), so the alias is read from the public spec and the four SDK trees.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 9,
+      "file": "five-orgs.json",
+      "id": "l2/five/cloudflare/208",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "cloudflare",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "cloudflare/cloudflare-python",
+        "operationKey": "PUT /zones/{}/access/apps/{}"
+      },
+      "class": "false",
+      "note": "false: cloudflare-python does send PUT /zones/{AccountID}/access/apps/{appID}. The method update builds the shared route /{account_or_zone}/{account_or_zone_id}/access/apps/{app_id} and sets account_or_zone to \"zones\" when zone_id is passed (cloudflare/cloudflare-python@f9186cf src/cloudflare/resources/zero_trust/access/applications/applications.py:3434 and :3440). The reader did not expand that path variable, so it did not see the /zones/ route. Go and TypeScript list the same shared route (zero_trust/api.md:780, src/resources/zero-trust/api.md:709).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 10,
+      "file": "five-orgs.json",
+      "id": "l2/five/github/062",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "github",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "octokit/go-sdk",
+        "operationKey": "GET /orgs/{}/copilot/metrics/reports/users-1-day"
+      },
+      "class": "defect",
+      "note": "true, and a defect: octokit/go-sdk has no method for GET /orgs/{org}/copilot/metrics/reports/users-1-day (absent: no Kiota request builder with URL template {+baseurl}/orgs/{org}/copilot/metrics/reports/users-1-day in octokit/go-sdk@5fcaee5 pkg/ (grep -rnE over *.go)). The README says the SDK is generated from github/rest-api-description with Kiota for the standard GitHub.com product, and the pinned description has the operation (api.github.com.json:44183, operationId copilot/copilot-organization-users-one-day-usage-metrics). The SDK was last generated at 5fcaee5 on 2024-12-23 (\"feat: Updates to generated code\") and has had no commit since, so it lags the description; regenerating adds the method. The repository may be dormant (README: alpha, not yet stable), which does not make the gap deliberate.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 11,
+      "file": "five-orgs.json",
+      "id": "l2/five/cloudflare/190",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "cloudflare",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "cloudflare/cloudflare-python",
+        "operationKey": "POST /zones/{}/subscriptions"
+      },
+      "class": "false",
+      "note": "false: cloudflare-python does send POST /zones/{AccountID}/subscriptions. The method create builds the shared route /{account_or_zone}/{account_or_zone_id}/subscriptions and sets account_or_zone to \"zones\" when zone_id is passed (cloudflare/cloudflare-python@f9186cf src/cloudflare/resources/accounts/subscriptions/subscriptions.py:136 and :140). The reader did not expand that path variable, so it did not see the /zones/ route. Go and TypeScript list the same shared route (accounts/api.md:67, src/resources/accounts/api.md:47).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 12,
+      "file": "five-orgs.json",
+      "id": "l2/five/cloudflare/025",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "cloudflare",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "cloudflare/cloudflare-python",
+        "operationKey": "DELETE /zones/{}/custom_pages/assets/{}"
+      },
+      "class": "false",
+      "note": "false: cloudflare-python does send DELETE /zones/{AccountID}/custom_pages/assets/{assetName}. The method delete builds the shared route /{account_or_zone}/{account_or_zone_id}/custom_pages/assets/{asset_name} and sets account_or_zone to \"zones\" when zone_id is passed (cloudflare/cloudflare-python@f9186cf src/cloudflare/resources/custom_pages/assets.py:314 and :319). The reader did not expand that path variable, so it did not see the /zones/ route. Go and TypeScript list the same shared route (custom_pages/api.md:29, src/resources/custom-pages/api.md:29).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 13,
+      "file": "endpoint-missing-in-sdk.json",
+      "id": "l1/github/04",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "github",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "octokit/go-sdk",
+        "operationKey": "GET /orgs/{}/actions/hosted-runners/machine-sizes"
+      },
+      "class": "defect",
+      "note": "octokit/go-sdk has no request builder for GET /orgs/{}/actions/hosted-runners/machine-sizes (pkg/ searched for the route's literal segments, 0 route hits); the spec at 2a33d9c declares it, and the SDK's last generated commit is 2024-12-23 although its README (line 102) says it is regenerated from the latest spec, so regeneration would add it",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 14,
+      "file": "five-orgs.json",
+      "id": "l2/five/cloudflare/034",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "cloudflare",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "cloudflare/cloudflare-python",
+        "operationKey": "GET /accounts/{}/access/apps/ca"
+      },
+      "class": "false",
+      "note": "false: cloudflare-python does send GET /accounts/{AccountID}/access/apps/ca. The method list builds the shared route /{account_or_zone}/{account_or_zone_id}/access/apps/ca and sets account_or_zone to \"accounts\" when account_id is passed (cloudflare/cloudflare-python@f9186cf src/cloudflare/resources/zero_trust/access/applications/cas.py:149 and :159). The reader did not expand that path variable, so it did not see the /accounts/ route. Go and TypeScript list the same shared route (zero_trust/api.md:796, src/resources/zero-trust/api.md:725).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 15,
+      "file": "five-orgs.json",
+      "id": "l2/five/github/185",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "github",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "octokit/go-sdk",
+        "operationKey": "GET /orgs/{}/settings/immutable-releases/repositories"
+      },
+      "class": "defect",
+      "note": "true, and a defect: octokit/go-sdk has no method for GET /orgs/{org}/settings/immutable-releases/repositories (absent: no Kiota request builder with URL template {+baseurl}/orgs/{org}/settings/immutable-releases/repositories in octokit/go-sdk@5fcaee5 pkg/ (grep -rnE over *.go)). The README says the SDK is generated from github/rest-api-description with Kiota for the standard GitHub.com product, and the pinned description has the operation (api.github.com.json:56132, operationId orgs/get-immutable-releases-settings-repositories). The SDK was last generated at 5fcaee5 on 2024-12-23 (\"feat: Updates to generated code\") and has had no commit since, so it lags the description; regenerating adds the method. The repository may be dormant (README: alpha, not yet stable), which does not make the gap deliberate.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 16,
+      "file": "five-orgs.json",
+      "id": "l2/five/github/059",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "github",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "octokit/go-sdk",
+        "operationKey": "GET /orgs/{}/copilot/metrics/reports/organization-28-day/latest"
+      },
+      "class": "defect",
+      "note": "true, and a defect: octokit/go-sdk has no method for GET /orgs/{org}/copilot/metrics/reports/organization-28-day/latest (absent: no Kiota request builder with URL template {+baseurl}/orgs/{org}/copilot/metrics/reports/organization-28-day/latest in octokit/go-sdk@5fcaee5 pkg/ (grep -rnE over *.go)). The README says the SDK is generated from github/rest-api-description with Kiota for the standard GitHub.com product, and the pinned description has the operation (api.github.com.json:44018, operationId copilot/copilot-organization-usage-metrics). The SDK was last generated at 5fcaee5 on 2024-12-23 (\"feat: Updates to generated code\") and has had no commit since, so it lags the description; regenerating adds the method. The repository may be dormant (README: alpha, not yet stable), which does not make the gap deliberate.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 17,
+      "file": "five-orgs.json",
+      "id": "l2/five/cloudflare/165",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "cloudflare",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "cloudflare/cloudflare-python",
+        "operationKey": "POST /accounts/{}/subscriptions"
+      },
+      "class": "false",
+      "note": "false: cloudflare-python does send POST /accounts/{AccountID}/subscriptions. The method create builds the shared route /{account_or_zone}/{account_or_zone_id}/subscriptions and sets account_or_zone to \"accounts\" when account_id is passed (cloudflare/cloudflare-python@f9186cf src/cloudflare/resources/accounts/subscriptions/subscriptions.py:130 and :140). The reader did not expand that path variable, so it did not see the /accounts/ route. Go and TypeScript list the same shared route (accounts/api.md:67, src/resources/accounts/api.md:47).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 18,
+      "file": "five-orgs.json",
+      "id": "l2/five/cloudflare/129",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "cloudflare",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "cloudflare/cloudflare-python",
+        "operationKey": "GET /zones/{}/security-center/insights/{}/audit-log"
+      },
+      "class": "false",
+      "note": "false: cloudflare-python does send GET /zones/{AccountID}/security-center/insights/{issueID}/audit-log. The method list_by_insight builds the shared route /{account_or_zone}/{account_or_zone_id}/security-center/insights/{issue_id}/audit-log and sets account_or_zone to \"zones\" when zone_id is passed (cloudflare/cloudflare-python@f9186cf src/cloudflare/resources/security_center/insights/audit_logs.py:205 and :209). The reader did not expand that path variable, so it did not see the /zones/ route. Go and TypeScript list the same shared route (security_center/api.md:55, src/resources/security-center/api.md:55).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 19,
+      "file": "five-orgs.json",
+      "id": "l2/five/stripe/031",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "stripe",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "stripe/stripe-node",
+        "operationKey": "POST /v1/charges/{}/refund"
+      },
+      "class": "true-not-defect",
+      "note": "true, and by design: POST /v1/charges/{charge}/refund is the charge-scoped alias of the refunds route (the SDKs pass charge as a parameter), /v1/refunds, which stripe-node sends (stripe/stripe-node@6237106 src/resources/Refunds.ts:28). None of the four pinned Stripe SDKs (go, node, python, ruby) sends this path; all four are generated from stripe/openapi (OPENAPI_VERSION v2596, ApiVersion 2026-10-28.endive). Vendor source: stripe/openapi@a045100 latest/openapi.spec3.json #/paths/~1v1~1charges~1{charge}~1refund/post. openapi.spec3.sdk.json (the SDK variant whose x-stripeOperations list what the SDKs generate) is not on disk and was not fetched (no egress), so the alias is read from the public spec and the four SDK trees.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 20,
+      "file": "five-orgs.json",
+      "id": "l2/five/github/012",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "github",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "octokit/go-sdk",
+        "operationKey": "DELETE /orgs/{}/copilot-spaces/{}/resources/{}"
+      },
+      "class": "defect",
+      "note": "true, and a defect: octokit/go-sdk has no method for DELETE /orgs/{org}/copilot-spaces/{space_number}/resources/{space_resource_id} (absent: no Kiota request builder with URL template {+baseurl}/orgs/{org}/copilot-spaces/{space_number}/resources/{space_resource_id} in octokit/go-sdk@5fcaee5 pkg/ (grep -rnE over *.go)). The README says the SDK is generated from github/rest-api-description with Kiota for the standard GitHub.com product, and the pinned description has the operation (api.github.com.json:42374, operationId copilot-spaces/delete-resource-for-org). The SDK was last generated at 5fcaee5 on 2024-12-23 (\"feat: Updates to generated code\") and has had no commit since, so it lags the description; regenerating adds the method. The repository may be dormant (README: alpha, not yet stable), which does not make the gap deliberate.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 21,
+      "file": "endpoint-missing-in-sdk.json",
+      "id": "l1/github/11",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "github",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "octokit/go-sdk",
+        "operationKey": "GET /orgs/{}/issue-types"
+      },
+      "class": "defect",
+      "note": "octokit/go-sdk has no request builder for GET /orgs/{}/issue-types (pkg/ searched for the route's literal segments, 0 route hits); the spec at 2a33d9c declares it, and the SDK's last generated commit is 2024-12-23 although its README (line 102) says it is regenerated from the latest spec, so regeneration would add it",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 22,
+      "file": "five-orgs.json",
+      "id": "l2/five/github/107",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "github",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "octokit/go-sdk",
+        "operationKey": "POST /users/{}/copilot-spaces/{}/resources"
+      },
+      "class": "defect",
+      "note": "true, and a defect: octokit/go-sdk has no method for POST /users/{username}/copilot-spaces/{space_number}/resources (absent: no Kiota request builder with URL template {+baseurl}/users/{username}/copilot-spaces/{space_number}/resources in octokit/go-sdk@5fcaee5 pkg/ (grep -rnE over *.go)). The README says the SDK is generated from github/rest-api-description with Kiota for the standard GitHub.com product, and the pinned description has the operation (api.github.com.json:110768, operationId copilot-spaces/create-resource-for-user). The SDK was last generated at 5fcaee5 on 2024-12-23 (\"feat: Updates to generated code\") and has had no commit since, so it lags the description; regenerating adds the method. The repository may be dormant (README: alpha, not yet stable), which does not make the gap deliberate.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 23,
+      "file": "endpoint-missing-in-sdk.json",
+      "id": "l1/cohere-ai/03",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "cohere-ai",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "cohere-ai/cohere-go",
+        "operationKey": "GET /v1/models/false"
+      },
+      "class": "false",
+      "note": "GET /v1/models/false is not an operation of the API: the sibling's read put a boolean literal where the path hole /v1/models/{model} belongs, and cohere-ai/cohere-go does send the real route with the same verb (models/raw_client.go:46)",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 24,
+      "file": "five-orgs.json",
+      "id": "l2/five/github/204",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "github",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "octokit/go-sdk",
+        "operationKey": "PATCH /users/{}/projectsV2/{}/items/{}"
+      },
+      "class": "defect",
+      "note": "true, and a defect: octokit/go-sdk has no method for PATCH /users/{username}/projectsV2/{project_number}/items/{item_id} (absent: no Kiota request builder with URL template {+baseurl}/users/{username}/projectsV2/{project_number}/items/{item_id} in octokit/go-sdk@5fcaee5 pkg/ (grep -rnE over *.go)). The README says the SDK is generated from github/rest-api-description with Kiota for the standard GitHub.com product, and the pinned description has the operation (api.github.com.json:113070, operationId projects/update-item-for-user). The SDK was last generated at 5fcaee5 on 2024-12-23 (\"feat: Updates to generated code\") and has had no commit since, so it lags the description; regenerating adds the method. The repository may be dormant (README: alpha, not yet stable), which does not make the gap deliberate.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 25,
+      "file": "five-orgs.json",
+      "id": "l2/five/github/137",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "github",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "octokit/go-sdk",
+        "operationKey": "DELETE /orgs/{}/actions/hosted-runners/images/custom/{}"
+      },
+      "class": "defect",
+      "note": "true, and a defect: octokit/go-sdk has no method for DELETE /orgs/{org}/actions/hosted-runners/images/custom/{image_definition_id} (absent: no Kiota request builder with URL template {+baseurl}/orgs/{org}/actions/hosted-runners/images/custom/{image_definition_id} in octokit/go-sdk@5fcaee5 pkg/ (grep -rnE over *.go)). The README says the SDK is generated from github/rest-api-description with Kiota for the standard GitHub.com product, and the pinned description has the operation (api.github.com.json:29777, operationId actions/delete-custom-image-from-org). The SDK was last generated at 5fcaee5 on 2024-12-23 (\"feat: Updates to generated code\") and has had no commit since, so it lags the description; regenerating adds the method. The repository may be dormant (README: alpha, not yet stable), which does not make the gap deliberate.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 26,
+      "file": "endpoint-missing-in-sdk.json",
+      "id": "l1/jotform/23",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "jotform",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "jotform/jotform-api-ruby",
+        "operationKey": "PUT /label/{}/add-resources"
+      },
+      "class": "defect",
+      "note": "jotform-api-ruby sends no request for PUT /label/{}/add-resources (no source file names a label route); the Jotform API docs document it, and the official SDK would add it",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 27,
+      "file": "endpoint-missing-in-sdk.json",
+      "id": "stripe/F13",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "stripe",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "stripe/stripe-node",
+        "operationKey": "POST /terminal/refunds"
+      },
+      "class": "true-not-defect",
+      "note": "carried from wire/fleet/findings.json stripe F13 (verdict T-weak): POST /terminal/refunds in the spec, missing in node",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 28,
+      "file": "endpoint-missing-in-sdk.json",
+      "id": "l1/intercom/10",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "intercom",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "intercom/intercom-go",
+        "operationKey": "POST /events/summaries"
+      },
+      "class": "true-not-defect",
+      "note": "intercom-go sends no request for POST /events/summaries; the client targets Intercom API 1.3 (README.md:3) and is in maintenance mode, pull requests limited to critical issues (README.md:6-10, last commit 2021-05-04), so 2.16 operations are left out on purpose",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 29,
+      "file": "five-orgs.json",
+      "id": "l2/five/cloudflare/006",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "cloudflare",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "cloudflare/cloudflare-python",
+        "operationKey": "DELETE /accounts/{}/access/identity_providers/{}"
+      },
+      "class": "false",
+      "note": "false: cloudflare-python does send DELETE /accounts/{AccountID}/access/identity_providers/{identityProviderID}. The method delete builds the shared route /{account_or_zone}/{account_or_zone_id}/access/identity_providers/{identity_provider_id} and sets account_or_zone to \"accounts\" when account_id is passed (cloudflare/cloudflare-python@f9186cf src/cloudflare/resources/zero_trust/identity_providers/identity_providers.py:2239 and :2249). The reader did not expand that path variable, so it did not see the /accounts/ route. Go and TypeScript list the same shared route (zero_trust/api.md:527, src/resources/zero-trust/api.md:492).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 30,
+      "file": "endpoint-missing-in-sdk.json",
+      "id": "vonage/F13",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "vonage",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "Vonage/vonage-node-sdk",
+        "operationKey": "POST /verify/network-unblock"
+      },
+      "class": "defect",
+      "note": "carried from wire/fleet/findings.json vonage F13 (verdict T): POST /verify/network-unblock in other SDKs, missing in node",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 31,
+      "file": "endpoint-missing-in-sdk.json",
+      "id": "l1/jotform/03",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "jotform",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "jotform/jotform-api-go",
+        "operationKey": "GET /user/invoices"
+      },
+      "class": "defect",
+      "note": "jotform-api-go sends no request for GET /user/invoices (no source file names an invoices route); the Jotform API docs document it, and the official SDK would add it",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 32,
+      "file": "endpoint-missing-in-sdk.json",
+      "id": "l1/stripe/10",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "stripe",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "stripe/stripe-node",
+        "operationKey": "GET /v1/sources/{}/mandate_notifications/{}"
+      },
+      "class": "true-not-defect",
+      "note": "legacy Sources API sub-resource; none of stripe-node, stripe-go, stripe-python or stripe-ruby at the pinned shas sends it, and all four pin the spec's API version 2026-10-28.endive",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 33,
+      "file": "five-orgs.json",
+      "id": "l2/five/github/064",
+      "kind": "endpoint-missing-in-sdk",
+      "org": "github",
+      "match": {
+        "kind": "missing-in-sdk",
+        "subject": "octokit/go-sdk",
+        "operationKey": "GET /orgs/{}/copilot/policies/code-review"
+      },
+      "class": "defect",
+      "note": "true, and a defect: octokit/go-sdk has no method for GET /orgs/{org}/copilot/policies/code-review (absent: no Kiota request builder with URL template {+baseurl}/orgs/{org}/copilot/policies/code-review in octokit/go-sdk@5fcaee5 pkg/ (grep -rnE over *.go)). The README says the SDK is generated from github/rest-api-description with Kiota for the standard GitHub.com product, and the pinned description has the operation (api.github.com.json:44291, operationId copilot/get-organization-code-review-policy). The SDK was last generated at 5fcaee5 on 2024-12-23 (\"feat: Updates to generated code\") and has had no commit since, so it lags the description; regenerating adds the method. The repository may be dormant (README: alpha, not yet stable), which does not make the gap deliberate.",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 34,
+      "file": "params-differ.json",
+      "id": "l1/elevenlabs/12",
+      "kind": "params-differ",
+      "org": "elevenlabs",
+      "match": {
+        "kind": "param-drift",
+        "subject": "elevenlabs/elevenlabs-python",
+        "operationKey": "POST /v1/text-to-dialogue"
+      },
+      "class": "true-not-defect",
+      "note": "true, elevenlabs-python sends the body field audio_effects on POST /v1/text-to-dialogue (src/elevenlabs/text_to_dialogue/raw_client.py:136) and the pinned spec snapshot (2026-10-04) does not define it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends it too (src/api/resources/textToDialogue/client/requests/BodyTextToDialogueMultiVoiceV1TextToDialoguePost.ts:47), so the API moved after the snapshot; the SDK is not drifting",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 35,
+      "file": "known-drift-artifacts.json",
+      "id": "corpus-identity-02",
+      "kind": "release-lag",
+      "org": "ory",
+      "operation": "GET /.well-known/webauthn",
+      "artifact": {
+        "role": "sdk",
+        "surface": "ory/client-js"
+      },
+      "note": "the npm @ory/client release 1.22.66 lags the other languages (1.22.94); the pinned ory/client-js repo holds only a README, so the lag is a release fact, not a source gap",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 36,
+      "file": "sdk-calls-undocumented.json",
+      "id": "l2/elevenlabs/066",
+      "kind": "sdk-calls-undocumented",
+      "org": "elevenlabs",
+      "match": {
+        "kind": "sdk-only",
+        "subject": "elevenlabs/elevenlabs-python",
+        "operationKey": "GET /v1/convai/realtime/conversation-groups/{}"
+      },
+      "class": "true-not-defect",
+      "note": "true against the pinned reference, and not a defect: elevenlabs-python sends GET /v1/convai/realtime/conversation-groups/{conversation_group_id} (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/realtime/raw_client.py:188) and the pinned spec (Wayback capture of 2026-10-04) does not list it. The SDK is Fern-generated (.fern/metadata.json, fernapi/fern-python-sdk) at a sha dated 2026-11-16; the reference is a capture from 2026-10-04. elevenlabs-js sends the same operation (src/api/resources/conversationalAi/resources/realtime/client/Client.ts:287), so it comes from the vendor's API definition both SDKs are generated from, which is newer than the capture. The reference is behind, not the SDK; no SDK maintainer would remove it. That the current public docs list it is INFERRED (no egress).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 37,
+      "file": "sdk-calls-undocumented.json",
+      "id": "l1/github/31",
+      "kind": "sdk-calls-undocumented",
+      "org": "github",
+      "match": {
+        "kind": "sdk-only",
+        "subject": "octokit/go-sdk",
+        "operationKey": "DELETE /teams/{}/discussions/{}"
+      },
+      "class": "defect",
+      "note": "true: go-sdk still sends DELETE /teams/{}/discussions/{} (pkg/github/teams/item_discussions_with_discussion_escaped_number_item_request_builder.go:41), which the pinned spec does not have. GitHub removed team discussions from the dotcom description; google/go-github@5149b4d openapi_operations.yaml (openapi_commit e50419c, not a fleet source; read only as a record of GitHub's descriptions) lists them only in ghes-3.13 and marks them deprecated. go-sdk's last generated commit is 2024-12-23 and its README (line 102) says it is regenerated from the latest rest-api-description, so a regeneration drops it",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 38,
+      "file": "sdk-calls-undocumented.json",
+      "id": "l2/elevenlabs/087",
+      "kind": "sdk-calls-undocumented",
+      "org": "elevenlabs",
+      "match": {
+        "kind": "sdk-only",
+        "subject": "elevenlabs/elevenlabs-python",
+        "operationKey": "PUT /v1/reception/locations/{}"
+      },
+      "class": "true-not-defect",
+      "note": "true against the pinned reference, and not a defect: elevenlabs-python sends PUT /v1/reception/locations/{location_id} (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/reception/locations/raw_client.py:301) and the pinned spec (Wayback capture of 2026-10-04) does not list it. The SDK is Fern-generated (.fern/metadata.json, fernapi/fern-python-sdk) at a sha dated 2026-11-16; the reference is a capture from 2026-10-04. elevenlabs-js sends the same operation (src/api/resources/reception/resources/locations/client/Client.ts:370), so it comes from the vendor's API definition both SDKs are generated from, which is newer than the capture. The reference is behind, not the SDK; no SDK maintainer would remove it. That the current public docs list it is INFERRED (no egress).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 39,
+      "file": "sdk-calls-undocumented.json",
+      "id": "l2/elevenlabs/038",
+      "kind": "sdk-calls-undocumented",
+      "org": "elevenlabs",
+      "match": {
+        "kind": "sdk-only",
+        "subject": "elevenlabs/elevenlabs-python",
+        "operationKey": "PUT /v1/reception/assets/{}"
+      },
+      "class": "true-not-defect",
+      "note": "true against the pinned reference, and not a defect: elevenlabs-python sends PUT /v1/reception/assets/{asset_id} (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/reception/assets/raw_client.py:322) and the pinned spec (Wayback capture of 2026-10-04) does not list it. The SDK is Fern-generated (.fern/metadata.json, fernapi/fern-python-sdk) at a sha dated 2026-11-16; the reference is a capture from 2026-10-04. elevenlabs-js sends the same operation (src/api/resources/reception/resources/assets/client/Client.ts:372), so it comes from the vendor's API definition both SDKs are generated from, which is newer than the capture. The reference is behind, not the SDK; no SDK maintainer would remove it. That the current public docs list it is INFERRED (no egress).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 40,
+      "file": "sdk-calls-undocumented.json",
+      "id": "l1/elevenlabs/17",
+      "kind": "sdk-calls-undocumented",
+      "org": "elevenlabs",
+      "match": {
+        "kind": "sdk-only",
+        "subject": "elevenlabs/elevenlabs-python",
+        "operationKey": "GET /v1/convai/agents/{}/subagent-dependents"
+      },
+      "class": "true-not-defect",
+      "note": "true, elevenlabs-python sends GET /v1/convai/agents/{}/subagent-dependents (src/elevenlabs/conversational_ai/agents/subagents/raw_client.py:52) and the pinned spec snapshot (2026-10-04) does not have it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends the same operation (src/api/resources/conversationalAi/resources/agents/resources/subagents/client/Client.ts:117), so the API grew after the snapshot",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 41,
+      "file": "sdk-calls-undocumented.json",
+      "id": "l2/elevenlabs/121",
+      "kind": "sdk-calls-undocumented",
+      "org": "elevenlabs",
+      "match": {
+        "kind": "sdk-only",
+        "subject": "elevenlabs/elevenlabs-python",
+        "operationKey": "POST /v1/reception/services"
+      },
+      "class": "true-not-defect",
+      "note": "true against the pinned reference, and not a defect: elevenlabs-python sends POST /v1/reception/services (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/reception/services/raw_client.py:237) and the pinned spec (Wayback capture of 2026-10-04) does not list it. The SDK is Fern-generated (.fern/metadata.json, fernapi/fern-python-sdk) at a sha dated 2026-11-16; the reference is a capture from 2026-10-04. elevenlabs-js sends the same operation (src/api/resources/reception/resources/services/client/Client.ts:208), so it comes from the vendor's API definition both SDKs are generated from, which is newer than the capture. The reference is behind, not the SDK; no SDK maintainer would remove it. That the current public docs list it is INFERRED (no egress).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 42,
+      "file": "sdk-calls-undocumented.json",
+      "id": "l1/intercom/32",
+      "kind": "sdk-calls-undocumented",
+      "org": "intercom",
+      "match": {
+        "kind": "sdk-only",
+        "subject": "intercom/intercom-php",
+        "operationKey": "POST /users"
+      },
+      "class": "true-not-defect",
+      "note": "true, intercom-php sends POST /users (src/Legacy/IntercomUsers.php:20) and the 2.16 spec has no such operation, but only from its Legacy client: the pre-Fern 4.4.0 client kept under the Intercom\\Legacy namespace (src/Legacy/IntercomClient.php:3, :24) and excluded from regeneration (.fernignore:2), which uses the older API routes on purpose",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 43,
+      "file": "sdk-calls-undocumented.json",
+      "id": "l2/elevenlabs/088",
+      "kind": "sdk-calls-undocumented",
+      "org": "elevenlabs",
+      "match": {
+        "kind": "sdk-only",
+        "subject": "elevenlabs/elevenlabs-python",
+        "operationKey": "POST /v1/convai/environments"
+      },
+      "class": "true-not-defect",
+      "note": "true against the pinned reference, and not a defect: elevenlabs-python sends POST /v1/convai/environments (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/environments/raw_client.py:100) and the pinned spec (Wayback capture of 2026-10-04) does not list it. The SDK is Fern-generated (.fern/metadata.json, fernapi/fern-python-sdk) at a sha dated 2026-11-16; the reference is a capture from 2026-10-04. elevenlabs-js sends the same operation (src/api/resources/environments/client/Client.ts:185), so it comes from the vendor's API definition both SDKs are generated from, which is newer than the capture. The reference is behind, not the SDK; no SDK maintainer would remove it. That the current public docs list it is INFERRED (no egress).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 44,
+      "file": "sdk-calls-undocumented.json",
+      "id": "l2/messagebird/057",
+      "kind": "sdk-calls-undocumented",
+      "org": "messagebird",
+      "match": {
+        "kind": "sdk-only",
+        "subject": "messagebird/bird-sdk-php",
+        "operationKey": "GET /v1/whatsapp/messages"
+      },
+      "class": "false",
+      "note": "false: bird-sdk-php sends GET /v1/whatsapp/messages (messagebird/bird-sdk-php@732637a src/Resources/Whatsapp.gen.php:47), and so do bird-sdk-python (src/bird/resources/whatsapp_gen.py:118), bird-sdk-typescript (packages/sdk/src/generated/sdk.gen.ts:6603). The operation is one the other official Bird SDKs agree on, so it is not undocumented; the consensus missed it because the reader did not read those SDKs' list calls (python SyncPage(...), typescript client.get({ url })).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 45,
+      "file": "sdk-calls-undocumented.json",
+      "id": "l2/messagebird/017",
+      "kind": "sdk-calls-undocumented",
+      "org": "messagebird",
+      "match": {
+        "kind": "sdk-only",
+        "subject": "messagebird/bird-sdk-php",
+        "operationKey": "GET /v1/email/competitive/watchlist/brands/{}/campaigns"
+      },
+      "class": "false",
+      "note": "false: bird-sdk-php sends GET /v1/email/competitive/watchlist/brands/{watchlistBrandId}/campaigns (messagebird/bird-sdk-php@732637a src/Resources/EmailCompetitiveWatchlistBrandsCampaigns.gen.php:44), and so do bird-sdk-python (src/bird/resources/email_competitive_watchlist_brands_campaigns_gen.py:61), bird-sdk-typescript (packages/sdk/src/generated/sdk.gen.ts:13109). The operation is one the other official Bird SDKs agree on, so it is not undocumented; the consensus missed it because the reader did not read those SDKs' list calls (python SyncPage(...), typescript client.get({ url })).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 46,
+      "file": "sdk-calls-undocumented.json",
+      "id": "stripe/F18",
+      "kind": "sdk-calls-undocumented",
+      "org": "stripe",
+      "match": {
+        "kind": "undocumented",
+        "subject": "stripe/stripe-node",
+        "operationKey": "GET /maxNetworkRetries"
+      },
+      "class": "false",
+      "note": "carried from wire/fleet/findings.json stripe F18 (verdict F): GET /maxNetworkRetries called by node, not in the spec",
+      "labeledBy": "regrade grader (fleet-report) against SDK source, registries and the docs index; Postmark F01 corrected by the verifying agent; restated claim-keyed by bench/truth/import/fleet-judged.mjs (PR 10 agent, for founder review)",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 47,
+      "file": "sdk-calls-undocumented.json",
+      "id": "l2/elevenlabs/120",
+      "kind": "sdk-calls-undocumented",
+      "org": "elevenlabs",
+      "match": {
+        "kind": "sdk-only",
+        "subject": "elevenlabs/elevenlabs-python",
+        "operationKey": "GET /v1/reception/agent-info"
+      },
+      "class": "true-not-defect",
+      "note": "true against the pinned reference, and not a defect: elevenlabs-python sends GET /v1/reception/agent-info (elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/reception/business_profile/raw_client.py:49) and the pinned spec (Wayback capture of 2026-10-04) does not list it. The SDK is Fern-generated (.fern/metadata.json, fernapi/fern-python-sdk) at a sha dated 2026-11-16; the reference is a capture from 2026-10-04. elevenlabs-js sends the same operation (src/api/resources/reception/resources/businessProfile/client/Client.ts:103), so it comes from the vendor's API definition both SDKs are generated from, which is newer than the capture. The reference is behind, not the SDK; no SDK maintainer would remove it. That the current public docs list it is INFERRED (no egress).",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 48,
+      "file": "verb-or-path-differs.json",
+      "id": "l1/pagerduty/28",
+      "kind": "verb-or-path-differs",
+      "org": "pagerduty",
+      "match": {
+        "kind": "prefix-drift",
+        "subject": "PagerDuty/go-terraform-client",
+        "operationKey": "POST /event_orchestrations/{}/cache_variables"
+      },
+      "class": "false",
+      "note": "the /event_orchestrations prefix is not missing: the URL starts with eventOrchestrationBaseUrl (pagerduty/event_orchestration_cache_variable.go:57), which is /event_orchestrations (pagerduty/event_orchestration.go:35)",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "skeptic re-derived it and agreed",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 49,
+      "file": "verb-or-path-differs.json",
+      "id": "l1/pagerduty/29",
+      "kind": "verb-or-path-differs",
+      "org": "pagerduty",
+      "match": {
+        "kind": "prefix-drift",
+        "subject": "PagerDuty/go-terraform-client",
+        "operationKey": "POST /event_orchestrations/{}/integrations"
+      },
+      "class": "false",
+      "note": "the /event_orchestrations prefix is not missing: buildEventOrchestrationIntegrationUrl starts with eventOrchestrationBaseUrl (pagerduty/event_orchestration_integration.go:37), which is /event_orchestrations (pagerduty/event_orchestration.go:35)",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "n": 50,
+      "file": "verb-or-path-differs.json",
+      "id": "l1/jotform/26",
+      "kind": "verb-or-path-differs",
+      "org": "jotform",
+      "match": {
+        "kind": "prefix-drift",
+        "subject": "jotform/jotform-api-csharp",
+        "operationKey": "GET /form/{}/questions"
+      },
+      "class": "true-not-defect",
+      "note": "true, jotform-api-csharp sends /v1/form/{}/questions where the docs write /form/{}/questions (form-id-questions-curl.md:4): it puts the version segment v1 (JotForm/APIClient.cs:37) in every URL (JotForm/APIClient.cs:76). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)",
+      "labeledBy": "PR 10 agent, for founder review",
+      "skeptic": "not in the skeptic sample",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    }
+  ],
+  "flagged": [
+    {
+      "file": "endpoint-missing-in-sdk.json",
+      "id": "vonage/F10",
+      "why": "the skeptic pass disagreed blind (true-not-defect (low confidence)) and kept the first label (defect) after reading more source: the blind ruling read vonage-java-sdk and vonage-kotlin-sdk as omitting the Conversion API; both send it (java src/main/java/com/vonage/client/conversion/ConversionClient.java, kotlin src/main/kotlin/com/vonage/client/kt/Conversion.kt), as do dotnet (Vonage/Conversions/ConversionClient.cs:45 POST /conversions/sms), python (sms/src/vonage_sms/sms.py:120) and ruby (lib/vonage/conversions.rb:13), so vonage-node-sdk is the odd one out",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "file": "sdk-calls-undocumented.json",
+      "id": "l1/github/36",
+      "why": "the skeptic pass disagreed blind (true-not-defect (medium confidence)) and kept the first label (defect) after reading more source: the blind ruling read the plugin as covering Enterprise Cloud on purpose; scripts/update-endpoints/fetch-json.mjs:14 queries the endpoints with filter { isGithubCloudOnly: false }, so the route came from the dotcom description and goes at the plugin's next regeneration",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    },
+    {
+      "file": "known-drift-artifacts.json",
+      "id": "corpus-messaging-04",
+      "why": "the skeptic pass disagreed blind (artifact role sdk, any of the four SendGrid SDK repos (low confidence)) and kept the first label (artifact role docs, kind docs-sample-wrong) after reading more source: sendgrid-python is a generic client (sendgrid/base_interface.py wraps python_http_client.Client), so no SDK code names PATCH /mail_settings/spam_check; the route lives only in USAGE.md and examples/, which are documentation samples. That the endpoint was retired stays inferred, as the first label says",
+      "signed": false,
+      "by": "PR 10 agent, for founder review"
+    }
+  ]
+}
