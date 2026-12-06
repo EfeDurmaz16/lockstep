@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { shellQuote } from "../../judge/blame.js";
 import type { RuntimeContext } from "../../runtime/index.js";
 import type { FixPlan, TestProof } from "./plan.js";
 import { EXPECTED_MARKER, EXPECTED_OUTPUT } from "./templates/marker.js";
@@ -194,10 +195,6 @@ function dockerArgs(image: string, mounts: Array<[host: string, inside: string, 
   ];
 }
 
-function shellWord(text: string): string {
-  return `'${text.replace(/'/g, `'\\''`)}'`;
-}
-
 async function proveOne(plan: FailingTest, fingerprint: string, runtime: RuntimeContext, options: ProveOptions, runner: Runner): Promise<TestProof> {
   const pkg = plan.proof.package;
   const base: TestProof = { state: "not-run", ...(pkg ? { package: pkg } : {}), where: options.where };
@@ -250,10 +247,10 @@ async function proveOne(plan: FailingTest, fingerprint: string, runtime: Runtime
   let envAllow: string[] = [];
   if (image) {
     if (plan.language === "ts") {
-      const script = `npm install --ignore-scripts --no-audit --no-fund --offline --no-save --no-package-lock --loglevel=error /pkg/package.tgz && node --test ${shellWord(testFile)}`;
+      const script = `npm install --ignore-scripts --no-audit --no-fund --offline --no-save --no-package-lock --loglevel=error /pkg/package.tgz && node --test ${shellQuote(testFile)}`;
       args = dockerArgs(image, [[fetched.dir, "/pkg", true], [work, "/w", false]], script);
     } else if (plan.language === "python") {
-      args = dockerArgs(image, [[fetched.dir, "/pkg", true], [work, "/w", false]], `PYTHONPATH=/pkg python -m unittest ${shellWord(testFile)}`);
+      args = dockerArgs(image, [[fetched.dir, "/pkg", true], [work, "/w", false]], `PYTHONPATH=/pkg python -m unittest ${shellQuote(testFile)}`);
     } else {
       writeFileSync(join(work, "go.mod"), goModFile(pkg.name, pkg.version, "/pkg"));
       args = dockerArgs(image, [[fetched.dir, "/pkg", true], [work, "/w", false]], "GOFLAGS=-mod=mod GOPROXY=off GOTOOLCHAIN=local GOCACHE=/tmp/gocache go test ./...");

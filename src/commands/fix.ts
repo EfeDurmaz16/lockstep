@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { escapeHtml } from "../html-escape.js";
-import type { GitHubClient, RepoRef } from "../github/client.js";
+import { parseRepo, type GitHubClient, type RepoRef } from "../github/client.js";
 import type { ApplyAction } from "../org/fix/apply.js";
 import type { FixPlan } from "../org/fix/plan.js";
 import { repoPathProblem } from "../org/fix/paths.js";
@@ -82,11 +82,13 @@ function planProblem(plan: unknown, surface: string): string | undefined {
   return undefined;
 }
 
-/** owner/name as GitHub writes it. */
+/** owner/name as GitHub writes it, by the GitHub client's own parser; a UsageError naming --repo otherwise. */
 export function parseRepoFlag(value: string): RepoRef {
-  const match = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/.exec(value);
-  if (!match) throw new UsageError(`--repo ${value} is not owner/name`);
-  return { owner: match[1]!, repo: match[2]! };
+  try {
+    return parseRepo(value);
+  } catch {
+    throw new UsageError(`--repo ${value} is not owner/name`);
+  }
 }
 
 /**
