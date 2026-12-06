@@ -1,9 +1,10 @@
-// fleet truth: the kernel adapter splits one fleet finding into one finding per surface on the
+// fleet truth: the adapter (fleet-json.ts) splits one fleet finding into one finding per surface on the
 // wrong side. A hand verdict judges the fleet finding as one unit, so truth keeps one finding per
-// fleet row: the one for its first surface (the docs finding for an undocumented route).
+// fleet row: the one for its first surface (the docs finding for an undocumented route). A PR 10 view
+// row carries its own kernel findings; the first of them stands for the row.
 import type { Finding } from "../../../src/findings/index.js";
-import { fromFleetJson } from "../../../src/findings/legacy/index.js";
 import type { ScoredFinding } from "../types.js";
+import { fleetViewRows } from "./fleet-json.js";
 
 export interface FleetRow {
   id?: string;
@@ -25,11 +26,11 @@ export function fleetUnitOf(kernel: readonly Finding[], row: FleetRow): Finding 
 }
 
 export function fleetUnits(json: unknown): ScoredFinding[] {
-  const kernel = fromFleetJson(json);
-  const rows = ((json as { findings?: FleetRow[] }).findings ?? []) as FleetRow[];
+  const rows = fleetViewRows(json);
+  const all = rows.flatMap((entry) => entry.kernels);
   const out: ScoredFinding[] = [];
-  for (const row of rows) {
-    const unit = fleetUnitOf(kernel, row);
+  for (const { row, kernels } of rows) {
+    const unit = Array.isArray(row.kernels) ? kernels[0] : fleetUnitOf(all, row);
     if (unit) out.push({ ...unit, tool: "fleet" });
   }
   return out;
