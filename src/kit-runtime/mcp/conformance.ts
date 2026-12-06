@@ -58,6 +58,28 @@ function tool(name: string, description: string, inputSchema: Record<string, unk
   return { name, description, inputSchema };
 }
 
+/**
+ * The suite's JSON Schema 2020-12 fixture (SEP-1613, SEP-2106): tools/list must carry $schema, $defs with an $anchor,
+ * allOf/anyOf, if/then/else and additionalProperties as written.
+ */
+const JSON_SCHEMA_2020_12 = {
+  $schema: "https://json-schema.org/draft/2020-12/schema",
+  type: "object",
+  $defs: { address: { $anchor: "addressDef", type: "object", properties: { street: { type: "string" }, city: { type: "string" } } } },
+  properties: {
+    name: { type: "string" },
+    address: { $ref: "#/$defs/address" },
+    contactMethod: { type: "string", enum: ["phone", "email"] },
+    phone: { type: "string" },
+    email: { type: "string" },
+  },
+  allOf: [{ anyOf: [{ required: ["phone"] }, { required: ["email"] }] }],
+  if: { properties: { contactMethod: { const: "phone" } }, required: ["contactMethod"] },
+  then: { required: ["phone"] },
+  else: { required: ["email"] },
+  additionalProperties: false,
+};
+
 const ELICIT_SCHEMA = {
   type: "object",
   properties: { username: { type: "string", description: "User's response" }, email: { type: "string", description: "User's email address" } },
@@ -189,6 +211,7 @@ export function conformanceFixtures(): Fixtures {
     tool("test_elicitation", "Tests server-initiated elicitation", { type: "object", properties: { message: { type: "string" } }, required: ["message"] }),
     tool("test_elicitation_sep1034_defaults", "Tests elicitation with default values (SEP-1034)"),
     tool("test_elicitation_sep1330_enums", "Tests elicitation with enum schema improvements (SEP-1330)"),
+    tool("json_schema_2020_12_tool", "Tool with JSON Schema 2020-12 features", JSON_SCHEMA_2020_12),
   ];
   const modernTools: ListedTool[] = [
     tool("test_missing_capability", "Test tool requiring sampling"),
@@ -211,6 +234,7 @@ export function conformanceFixtures(): Fixtures {
   const confirmed = (response: unknown): boolean => isRecord(response) && response.action === "accept" && isRecord(response.content) && response.content.ok === true;
   const calls: Record<string, (args: Record<string, unknown>, ctx: FixtureContext) => Promise<FixtureResult>> = {
     test_simple_text: async () => text("This is a simple text response for testing."),
+    json_schema_2020_12_tool: async () => text("JSON Schema 2020-12 tool called."),
     test_image_content: async () => ({ result: { content: [{ type: "image", data: PNG, mimeType: "image/png" }] } }),
     test_audio_content: async () => ({ result: { content: [{ type: "audio", data: WAV, mimeType: "audio/wav" }] } }),
     test_embedded_resource: async () => ({ result: { content: [{ type: "resource", resource: { uri: "test://embedded-resource", mimeType: "text/plain", text: "This is an embedded resource content." } }] } }),
