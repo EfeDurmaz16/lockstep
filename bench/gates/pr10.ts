@@ -167,6 +167,15 @@ function labeledClaims(ctx: ScorerContext): Promise<Labeled> {
   });
 }
 
+/**
+ * A row whose bar is "none of the shown findings is X" (G10-04, G10-05, G10-06-contradicted) is met by a build that
+ * shows nothing. With no finding-basis row shown on any scored org it cannot score: 0 of none is not a measure.
+ */
+function refuseVacuous(row: string, reports: ReadonlyArray<JudgedReportDoc | undefined>): void {
+  if (reports.some((report) => (report?.findings ?? []).some((finding) => isShown(finding) && findingBasis(judgedKindOfRow(finding) ?? "")))) return;
+  throw new CannotScore(`${row}: no scored org's report.json shows a finding-basis finding, so "none of the shown findings" holds for no finding at all; the row scores once the show rule lets findings through`);
+}
+
 const unread = (runs: readonly FleetRun[]): string[] => {
   const missing = runs.filter((run) => !run.report);
   return missing.length ? [`${missing.length} org(s) gave no report: ${missing.slice(0, 4).map((run) => `${run.org} (${run.problem})`).join("; ")}`] : [];
@@ -232,6 +241,7 @@ export const byDesignShown: RowScorer = async (ctx) => {
   if (!file) throw new CannotScore("bench/data/labels/wire/fleet/judged/five-orgs.json does not exist: every endpoint candidate on the five named orgs, with the ruling and the vendor source that settles it, is labeled in wave 1 (design 7.4)");
   const labels = labelsByOrg([file], lockOf(ctx));
   const runs = await reportRuns(ctx, [...labels.keys()]);
+  refuseVacuous("G10-04", runs.map((run) => run.report));
   const lines: MeasureLine[] = [];
   let total = 0;
   for (const run of runs) {
@@ -248,6 +258,7 @@ export const byDesignShown: RowScorer = async (ctx) => {
 
 export const falseHeadlinesRow: RowScorer = async (ctx) => {
   const { runs, claims } = await labeledClaims(ctx);
+  refuseVacuous("G10-05", runs.map((run) => run.report));
   const byOrg = new Map<string, ShownClaim[]>();
   for (const claim of claims) byOrg.set(claim.org, [...(byOrg.get(claim.org) ?? []), claim]);
   const { lines, orgs } = falseHeadlines(runs, byOrg);
@@ -260,7 +271,7 @@ export const falseHeadlinesRow: RowScorer = async (ctx) => {
 interface KnownDriftFile {
   items: Array<{ id: string; org: string; operation?: string }>;
 }
-function knownDrift(ctx: ScorerContext): Promise<ReturnType<typeof knownDriftStrict> & { notes: string[] }> {
+function knownDrift(ctx: ScorerContext): Promise<ReturnType<typeof knownDriftStrict> & { notes: string[]; reports: Array<JudgedReportDoc | undefined> }> {
   return ctx.memo("known-drift-strict", async () => {
     const artifacts = readJson<{ items?: KnownDriftArtifact[] }>(join(judgedDir(ctx), "known-drift-artifacts.json"));
     if (!artifacts?.items?.length) throw new CannotScore("bench/data/labels/wire/fleet/judged/known-drift-artifacts.json does not exist: the artifact each of the 53 matchable known-drift items must name is labeled in wave 1 (design 7.4)");
@@ -271,7 +282,7 @@ function knownDrift(ctx: ScorerContext): Promise<ReturnType<typeof knownDriftStr
     const reports = new Map<string, JudgedReportDoc | undefined>(runs.map((run) => [run.org, run.report]));
     const byOrg = new Map(runs.map((run) => [run.org, run]));
     const score = knownDriftStrict(items, new Map(artifacts.items.map((item) => [item.id, item])), reports, (org) => (byOrg.get(org) ? mapOf(ctx, byOrg.get(org)!) : (subject: string) => subject));
-    return { ...score, notes: unread(runs) };
+    return { ...score, notes: unread(runs), reports: runs.map((run) => run.report) };
   });
 }
 export const knownDriftShown: RowScorer = async (ctx) => {
@@ -284,6 +295,7 @@ export const knownDriftUntyped: RowScorer = async (ctx) => {
 };
 export const knownDriftContradicted: RowScorer = async (ctx) => {
   const score = await knownDrift(ctx);
+  refuseVacuous("G10-06-contradicted", score.reports);
   return count(score.contradicted.length, score.items, score.contradicted.map((id) => ({ key: id, n: 1, detail: "a shown row names another artifact as behind" })), score.notes);
 };
 
