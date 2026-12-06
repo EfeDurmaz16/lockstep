@@ -16,6 +16,7 @@ import { argumentPath, boundedParams, boundsHeld, estimateTokens, optionalFields
 import { kitFiles } from "../src/kit/generate.js";
 import { mcpKit, writeMcpKit } from "./fixtures/kit-mcp/generate.js";
 import { MODERN, startKit, textOf } from "./fixtures/kit-mcp/client.js";
+import { kitTableOf } from "./helpers/kit-table.js";
 
 const CACHE = join(defaultCacheDir(resolve(".")), "specs");
 const COMMITTED_ADYEN = resolve("corpus/raw/adyen-checkout.json");
@@ -48,13 +49,7 @@ function envOf(dir: string, url: string, name: string): Record<string, string> {
 
 interface Row { key: string; method: string; path: string; safety: { class: string }; mcp: { tool: string }; inputs: Array<{ in: string; arg: string; wire: string; required?: boolean; type?: { scalar?: { k?: string; enum?: unknown[] } } }>; body?: unknown }
 function rows(dir: string): Row[] {
-  const out: Row[] = [];
-  for (const file of readdirSync(join(dir, "agent/table"))) {
-    if (file === "index.json") continue;
-    const operations = (JSON.parse(readFileSync(join(dir, "agent/table", file), "utf8")) as { operations?: unknown }).operations;
-    if (Array.isArray(operations)) out.push(...(operations as Row[]));
-  }
-  return out;
+  return kitTableOf(dir).operations as Row[];
 }
 
 /**

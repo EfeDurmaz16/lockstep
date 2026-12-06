@@ -259,6 +259,37 @@ function checkFormat(value: { format?: unknown }, file: string): void {
   if (value.format !== KIT_TABLE_FORMAT) throw new Error(`${file}: not a ${KIT_TABLE_FORMAT} file (format ${JSON.stringify(value.format)})`);
 }
 
+/**
+ * The whole table back from its files, at once: for tools and tests that edit or compare a kit's table. `read`
+ * returns the text of a file of agent/table by its name. A kit at run time uses tableFromFiles, which reads lazily.
+ */
+export function readKitTable(read: (file: string) => string): KitTable {
+  const parse = <T extends { format?: unknown }>(file: string): T => {
+    const value = JSON.parse(read(file)) as T;
+    checkFormat(value, file);
+    return value;
+  };
+  const index = parse<TableIndexFile>(TABLE_INDEX_FILE);
+  const byKey = new Map<OpKey, OperationRow>();
+  const types: TypeRow[] = [];
+  for (const entry of index.files) {
+    const group = parse<TableGroupFile>(entry.file);
+    for (const row of group.operations) if (!byKey.has(row.key)) byKey.set(row.key, row);
+    types.push(...group.types);
+  }
+  if (index.shared) types.push(...parse<TableSharedFile>(index.shared).types);
+  return {
+    format: index.format,
+    graph: index.graph,
+    identity: index.identity,
+    context: index.context,
+    groups: index.groups,
+    operations: index.order.flatMap((key) => byKey.get(key) ?? []),
+    types,
+    goldenPath: index.goldenPath,
+  };
+}
+
 /** The table in memory: every lookup is a map read. */
 export function tableFromMemory(table: KitTable): TableSource {
   const byKey = new Map(table.operations.map((row) => [row.key, row] as const));

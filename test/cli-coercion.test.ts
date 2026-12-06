@@ -16,6 +16,7 @@ import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
 import { cliSurface, commandAt } from "./helpers/cli-surface.js";
 import { specView, viewKit } from "./helpers/kit-gen.js";
+import { kitTableOfFiles } from "./helpers/kit-table.js";
 import { errorDoc, writeContractKit, type ContractKit } from "./fixtures/kit-cli/kit.js";
 
 function specWith(kind: string): string {
@@ -108,9 +109,7 @@ interface TableInput {
 
 /** The type the kit table gives the path input `wire` of its one operation; the runtime parses the argument with it. */
 function pathType(text: string, wire = "id"): TableInput["type"] | undefined {
-  const files = viewKit(specView("coerce.json", text)).files;
-  const table = Object.entries(files).find(([path]) => path.startsWith("agent/table/") && path !== "agent/table/index.json")?.[1];
-  const rows = (JSON.parse(table ?? "{}") as { operations?: Array<{ inputs: TableInput[] }> }).operations ?? [];
+  const rows = kitTableOfFiles(viewKit(specView("coerce.json", text)).files).operations as Array<{ inputs: TableInput[] }>;
   return rows[0]?.inputs.find((input) => input.id === `path:${wire}`)?.type;
 }
 

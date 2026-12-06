@@ -15,6 +15,7 @@ import { applyFields } from "../src/kit-runtime/mcp/results.js";
 import { HARBOR, writeMcpKit } from "./fixtures/kit-mcp/generate.js";
 import { jwt, signer, startAuthServer, type AuthServer } from "./fixtures/kit-mcp/issuer.js";
 import { listAll, MODERN, startKit, textOf, type KitClient, type KitClientOptions, type Reply } from "./fixtures/kit-mcp/client.js";
+import { rewriteKitTable } from "./helpers/kit-table.js";
 
 const VAULT = resolve("test/fixtures/kit-mcp/vault.yaml");
 const scratch = mkdtempSync(join(tmpdir(), "lockstep-kit-mcp-"));
@@ -220,11 +221,9 @@ paths:
   });
 
   it("answers an old tool name through its alias with a warning", async () => {
-    const tablePath = join(vaultDir, "agent/table/items.json");
-    const original = readFileSync(tablePath, "utf8");
-    const table = JSON.parse(original) as { operations: Array<{ mcp: { tool: string; aliases?: string[] } }> };
-    table.operations.find((row) => row.mcp.tool === "vault_items_list")!.mcp.aliases = ["vault_list_items"];
-    writeFileSync(tablePath, JSON.stringify(table));
+    const restore = rewriteKitTable(vaultDir, (table) => {
+      table.operations.find((row) => row.mcp.tool === "vault_items_list")!.mcp.aliases = ["vault_list_items"];
+    });
     try {
       const client = await vault();
       server.load({ steps: [{ match: { method: "GET", path: "/items" }, respond: [{ status: 200, body: { json: { data: [] } } }] }] });
@@ -233,7 +232,7 @@ paths:
       const warnings = JSON.stringify((reply.result?.structuredContent as { warnings?: unknown }).warnings ?? []);
       expect(warnings).toContain("vault_list_items is an old name for vault_items_list");
     } finally {
-      writeFileSync(tablePath, original);
+      restore();
       server.reset();
     }
   });
