@@ -106,11 +106,15 @@ export function useRow(use: Use): UseRow {
 /**
  * A discriminator as a row, or undefined when one of its mapping targets is not a declared type: a spec may map a tag
  * to a pointer outside the components (PagerDuty maps to `#/paths/.../oneOf/0`), which names no row the table holds.
+ * A union's tag is also left out when its mapping does not name every member: GitHub's check-run body tags two inline
+ * arms by `status` with no mapping, so no tag value reaches a member and every body would be refused.
  * Without the tag the union is checked variant by variant and the object as its base, so no value is refused for a
  * tag the table cannot follow.
  */
-function tagRow(tag: TagMapping, known: (id: TypeId) => boolean): TagRow | undefined {
-  if (!Object.values(tag.mapping).every(known)) return undefined;
+function tagRow(tag: TagMapping, known: (id: TypeId) => boolean, variants?: readonly Use[]): TagRow | undefined {
+  const targets = Object.values(tag.mapping);
+  if (!targets.every(known)) return undefined;
+  if (variants && !variants.every((variant) => isTypeRef(variant) && targets.includes(variant.id))) return undefined;
   return { property: tag.property, mapping: { ...tag.mapping } };
 }
 
@@ -173,7 +177,7 @@ export function shapeRow(shape: Shape, known: (id: TypeId) => boolean = ANY_TYPE
         ...(shape.format !== undefined ? { format: shape.format } : {}),
       };
     case "union": {
-      const tag = shape.discriminator ? tagRow(shape.discriminator, known) : undefined;
+      const tag = shape.discriminator ? tagRow(shape.discriminator, known, shape.variants) : undefined;
       return { k: "union", variants: shape.variants.map(useRow), mode: shape.mode, ...(tag ? { discriminator: tag } : {}) };
     }
     case "scalar":

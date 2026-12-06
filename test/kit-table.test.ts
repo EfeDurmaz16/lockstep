@@ -18,6 +18,7 @@ import { buildKitTable, confirmLevel, rowRefs, toolTitles, TOOL_TITLE_MAX } from
 import { KEY_MAP, refsOfShape, type ScalarKindsMatch, type ShapeKindsMatch } from "../src/kit-table/shapes.js";
 import { tableFiles, tableKitFiles, TABLE_DIR } from "../src/kit-table/write.js";
 import { tableFromFiles, tableFromMemory, type KitTable, type OperationRow, type SdkDescriptorRow, type ShapeRow, type UseRow } from "../src/kit-runtime/core/row.js";
+import { resolveUse, typeLookup, validateValue } from "../src/kit-runtime/core/shapes.js";
 import type { SdkCallInput } from "../src/kit-runtime/core/sdk-bridge.js";
 import type { CallArgs } from "../src/wirekit/protocol.js";
 
@@ -342,5 +343,83 @@ describe("type-level seams", () => {
   it("fits PR 6's descriptor into the row and wirekit's CallArgs into SdkCallInput", () => {
     expectTypeOf<OperationDescriptorData>().toMatchTypeOf<SdkDescriptorRow>();
     expectTypeOf<SdkCallInput>().toEqualTypeOf<CallArgs>();
+  });
+});
+
+describe("a discriminator the table cannot follow to every member", () => {
+  // GitHub POST /repos/{owner}/{repo}/check-runs: `discriminator: {propertyName: status}` over two inline arms and no
+  // mapping, so no tag value names a member. Followed as a tag, it refused every body, with or without a status.
+  const spec = join(scratch, "inline-tag-union.yaml");
+  writeFileSync(spec, [
+    "openapi: 3.0.3",
+    "info: {title: Checks, version: '1'}",
+    "servers: [{url: 'https://api.example.com'}]",
+    "paths:",
+    "  /check-runs:",
+    "    post:",
+    "      operationId: createCheckRun",
+    "      requestBody:",
+    "        required: true",
+    "        content:",
+    "          application/json:",
+    "            schema:",
+    "              type: object",
+    "              properties:",
+    "                name: {type: string}",
+    "                status: {type: string, enum: [queued, in_progress, completed]}",
+    "                conclusion: {type: string}",
+    "              required: [name]",
+    "              discriminator: {propertyName: status}",
+    "              oneOf:",
+    "                - properties: {status: {enum: [completed]}}",
+    "                  required: [status, conclusion]",
+    "                - properties: {status: {enum: [queued, in_progress]}}",
+    "      responses:",
+    "        '201': {description: created, content: {application/json: {schema: {type: object}}}}",
+    "  /pets:",
+    "    post:",
+    "      operationId: addPet",
+    "      requestBody:",
+    "        required: true",
+    "        content:",
+    "          application/json:",
+    "            schema:",
+    "              oneOf: [{$ref: '#/components/schemas/Cat'}, {$ref: '#/components/schemas/Dog'}]",
+    "              discriminator: {propertyName: kind, mapping: {cat: '#/components/schemas/Cat', dog: '#/components/schemas/Dog'}}",
+    "      responses:",
+    "        '201': {description: created, content: {application/json: {schema: {type: object}}}}",
+    "components:",
+    "  schemas:",
+    "    Cat: {type: object, required: [kind], properties: {kind: {type: string}, meow: {type: boolean}}}",
+    "    Dog: {type: object, required: [kind], properties: {kind: {type: string}, bark: {type: boolean}}}",
+    "",
+  ].join("\n"));
+  const { table } = planned(spec);
+  const types = typeLookup(table.types);
+  const bodyOf = (key: string): UseRow => table.operations.find((row) => row.key === key)!.body!.type;
+  const holds = (value: unknown, use: UseRow): boolean => validateValue(value, use, types, { direction: "request" }).length === 0;
+  const tagsOf = (use: UseRow): unknown[] => {
+    const seen: unknown[] = [];
+    const visit = (row: ShapeRow): void => {
+      if ((row.k === "union" || row.k === "object") && row.discriminator) seen.push(row.discriminator);
+      if (row.k === "union") for (const variant of row.variants) if ("ref" in variant) visit(resolveUse(variant, types).shape);
+    };
+    visit(resolveUse(use, types).shape);
+    return seen;
+  };
+
+  it("is left out, so a body any member holds is sent", () => {
+    const body = bodyOf("POST /check-runs");
+    expect(tagsOf(body)).toEqual([]);
+    expect(holds({ name: "lint" }, body)).toBe(true);
+    expect(holds({ name: "lint", status: "in_progress" }, body)).toBe(true);
+    expect(holds({ name: "lint", status: "completed", conclusion: "success" }, body)).toBe(true);
+  });
+
+  it("is kept when its mapping names every member", () => {
+    const body = bodyOf("POST /pets");
+    expect(tagsOf(body)).toEqual([{ property: "kind", mapping: { cat: "c:Cat", dog: "c:Dog" } }]);
+    expect(holds({ kind: "cat", meow: true }, body)).toBe(true);
+    expect(holds({ kind: "fish" }, body)).toBe(false);
   });
 });
