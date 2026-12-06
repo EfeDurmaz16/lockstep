@@ -2532,8 +2532,9 @@ kits generated before this stage.
 What stays, and why:
 
 - `generate.mcp` and `--mcp` are still parsed (`code` or `classic`) and recorded in `surface-manifest.v2.json`, so
-  an existing `lockstep.yaml` still loads. They change nothing. `mcp.searchThreshold`, `mcp.destructive` and
-  `mcp.groups` are parsed and not read: the token budget picks the surface, and `safety:` sets an operation's class.
+  an existing `lockstep.yaml` still loads. They change nothing. `mcp.searchThreshold` and `mcp.groups` are parsed and
+  not read: the token budget picks the surface. (`mcp.destructive` is read again; see the review fixes of
+  2026-12-06 below.)
 - `src/doc-calls.ts` stays for `src/kit-changelog.ts` (PR 8's). `src/legacy-emit/docs.ts` stays for the
   quickstarts and the release notes. `src/example-synth.ts` stays for `src/client/examples.ts`,
   `src/graph/legacy.ts`, `src/legacy-emit/plan.ts` and `src/legacy-emit/docs.ts`. Each goes when its last reader
@@ -2640,3 +2641,36 @@ founder default (D1 to D11 above).
   the compiled `dist/sdk` and the bundled `bin/` files, python and go their source. A TypeScript source edited after
   generation therefore reaches no parity cell; `lockstep verify` is what finds it. Refusing to run when the record
   shows the compiled files and their sources apart was the review's other option; it was not built here.
+- The money and destructive class is decided from the spec text as well as the names, and `mcp.destructive` is read
+  again. The review found 14 of 33 labeled money or destructive Hetzner operations, 2 of 18 in the GitHub sample and
+  3 of 15 Adyen ones sent with no consent on both fronts (rebuild, poweroff, disable_backup, zone import, payment
+  sessions, donations). `safetyOf` now also reads the summary for money words, "is billed" or "increases the price"
+  for money, rebuild, erase, overwrite and power off as destructive verbs, and "permanently", "cannot be undone",
+  "deletes all" and the like for destructive, in the summary and the description above its first heading. What a
+  word rule cannot see stays a miss, and generate prints each write still sent with no consent: on the labels, 8
+  Hetzner creates that are priced (servers, volumes, floating and primary IPs, load balancers, two change_type and
+  a volume resize) and GitHub's forced ref update. Those are for `safety:` or `mcp.destructive`; bench G7-03.labels
+  counts them, and it is not met until they are set. `mcp.destructive` selectors (operationId, `METHOD /path`, a
+  dotted or tool name, `prefix.*`) class a write destructive on the CLI and in MCP; a selector that selects nothing
+  stops generate, because the write it meant would run without consent.
+- The approval link of the loopback page goes to the server's log (stderr), never into the tool result. Before, the
+  refusal text handed the model the URL with its path secret, and two HTTP requests approved its own call. The
+  model now gets an approval id, the expiry and the summary. At most 32 approvals wait at once, and expired or used
+  ones are dropped. The honest limit is in MCP.md and docs/mcp-server.md: an agent that can read the log or run
+  commands as the user can still approve its own call; `--no-approval-page` closes the page.
+- An older CLI line still runs. PR 7 made owner, repo and org context flags, so a line that gave every path
+  parameter as a word (`repos list-for-org octo-org`) was refused under the old name and the new one. When the words
+  outnumber the positionals and exactly fill the path parameters not given as flags, they fill them in path order;
+  the new grammar would refuse such a line, so there is no second reading. CLI.md says so. Bench G7-21 now replays
+  the old lines in the old grammar and leaves out spellings the kit still uses as its own name.
+- The wirekit CLI host sends the flag the CLI binding names for one call's value (`callFlag`, `--raw` on a PR 7
+  kit's surface manifest), else `--json`. Before, it sent `--raw` to every CLI, and `lockstep check` on a kit of an
+  earlier release went from 12 of 12 proven to 1 of 12 on the CLI. Parity's cli column reads the flag from the
+  manifest too.
+- A list page whose envelope breaks the spec (the items field missing or not an array) is drift, not an empty list:
+  the CLI prints one drift warning (how many places, the first path and the expected kind, never a value), and MCP
+  returns the notes beside the result as before. A body the spec types as nullable is sent as null.
+- Smaller fixes: `lockstep publish` requires and strict-compiles `agent/cli.ts` and `agent/mcp-server.ts` (it asked
+  for the deleted `cli.ts` and `mcp.ts` and refused every new kit); the GitHub release files `agent/` and `mcp/` under
+  the CLI and MCP surfaces, so a change there bumps the kit; in search mode the server instructions name the four
+  search tools, and a test covers the read tool refusing writes.
