@@ -1,0 +1,43 @@
+schema: lockstep.examples/1
+graph: fake
+entries:
+  - id: "widgets.list#minimal"
+    operation: GET /widgets
+    purpose: minimal
+    files:
+      ts: { path: examples/ts/widgets.ts, tag: "widgets.list#minimal" }
+      python: { path: examples/python/widgets.py, tag: "widgets.list#minimal" }
+      cli: { path: examples/cli/widgets.sh, tag: "widgets.list#minimal" }
+      curl: { path: examples/curl/widgets.sh, tag: "widgets.list#minimal" }
+      mcp: { path: examples/mcp/widgets.json, tag: "widgets.list#minimal" }
+    skip: {}
+  - id: "widgets.get#minimal"
+    operation: "GET /widgets/{id}"
+    purpose: minimal
+    files:
+      ts: { path: examples/ts/widgets.ts, tag: "widgets.get#minimal" }
+      python: { path: examples/python/widgets.py, tag: "widgets.get#minimal" }
+      cli: { path: examples/cli/widgets.sh, tag: "widgets.get#minimal" }
+      curl: { path: examples/curl/widgets.sh, tag: "widgets.get#minimal" }
+      mcp: { path: examples/mcp/widgets.json, tag: "widgets.get#minimal" }
+    skip: {}
+  - id: "widgets.refund#minimal"
+    operation: "POST /widgets/{id}/refunds"
+    purpose: minimal
+    files:
+      ts: { path: examples/ts/widgets.ts, tag: "widgets.refund#minimal" }
+      python: { path: examples/python/widgets.py, tag: "widgets.refund#minimal" }
+      cli: { path: examples/cli/widgets.sh, tag: "widgets.refund#minimal" }
+      curl: { path: examples/curl/widgets.sh, tag: "widgets.refund#minimal" }
+      mcp: { path: examples/mcp/widgets.json, tag: "widgets.refund#minimal" }
+    skip: {}
+  - id: "widgets.delete#minimal"
+    operation: "DELETE /widgets/{id}"
+    purpose: minimal
+    files:
+      ts: { path: examples/ts/widgets.ts, tag: "widgets.delete#minimal" }
+      python: { path: examples/python/widgets.py, tag: "widgets.delete#minimal" }
+      cli: { path: examples/cli/widgets.sh, tag: "widgets.delete#minimal" }
+      curl: { path: examples/curl/widgets.sh, tag: "widgets.delete#minimal" }
+      mcp: { path: examples/mcp/widgets.json, tag: "widgets.delete#minimal" }
+    skip: {}

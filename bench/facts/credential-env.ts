@@ -1,7 +1,7 @@
 // Fact credential.env: one credential env name on every surface of a kit. Read by behavior: each
 // candidate name is set alone to a canary, every other candidate unset, no credential passed to the
 // client, and the get (or list) role called; the reading of a surface is the name that put the canary
-// on the wire. README, AGENTS.md and the mcp module are read as text.
+// on the wire. README, AGENTS.md and the kit table (agent/table/index.json) are read as text.
 //
 // Three readings this fact used to get wrong, each a reason a kit that does read one name was read as
 // reading none or two: a basic credential is on the wire base64 encoded, so the canary is looked for
@@ -19,7 +19,9 @@ import { readIr, roleWhere, type IrOperation, type RoleBinding } from "../core/r
 import { requestHeader, wireCarries } from "../core/wire.js";
 
 const NAME = /\b[A-Z][A-Z0-9_]*_(?:API_KEY|TOKEN|KEY)\b/g;
-const TEXT_FILES = ["README.md", "AGENTS.md", "CLI.md", "MCP.md", "mcp.ts", "cli.ts"];
+// PR 7: the CLI and MCP server are entries (agent/cli.ts, agent/mcp-server.ts) over the kit table, whose index
+// (agent/table/index.json) carries the env names both fronts read; the code-mode mcp.ts and cli.ts are gone.
+const TEXT_FILES = ["README.md", "AGENTS.md", "CLI.md", "MCP.md", "agent/table/index.json", "agent/cli.ts", "agent/mcp-server.ts"];
 const BEHAVIOR: Array<{ source: FactSource; target: WorkerTarget }> = [
   { source: "ts", target: "ts" },
   { source: "python", target: "python" },
@@ -132,7 +134,7 @@ async function serveBanner(ctx: RunContext): Promise<FactReading> {
 
 export const credentialEnv: Fact = {
   id: "credential.env",
-  describe: "one credential env name on every surface: TypeScript, Python, Go, the CLI, the MCP server, the mcp module, README and AGENTS.md",
+  describe: "one credential env name on every surface: TypeScript, Python, Go, the CLI, the MCP server, the kit table both read, README and AGENTS.md",
   async read(ctx) {
     const candidates = credentialCandidates(ctx);
     if (candidates.length === 0) return [{ source: "ts", unreadable: "no credential env name anywhere in the kit", how: "file" }];
@@ -141,7 +143,7 @@ export const credentialEnv: Fact = {
     const files: Array<{ source: FactSource; file: string }> = [
       { source: "readme", file: "README.md" },
       { source: "agents-md", file: "AGENTS.md" },
-      { source: "mcp-module", file: "mcp.ts" },
+      { source: "kit-table", file: "agent/table/index.json" },
     ];
     for (const { source, file } of files) {
       const text = textOf(ctx.subject.root, file);

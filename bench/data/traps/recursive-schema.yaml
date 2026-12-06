@@ -1,0 +1,65 @@
+# Trap spec (design-pr7.md 9.4): a type that refers to itself, directly (children) and through a
+# nullable reference (parent). Schemas, validators and docs must terminate and keep the shape.
+openapi: 3.1.0
+info:
+  title: Treeline
+  version: "2026-12"
+servers:
+  - url: https://api.treeline.test
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Category:
+      type: object
+      required: [id, name, children]
+      properties:
+        id: { type: string }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        parent:
+          oneOf:
+            - { $ref: "#/components/schemas/Category" }
+            - { type: "null" }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/Category" }
+    NewCategory:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/NewCategory" }
+paths:
+  /categories:
+    post:
+      operationId: createCategory
+      summary: Create a category tree
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewCategory" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Category" }
+  /categories/{category_id}:
+    get:
+      operationId: getCategory
+      summary: Get a category with its subtree
+      parameters:
+        - { name: category_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Category" }

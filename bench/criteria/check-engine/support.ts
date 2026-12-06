@@ -162,7 +162,10 @@ export async function cannedTree(fx: FixtureContext, name: string, files: Record
 // ---------------------------------------------------------------------------------------------
 
 export interface Plant {
-  /** Path under dist/src of the build, e.g. "cli-kit/runtime.js". */
+  /**
+   * Path under dist/src of the build, e.g. "commands/check.js", or, starting with "kit-runtime/", a path under the
+   * build's src/kit-runtime (the kit runtime source a planted build compiles into every kit it writes).
+   */
   file: string;
   find: string;
   replace: string;
@@ -171,6 +174,9 @@ export interface Plant {
 }
 
 export type PlantedRunner = { ok: true; runner: ToolRunner; label: string } | { ok: false; reason: string };
+
+/** A plant whose file starts with this edits the build's kit runtime source (src/kit-runtime), not dist/src. */
+export const KIT_RUNTIME_PLANT = "kit-runtime/";
 
 /**
  * Copy the build that holds `lockstepCli` (its dist/src, package.json and src/data, with the repo's
@@ -186,9 +192,19 @@ export function plantCopy(lockstepCli: string, scratch: string, plants: readonly
   if (existsSync(join(repo, "src", "data"))) cpSync(join(repo, "src", "data"), join(dir, "src", "data"), { recursive: true });
   // generate vendors each kit's runtime from <package root>/runtime (PR 6), so a build without it cannot write a kit.
   if (existsSync(join(repo, "runtime"))) cpSync(join(repo, "runtime"), join(dir, "runtime"), { recursive: true });
+  // PR 7: generate copies the kit runtime (the CLI and MCP fronts) from dist/kit-runtime-bundle.json, and the MCP
+  // server package's file list from dist/mcp-vendor-index.json, so a build without the bundle cannot write a kit.
+  for (const file of ["kit-runtime-bundle.json", "mcp-vendor-index.json"]) {
+    if (existsSync(join(repo, "dist", file))) cpSync(join(repo, "dist", file), join(dir, "dist", file));
+  }
+  // A kit-runtime plant edits a copy of the runtime source; with sources present, generate compiles them in process
+  // instead of reading the bundle (src/kit/agent-runtime.ts loadKitRuntimeBundle), so every kit carries the plant.
+  if (plants.some((plant) => plant.file.startsWith(KIT_RUNTIME_PLANT)) && existsSync(join(repo, "src", "kit-runtime"))) {
+    cpSync(join(repo, "src", "kit-runtime"), join(dir, "src", "kit-runtime"), { recursive: true });
+  }
   if (existsSync(join(repo, "node_modules"))) symlinkSync(join(repo, "node_modules"), join(dir, "node_modules"), "dir");
   for (const plant of plants) {
-    const path = join(dir, "dist", "src", plant.file);
+    const path = plant.file.startsWith(KIT_RUNTIME_PLANT) ? join(dir, "src", plant.file) : join(dir, "dist", "src", plant.file);
     const before = existsSync(path) ? readFileSync(path, "utf8") : undefined;
     if (before === undefined || !before.includes(plant.find)) return { ok: false, reason: `the plant point for "${plant.describe}" is gone from ${plant.file} in this build; bump this criterion` };
     writeFileSync(path, before.split(plant.find).join(plant.replace));
@@ -225,27 +241,38 @@ export function plantedFixture(control: Record<string, string>, planted: Record<
 
 // Plants the system criteria share. Each drops one field on one surface of the generated kit.
 
+/** Code that deletes `field` from every object inside `target`, as a statement for a plant. */
+function deepDrop(target: string, field: string): string {
+  return `{ const benchDrop = (value: unknown): void => { if (Array.isArray(value)) value.forEach(benchDrop); else if (value && typeof value === "object") { delete (value as Record<string, unknown>)[${JSON.stringify(field)}]; Object.values(value as Record<string, unknown>).forEach(benchDrop); } }; benchDrop(${target}); }`;
+}
+
+// PR 7: the generated CLI and MCP server run the kit runtime (src/kit-runtime/{cli,mcp}), compiled into every kit;
+// the String.raw runtimes these plants edited before (src/cli-kit/runtime.ts, src/mcp-server-runtime.ts) are deleted.
+
 /** The generated CLI prints every result without the `carrier` field (only shipments carry it). */
 export const CLI_DROPS_RESPONSE_FIELD: Plant = {
-  file: "cli-kit/runtime.js",
-  find: "  const shaped = projectResult(command, value, fields);\n",
-  replace: '  const shaped = projectResult(command, value, fields);\n  if (shaped && typeof shaped === "object" && !Array.isArray(shaped)) delete (shaped as Record<string, unknown>)["carrier"];\n',
+  file: "kit-runtime/cli/main.ts",
+  find: "    // Rows --jsonl already printed page by page are not printed again.\n",
+  replace: `    ${deepDrop("result.data", "carrier")}\n    // Rows --jsonl already printed page by page are not printed again.\n`,
   describe: "the generated CLI drops carrier from every JSON result",
 };
 
-/** The generated CLI sends every request body without the `carrier` field. */
+/**
+ * The generated CLI sends every request body without the `carrier` field. The drop is after the runtime's input
+ * validation, on the body that goes out (CLI calls only): dropped before it, a required carrier is refused, not sent.
+ */
 export const CLI_DROPS_BODY_FIELD: Plant = {
-  file: "cli-kit/runtime.js",
-  find: '    input.body = body;\n  }\n  const key = flagText(parsed, "idempotency-key");',
-  replace: '    if (isRecord(body)) delete (body as Record<string, unknown>)["carrier"];\n    input.body = body;\n  }\n  const key = flagText(parsed, "idempotency-key");',
+  file: "kit-runtime/core/invoke.ts",
+  find: "    const input = valid.input;\n",
+  replace: '    const input = valid.input;\n    if (ctx.surface === "cli" && input.body && typeof input.body === "object" && !Array.isArray(input.body)) delete (input.body as Record<string, unknown>)["carrier"];\n',
   describe: "the generated CLI drops carrier from every request body",
 };
 
 function mcpDrop(field: string): Plant {
   return {
-    file: "mcp-server-runtime.js",
-    find: "function ok(structured: Record<string, unknown>): ToolResult {\n",
-    replace: `function ok(structured: Record<string, unknown>): ToolResult {\n  const benchDrop = (value: unknown): void => {\n    if (Array.isArray(value)) value.forEach(benchDrop);\n    else if (value && typeof value === "object") {\n      delete (value as Record<string, unknown>)[${JSON.stringify(field)}];\n      Object.values(value as Record<string, unknown>).forEach(benchDrop);\n    }\n  };\n  benchDrop(structured);\n`,
+    file: "kit-runtime/mcp/results.ts",
+    find: '  let value = untrustedDeep(result.data, "model");\n',
+    replace: `  let value = untrustedDeep(result.data, "model");\n  ${deepDrop("value", field)}\n`,
     describe: `the generated stdio MCP server drops ${field} from every tool result`,
   };
 }

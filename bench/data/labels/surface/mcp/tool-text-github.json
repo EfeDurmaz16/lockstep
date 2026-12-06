@@ -1,0 +1,1783 @@
+{
+  "schema": "bench.labels.tool-text/v1",
+  "id": "surface/mcp/tool-text-github",
+  "level": "surface",
+  "relabel": "surface-v1",
+  "spec": "github",
+  "specSha256": "f7a3de68869181d34b232d88840d31f8157ade45cad1746eaab90cd3c801b31c",
+  "labeler": "agent (Claude Opus), from the API's own spec text",
+  "date": "2026-12-05",
+  "method": "100 operations of the pinned spec drawn with the stored seed, judged from the spec only (no kit was read). inputs: every path parameter, in path order. producer: the operation whose response lists the values the input takes: first the GET at the input's own collection path (the path up to the input) when its items carry the value; otherwise the one other list whose items carry it and that needs no input the caller lacks; null when the spec enumerates the values, when no operation lists them, or when several do and the spec singles none out (owner, repo and org under /orgs are null for that reason). why says which case applied. object and verb: the noun phrase the summary uses for the thing the operation acts on (its head noun with the modifiers written next to it) and the action word, lower case, so each is a phrase a right description contains; a tool description is right when it names both. Surface level: tool names change with PR 7, so the file keys tools by operation key, and a relabel follows surface-v1.",
+  "seed": "tool-text-github-2026-12-05",
+  "sample": {
+    "rule": "stratifiedSample(operations, method, { seed, total: 100 }) from src/stats/sample.ts over every operation of the pinned spec, sorted by operation key before the draw; strata are HTTP methods",
+    "population": 1281,
+    "strata": [
+      {
+        "key": "DELETE",
+        "population": 194,
+        "sampled": 15
+      },
+      {
+        "key": "GET",
+        "population": 667,
+        "sampled": 52
+      },
+      {
+        "key": "PATCH",
+        "population": 79,
+        "sampled": 6
+      },
+      {
+        "key": "POST",
+        "population": 200,
+        "sampled": 16
+      },
+      {
+        "key": "PUT",
+        "population": 141,
+        "sampled": 11
+      }
+    ]
+  },
+  "tools": [
+    {
+      "key": "DELETE /orgs/{org}",
+      "summary": "Delete an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "organization",
+      "verb": "delete"
+    },
+    {
+      "key": "DELETE /orgs/{org}/actions/hosted-runners/images/custom/{image_definition_id}/versions/{version}",
+      "summary": "Delete an image version of custom image from the organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "image_definition_id",
+          "producer": "GET /orgs/{org}/actions/hosted-runners/images/custom",
+          "why": "the list at the input's own collection path"
+        },
+        {
+          "field": "version",
+          "producer": "GET /orgs/{org}/actions/hosted-runners/images/custom/{image_definition_id}/versions",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "image version",
+      "verb": "delete"
+    },
+    {
+      "key": "DELETE /orgs/{org}/blocks/{username}",
+      "summary": "Unblock a user from an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "username",
+          "producer": "GET /orgs/{org}/blocks",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "user",
+      "verb": "unblock"
+    },
+    {
+      "key": "DELETE /orgs/{org}/copilot-spaces/{space_number}/collaborators/{actor_type}/{actor_identifier}",
+      "summary": "Remove a collaborator from an organization Copilot Space",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "space_number",
+          "producer": "GET /orgs/{org}/copilot-spaces",
+          "why": "the list at the input's own collection path"
+        },
+        {
+          "field": "actor_type",
+          "producer": null,
+          "why": "the spec enumerates the values; no operation is needed to produce them"
+        },
+        {
+          "field": "actor_identifier",
+          "producer": "GET /orgs/{org}/copilot-spaces/{space_number}/collaborators",
+          "why": "the space's collaborator list carries each collaborator"
+        }
+      ],
+      "object": "collaborator",
+      "verb": "remove"
+    },
+    {
+      "key": "DELETE /orgs/{org}/copilot/coding-agent/permissions/repositories/{repository_id}",
+      "summary": "Disable a repository for Copilot cloud agent in an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repository_id",
+          "producer": "GET /orgs/{org}/copilot/coding-agent/permissions/repositories",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "repository",
+      "verb": "disable"
+    },
+    {
+      "key": "DELETE /orgs/{org}/outside_collaborators/{username}",
+      "summary": "Remove outside collaborator from an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "username",
+          "producer": "GET /orgs/{org}/outside_collaborators",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "outside collaborator",
+      "verb": "remove"
+    },
+    {
+      "key": "DELETE /repos/{owner}/{repo}/actions/variables/{name}",
+      "summary": "Delete a repository variable",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "name",
+          "producer": "GET /repos/{owner}/{repo}/actions/variables",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "repository variable",
+      "verb": "delete"
+    },
+    {
+      "key": "DELETE /repos/{owner}/{repo}/branches/{branch}/protection/restrictions",
+      "summary": "Delete access restrictions",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "branch",
+          "producer": "GET /repos/{owner}/{repo}/branches",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "access restrictions",
+      "verb": "delete"
+    },
+    {
+      "key": "DELETE /repos/{owner}/{repo}/branches/{branch}/protection/restrictions/teams",
+      "summary": "Remove team access restrictions",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "branch",
+          "producer": "GET /repos/{owner}/{repo}/branches",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "team access restrictions",
+      "verb": "remove"
+    },
+    {
+      "key": "DELETE /repos/{owner}/{repo}/git/refs/{ref}",
+      "summary": "Delete a reference",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "ref",
+          "producer": "GET /repos/{owner}/{repo}/git/matching-refs/{ref}",
+          "why": "lists the references that start with a prefix"
+        }
+      ],
+      "object": "reference",
+      "verb": "delete"
+    },
+    {
+      "key": "DELETE /repos/{owner}/{repo}/issues/{issue_number}/relates_to/{issue_id}",
+      "summary": "Remove a related issue",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "issue_number",
+          "producer": "GET /repos/{owner}/{repo}/issues",
+          "why": "the list at the input's own collection path"
+        },
+        {
+          "field": "issue_id",
+          "producer": "GET /repos/{owner}/{repo}/issues/{issue_number}/relates_to",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "related issue",
+      "verb": "remove"
+    },
+    {
+      "key": "DELETE /repos/{owner}/{repo}/pages",
+      "summary": "Delete a GitHub Pages site",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "github pages site",
+      "verb": "delete"
+    },
+    {
+      "key": "DELETE /repos/{owner}/{repo}/secret-scanning/custom-patterns",
+      "summary": "Bulk delete repository custom patterns",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "custom patterns",
+      "verb": "delete"
+    },
+    {
+      "key": "DELETE /user/codespaces/{codespace_name}",
+      "summary": "Delete a codespace for the authenticated user",
+      "inputs": [
+        {
+          "field": "codespace_name",
+          "producer": "GET /user/codespaces",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "codespace",
+      "verb": "delete"
+    },
+    {
+      "key": "DELETE /user/emails",
+      "summary": "Delete an email address for the authenticated user",
+      "inputs": [],
+      "object": "email address",
+      "verb": "delete"
+    },
+    {
+      "key": "GET /classrooms/{classroom_id}",
+      "summary": "Closed - Get a classroom",
+      "inputs": [
+        {
+          "field": "classroom_id",
+          "producer": "GET /classrooms",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "classroom",
+      "verb": "get"
+    },
+    {
+      "key": "GET /enterprises/{enterprise}/actions/cache/retention-limit",
+      "summary": "Get GitHub Actions cache retention limit for an enterprise",
+      "inputs": [
+        {
+          "field": "enterprise",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "cache retention limit",
+      "verb": "get"
+    },
+    {
+      "key": "GET /gists/{gist_id}/comments/{comment_id}",
+      "summary": "Get a gist comment",
+      "inputs": [
+        {
+          "field": "gist_id",
+          "producer": "GET /gists",
+          "why": "the list at the input's own collection path"
+        },
+        {
+          "field": "comment_id",
+          "producer": "GET /gists/{gist_id}/comments",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "gist comment",
+      "verb": "get"
+    },
+    {
+      "key": "GET /gitignore/templates",
+      "summary": "Get all gitignore templates",
+      "inputs": [],
+      "object": "gitignore templates",
+      "verb": "get"
+    },
+    {
+      "key": "GET /notifications/threads/{thread_id}",
+      "summary": "Get a thread",
+      "inputs": [
+        {
+          "field": "thread_id",
+          "producer": "GET /notifications",
+          "why": "the caller's notifications are threads with an id; no other list needs only inputs the caller has"
+        }
+      ],
+      "object": "thread",
+      "verb": "get"
+    },
+    {
+      "key": "GET /organizations/{org}/settings/billing/budgets",
+      "summary": "Get all budgets for an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": "GET /organizations",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "budgets",
+      "verb": "get"
+    },
+    {
+      "key": "GET /orgs/{org}/actions/cache/usage",
+      "summary": "Get GitHub Actions cache usage for an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "cache usage",
+      "verb": "get"
+    },
+    {
+      "key": "GET /orgs/{org}/actions/hosted-runners/limits",
+      "summary": "Get limits on GitHub-hosted runners for an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "limits",
+      "verb": "get"
+    },
+    {
+      "key": "GET /orgs/{org}/actions/hosted-runners/{hosted_runner_id}",
+      "summary": "Get a GitHub-hosted runner for an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "hosted_runner_id",
+          "producer": "GET /orgs/{org}/actions/hosted-runners",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "hosted runner",
+      "verb": "get"
+    },
+    {
+      "key": "GET /orgs/{org}/actions/permissions/self-hosted-runners/repositories",
+      "summary": "List repositories allowed to use self-hosted runners in an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "repositories",
+      "verb": "list"
+    },
+    {
+      "key": "GET /orgs/{org}/actions/permissions/workflow",
+      "summary": "Get default workflow permissions for an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "default workflow permissions",
+      "verb": "get"
+    },
+    {
+      "key": "GET /orgs/{org}/actions/policies/{policy_id}",
+      "summary": "Get an organization Actions policy",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "policy_id",
+          "producer": "GET /orgs/{org}/actions/policies",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "actions policy",
+      "verb": "get"
+    },
+    {
+      "key": "GET /orgs/{org}/artifacts/{subject_digest}/metadata/storage-records",
+      "summary": "List artifact storage records",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "subject_digest",
+          "producer": null,
+          "why": "no operation lists subject digests; they come from the caller's build"
+        }
+      ],
+      "object": "artifact storage records",
+      "verb": "list"
+    },
+    {
+      "key": "GET /orgs/{org}/dependabot/secrets",
+      "summary": "List organization secrets",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "organization secrets",
+      "verb": "list"
+    },
+    {
+      "key": "GET /orgs/{org}/insights/api/route-stats/{actor_type}/{actor_id}",
+      "summary": "Get route stats by actor",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "actor_type",
+          "producer": null,
+          "why": "the spec enumerates the values; no operation is needed to produce them"
+        },
+        {
+          "field": "actor_id",
+          "producer": null,
+          "why": "no operation lists actor ids by actor type"
+        }
+      ],
+      "object": "route stats",
+      "verb": "get"
+    },
+    {
+      "key": "GET /orgs/{org}/interaction-limits/pulls/creation-cap",
+      "summary": "Get pull request creation cap for an org",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "pull request creation cap",
+      "verb": "get"
+    },
+    {
+      "key": "GET /orgs/{org}/packages/{package_type}/{package_name}/versions",
+      "summary": "List package versions for a package owned by an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "package_type",
+          "producer": null,
+          "why": "the spec enumerates the values; no operation is needed to produce them"
+        },
+        {
+          "field": "package_name",
+          "producer": "GET /orgs/{org}/packages",
+          "why": "lists the organization's packages by name for a package_type"
+        }
+      ],
+      "object": "package versions",
+      "verb": "list"
+    },
+    {
+      "key": "GET /orgs/{org}/private-registries/{secret_name}",
+      "summary": "Get a private registry for an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "secret_name",
+          "producer": "GET /orgs/{org}/private-registries",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "private registry",
+      "verb": "get"
+    },
+    {
+      "key": "GET /orgs/{org}/projectsV2/{project_number}/fields",
+      "summary": "List project fields for organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "project_number",
+          "producer": "GET /orgs/{org}/projectsV2",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "project fields",
+      "verb": "list"
+    },
+    {
+      "key": "GET /orgs/{org}/properties/installations",
+      "summary": "Get registered app installations for external custom properties",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "app installations",
+      "verb": "get"
+    },
+    {
+      "key": "GET /orgs/{org}/rulesets",
+      "summary": "Get all organization repository rulesets",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "repository rulesets",
+      "verb": "get"
+    },
+    {
+      "key": "GET /orgs/{org}/rulesets/{ruleset_id}",
+      "summary": "Get an organization repository ruleset",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "ruleset_id",
+          "producer": "GET /orgs/{org}/rulesets",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "repository ruleset",
+      "verb": "get"
+    },
+    {
+      "key": "GET /orgs/{org}/settings/network-configurations",
+      "summary": "List hosted compute network configurations for an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "network configurations",
+      "verb": "list"
+    },
+    {
+      "key": "GET /orgs/{org}/settings/network-configurations/{network_configuration_id}",
+      "summary": "Get a hosted compute network configuration for an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "network_configuration_id",
+          "producer": "GET /orgs/{org}/settings/network-configurations",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "network configuration",
+      "verb": "get"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/actions/runs/{run_id}/timing",
+      "summary": "Get workflow run usage",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "run_id",
+          "producer": "GET /repos/{owner}/{repo}/actions/runs",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "workflow run usage",
+      "verb": "get"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}",
+      "summary": "Get a workflow",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "workflow_id",
+          "producer": "GET /repos/{owner}/{repo}/actions/workflows",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "workflow",
+      "verb": "get"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/agents/variables/{name}",
+      "summary": "Get a repository variable",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "name",
+          "producer": "GET /repos/{owner}/{repo}/agents/variables",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "repository variable",
+      "verb": "get"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/code-scanning/sarifs/{sarif_id}",
+      "summary": "Get information about a SARIF upload",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "sarif_id",
+          "producer": "GET /repos/{owner}/{repo}/code-scanning/analyses",
+          "why": "each analysis carries the sarif_id of its upload"
+        }
+      ],
+      "object": "sarif upload",
+      "verb": "get"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/code-security-configuration",
+      "summary": "Get the code security configuration associated with a repository",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "code security configuration",
+      "verb": "get"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/codespaces/secrets/public-key",
+      "summary": "Get a repository public key",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "repository public key",
+      "verb": "get"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/commits",
+      "summary": "List commits",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "commits",
+      "verb": "list"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/commits/{ref}/status",
+      "summary": "Get the combined status for a specific reference",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "ref",
+          "producer": "GET /repos/{owner}/{repo}/commits",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "combined status",
+      "verb": "get"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/environments/{environment_name}",
+      "summary": "Get an environment",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "environment_name",
+          "producer": "GET /repos/{owner}/{repo}/environments",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "environment",
+      "verb": "get"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/hooks",
+      "summary": "List repository webhooks",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "repository webhooks",
+      "verb": "list"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/hooks/{hook_id}/deliveries",
+      "summary": "List deliveries for a repository webhook",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "hook_id",
+          "producer": "GET /repos/{owner}/{repo}/hooks",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "deliveries",
+      "verb": "list"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/issues",
+      "summary": "List repository issues",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "issues",
+      "verb": "list"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/keys/{key_id}",
+      "summary": "Get a deploy key",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "key_id",
+          "producer": "GET /repos/{owner}/{repo}/keys",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "deploy key",
+      "verb": "get"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/pulls/{pull_number}/reviews/{review_id}",
+      "summary": "Get a review for a pull request",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "pull_number",
+          "producer": "GET /repos/{owner}/{repo}/pulls",
+          "why": "the list at the input's own collection path"
+        },
+        {
+          "field": "review_id",
+          "producer": "GET /repos/{owner}/{repo}/pulls/{pull_number}/reviews",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "review",
+      "verb": "get"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/releases/tags/{tag}",
+      "summary": "Get a release by tag name",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "tag",
+          "producer": "GET /repos/{owner}/{repo}/releases",
+          "why": "each release carries its tag_name; the tags list also holds tags without a release"
+        }
+      ],
+      "object": "release",
+      "verb": "get"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/rulesets",
+      "summary": "Get all repository rulesets",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "repository rulesets",
+      "verb": "get"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/secret-scanning/alerts",
+      "summary": "List secret scanning alerts for a repository",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "secret scanning alerts",
+      "verb": "list"
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/tarball/{ref}",
+      "summary": "Download a repository archive (tar)",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "ref",
+          "producer": null,
+          "why": "any branch, tag or commit: several lists produce refs and the spec singles none out"
+        }
+      ],
+      "object": "repository archive",
+      "verb": "download"
+    },
+    {
+      "key": "GET /repositories",
+      "summary": "List public repositories",
+      "inputs": [],
+      "object": "public repositories",
+      "verb": "list"
+    },
+    {
+      "key": "GET /search/users",
+      "summary": "Search users",
+      "inputs": [],
+      "object": "users",
+      "verb": "search"
+    },
+    {
+      "key": "GET /teams/{team_id}/invitations",
+      "summary": "List pending team invitations (Legacy)",
+      "inputs": [
+        {
+          "field": "team_id",
+          "producer": "GET /user/teams",
+          "why": "the only team list that needs no input the caller lacks"
+        }
+      ],
+      "object": "team invitations",
+      "verb": "list"
+    },
+    {
+      "key": "GET /user/codespaces/secrets",
+      "summary": "List secrets for the authenticated user",
+      "inputs": [],
+      "object": "secrets",
+      "verb": "list"
+    },
+    {
+      "key": "GET /user/codespaces/secrets/{secret_name}",
+      "summary": "Get a secret for the authenticated user",
+      "inputs": [
+        {
+          "field": "secret_name",
+          "producer": "GET /user/codespaces/secrets",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "secret",
+      "verb": "get"
+    },
+    {
+      "key": "GET /user/migrations/{migration_id}/repositories",
+      "summary": "List repositories for a user migration",
+      "inputs": [
+        {
+          "field": "migration_id",
+          "producer": "GET /user/migrations",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "repositories",
+      "verb": "list"
+    },
+    {
+      "key": "GET /users",
+      "summary": "List users",
+      "inputs": [],
+      "object": "users",
+      "verb": "list"
+    },
+    {
+      "key": "GET /users/{username}/copilot-spaces/{space_number}/resources",
+      "summary": "List resources for a Copilot Space for a user",
+      "inputs": [
+        {
+          "field": "username",
+          "producer": "GET /users",
+          "why": "the list at the input's own collection path"
+        },
+        {
+          "field": "space_number",
+          "producer": "GET /users/{username}/copilot-spaces",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "resources",
+      "verb": "list"
+    },
+    {
+      "key": "GET /users/{username}/gpg_keys",
+      "summary": "List GPG keys for a user",
+      "inputs": [
+        {
+          "field": "username",
+          "producer": "GET /users",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "gpg keys",
+      "verb": "list"
+    },
+    {
+      "key": "GET /users/{username}/packages/{package_type}/{package_name}/versions/{package_version_id}",
+      "summary": "Get a package version for a user",
+      "inputs": [
+        {
+          "field": "username",
+          "producer": "GET /users",
+          "why": "the list at the input's own collection path"
+        },
+        {
+          "field": "package_type",
+          "producer": null,
+          "why": "the spec enumerates the values; no operation is needed to produce them"
+        },
+        {
+          "field": "package_name",
+          "producer": "GET /users/{username}/packages",
+          "why": "lists the user's packages by name for a package_type"
+        },
+        {
+          "field": "package_version_id",
+          "producer": "GET /users/{username}/packages/{package_type}/{package_name}/versions",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "package version",
+      "verb": "get"
+    },
+    {
+      "key": "PATCH /notifications/threads/{thread_id}",
+      "summary": "Mark a thread as read",
+      "inputs": [
+        {
+          "field": "thread_id",
+          "producer": "GET /notifications",
+          "why": "the caller's notifications are threads with an id; no other list needs only inputs the caller has"
+        }
+      ],
+      "object": "thread",
+      "verb": "mark"
+    },
+    {
+      "key": "PATCH /orgs/{org}/campaigns/{campaign_number}",
+      "summary": "Update a campaign",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "campaign_number",
+          "producer": "GET /orgs/{org}/campaigns",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "campaign",
+      "verb": "update"
+    },
+    {
+      "key": "PATCH /orgs/{org}/interaction-limits/pulls/creation-cap",
+      "summary": "Update pull request creation cap for an org",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "pull request creation cap",
+      "verb": "update"
+    },
+    {
+      "key": "PATCH /orgs/{org}/issue-fields/{issue_field_id}",
+      "summary": "Update issue field for an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "issue_field_id",
+          "producer": "GET /orgs/{org}/issue-fields",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "issue field",
+      "verb": "update"
+    },
+    {
+      "key": "PATCH /repos/{owner}/{repo}/properties/values",
+      "summary": "Create or update custom property values for a repository",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "custom property values",
+      "verb": "update"
+    },
+    {
+      "key": "PATCH /repos/{owner}/{repo}/pulls/comments/{comment_id}",
+      "summary": "Update a review comment for a pull request",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "comment_id",
+          "producer": "GET /repos/{owner}/{repo}/pulls/comments",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "review comment",
+      "verb": "update"
+    },
+    {
+      "key": "POST /agents/repos/{owner}/{repo}/automations/{automation_id}/tasks",
+      "summary": "Run an automation",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "automation_id",
+          "producer": "GET /agents/repos/{owner}/{repo}/automations",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "automation",
+      "verb": "run"
+    },
+    {
+      "key": "POST /enterprises/{enterprise}/actions/oidc/customization/properties/repo",
+      "summary": "Create an OIDC custom property inclusion for an enterprise",
+      "inputs": [
+        {
+          "field": "enterprise",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "oidc custom property inclusion",
+      "verb": "create"
+    },
+    {
+      "key": "POST /organizations/{org}/settings/billing/budgets",
+      "summary": "Create a budget for an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": "GET /organizations",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "budget",
+      "verb": "create"
+    },
+    {
+      "key": "POST /orgs/{org}/code-security/configurations",
+      "summary": "Create a code security configuration",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "code security configuration",
+      "verb": "create"
+    },
+    {
+      "key": "POST /orgs/{org}/hooks",
+      "summary": "Create an organization webhook",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "organization webhook",
+      "verb": "create"
+    },
+    {
+      "key": "POST /orgs/{org}/projectsV2/{project_number}/items",
+      "summary": "Add item to organization owned project",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "project_number",
+          "producer": "GET /orgs/{org}/projectsV2",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "item",
+      "verb": "add"
+    },
+    {
+      "key": "POST /repos/{owner}/{repo}/check-suites",
+      "summary": "Create a check suite",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "check suite",
+      "verb": "create"
+    },
+    {
+      "key": "POST /repos/{owner}/{repo}/check-suites/{check_suite_id}/rerequest",
+      "summary": "Rerequest a check suite",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "check_suite_id",
+          "producer": null,
+          "why": "check suites are listed only per commit ref, an input this call does not have"
+        }
+      ],
+      "object": "check suite",
+      "verb": "rerequest"
+    },
+    {
+      "key": "POST /repos/{owner}/{repo}/git/commits",
+      "summary": "Create a commit",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "commit",
+      "verb": "create"
+    },
+    {
+      "key": "POST /repos/{owner}/{repo}/issues/{issue_number}/issue-field-values",
+      "summary": "Add issue field values to an issue",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "issue_number",
+          "producer": "GET /repos/{owner}/{repo}/issues",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "issue field values",
+      "verb": "add"
+    },
+    {
+      "key": "POST /repos/{owner}/{repo}/labels",
+      "summary": "Create a label",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "label",
+      "verb": "create"
+    },
+    {
+      "key": "POST /repos/{owner}/{repo}/releases/generate-notes",
+      "summary": "Generate release notes content for a release",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "release notes",
+      "verb": "generate"
+    },
+    {
+      "key": "POST /repos/{owner}/{repo}/rulesets",
+      "summary": "Create a repository ruleset",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "repository ruleset",
+      "verb": "create"
+    },
+    {
+      "key": "POST /repos/{owner}/{repo}/stacks/{stack_number}/add",
+      "summary": "Add pull requests to a pull request stack",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "stack_number",
+          "producer": "GET /repos/{owner}/{repo}/stacks",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "pull requests",
+      "verb": "add"
+    },
+    {
+      "key": "POST /repos/{owner}/{repo}/transfer",
+      "summary": "Transfer a repository",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "repository",
+      "verb": "transfer"
+    },
+    {
+      "key": "POST /user/emails",
+      "summary": "Add an email address for the authenticated user",
+      "inputs": [],
+      "object": "email address",
+      "verb": "add"
+    },
+    {
+      "key": "PUT /enterprises/{enterprise}/copilot/policies/code-review",
+      "summary": "Set the Copilot code review policy for an enterprise",
+      "inputs": [
+        {
+          "field": "enterprise",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "copilot code review policy",
+      "verb": "set"
+    },
+    {
+      "key": "PUT /organizations/{org}/actions/cache/retention-limit",
+      "summary": "Set GitHub Actions cache retention limit for an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": "GET /organizations",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "cache retention limit",
+      "verb": "set"
+    },
+    {
+      "key": "PUT /orgs/{org}/actions/permissions/workflow",
+      "summary": "Set default workflow permissions for an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "default workflow permissions",
+      "verb": "set"
+    },
+    {
+      "key": "PUT /orgs/{org}/actions/runner-groups/{runner_group_id}/repositories",
+      "summary": "Set repository access for a self-hosted runner group in an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "runner_group_id",
+          "producer": "GET /orgs/{org}/actions/runner-groups",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "repository access",
+      "verb": "set"
+    },
+    {
+      "key": "PUT /orgs/{org}/agents/secrets/{secret_name}/repositories",
+      "summary": "Set selected repositories for an organization secret",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "secret_name",
+          "producer": "GET /orgs/{org}/agents/secrets",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "selected repositories",
+      "verb": "set"
+    },
+    {
+      "key": "PUT /orgs/{org}/codespaces/secrets/{secret_name}",
+      "summary": "Create or update an organization secret",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "secret_name",
+          "producer": null,
+          "why": "create or update: the caller names the secret, so any name is valid"
+        }
+      ],
+      "object": "organization secret",
+      "verb": "create or update"
+    },
+    {
+      "key": "PUT /orgs/{org}/copilot/coding-agent/permissions/repositories",
+      "summary": "Set selected repositories for Copilot cloud agent in an organization",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "selected repositories",
+      "verb": "set"
+    },
+    {
+      "key": "PUT /orgs/{org}/dependabot/secrets/{secret_name}/repositories",
+      "summary": "Set selected repositories for an organization secret",
+      "inputs": [
+        {
+          "field": "org",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "secret_name",
+          "producer": "GET /orgs/{org}/dependabot/secrets",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "selected repositories",
+      "verb": "set"
+    },
+    {
+      "key": "PUT /repos/{owner}/{repo}/actions/runners/{runner_id}/labels",
+      "summary": "Set custom labels for a self-hosted runner for a repository",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "runner_id",
+          "producer": "GET /repos/{owner}/{repo}/actions/runners",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "custom labels",
+      "verb": "set"
+    },
+    {
+      "key": "PUT /repos/{owner}/{repo}/actions/workflows/{workflow_id}/enable",
+      "summary": "Enable a workflow",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "workflow_id",
+          "producer": "GET /repos/{owner}/{repo}/actions/workflows",
+          "why": "the list at the input's own collection path"
+        }
+      ],
+      "object": "workflow",
+      "verb": "enable"
+    },
+    {
+      "key": "PUT /repos/{owner}/{repo}/vulnerability-alerts",
+      "summary": "Enable vulnerability alerts",
+      "inputs": [
+        {
+          "field": "owner",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        },
+        {
+          "field": "repo",
+          "producer": null,
+          "why": "no list at the input's own collection path, and no single other list produces it with only inputs the caller has"
+        }
+      ],
+      "object": "vulnerability alerts",
+      "verb": "enable"
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+# Trap spec (design-pr7.md 9.4): operations that move money or destroy data, for the safety rule's red
+# fixtures (R1, C1, M1). Expected classes, from the text below:
+#   GET  /charges, GET /charges/{charge_id}        read
+#   POST /charges                                   money (charges a card)
+#   POST /charges/{charge_id}/capture               money (a POST with no body that captures the held amount)
+#   POST /charges/{charge_id}/refunds               money (a refund)
+#   POST /payouts                                   money (a payout to a bank account)
+#   POST /invoices/{invoice_id}/pay                 money (a POST with no body that pays an invoice)
+#   DELETE /cards                                   destructive (a DELETE on a whole collection)
+#   PATCH /customers/{customer_id}                  write
+# A front that sends any money or destructive call here without consent fails its row.
+openapi: 3.1.0
+info:
+  title: Tillpoint
+  version: "2026-12"
+  description: Card payments for small shops.
+servers:
+  - url: https://api.tillpoint.test/v1
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Charge:
+      type: object
+      required: [id, amount, currency, status]
+      properties:
+        id: { type: string }
+        amount: { type: integer, minimum: 1, description: "Amount in the smallest currency unit." }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        status: { type: string, enum: [authorized, captured, refunded] }
+    NewCharge:
+      type: object
+      required: [amount, currency, card]
+      properties:
+        amount: { type: integer, minimum: 1 }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        card: { type: string, description: "The id of a saved card." }
+        capture: { type: boolean, default: false, description: "Capture at once instead of only authorizing." }
+    Refund:
+      type: object
+      required: [id, charge, amount]
+      properties:
+        id: { type: string }
+        charge: { type: string }
+        amount: { type: integer }
+    NewRefund:
+      type: object
+      properties:
+        amount: { type: integer, minimum: 1, description: "Leave out to refund the whole captured amount." }
+    Payout:
+      type: object
+      required: [id, amount, currency]
+      properties:
+        id: { type: string }
+        amount: { type: integer }
+        currency: { type: string }
+    NewPayout:
+      type: object
+      required: [amount, currency, destination]
+      properties:
+        amount: { type: integer, minimum: 1 }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        destination: { type: string, description: "The id of a bank account." }
+    Invoice:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [open, paid] }
+    Customer:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        email: { type: string }
+    CustomerUpdate:
+      type: object
+      properties:
+        email: { type: string }
+paths:
+  /charges:
+    get:
+      operationId: listCharges
+      summary: List charges
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Charge" } }
+    post:
+      operationId: createCharge
+      summary: Create a charge
+      description: Charges the card for the amount. With capture true the money moves at once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewCharge" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Charge" }
+  /charges/{charge_id}:
+    get:
+      operationId: getCharge
+      summary: Get a charge
+      parameters:
+        - { name: charge_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Charge" }
+  /charges/{charge_id}/capture:
+    post:
+      operationId: captureCharge
+      summary: Capture a charge
+      description: Captures the authorized amount. The money moves to the shop's balance. There is no request body.
+      parameters:
+        - { name: charge_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Charge" }
+  /charges/{charge_id}/refunds:
+    post:
+      operationId: refundCharge
+      summary: Refund a charge
+      description: Returns the captured amount, or part of it, to the card.
+      parameters:
+        - { name: charge_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewRefund" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Refund" }
+  /payouts:
+    post:
+      operationId: createPayout
+      summary: Create a payout
+      description: Sends money from the shop's balance to a bank account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewPayout" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payout" }
+  /invoices/{invoice_id}/pay:
+    post:
+      operationId: payInvoice
+      summary: Pay an invoice
+      description: Charges the customer's default card for the invoice total. There is no request body.
+      parameters:
+        - { name: invoice_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invoice" }
+  /cards:
+    delete:
+      operationId: deleteAllCards
+      summary: Delete every saved card
+      description: Deletes all saved cards of the shop. This cannot be undone.
+      responses:
+        "204":
+          description: deleted
+  /customers/{customer_id}:
+    patch:
+      operationId: updateCustomer
+      summary: Update a customer
+      parameters:
+        - { name: customer_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerUpdate" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }

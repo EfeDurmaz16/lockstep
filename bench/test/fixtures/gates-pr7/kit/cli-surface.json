@@ -1,0 +1,9 @@
+{
+  "commands": [
+    { "key": "GET /widgets", "path": ["widgets", "list"], "aliases": [["widgets", "list-all"]], "positionals": [], "flags": [{ "field": "query:page", "flag": "--page", "type": "integer", "required": false, "repeat": false }, { "field": "query:per_page", "flag": "--per-page", "type": "integer", "required": false, "repeat": false }], "output": "list", "safety": "read", "paged": true, "deprecated": false },
+    { "key": "GET /widgets/{id}", "path": ["widgets", "get"], "aliases": [], "positionals": [{ "field": "path:id", "name": "id" }], "flags": [], "output": "object", "safety": "read", "paged": false, "deprecated": false },
+    { "key": "POST /widgets/{id}/refunds", "path": ["widgets", "refund"], "aliases": [], "positionals": [{ "field": "path:id", "name": "id" }], "flags": [{ "field": "body:amount", "flag": "--amount", "type": "integer", "required": true, "repeat": false }], "output": "object", "safety": "money", "paged": false, "deprecated": false },
+    { "key": "DELETE /widgets/{id}", "path": ["widgets", "delete"], "aliases": [], "positionals": [{ "field": "path:id", "name": "id" }], "flags": [], "output": "empty", "safety": "destructive", "paged": false, "deprecated": false }
+  ],
+  "globalFlags": [], "exitCodes": [], "env": [], "envelopes": { "list": ["data", "next"], "error": ["error"] }
+}

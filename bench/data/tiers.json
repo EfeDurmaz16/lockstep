@@ -13,7 +13,7 @@
         "docs": ["resend", "harbor"]
       },
       "factKits": ["trap:title-api", "harbor"],
-      "trapSpecs": ["trap:title-api"],
+      "trapSpecs": ["trap:title-api", "trap:money-moves", "trap:reserved-flags", "trap:page-styles", "trap:recursive-schema", "trap:oneof-scalar"],
       "perf": false,
       "journeys": ["J01", "J05"]
     },
@@ -24,12 +24,12 @@
         "ts-sdk": ["resend", "pagerduty", "hetzner-cloud", "openai", "harbor"],
         "py-sdk": ["resend", "pagerduty", "hetzner-cloud", "openai", "harbor"],
         "go-sdk": ["resend", "pagerduty", "hetzner-cloud", "openai", "harbor"],
-        "cli": ["resend", "pagerduty", "hetzner-cloud", "openai", "harbor"],
-        "mcp": ["resend", "pagerduty", "hetzner-cloud", "openai", "harbor"],
-        "docs": ["resend", "pagerduty", "hetzner-cloud", "openai", "harbor"]
+        "cli": ["resend", "pagerduty", "hetzner-cloud", "openai", "adyen-checkout", "harbor"],
+        "mcp": ["resend", "pagerduty", "hetzner-cloud", "openai", "adyen-checkout", "harbor"],
+        "docs": ["resend", "pagerduty", "hetzner-cloud", "openai", "adyen-checkout", "harbor"]
       },
       "factKits": ["trap:title-api", "harbor", "resend"],
-      "trapSpecs": ["trap:title-api"],
+      "trapSpecs": ["trap:title-api", "trap:money-moves", "trap:reserved-flags", "trap:page-styles", "trap:recursive-schema", "trap:oneof-scalar"],
       "perf": true,
       "journeys": ["J01", "J02", "J03", "J04", "J05"]
     },
@@ -45,7 +45,7 @@
         "docs": ["resend", "pagerduty", "hetzner-cloud", "openai", "github", "stripe", "harbor"]
       },
       "factKits": ["trap:title-api", "harbor", "resend", "openai"],
-      "trapSpecs": ["trap:title-api"],
+      "trapSpecs": ["trap:title-api", "trap:money-moves", "trap:reserved-flags", "trap:page-styles", "trap:recursive-schema", "trap:oneof-scalar"],
       "perf": true,
       "journeys": ["J01", "J02", "J03", "J04", "J05"]
     }

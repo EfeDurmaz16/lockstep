@@ -1,0 +1,13 @@
+{
+  "format": "lockstep.kit-table/1",
+  "identity": {
+    "product": "Fakeco", "slug": "fakeco", "version": "0.1.0", "envPrefix": "FAKECO",
+    "credentialEnv": "FAKECO_API_KEY", "extraCredentialEnv": {}, "baseUrlEnv": "FAKECO_BASE_URL",
+    "cliEnv": { "profile": "FAKECO_PROFILE", "configDir": "FAKECO_CONFIG_DIR", "debug": "FAKECO_DEBUG" },
+    "bins": { "cli": "fakeco", "mcp": "fakeco-mcp" },
+    "packages": { "npm": "fakeco" }
+  },
+  "context": [],
+  "groups": [{ "path": [], "children": ["widgets"], "operations": [] }],
+  "goldenPath": ["GET /widgets"]
+}

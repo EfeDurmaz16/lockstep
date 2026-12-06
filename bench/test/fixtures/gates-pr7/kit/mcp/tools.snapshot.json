@@ -1,0 +1,6 @@
+[
+  { "name": "fakeco_widgets_list", "title": "List widgets", "description": "List widgets.", "annotations": { "readOnlyHint": true, "destructiveHint": false }, "toolset": "widgets", "aliases": ["fakeco_list_widgets"], "_meta": { "io.lockstep/operation": "GET /widgets", "io.lockstep/safety": "read" } },
+  { "name": "fakeco_widgets_get", "title": "Get a widget", "description": "Get a widget.", "annotations": { "readOnlyHint": true, "destructiveHint": false }, "toolset": "widgets", "aliases": [], "_meta": { "io.lockstep/operation": "GET /widgets/{id}", "io.lockstep/safety": "read" } },
+  { "name": "fakeco_widgets_refund", "title": "Refund a widget", "description": "Refund a widget. Needs human approval.", "annotations": { "readOnlyHint": false, "destructiveHint": false }, "toolset": "widgets", "aliases": [], "_meta": { "io.lockstep/operation": "POST /widgets/{id}/refunds", "io.lockstep/safety": "money" } },
+  { "name": "fakeco_widgets_delete", "title": "Delete a widget", "description": "Delete a widget. Needs human approval.", "annotations": { "readOnlyHint": false, "destructiveHint": true }, "toolset": "widgets", "aliases": [], "_meta": { "io.lockstep/operation": "DELETE /widgets/{id}", "io.lockstep/safety": "destructive" } }
+]

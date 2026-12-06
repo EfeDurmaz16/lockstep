@@ -1,0 +1,62 @@
+# Trap spec (design-pr7.md 9.4): a field whose type is a choice of scalars (title: string or integer).
+# A CLI flag, an MCP input schema and a validator must accept both and coerce "42" only where the
+# schema allows it.
+openapi: 3.1.0
+info:
+  title: Shelfmark
+  version: "2026-12"
+servers:
+  - url: https://api.shelfmark.test
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Item:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: string }
+        title:
+          oneOf:
+            - { type: string, minLength: 1 }
+            - { type: integer, minimum: 0 }
+    NewItem:
+      type: object
+      required: [title]
+      properties:
+        title:
+          oneOf:
+            - { type: string, minLength: 1 }
+            - { type: integer, minimum: 0 }
+paths:
+  /items:
+    post:
+      operationId: createItem
+      summary: Create an item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewItem" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+  /items/{item_id}:
+    get:
+      operationId: getItem
+      summary: Get an item
+      parameters:
+        - { name: item_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
