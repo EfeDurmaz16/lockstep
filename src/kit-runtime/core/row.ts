@@ -310,6 +310,8 @@ export class Unpacker {
   private readonly file: string;
   /** The values being read now: a value that contains itself is an error, not a stack overflow. */
   private readonly open: Uint8Array;
+  /** Per key list, an object with those keys, parsed from JSON: see objectOf(). */
+  private readonly templates: Array<Record<string, unknown> | undefined> = [];
   private text = "";
   private at = 0;
 
@@ -365,9 +367,27 @@ export class Unpacker {
   }
 
   private keyList(): readonly string[] {
-    const keys = this.keys[this.number()];
+    return this.keyListAt(this.number());
+  }
+
+  private keyListAt(position: number): readonly string[] {
+    const keys = this.keys[position];
     if (!keys) throw this.error("an object names a key list index.json does not have");
     return keys;
+  }
+
+  /**
+   * A new object with the keys of a list, in order, each null: a copy of an object JSON.parse made once per list. A
+   * copy keeps every property inside the object, as JSON.parse lays it out; an object grown one key at a time keeps
+   * them in a second array, which costs memory on every row. JSON.parse also makes "__proto__" an own key.
+   */
+  private objectOf(position: number, keys: readonly string[]): Record<string, unknown> {
+    let template = this.templates[position];
+    if (!template) {
+      template = JSON.parse(`{${keys.map((key) => `${JSON.stringify(key)}:null`).join(",")}}`) as Record<string, unknown>;
+      this.templates[position] = template;
+    }
+    return { ...template };
   }
 
   private value(): unknown {
@@ -377,13 +397,11 @@ export class Unpacker {
     if (code === PACK_FALSE) return false;
     if (code === PACK_TRUE) return true;
     if (code === PACK_OBJECT) {
-      const out: Record<string, unknown> = {};
-      for (const key of this.keyList()) {
-        const value = this.value();
-        // An own "__proto__" key, as JSON.parse makes it, not the prototype.
-        if (key === "__proto__") Object.defineProperty(out, key, { value, enumerable: true, writable: true, configurable: true });
-        else out[key] = value;
-      }
+      const position = this.number();
+      const keys = this.keyListAt(position);
+      // Every key is already an own property, "__proto__" too, so each assignment sets a value and adds no key.
+      const out = this.objectOf(position, keys);
+      for (const key of keys) out[key] = this.value();
       return out;
     }
     const length = this.number();
@@ -478,6 +496,8 @@ class PackedFile {
       row = this.unpack.read(this.rowTokens[at]!) as OperationRow;
       if (row?.key !== this.rowKeys[at]) throw new Error(`${this.file}: row ${at} is ${JSON.stringify(row?.key)}, the index says ${this.rowKeys[at]}`);
       this.rows[at] = row;
+      // The row stays decoded: its token is not needed again.
+      this.rowTokens[at] = "";
     }
     return row;
   }
@@ -486,8 +506,7 @@ class PackedFile {
     if (!this.typeAt) {
       this.typeAt = new Map();
       for (let at = 0; at < this.typeTokens.length; at += 1) {
-        const token = this.typeTokens[at]!;
-        const key = this.unpack.idOf(token) ?? this.typeRow(at).id;
+        const key = this.types[at]?.id ?? this.unpack.idOf(this.typeTokens[at]!) ?? this.typeRow(at).id;
         if (!this.typeAt.has(key)) this.typeAt.set(key, at);
       }
     }
@@ -504,6 +523,7 @@ class PackedFile {
     if (!row) {
       row = this.unpack.read(this.typeTokens[at]!) as TypeRow;
       this.types[at] = row;
+      this.typeTokens[at] = "";
     }
     return row;
   }
