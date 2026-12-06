@@ -1,0 +1,178 @@
+{
+  "schema": "bench.docs-sites-lock/v1",
+  "pinnedAt": "2026-12-01",
+  "source": "PLAN.md section 11 Gate fixes six sites; design-pr9.md 7.3 has L0 pick ReadMe, Docusaurus, Redoc and a second Mintlify site. Each platform was observed from one public GET of the named page on 2026-12-01 (generator meta or asset hosts), not by detectPlatform, which is not built in this tree yet",
+  "rule": "G9-06 and G9-07 run on the snapshots of these 10 sites with their pinned spec and SDKs. Snapshots live outside the repository (design D8: BENCH_CORPUS_DIR, default <repo>/../lockstep-corpus/docs); this lock records URL, date, page count and the sha256 of the snapshot archive. A bench run never crawls a vendor site (cut X11).",
+  "pending": "No snapshot was taken in this stage: snapshot.state is pending on every site, with date, pages and archiveSha256 null. Taking them is a crawl of 10 vendor sites at volume, which the stage rules forbid from a bench run; it is a founder-run or a separate snapshot stage, after which detectPlatform must confirm each platform below and docs/extraction.json is hand-counted (20 pages per site).",
+  "counts": {
+    "sites": 10,
+    "byPlatform": {
+      "mintlify": 2,
+      "fern": 3,
+      "undecided": 1,
+      "generic": 1,
+      "readme": 1,
+      "docusaurus": 1,
+      "redoc": 1
+    },
+    "snapshotsTaken": 0
+  },
+  "sites": [
+    {
+      "id": "resend",
+      "org": "resend",
+      "url": "https://resend.com/docs",
+      "platform": "mintlify",
+      "chosenBy": "PLAN section 11",
+      "platformObserved": "MEASURED in campaign2/exemplar-docs-gold.md:126 (resend.com/docs, Mintlify, 424 pages in llms-full)",
+      "snapshot": {
+        "state": "pending",
+        "date": null,
+        "pages": null,
+        "archiveSha256": null,
+        "path": null
+      },
+      "spec": "resend/resend-openapi@0b2a456ec468f07eb2e6fac73f0a76fb5463823c resend.yaml (bench/data/corpus/specs53.lock.json)",
+      "sdks": [
+        "resend/resend-node",
+        "resend/resend-python"
+      ]
+    },
+    {
+      "id": "brevo",
+      "org": "brevo",
+      "url": "https://developers.brevo.com",
+      "platform": "fern",
+      "chosenBy": "PLAN section 11",
+      "platformObserved": "observed 2026-12-01: /reference HTML carries Fern markers (buildwithfern asset URLs)",
+      "snapshot": {
+        "state": "pending",
+        "date": null,
+        "pages": null,
+        "archiveSha256": null,
+        "path": null
+      }
+    },
+    {
+      "id": "elevenlabs",
+      "org": "elevenlabs",
+      "url": "https://elevenlabs.io/docs",
+      "platform": "fern",
+      "chosenBy": "PLAN section 11",
+      "platformObserved": "observed 2026-12-01: /docs/api-reference/introduction HTML carries Fern markers",
+      "snapshot": {
+        "state": "pending",
+        "date": null,
+        "pages": null,
+        "archiveSha256": null,
+        "path": null
+      }
+    },
+    {
+      "id": "twilio",
+      "org": "twilio",
+      "url": "https://www.twilio.com/docs",
+      "platform": null,
+      "chosenBy": "PLAN section 11",
+      "platformObserved": "observed 2026-12-01: /docs/usage/api carries no Mintlify, Fern, ReadMe, Docusaurus or Redoc marker; PLAN names no platform for it, so detectPlatform decides (generic expected, INFERRED)",
+      "snapshot": {
+        "state": "pending",
+        "date": null,
+        "pages": null,
+        "archiveSha256": null,
+        "path": null
+      }
+    },
+    {
+      "id": "cohere",
+      "org": "cohere",
+      "url": "https://docs.cohere.com",
+      "platform": "fern",
+      "chosenBy": "PLAN section 11",
+      "platformObserved": "observed 2026-12-01: /reference/about HTML carries Fern markers",
+      "snapshot": {
+        "state": "pending",
+        "date": null,
+        "pages": null,
+        "archiveSha256": null,
+        "path": null
+      }
+    },
+    {
+      "id": "jotform",
+      "org": "jotform",
+      "url": "https://api.jotform.com/docs/",
+      "platform": "generic",
+      "chosenBy": "PLAN section 11",
+      "platformObserved": "plain HTML with <script type=\"text/template\"> samples (regrade/fleet-report.md, internal/jotform-case.md 2b)",
+      "snapshot": {
+        "state": "pending",
+        "date": null,
+        "pages": null,
+        "archiveSha256": null,
+        "path": null
+      },
+      "labels": "bench/data/labels/wire/fleet/jotform-samples.json"
+    },
+    {
+      "id": "asana",
+      "org": "asana",
+      "url": "https://developers.asana.com/reference/rest-api-reference",
+      "platform": "readme",
+      "chosenBy": "l0-labels pick (ReadMe slot): an org with pinned SDKs (fleets.lock) and a public spec (Asana/openapi)",
+      "platformObserved": "observed 2026-12-01: the page loads 103 cdn.readme.io and 16 files.readme.io assets",
+      "snapshot": {
+        "state": "pending",
+        "date": null,
+        "pages": null,
+        "archiveSha256": null,
+        "path": null
+      }
+    },
+    {
+      "id": "ory",
+      "org": "ory",
+      "url": "https://www.ory.sh/docs/",
+      "platform": "docusaurus",
+      "chosenBy": "l0-labels pick (Docusaurus slot): an org in the identity corpus with pinned SDKs",
+      "platformObserved": "observed 2026-12-01: <meta name=\"generator\" content=\"Docusaurus v3.10.2\">",
+      "snapshot": {
+        "state": "pending",
+        "date": null,
+        "pages": null,
+        "archiveSha256": null,
+        "path": null
+      }
+    },
+    {
+      "id": "lob",
+      "org": "lob",
+      "url": "https://docs.lob.com/",
+      "platform": "redoc",
+      "chosenBy": "l0-labels pick (Redoc slot): an org in the content-commerce corpus with pinned SDKs",
+      "platformObserved": "observed 2026-12-01: the page is a Redoc render (221 redoc markers)",
+      "snapshot": {
+        "state": "pending",
+        "date": null,
+        "pages": null,
+        "archiveSha256": null,
+        "path": null
+      }
+    },
+    {
+      "id": "dwolla",
+      "org": "dwolla",
+      "url": "https://developers.dwolla.com/",
+      "platform": "mintlify",
+      "chosenBy": "l0-labels pick (second Mintlify slot): an org with a pinned CLI and SDKs (dwolla-cli is in handbuilt.lock.json)",
+      "platformObserved": "observed 2026-12-01: <meta name=\"generator\" content=\"Mintlify\">",
+      "snapshot": {
+        "state": "pending",
+        "date": null,
+        "pages": null,
+        "archiveSha256": null,
+        "path": null
+      }
+    }
+  ]
+}

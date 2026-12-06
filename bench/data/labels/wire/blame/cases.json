@@ -1,0 +1,2437 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/blame/cases",
+  "level": "wire",
+  "tool": "triangulate",
+  "source": "campaign2 corpus reports (corpus-*.md), exemplar-docs-gold.md, internal/jotform-case.md and bench/data/labels/wire/fleet/known-drift.json; every pin from bench/data/corpus/fleets.lock.json unless the case names another; on 2026-12-01 the Slack, Supabase, DocuSign, Resend and Plaid facts were re-read with public unauthenticated GETs of raw.githubusercontent.com and git ls-remote; the Harbor cases come from this repository's fixtures",
+  "provenance": "recorded",
+  "labeledBy": "PR 9 stage l0-labels agent, without reading src/triangulate",
+  "labeledAt": "2026-12-01",
+  "rule": "One case is one ClaimKey with the claims of each artifact (value per design 3.1; for operation aspects true means the artifact sends or declares it, false is made only with the proof the claim's evidenceClass names). expectedLineage is the lineage design 4.6 should give the claim. expected.blamed is the stale artifact a correct triangulator names from these claims and lineage facts, sorted; empty means it must name none (controls). expected.rule is the BlameRule design 3.2 names for the case. staleInFact is what the source says about the world, which for a control may name an artifact the claims cannot decide. A spec claim's evidenceClass is static-resolved: the claim is what the fully loaded file says. split: builders tune on the 20 tune cases only; the 20 heldout cases are scored and printed on their own line (design 7.3). Seeds of design 7.3 are all present except where counts below say otherwise; the remainder come from known-drift items with three or more artifacts.",
+  "seed": "pr9-blame-2026-12-01",
+  "splitRule": "controls and non-controls each ordered by sha256(seed + id), concatenated, then alternated tune, heldout",
+  "counts": {
+    "cases": 40,
+    "tune": 20,
+    "heldout": 20,
+    "controls": 13,
+    "controlsTune": 7,
+    "controlsHeldout": 6,
+    "synthetic": 9,
+    "hard": 1,
+    "bySeed": {
+      "resend": 2,
+      "square": 3,
+      "slack": 5,
+      "supabase": 5,
+      "docusign": 5,
+      "netlify": 1,
+      "harbor-synthetic": 9,
+      "known-drift": 10
+    },
+    "byRule": {
+      "minority-of-three": 15,
+      "two-voices": 8,
+      "version-precedence": 6,
+      "agree": 1,
+      "api-corroborated": 3,
+      "documents-against-api": 1,
+      "self-contradiction": 2,
+      "tie": 3,
+      "low-evidence": 1
+    }
+  },
+  "leftOut": [
+    {
+      "what": "Square GET /oauth2/authorize python line",
+      "why": "corpus-payments.md:240 names node and python as callers but gives a line only for node; the python claim's at points to the report"
+    },
+    {
+      "what": "a ninth synthetic Harbor case",
+      "why": "design 7.3 asks for 8 synthetic cases covering every BlameRule; there are 9 rules in design 3.2 (agree included), so 9 synthetic cases are written, one per rule, and the known-drift share is 10 instead of 11"
+    },
+    {
+      "what": "known-drift items not used (66 of 76)",
+      "why": "40 reached; items were taken in this order: a single operation key named in the item, three or more artifacts with pins in fleets.lock, and every value sourced. Not used for a reason other than the count: regrade-brevo-whatsapp-typo (the lineage of brevo python against the spec is not sourced, so the expected voice count is unknown), corpus-payments-07 coinbase and corpus-identity-05 descope (generator lineage or verb not in the report), corpus-payments-05 razorpay (the MCP's hand-built URL is not pinned), corpus-messaging-05 mailgun (absence marked 'needs a human confirm'), corpus-observability-07 posthog (whether the environments path is an alias is unknown)"
+    },
+    {
+      "what": "resend-python as a voice on the Resend cases",
+      "why": "its Email TypedDict omits scheduled_at and tags, which is not an absence proof; adding it would turn the case into a tie"
+    }
+  ],
+  "cases": [
+    {
+      "id": "resend-get-email-scheduled-at",
+      "split": "tune",
+      "seed": "resend",
+      "control": false,
+      "title": "GET /emails/{email_id} response field scheduled_at: the docs and resend-node have it, the public spec does not",
+      "key": {
+        "operation": "GET /emails/{email_id}",
+        "aspect": "response-field",
+        "name": "scheduled_at"
+      },
+      "claims": [
+        {
+          "artifact": "docs",
+          "pin": "https://resend.com/docs/api-reference/emails/retrieve-email.md (fetched 2026-12-01)",
+          "value": true,
+          "evidenceClass": "declared",
+          "at": "retrieve-email.md:127 (response example)",
+          "expectedLineage": "docs"
+        },
+        {
+          "artifact": "sdk:node",
+          "pin": "resend/resend-node@ebbf51acba963b06a7028f0f636d427d790fea82",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/emails/interfaces/get-email-options.interface.ts:30",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "spec",
+          "pin": "resend/resend-openapi@0b2a456ec468f07eb2e6fac73f0a76fb5463823c",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "resend.yaml:4457 (components.schemas.Email, the 200 body of GET /emails/{email_id} at resend.yaml:94)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "none (hand-written)"
+          }
+        },
+        "spec": {
+          "url": "https://raw.githubusercontent.com/resend/resend-openapi/0b2a456ec468f07eb2e6fac73f0a76fb5463823c/resend.yaml"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "spec"
+        ],
+        "blame": "spec",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "spec",
+      "link": "https://github.com/resend/resend-node/blob/ebbf51acba963b06a7028f0f636d427d790fea82/src/emails/interfaces/get-email-options.interface.ts#L30",
+      "source": "experiments/research/2026-11-17/campaign2/exemplar-docs-gold.md:194 (MEASURED); re-read on 2026-12-01 at the pins",
+      "note": "resend-python 11cb1ee's Email TypedDict (resend/emails/_email.py) also omits the field; it is left out because an omitted key in a response type is not an absence proof"
+    },
+    {
+      "id": "resend-get-email-tags",
+      "split": "heldout",
+      "seed": "resend",
+      "control": false,
+      "title": "GET /emails/{email_id} response field tags: the docs and resend-node have it, the public spec does not",
+      "key": {
+        "operation": "GET /emails/{email_id}",
+        "aspect": "response-field",
+        "name": "tags"
+      },
+      "claims": [
+        {
+          "artifact": "docs",
+          "pin": "https://resend.com/docs/api-reference/emails/retrieve-email.md (fetched 2026-12-01)",
+          "value": true,
+          "evidenceClass": "declared",
+          "at": "retrieve-email.md:128 (response example)",
+          "expectedLineage": "docs"
+        },
+        {
+          "artifact": "sdk:node",
+          "pin": "resend/resend-node@ebbf51acba963b06a7028f0f636d427d790fea82",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/emails/interfaces/get-email-options.interface.ts:27",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "spec",
+          "pin": "resend/resend-openapi@0b2a456ec468f07eb2e6fac73f0a76fb5463823c",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "resend.yaml:4457 (components.schemas.Email, the 200 body of GET /emails/{email_id} at resend.yaml:94)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "none (hand-written)"
+          }
+        },
+        "spec": {
+          "url": "https://raw.githubusercontent.com/resend/resend-openapi/0b2a456ec468f07eb2e6fac73f0a76fb5463823c/resend.yaml"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "spec"
+        ],
+        "blame": "spec",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "spec",
+      "link": "https://github.com/resend/resend-node/blob/ebbf51acba963b06a7028f0f636d427d790fea82/src/emails/interfaces/get-email-options.interface.ts#L27",
+      "source": "experiments/research/2026-11-17/campaign2/exemplar-docs-gold.md:194 (MEASURED); re-read on 2026-12-01 at the pins",
+      "note": "resend-python 11cb1ee's Email TypedDict (resend/emails/_email.py) also omits the field; it is left out because an omitted key in a response type is not an absence proof"
+    },
+    {
+      "id": "square-reporting-v1-meta",
+      "split": "heldout",
+      "seed": "square",
+      "control": true,
+      "title": "GET /reporting/v1/meta: square-nodejs-sdk and square-python-sdk call it, connect-api-specification does not declare it",
+      "key": {
+        "operation": "GET /reporting/v1/meta",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "square/square-nodejs-sdk@5e484507548ce8ffdc55752395a290ecc2d26771",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/api/resources/reporting/client/Client.ts:87",
+          "expectedLineage": "gen:fern:square"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "square/square-python-sdk@42a14b077c208817cc8bec118e38066ac01a4d07",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/square (Fern client; corpus-payments.md:240)",
+          "expectedLineage": "gen:fern:square"
+        },
+        {
+          "artifact": "spec",
+          "pin": "square/connect-api-specification api.json, release 2026-09-16 (not pinned by sha in the corpus report)",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "api.json (oauth2 paths: revoke, token, token/status only)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "fern",
+            "releasedAt": "2026-09-16"
+          },
+          "sdk:python": {
+            "generator": "fern",
+            "releasedAt": "2026-09-16"
+          }
+        },
+        "spec": {
+          "changedAt": "2026-09-16"
+        }
+      },
+      "expected": {
+        "blamed": [],
+        "blame": "ambiguous",
+        "rule": "two-voices"
+      },
+      "staleInFact": "spec (INFERRED in corpus-payments.md:240: the public spec lags the SDKs)",
+      "link": "https://github.com/square/square-nodejs-sdk/blob/master/src/api/resources/reporting/client/Client.ts#L87",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-payments.md:240 (MEASURED)",
+      "note": "both SDKs are Fern output with the same generator, no spec pointer and equal route sets (332 of 332 each, corpus-payments.md:101-102), so they are one voice; the release dates are the same day, so version precedence does not decide"
+    },
+    {
+      "id": "square-reporting-v1-load",
+      "split": "tune",
+      "seed": "square",
+      "control": true,
+      "title": "POST /reporting/v1/load: square-nodejs-sdk and square-python-sdk call it, connect-api-specification does not declare it",
+      "key": {
+        "operation": "POST /reporting/v1/load",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "square/square-nodejs-sdk@5e484507548ce8ffdc55752395a290ecc2d26771",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/api/resources/reporting/client/Client.ts:160",
+          "expectedLineage": "gen:fern:square"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "square/square-python-sdk@42a14b077c208817cc8bec118e38066ac01a4d07",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/square (Fern client; corpus-payments.md:240)",
+          "expectedLineage": "gen:fern:square"
+        },
+        {
+          "artifact": "spec",
+          "pin": "square/connect-api-specification api.json, release 2026-09-16 (not pinned by sha in the corpus report)",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "api.json (oauth2 paths: revoke, token, token/status only)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "fern",
+            "releasedAt": "2026-09-16"
+          },
+          "sdk:python": {
+            "generator": "fern",
+            "releasedAt": "2026-09-16"
+          }
+        },
+        "spec": {
+          "changedAt": "2026-09-16"
+        }
+      },
+      "expected": {
+        "blamed": [],
+        "blame": "ambiguous",
+        "rule": "two-voices"
+      },
+      "staleInFact": "spec (INFERRED in corpus-payments.md:240: the public spec lags the SDKs)",
+      "link": "https://github.com/square/square-nodejs-sdk/blob/master/src/api/resources/reporting/client/Client.ts#L160",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-payments.md:240 (MEASURED)",
+      "note": "both SDKs are Fern output with the same generator, no spec pointer and equal route sets (332 of 332 each, corpus-payments.md:101-102), so they are one voice; the release dates are the same day, so version precedence does not decide"
+    },
+    {
+      "id": "square-oauth2-authorize",
+      "split": "tune",
+      "seed": "square",
+      "control": true,
+      "title": "GET /oauth2/authorize: square-nodejs-sdk and square-python-sdk call it, connect-api-specification does not declare it",
+      "key": {
+        "operation": "GET /oauth2/authorize",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "square/square-nodejs-sdk@5e484507548ce8ffdc55752395a290ecc2d26771",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/api (the oauth client; corpus-payments.md:240)",
+          "expectedLineage": "gen:fern:square"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "square/square-python-sdk@42a14b077c208817cc8bec118e38066ac01a4d07",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/square (Fern client; corpus-payments.md:240)",
+          "expectedLineage": "gen:fern:square"
+        },
+        {
+          "artifact": "spec",
+          "pin": "square/connect-api-specification api.json, release 2026-09-16 (not pinned by sha in the corpus report)",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "api.json (oauth2 paths: revoke, token, token/status only)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "fern",
+            "releasedAt": "2026-09-16"
+          },
+          "sdk:python": {
+            "generator": "fern",
+            "releasedAt": "2026-09-16"
+          }
+        },
+        "spec": {
+          "changedAt": "2026-09-16"
+        }
+      },
+      "expected": {
+        "blamed": [],
+        "blame": "ambiguous",
+        "rule": "two-voices"
+      },
+      "staleInFact": "spec (INFERRED in corpus-payments.md:240: the public spec lags the SDKs)",
+      "link": "https://github.com/square/connect-api-specification/blob/master/api.json",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-payments.md:240 (MEASURED)",
+      "note": "both SDKs are Fern output with the same generator, no spec pointer and equal route sets (332 of 332 each, corpus-payments.md:101-102), so they are one voice; the release dates are the same day, so version precedence does not decide"
+    },
+    {
+      "id": "slack-canvases-create",
+      "split": "heldout",
+      "seed": "slack",
+      "control": false,
+      "title": "Slack method canvases.create: python-slack-sdk calls it, node-slack-sdk binds it; the archived 2021 spec has no such method",
+      "key": {
+        "operation": "POST /api/canvases.create",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:python",
+          "pin": "slackapi/python-slack-sdk@1b59fea31c3cb2278ff26f076b1fa4af782b1c85",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "slack_sdk/web/client.py:3066",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "sdk:node",
+          "pin": "slackapi/node-slack-sdk@3c473ca2d7d29be34f0502d565fba7ed90ec967b",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "packages/web-api/src/methods.ts:1826",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "spec",
+          "pin": "slackapi/slack-api-specs@bc08db49625630e3585bf2f1322128ea04f2a7f3",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "web-api/slack_web_openapi_v2.json (174 paths, none for this method)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:node": {
+            "generator": "none (hand-written method table)"
+          }
+        },
+        "spec": {
+          "url": "https://github.com/slackapi/slack-api-specs/blob/bc08db49625630e3585bf2f1322128ea04f2a7f3/web-api/slack_web_openapi_v2.json"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "spec"
+        ],
+        "blame": "spec",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "spec (archived 2021-09-07)",
+      "link": "https://github.com/slackapi/python-slack-sdk/blob/1b59fea31c3cb2278ff26f076b1fa4af782b1c85/slack_sdk/web/client.py#L3066",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-messaging.md:277 (MEASURED: 174 spec methods, 347 python methods, 183 not in the spec); reproduced on 2026-12-01 at the pins (174, 347, 183)",
+      "note": "design 4.6: with a second hand-written SDK the spec is the minority"
+    },
+    {
+      "id": "slack-assistant-threads-setsuggestedprompts",
+      "split": "heldout",
+      "seed": "slack",
+      "control": false,
+      "title": "Slack method assistant.threads.setSuggestedPrompts: python-slack-sdk calls it, node-slack-sdk binds it; the archived 2021 spec has no such method",
+      "key": {
+        "operation": "POST /api/assistant.threads.setSuggestedPrompts",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:python",
+          "pin": "slackapi/python-slack-sdk@1b59fea31c3cb2278ff26f076b1fa4af782b1c85",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "slack_sdk/web/client.py:2771",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "sdk:node",
+          "pin": "slackapi/node-slack-sdk@3c473ca2d7d29be34f0502d565fba7ed90ec967b",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "packages/web-api/src/methods.ts:1618",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "spec",
+          "pin": "slackapi/slack-api-specs@bc08db49625630e3585bf2f1322128ea04f2a7f3",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "web-api/slack_web_openapi_v2.json (174 paths, none for this method)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:node": {
+            "generator": "none (hand-written method table)"
+          }
+        },
+        "spec": {
+          "url": "https://github.com/slackapi/slack-api-specs/blob/bc08db49625630e3585bf2f1322128ea04f2a7f3/web-api/slack_web_openapi_v2.json"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "spec"
+        ],
+        "blame": "spec",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "spec (archived 2021-09-07)",
+      "link": "https://github.com/slackapi/python-slack-sdk/blob/1b59fea31c3cb2278ff26f076b1fa4af782b1c85/slack_sdk/web/client.py#L2771",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-messaging.md:277 (MEASURED: 174 spec methods, 347 python methods, 183 not in the spec); reproduced on 2026-12-01 at the pins (174, 347, 183)",
+      "note": "design 4.6: with a second hand-written SDK the spec is the minority"
+    },
+    {
+      "id": "slack-admin-apps-mcp-servers-list",
+      "split": "tune",
+      "seed": "slack",
+      "control": false,
+      "title": "Slack method admin.apps.mcp.servers.list: python-slack-sdk calls it, node-slack-sdk binds it; the archived 2021 spec has no such method",
+      "key": {
+        "operation": "POST /api/admin.apps.mcp.servers.list",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:python",
+          "pin": "slackapi/python-slack-sdk@1b59fea31c3cb2278ff26f076b1fa4af782b1c85",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "slack_sdk/web/client.py:410",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "sdk:node",
+          "pin": "slackapi/node-slack-sdk@3c473ca2d7d29be34f0502d565fba7ed90ec967b",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "packages/web-api/src/methods.ts:730",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "spec",
+          "pin": "slackapi/slack-api-specs@bc08db49625630e3585bf2f1322128ea04f2a7f3",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "web-api/slack_web_openapi_v2.json (174 paths, none for this method)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:node": {
+            "generator": "none (hand-written method table)"
+          }
+        },
+        "spec": {
+          "url": "https://github.com/slackapi/slack-api-specs/blob/bc08db49625630e3585bf2f1322128ea04f2a7f3/web-api/slack_web_openapi_v2.json"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "spec"
+        ],
+        "blame": "spec",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "spec (archived 2021-09-07)",
+      "link": "https://github.com/slackapi/python-slack-sdk/blob/1b59fea31c3cb2278ff26f076b1fa4af782b1c85/slack_sdk/web/client.py#L410",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-messaging.md:277 (MEASURED: 174 spec methods, 347 python methods, 183 not in the spec); reproduced on 2026-12-01 at the pins (174, 347, 183)",
+      "note": "design 4.6: with a second hand-written SDK the spec is the minority"
+    },
+    {
+      "id": "slack-bookmarks-add",
+      "split": "heldout",
+      "seed": "slack",
+      "control": true,
+      "title": "Slack method bookmarks.add: python-slack-sdk calls it; the archived 2021 spec has no such method",
+      "key": {
+        "operation": "POST /api/bookmarks.add",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:python",
+          "pin": "slackapi/python-slack-sdk@1b59fea31c3cb2278ff26f076b1fa4af782b1c85",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "slack_sdk/web/client.py:2864",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "spec",
+          "pin": "slackapi/slack-api-specs@bc08db49625630e3585bf2f1322128ea04f2a7f3",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "web-api/slack_web_openapi_v2.json (174 paths, none for this method)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          }
+        },
+        "spec": {
+          "url": "https://github.com/slackapi/slack-api-specs/blob/bc08db49625630e3585bf2f1322128ea04f2a7f3/web-api/slack_web_openapi_v2.json"
+        }
+      },
+      "expected": {
+        "blamed": [],
+        "blame": "ambiguous",
+        "rule": "two-voices"
+      },
+      "staleInFact": "spec (archived 2021-09-07)",
+      "link": "https://github.com/slackapi/python-slack-sdk/blob/1b59fea31c3cb2278ff26f076b1fa4af782b1c85/slack_sdk/web/client.py#L2864",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-messaging.md:277 (MEASURED: 174 spec methods, 347 python methods, 183 not in the spec); reproduced on 2026-12-01 at the pins (174, 347, 183)",
+      "note": "only python and the spec are given; node-slack-sdk also binds the method (methods.ts:1741) but is left out of this case so it stays a two-voice control. A Slack Web API method is reached as https://slack.com/api/<method>; POST is python-slack-sdk api_call's default verb"
+    },
+    {
+      "id": "slack-conversations-inviteshared",
+      "split": "tune",
+      "seed": "slack",
+      "control": true,
+      "title": "Slack method conversations.inviteShared: python-slack-sdk calls it; the archived 2021 spec has no such method",
+      "key": {
+        "operation": "POST /api/conversations.inviteShared",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:python",
+          "pin": "slackapi/python-slack-sdk@1b59fea31c3cb2278ff26f076b1fa4af782b1c85",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "slack_sdk/web/client.py:4050",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "spec",
+          "pin": "slackapi/slack-api-specs@bc08db49625630e3585bf2f1322128ea04f2a7f3",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "web-api/slack_web_openapi_v2.json (174 paths, none for this method)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          }
+        },
+        "spec": {
+          "url": "https://github.com/slackapi/slack-api-specs/blob/bc08db49625630e3585bf2f1322128ea04f2a7f3/web-api/slack_web_openapi_v2.json"
+        }
+      },
+      "expected": {
+        "blamed": [],
+        "blame": "ambiguous",
+        "rule": "two-voices"
+      },
+      "staleInFact": "spec (archived 2021-09-07)",
+      "link": "https://github.com/slackapi/python-slack-sdk/blob/1b59fea31c3cb2278ff26f076b1fa4af782b1c85/slack_sdk/web/client.py#L4050",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-messaging.md:277 (MEASURED: 174 spec methods, 347 python methods, 183 not in the spec); reproduced on 2026-12-01 at the pins (174, 347, 183)",
+      "note": "only python and the spec are given; node-slack-sdk also binds the method (methods.ts:2015) but is left out of this case so it stays a two-voice control. A Slack Web API method is reached as https://slack.com/api/<method>; POST is python-slack-sdk api_call's default verb"
+    },
+    {
+      "id": "supabase-auth-post-factors",
+      "split": "heldout",
+      "seed": "supabase",
+      "control": false,
+      "title": "POST /factors: auth-js and supabase-py call it; the public Auth spec (16 paths) does not declare it",
+      "key": {
+        "operation": "POST /factors",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "supabase/supabase-js@f5013780c00ae1796922a103f659ded2e2503c00",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "packages/core/auth-js/src/GoTrueClient.ts:5882",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "supabase/supabase-py@b3d4810ddf3e0fb0d72583bf5d171e8f232307ec",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/auth/src/supabase_auth/mfa.py:53",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "spec",
+          "pin": "supabase/supabase@3e4ee05bfdb916c9a01bd1104dc2a4713d27e7e3 apps/docs/spec/auth_v1_openapi.json",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "auth_v1_openapi.json paths (16, no MFA factors, no SSO, no reauthenticate)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          }
+        },
+        "spec": {
+          "url": "https://github.com/supabase/supabase/blob/3e4ee05bfdb916c9a01bd1104dc2a4713d27e7e3/apps/docs/spec/auth_v1_openapi.json"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "spec"
+        ],
+        "blame": "spec",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "spec",
+      "link": "https://github.com/supabase/supabase-js/blob/f5013780c00ae1796922a103f659ded2e2503c00/packages/core/auth-js/src/GoTrueClient.ts#L5882",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-infra.md:157 (MEASURED: 16 spec paths, auth-js 43 operations not in it); spec re-read at today's master 3e4ee05 (16 paths); supabase-py lines read at the pin on 2026-12-01"
+    },
+    {
+      "id": "supabase-auth-post-factors-factorId-challenge",
+      "split": "tune",
+      "seed": "supabase",
+      "control": false,
+      "title": "POST /factors/{factorId}/challenge: auth-js and supabase-py call it; the public Auth spec (16 paths) does not declare it",
+      "key": {
+        "operation": "POST /factors/{factorId}/challenge",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "supabase/supabase-js@f5013780c00ae1796922a103f659ded2e2503c00",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "packages/core/auth-js/src/GoTrueClient.ts:6018",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "supabase/supabase-py@b3d4810ddf3e0fb0d72583bf5d171e8f232307ec",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/auth/src/supabase_auth/mfa.py:72",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "spec",
+          "pin": "supabase/supabase@3e4ee05bfdb916c9a01bd1104dc2a4713d27e7e3 apps/docs/spec/auth_v1_openapi.json",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "auth_v1_openapi.json paths (16, no MFA factors, no SSO, no reauthenticate)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          }
+        },
+        "spec": {
+          "url": "https://github.com/supabase/supabase/blob/3e4ee05bfdb916c9a01bd1104dc2a4713d27e7e3/apps/docs/spec/auth_v1_openapi.json"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "spec"
+        ],
+        "blame": "spec",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "spec",
+      "link": "https://github.com/supabase/supabase-js/blob/f5013780c00ae1796922a103f659ded2e2503c00/packages/core/auth-js/src/GoTrueClient.ts#L6018",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-infra.md:157 (MEASURED: 16 spec paths, auth-js 43 operations not in it); spec re-read at today's master 3e4ee05 (16 paths); supabase-py lines read at the pin on 2026-12-01"
+    },
+    {
+      "id": "supabase-auth-get-reauthenticate",
+      "split": "heldout",
+      "seed": "supabase",
+      "control": false,
+      "title": "GET /reauthenticate: auth-js and supabase-py call it; the public Auth spec (16 paths) does not declare it",
+      "key": {
+        "operation": "GET /reauthenticate",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "supabase/supabase-js@f5013780c00ae1796922a103f659ded2e2503c00",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "packages/core/auth-js/src/GoTrueClient.ts:2663",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "supabase/supabase-py@b3d4810ddf3e0fb0d72583bf5d171e8f232307ec",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/auth/src/supabase_auth/client.py:425",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "spec",
+          "pin": "supabase/supabase@3e4ee05bfdb916c9a01bd1104dc2a4713d27e7e3 apps/docs/spec/auth_v1_openapi.json",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "auth_v1_openapi.json paths (16, no MFA factors, no SSO, no reauthenticate)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          }
+        },
+        "spec": {
+          "url": "https://github.com/supabase/supabase/blob/3e4ee05bfdb916c9a01bd1104dc2a4713d27e7e3/apps/docs/spec/auth_v1_openapi.json"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "spec"
+        ],
+        "blame": "spec",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "spec",
+      "link": "https://github.com/supabase/supabase-js/blob/f5013780c00ae1796922a103f659ded2e2503c00/packages/core/auth-js/src/GoTrueClient.ts#L2663",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-infra.md:157 (MEASURED: 16 spec paths, auth-js 43 operations not in it); spec re-read at today's master 3e4ee05 (16 paths); supabase-py lines read at the pin on 2026-12-01"
+    },
+    {
+      "id": "supabase-auth-post-sso",
+      "split": "heldout",
+      "seed": "supabase",
+      "control": false,
+      "title": "POST /sso: auth-js and supabase-py call it; the public Auth spec (16 paths) does not declare it",
+      "key": {
+        "operation": "POST /sso",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "supabase/supabase-js@f5013780c00ae1796922a103f659ded2e2503c00",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "packages/core/auth-js/src/GoTrueClient.ts:2588",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "supabase/supabase-py@b3d4810ddf3e0fb0d72583bf5d171e8f232307ec",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/auth/src/supabase_auth/client.py:275",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "spec",
+          "pin": "supabase/supabase@3e4ee05bfdb916c9a01bd1104dc2a4713d27e7e3 apps/docs/spec/auth_v1_openapi.json",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "auth_v1_openapi.json paths (16, no MFA factors, no SSO, no reauthenticate)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          }
+        },
+        "spec": {
+          "url": "https://github.com/supabase/supabase/blob/3e4ee05bfdb916c9a01bd1104dc2a4713d27e7e3/apps/docs/spec/auth_v1_openapi.json"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "spec"
+        ],
+        "blame": "spec",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "spec",
+      "link": "https://github.com/supabase/supabase-js/blob/f5013780c00ae1796922a103f659ded2e2503c00/packages/core/auth-js/src/GoTrueClient.ts#L2588",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-infra.md:157 (MEASURED: 16 spec paths, auth-js 43 operations not in it); spec re-read at today's master 3e4ee05 (16 paths); supabase-py lines read at the pin on 2026-12-01"
+    },
+    {
+      "id": "supabase-auth-get-factors-recovery-codes",
+      "split": "heldout",
+      "seed": "supabase",
+      "control": true,
+      "title": "GET /factors/recovery-codes: auth-js call it; the public Auth spec (16 paths) does not declare it",
+      "key": {
+        "operation": "GET /factors/recovery-codes",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "supabase/supabase-js@f5013780c00ae1796922a103f659ded2e2503c00",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "packages/core/auth-js/src/GoTrueClient.ts:6244",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "spec",
+          "pin": "supabase/supabase@3e4ee05bfdb916c9a01bd1104dc2a4713d27e7e3 apps/docs/spec/auth_v1_openapi.json",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "auth_v1_openapi.json paths (16, no MFA factors, no SSO, no reauthenticate)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "none (hand-written)"
+          }
+        },
+        "spec": {
+          "url": "https://github.com/supabase/supabase/blob/3e4ee05bfdb916c9a01bd1104dc2a4713d27e7e3/apps/docs/spec/auth_v1_openapi.json"
+        }
+      },
+      "expected": {
+        "blamed": [],
+        "blame": "ambiguous",
+        "rule": "two-voices"
+      },
+      "staleInFact": "unknown (recovery codes are only in auth-js; supabase-py has no recovery-codes call)",
+      "link": "https://github.com/supabase/supabase-js/blob/f5013780c00ae1796922a103f659ded2e2503c00/packages/core/auth-js/src/GoTrueClient.ts#L6244",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-infra.md:157 (MEASURED: 16 spec paths, auth-js 43 operations not in it); spec re-read at today's master 3e4ee05 (16 paths); supabase-py lines read at the pin on 2026-12-01"
+    },
+    {
+      "id": "docusign-generate-and-send-node-vs-spec",
+      "split": "tune",
+      "seed": "docusign",
+      "control": false,
+      "title": "POST /v2.1/accounts/{accountId}/envelopes/generate_and_send: esign-node 10.1.0 calls it; the public spec, last changed 2026-06-24, lacks it",
+      "key": {
+        "operation": "POST /v2.1/accounts/{accountId}/envelopes/generate_and_send",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "docusign/docusign-esign-node-client@8db7fc506611053011e0193d03f7e551e19e4a31",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/api/EnvelopesApi.js:1851",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "spec",
+          "pin": "docusign/OpenAPI-Specifications@858a3ae59b0edbc8beea4fa3a6d7fe803833dd68 esignature.rest.swagger-v2.1.json",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "esignature.rest.swagger-v2.1.json (213 paths; info.version v2.1; basePath /restapi; grep for the segment gives 0)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "swagger-codegen 2.4.21",
+            "apiVersion": "v2.1-26.3.01.02",
+            "releasedAt": "2026-09-30"
+          }
+        },
+        "spec": {
+          "apiVersion": "v2.1",
+          "changedAt": "2026-06-24"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "spec"
+        ],
+        "blame": "spec",
+        "rule": "version-precedence"
+      },
+      "staleInFact": "spec",
+      "link": "https://github.com/docusign/docusign-esign-node-client/blob/8db7fc506611053011e0193d03f7e551e19e4a31/src/api/EnvelopesApi.js#L1851",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-content-commerce.md:262 (MEASURED: the public spec lacks 45 operations Node calls); node CHANGELOG.md:5 (v10.1.0, eSignature API v2.1-26.3.01.02, 2026-09-30); spec re-read at today's HEAD 858a3ae",
+      "note": "two voices that both carry a date: the SDK release (2026-09-30) is newer than the spec's last change (2026-06-24, from the corpus report; the spec's info.version is only v2.1)"
+    },
+    {
+      "id": "docusign-generate-and-convert-node-vs-spec",
+      "split": "heldout",
+      "seed": "docusign",
+      "control": false,
+      "title": "POST /v2.1/accounts/{accountId}/envelopes/generate_and_convert: esign-node 10.1.0 calls it; the public spec, last changed 2026-06-24, lacks it",
+      "key": {
+        "operation": "POST /v2.1/accounts/{accountId}/envelopes/generate_and_convert",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "docusign/docusign-esign-node-client@8db7fc506611053011e0193d03f7e551e19e4a31",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/api/EnvelopesApi.js:1731",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "spec",
+          "pin": "docusign/OpenAPI-Specifications@858a3ae59b0edbc8beea4fa3a6d7fe803833dd68 esignature.rest.swagger-v2.1.json",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "esignature.rest.swagger-v2.1.json (213 paths; info.version v2.1; basePath /restapi; grep for the segment gives 0)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "swagger-codegen 2.4.21",
+            "apiVersion": "v2.1-26.3.01.02",
+            "releasedAt": "2026-09-30"
+          }
+        },
+        "spec": {
+          "apiVersion": "v2.1",
+          "changedAt": "2026-06-24"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "spec"
+        ],
+        "blame": "spec",
+        "rule": "version-precedence"
+      },
+      "staleInFact": "spec",
+      "link": "https://github.com/docusign/docusign-esign-node-client/blob/8db7fc506611053011e0193d03f7e551e19e4a31/src/api/EnvelopesApi.js#L1731",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-content-commerce.md:262 (MEASURED: the public spec lacks 45 operations Node calls); node CHANGELOG.md:5 (v10.1.0, eSignature API v2.1-26.3.01.02, 2026-09-30); spec re-read at today's HEAD 858a3ae",
+      "note": "two voices that both carry a date: the SDK release (2026-09-30) is newer than the spec's last change (2026-06-24, from the corpus report; the spec's info.version is only v2.1)"
+    },
+    {
+      "id": "docusign-archive-metadata-node-vs-spec",
+      "split": "tune",
+      "seed": "docusign",
+      "control": false,
+      "title": "POST /v2.1/accounts/{accountId}/envelopes/archive_metadata: esign-node 10.1.0 calls it; the public spec, last changed 2026-06-24, lacks it",
+      "key": {
+        "operation": "POST /v2.1/accounts/{accountId}/envelopes/archive_metadata",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "docusign/docusign-esign-node-client@8db7fc506611053011e0193d03f7e551e19e4a31",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/api/EnvelopesApi.js:255",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "spec",
+          "pin": "docusign/OpenAPI-Specifications@858a3ae59b0edbc8beea4fa3a6d7fe803833dd68 esignature.rest.swagger-v2.1.json",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "esignature.rest.swagger-v2.1.json (213 paths; info.version v2.1; basePath /restapi; grep for the segment gives 0)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "swagger-codegen 2.4.21",
+            "apiVersion": "v2.1-26.3.01.02",
+            "releasedAt": "2026-09-30"
+          }
+        },
+        "spec": {
+          "apiVersion": "v2.1",
+          "changedAt": "2026-06-24"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "spec"
+        ],
+        "blame": "spec",
+        "rule": "version-precedence"
+      },
+      "staleInFact": "spec",
+      "link": "https://github.com/docusign/docusign-esign-node-client/blob/8db7fc506611053011e0193d03f7e551e19e4a31/src/api/EnvelopesApi.js#L255",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-content-commerce.md:262 (MEASURED: the public spec lacks 45 operations Node calls); node CHANGELOG.md:5 (v10.1.0, eSignature API v2.1-26.3.01.02, 2026-09-30); spec re-read at today's HEAD 858a3ae",
+      "note": "two voices that both carry a date: the SDK release (2026-09-30) is newer than the spec's last change (2026-06-24, from the corpus report; the spec's info.version is only v2.1)"
+    },
+    {
+      "id": "docusign-generate-and-archive-node-vs-php",
+      "split": "tune",
+      "seed": "docusign",
+      "control": false,
+      "title": "POST /v2.1/accounts/{accountId}/envelopes/generate_and_archive: esign-node targets API v2.1-26.3.01.02 and calls it; esign-php targets v2.1-26.2.01.01 and lacks it",
+      "key": {
+        "operation": "POST /v2.1/accounts/{accountId}/envelopes/generate_and_archive",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "docusign/docusign-esign-node-client@8db7fc506611053011e0193d03f7e551e19e4a31",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/api/EnvelopesApi.js:1671",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "sdk:php",
+          "pin": "docusign/docusign-esign-php-client@b31ffbbb6e956bc7beb4955625def62e5e6bae60",
+          "value": false,
+          "evidenceClass": "absence-proof",
+          "at": "src/Api/EnvelopesApi.php (18,568 lines; 0 matches for the path)",
+          "expectedLineage": "sdk:php"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "swagger-codegen 2.4.21",
+            "apiVersion": "v2.1-26.3.01.02",
+            "releasedAt": "2026-09-30"
+          },
+          "sdk:php": {
+            "generator": "swagger-codegen 2.4.21",
+            "apiVersion": "v2.1-26.2.01.01",
+            "releasedAt": "2026-10-29"
+          }
+        }
+      },
+      "expected": {
+        "blamed": [
+          "sdk:php"
+        ],
+        "blame": "sdk",
+        "rule": "version-precedence"
+      },
+      "staleInFact": "sdk:php",
+      "link": "https://github.com/docusign/docusign-esign-php-client/blob/b31ffbbb6e956bc7beb4955625def62e5e6bae60/CHANGELOG.md#L6",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-content-commerce.md:262 (MEASURED: PHP 10.0.0 lacks 12 operations Node, Java and Python have; changelogs give the API versions); php CHANGELOG.md:6, node CHANGELOG.md:5",
+      "note": "the two SDKs share a generator but not a route set, so they are two voices; the API versions in the changelogs decide"
+    },
+    {
+      "id": "docusign-generate-and-send-three-way",
+      "split": "tune",
+      "seed": "docusign",
+      "control": false,
+      "hard": true,
+      "title": "POST /v2.1/accounts/{accountId}/envelopes/generate_and_send: esign-node calls it; esign-php (older API version) and the public spec (older) lack it",
+      "key": {
+        "operation": "POST /v2.1/accounts/{accountId}/envelopes/generate_and_send",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "docusign/docusign-esign-node-client@8db7fc506611053011e0193d03f7e551e19e4a31",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/api/EnvelopesApi.js:1851",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "sdk:php",
+          "pin": "docusign/docusign-esign-php-client@b31ffbbb6e956bc7beb4955625def62e5e6bae60",
+          "value": false,
+          "evidenceClass": "absence-proof",
+          "at": "src/Api/EnvelopesApi.php (18,568 lines; 0 matches for the path)",
+          "expectedLineage": "sdk:php"
+        },
+        {
+          "artifact": "spec",
+          "pin": "docusign/OpenAPI-Specifications@858a3ae59b0edbc8beea4fa3a6d7fe803833dd68 esignature.rest.swagger-v2.1.json",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "esignature.rest.swagger-v2.1.json (213 paths; info.version v2.1; basePath /restapi; grep for the segment gives 0)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "swagger-codegen 2.4.21",
+            "apiVersion": "v2.1-26.3.01.02",
+            "releasedAt": "2026-09-30"
+          },
+          "sdk:php": {
+            "generator": "swagger-codegen 2.4.21",
+            "apiVersion": "v2.1-26.2.01.01",
+            "releasedAt": "2026-10-29"
+          }
+        },
+        "spec": {
+          "apiVersion": "v2.1",
+          "changedAt": "2026-06-24"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "sdk:php",
+          "spec"
+        ],
+        "blame": "ambiguous",
+        "rule": "version-precedence"
+      },
+      "staleInFact": "sdk:php and spec",
+      "link": "https://github.com/docusign/docusign-esign-node-client/blob/8db7fc506611053011e0193d03f7e551e19e4a31/CHANGELOG.md#L5",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-content-commerce.md:262 (MEASURED); the three changelog and spec dates above",
+      "note": "HARD CASE. Design 4.6 as written checks minority-of-three before version precedence, which here names sdk:node (three lineages, one differs) although node targets the newest API version. The truth from the changelogs is that php and the spec are the older two. Expected rule is version-precedence over three voices, which design 4.6 does not define; listed so the gap is measured, not hidden"
+    },
+    {
+      "id": "netlify-mcp-put-site",
+      "split": "tune",
+      "seed": "netlify",
+      "control": true,
+      "title": "netlify-mcp updates a site with PUT /api/v1/sites/{site_id}; the public spec has GET, PATCH and DELETE on that path",
+      "key": {
+        "operation": "PUT /api/v1/sites/{site_id}",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "mcp:nf-mcp",
+          "pin": "netlify/netlify-mcp@8b733c65566af1ccb2a92987211802c98388f926",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/tools/project-tools/update-project-forms.ts:36 (also update-project-name.ts:30, update-visitor-access-controls.ts:61)",
+          "expectedLineage": "mcp:nf-mcp"
+        },
+        {
+          "artifact": "spec",
+          "pin": "netlify/open-api@96b688490fa406c71e4453e041ec5a0587d35f0b",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "swagger.yml (basePath /api/v1; /sites/{site_id} has get, patch, delete)",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "mcp:nf-mcp": {
+            "generator": "none (hand-written)"
+          }
+        }
+      },
+      "expected": {
+        "blamed": [],
+        "blame": "ambiguous",
+        "rule": "two-voices"
+      },
+      "staleInFact": "unknown (whether PUT still works live was not probed)",
+      "link": "https://github.com/netlify/netlify-mcp/blob/8b733c65566af1ccb2a92987211802c98388f926/src/tools/project-tools/update-project-forms.ts#L36",
+      "source": "experiments/research/2026-11-17/campaign2/corpus-infra.md:153 (MEASURED); bench/data/labels/wire/reader/cli-mcp.json (three nf-mcp tools send PUT /api/v1/sites/{siteId})"
+    },
+    {
+      "id": "harbor-agree-customer-name",
+      "split": "heldout",
+      "seed": "harbor-synthetic",
+      "synthetic": true,
+      "link": "examples/harbor/openapi.yaml (in this repository)",
+      "source": "Harbor bench fixtures in this repository; values marked synthetic are constructed for the rule",
+      "control": true,
+      "title": "every artifact says GET /v1/customers/{id} returns name",
+      "key": {
+        "operation": "GET /v1/customers/{id}",
+        "aspect": "response-field",
+        "name": "name"
+      },
+      "claims": [
+        {
+          "artifact": "spec",
+          "pin": "lockstep repository (bench fixture): examples/harbor/openapi.yaml",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "openapi.yaml:16-20 (Customer)",
+          "expectedLineage": "spec"
+        },
+        {
+          "artifact": "sdk:harbor-node",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/hand/ts/harbor-node",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "index.d.ts:1",
+          "expectedLineage": "sdk:harbor-node"
+        },
+        {
+          "artifact": "docs",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/docs (or a synthetic page where the claim says so)",
+          "value": true,
+          "evidenceClass": "declared",
+          "at": "fixtures/docs/buyer/customers.md (first fence, console.log(customer.name))",
+          "expectedLineage": "docs"
+        }
+      ],
+      "lineageFacts": {
+        "built": {}
+      },
+      "expected": {
+        "blamed": [],
+        "blame": "ambiguous",
+        "rule": "agree"
+      },
+      "staleInFact": "none"
+    },
+    {
+      "id": "harbor-minority-created-at",
+      "split": "heldout",
+      "seed": "harbor-synthetic",
+      "synthetic": true,
+      "link": "examples/harbor/openapi.yaml (in this repository)",
+      "source": "Harbor bench fixtures in this repository; values marked synthetic are constructed for the rule",
+      "control": false,
+      "title": "harbor_py renames created_at to created on GET /v1/customers/{id}; the spec and harbor-node keep created_at",
+      "key": {
+        "operation": "GET /v1/customers/{id}",
+        "aspect": "response-field",
+        "name": "created_at"
+      },
+      "claims": [
+        {
+          "artifact": "spec",
+          "pin": "lockstep repository (bench fixture): examples/harbor/openapi.yaml",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "openapi.yaml:22",
+          "expectedLineage": "spec"
+        },
+        {
+          "artifact": "sdk:harbor-node",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/hand/ts/harbor-node",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "index.d.ts:1",
+          "expectedLineage": "sdk:harbor-node"
+        },
+        {
+          "artifact": "sdk:harbor-py",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/hand/py/harbor_py",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "__init__.py:40 (c.pop(\"created_at\"))",
+          "expectedLineage": "sdk:harbor-py"
+        }
+      ],
+      "lineageFacts": {
+        "built": {}
+      },
+      "expected": {
+        "blamed": [
+          "sdk:harbor-py"
+        ],
+        "blame": "sdk",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "sdk:harbor-py"
+    },
+    {
+      "id": "harbor-api-corroborated-shipments",
+      "split": "tune",
+      "seed": "harbor-synthetic",
+      "synthetic": true,
+      "link": "examples/harbor/openapi.yaml (in this repository)",
+      "source": "Harbor bench fixtures in this repository; values marked synthetic are constructed for the rule",
+      "control": false,
+      "title": "harbor_py sends POST /v1/shipment; the spec and the API use /v1/shipments",
+      "key": {
+        "operation": "POST /v1/shipments",
+        "aspect": "path"
+      },
+      "claims": [
+        {
+          "artifact": "spec",
+          "pin": "lockstep repository (bench fixture): examples/harbor/openapi.yaml",
+          "value": "/v1/shipments",
+          "evidenceClass": "static-resolved",
+          "at": "openapi.yaml:287",
+          "expectedLineage": "spec"
+        },
+        {
+          "artifact": "api",
+          "pin": "lockstep repository (bench fixture): examples/harbor/server.ts (stand-in Harbor API)",
+          "value": "/v1/shipments",
+          "evidenceClass": "executed-wire",
+          "at": "server.ts:207 (the stand-in answers POST /v1/shipments)",
+          "expectedLineage": "api"
+        },
+        {
+          "artifact": "sdk:harbor-py",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/hand/py/harbor_py",
+          "value": "/v1/shipment",
+          "evidenceClass": "static-resolved",
+          "at": "__init__.py:69",
+          "expectedLineage": "sdk:harbor-py"
+        }
+      ],
+      "lineageFacts": {
+        "built": {}
+      },
+      "expected": {
+        "blamed": [
+          "sdk:harbor-py"
+        ],
+        "blame": "sdk",
+        "rule": "api-corroborated"
+      },
+      "staleInFact": "sdk:harbor-py"
+    },
+    {
+      "id": "harbor-documents-against-api-status",
+      "split": "tune",
+      "seed": "harbor-synthetic",
+      "synthetic": true,
+      "link": "examples/harbor/openapi.yaml (in this repository)",
+      "source": "Harbor bench fixtures in this repository; values marked synthetic are constructed for the rule",
+      "control": false,
+      "title": "the live API (drift-matrix toggle rename) sends state; the spec and the docs page say status",
+      "key": {
+        "operation": "GET /v1/orders/{id}",
+        "aspect": "response-field",
+        "name": "status"
+      },
+      "claims": [
+        {
+          "artifact": "spec",
+          "pin": "lockstep repository (bench fixture): examples/harbor/openapi.yaml",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "openapi.yaml:35-38",
+          "expectedLineage": "spec"
+        },
+        {
+          "artifact": "docs",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/docs (or a synthetic page where the claim says so)",
+          "value": true,
+          "evidenceClass": "declared",
+          "at": "fixtures/docs/api/order.md (response example)",
+          "expectedLineage": "docs"
+        },
+        {
+          "artifact": "api",
+          "pin": "lockstep repository (bench fixture): examples/harbor/server.ts (stand-in Harbor API)",
+          "value": false,
+          "evidenceClass": "executed-wire",
+          "at": "server with toggle rename (bench/criteria/drift-matrix plant A2)",
+          "expectedLineage": "api"
+        }
+      ],
+      "lineageFacts": {
+        "built": {}
+      },
+      "expected": {
+        "blamed": [
+          "api"
+        ],
+        "blame": "api",
+        "rule": "documents-against-api"
+      },
+      "staleInFact": "api"
+    },
+    {
+      "id": "harbor-version-precedence-status-query",
+      "split": "tune",
+      "seed": "harbor-synthetic",
+      "synthetic": true,
+      "link": "examples/harbor/openapi.yaml (in this repository)",
+      "source": "Harbor bench fixtures in this repository; values marked synthetic are constructed for the rule",
+      "control": false,
+      "title": "harbor_py's orders.list drops the status query parameter the spec declares; synthetic API versions say the SDK is older",
+      "key": {
+        "operation": "GET /v1/orders",
+        "aspect": "query-param",
+        "name": "status"
+      },
+      "claims": [
+        {
+          "artifact": "spec",
+          "pin": "lockstep repository (bench fixture): examples/harbor/openapi.yaml",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "openapi.yaml:196-201",
+          "expectedLineage": "spec"
+        },
+        {
+          "artifact": "sdk:harbor-py",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/hand/py/harbor_py",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "__init__.py:54-55 (query has limit and cursor only)",
+          "expectedLineage": "sdk:harbor-py"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:harbor-py": {
+            "apiVersion": "2025-06-01",
+            "generator": "none (hand-written)"
+          }
+        },
+        "spec": {
+          "apiVersion": "2026-08-20"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "sdk:harbor-py"
+        ],
+        "blame": "sdk",
+        "rule": "version-precedence"
+      },
+      "staleInFact": "sdk:harbor-py",
+      "note": "the two API versions are synthetic"
+    },
+    {
+      "id": "harbor-self-contradiction-create-order",
+      "split": "tune",
+      "seed": "harbor-synthetic",
+      "synthetic": true,
+      "link": "examples/harbor/openapi.yaml (in this repository)",
+      "source": "Harbor bench fixtures in this repository; values marked synthetic are constructed for the rule",
+      "control": false,
+      "title": "one docs example shows POST /v1/orders in the curl tab and PUT /v1/orders in the HTTP tab (synthetic page)",
+      "key": {
+        "operation": "POST /v1/orders",
+        "aspect": "method"
+      },
+      "claims": [
+        {
+          "artifact": "docs",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/docs (or a synthetic page where the claim says so)",
+          "value": "POST",
+          "evidenceClass": "declared",
+          "at": "synthetic page, curl tab",
+          "expectedLineage": "docs"
+        },
+        {
+          "artifact": "docs",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/docs (or a synthetic page where the claim says so)",
+          "value": "PUT",
+          "evidenceClass": "declared",
+          "at": "synthetic page, raw HTTP tab",
+          "expectedLineage": "docs"
+        },
+        {
+          "artifact": "spec",
+          "pin": "lockstep repository (bench fixture): examples/harbor/openapi.yaml",
+          "value": "POST",
+          "evidenceClass": "static-resolved",
+          "at": "openapi.yaml:212",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {}
+      },
+      "expected": {
+        "blamed": [
+          "docs"
+        ],
+        "blame": "docs",
+        "rule": "self-contradiction"
+      },
+      "staleInFact": "docs"
+    },
+    {
+      "id": "harbor-two-voices-page-param",
+      "split": "heldout",
+      "seed": "harbor-synthetic",
+      "synthetic": true,
+      "link": "examples/harbor/openapi.yaml (in this repository)",
+      "source": "Harbor bench fixtures in this repository; values marked synthetic are constructed for the rule",
+      "control": true,
+      "title": "harbor-node's orders.list takes page; the spec has cursor and no page",
+      "key": {
+        "operation": "GET /v1/orders",
+        "aspect": "query-param",
+        "name": "page"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:harbor-node",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/hand/ts/harbor-node",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "index.d.ts:11",
+          "expectedLineage": "sdk:harbor-node"
+        },
+        {
+          "artifact": "spec",
+          "pin": "lockstep repository (bench fixture): examples/harbor/openapi.yaml",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "openapi.yaml:190-205",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {}
+      },
+      "expected": {
+        "blamed": [],
+        "blame": "ambiguous",
+        "rule": "two-voices"
+      },
+      "staleInFact": "sdk:harbor-node (the fixture is planted that way), not decidable from two voices"
+    },
+    {
+      "id": "harbor-tie-cursor-param",
+      "split": "tune",
+      "seed": "harbor-synthetic",
+      "synthetic": true,
+      "link": "examples/harbor/openapi.yaml (in this repository)",
+      "source": "Harbor bench fixtures in this repository; values marked synthetic are constructed for the rule",
+      "control": true,
+      "title": "cursor on GET /v1/orders: the spec and harbor_py send it; harbor-node and a synthetic docs page use page instead",
+      "key": {
+        "operation": "GET /v1/orders",
+        "aspect": "query-param",
+        "name": "cursor"
+      },
+      "claims": [
+        {
+          "artifact": "spec",
+          "pin": "lockstep repository (bench fixture): examples/harbor/openapi.yaml",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "openapi.yaml:190-192",
+          "expectedLineage": "spec"
+        },
+        {
+          "artifact": "sdk:harbor-py",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/hand/py/harbor_py",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "__init__.py:55",
+          "expectedLineage": "sdk:harbor-py"
+        },
+        {
+          "artifact": "sdk:harbor-node",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/hand/ts/harbor-node",
+          "value": false,
+          "evidenceClass": "static-resolved",
+          "at": "index.d.ts:11",
+          "expectedLineage": "sdk:harbor-node"
+        },
+        {
+          "artifact": "docs",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/docs (or a synthetic page where the claim says so)",
+          "value": false,
+          "evidenceClass": "declared",
+          "at": "synthetic page",
+          "expectedLineage": "docs"
+        }
+      ],
+      "lineageFacts": {
+        "built": {}
+      },
+      "expected": {
+        "blamed": [],
+        "blame": "ambiguous",
+        "rule": "tie"
+      },
+      "staleInFact": "not decidable: two voices against two"
+    },
+    {
+      "id": "harbor-low-evidence-opaque",
+      "split": "heldout",
+      "seed": "harbor-synthetic",
+      "synthetic": true,
+      "link": "examples/harbor/openapi.yaml (in this repository)",
+      "source": "Harbor bench fixtures in this repository; values marked synthetic are constructed for the rule",
+      "control": true,
+      "title": "harbor-opaque has no update method a reader can resolve; the spec and harbor-node have PATCH /v1/customers/{id}",
+      "key": {
+        "operation": "PATCH /v1/customers/{id}",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "spec",
+          "pin": "lockstep repository (bench fixture): examples/harbor/openapi.yaml",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "openapi.yaml:164",
+          "expectedLineage": "spec"
+        },
+        {
+          "artifact": "sdk:harbor-node",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/hand/ts/harbor-node",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "index.d.ts:8",
+          "expectedLineage": "sdk:harbor-node"
+        },
+        {
+          "artifact": "sdk:harbor-opaque",
+          "pin": "lockstep repository (bench fixture): bench/criteria/published-audit/fixtures/hand/opaque/harbor-opaque",
+          "value": false,
+          "evidenceClass": "static-lexical",
+          "at": "index.js (routes built from configuration; no absence proof)",
+          "expectedLineage": "sdk:harbor-opaque"
+        }
+      ],
+      "lineageFacts": {
+        "built": {}
+      },
+      "expected": {
+        "blamed": [],
+        "blame": "ambiguous",
+        "rule": "low-evidence"
+      },
+      "staleInFact": "not decidable: the opaque SDK's absence is not proven"
+    },
+    {
+      "id": "jotform-go-dead-report-route",
+      "split": "heldout",
+      "seed": "known-drift",
+      "control": false,
+      "title": "jotform-api-go GetReport calls /user/report/{id} (404 live); the docs and the API use /report/{id}",
+      "key": {
+        "operation": "GET /report/{id}",
+        "aspect": "path"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:go",
+          "pin": "jotform/jotform-api-go@035fd932c865bcc97e9d54a8273f0518a2929812",
+          "value": "/user/report/{}",
+          "evidenceClass": "static-resolved",
+          "at": "v2/JotForm.go:394 (root JotForm.go:389)",
+          "expectedLineage": "sdk:go"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "jotform/jotform-api-python@492db1de6a386aa5dcc9e9ee4fa275a4ba25b88e",
+          "value": "/report/{}",
+          "evidenceClass": "static-resolved",
+          "at": "jotform.py:395",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "docs",
+          "pin": "https://api.jotform.com/docs/",
+          "value": "/report/{}",
+          "evidenceClass": "declared",
+          "at": "docs page, report-id",
+          "expectedLineage": "docs"
+        },
+        {
+          "artifact": "api",
+          "pin": "https://api.jotform.com (keyless GET, 2026-11-17)",
+          "value": "/report/{}",
+          "evidenceClass": "executed-wire",
+          "at": "GET /user/report/1: 404; GET /report/1: 401 (jotform-case.md 2a)",
+          "expectedLineage": "api"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:go": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          }
+        }
+      },
+      "expected": {
+        "blamed": [
+          "sdk:go"
+        ],
+        "blame": "sdk",
+        "rule": "api-corroborated"
+      },
+      "staleInFact": "sdk:go",
+      "link": "https://github.com/jotform/jotform-api-go/blob/035fd932c865bcc97e9d54a8273f0518a2929812/v2/JotForm.go#L394",
+      "source": "bench/data/labels/wire/fleet/known-drift.json regrade-jotform-go-dead-route; experiments/research/2026-11-17/internal/jotform-case.md 2a (MEASURED)"
+    },
+    {
+      "id": "jotform-label-endpoints-missing",
+      "split": "tune",
+      "seed": "known-drift",
+      "control": false,
+      "title": "GET /label/{id} is documented and answers on the API; no Jotform SDK has it",
+      "key": {
+        "operation": "GET /label/{id}",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "docs",
+          "pin": "https://api.jotform.com/docs/",
+          "value": true,
+          "evidenceClass": "declared",
+          "at": "docs page, label endpoints (8 documented, curl samples only)",
+          "expectedLineage": "docs"
+        },
+        {
+          "artifact": "api",
+          "pin": "https://api.jotform.com (keyless GET, 2026-11-17)",
+          "value": true,
+          "evidenceClass": "executed-wire",
+          "at": "GET /label/1: 400 Invalid or missing label ID (route exists; jotform-case.md 2a)",
+          "expectedLineage": "api"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "jotform/jotform-api-python@492db1de6a386aa5dcc9e9ee4fa275a4ba25b88e",
+          "value": false,
+          "evidenceClass": "absence-proof",
+          "at": "jotform.py (no label route)",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "sdk:php",
+          "pin": "jotform/jotform-api-php@1abac89b83bbb46e82ab1474b6bf75b0be2b8fe6",
+          "value": false,
+          "evidenceClass": "absence-proof",
+          "at": "JotForm.php (no label route)",
+          "expectedLineage": "sdk:php"
+        },
+        {
+          "artifact": "sdk:node",
+          "pin": "jotform/jotform-api-nodejs@2d5f235414a16815a08e5c640abd1fc752dc4747",
+          "value": false,
+          "evidenceClass": "absence-proof",
+          "at": "lib (no label route)",
+          "expectedLineage": "sdk:node"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:php": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:node": {
+            "generator": "none (hand-written)"
+          }
+        }
+      },
+      "expected": {
+        "blamed": [
+          "sdk:node",
+          "sdk:php",
+          "sdk:python"
+        ],
+        "blame": "sdk",
+        "rule": "api-corroborated"
+      },
+      "staleInFact": "every SDK",
+      "link": "https://api.jotform.com/docs/",
+      "source": "bench/data/labels/wire/fleet/known-drift.json regrade-jotform-labels-missing; internal/jotform-case.md 2a (MEASURED: labels unsupported in all 11 clients, /label/1 answers 400)",
+      "note": "without the api voice this is three SDK voices against docs, and minority-of-three would wrongly blame the docs; the API probe is what settles it"
+    },
+    {
+      "id": "jotform-go-post-for-get-property",
+      "split": "heldout",
+      "seed": "known-drift",
+      "control": false,
+      "title": "jotform-api-go v2 GetFormProperty sends POST; the docs and jotform-api-python use GET",
+      "key": {
+        "operation": "GET /form/{id}/properties/{key}",
+        "aspect": "method"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:go",
+          "pin": "jotform/jotform-api-go@035fd932c865bcc97e9d54a8273f0518a2929812",
+          "value": "POST",
+          "evidenceClass": "static-resolved",
+          "at": "v2/JotForm.go:435",
+          "expectedLineage": "sdk:go"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "jotform/jotform-api-python@492db1de6a386aa5dcc9e9ee4fa275a4ba25b88e",
+          "value": "GET",
+          "evidenceClass": "static-resolved",
+          "at": "jotform.py:497",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "docs",
+          "pin": "https://api.jotform.com/docs/",
+          "value": "GET",
+          "evidenceClass": "declared",
+          "at": "docs page, form-id-properties-key",
+          "expectedLineage": "docs"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:go": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          }
+        }
+      },
+      "expected": {
+        "blamed": [
+          "sdk:go"
+        ],
+        "blame": "sdk",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "sdk:go",
+      "link": "https://github.com/jotform/jotform-api-go/blob/035fd932c865bcc97e9d54a8273f0518a2929812/v2/JotForm.go#L435",
+      "source": "bench/data/labels/wire/fleet/known-drift.json regrade-jotform-go-post-for-get; regrade/fleet-report.md 4a F01 (T)"
+    },
+    {
+      "id": "easypost-ruby-put-user",
+      "split": "tune",
+      "seed": "known-drift",
+      "control": false,
+      "title": "easypost-ruby sends PUT /users/{id}; the docs, node, python and go send PATCH",
+      "key": {
+        "operation": "PATCH /users/{id}",
+        "aspect": "method"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:ruby",
+          "pin": "EasyPost/easypost-ruby@16d18a4121be61f9e428f4a45e01c6e2f4a6b4b8",
+          "value": "PUT",
+          "evidenceClass": "static-resolved",
+          "at": "lib/easypost/services/user.rb:29",
+          "expectedLineage": "sdk:ruby"
+        },
+        {
+          "artifact": "sdk:go",
+          "pin": "EasyPost/easypost-go@93b111e28a894957e0ce04d0fd7d95703e47ea5f",
+          "value": "PATCH",
+          "evidenceClass": "static-resolved",
+          "at": "user.go:93",
+          "expectedLineage": "sdk:go"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "EasyPost/easypost-python@7e788d1b92272bbe4e899eab5c923e53f13df778",
+          "value": "PATCH",
+          "evidenceClass": "static-resolved",
+          "at": "RequestMethod.PATCH (corpus-content-commerce.md:161)",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "sdk:node",
+          "pin": "EasyPost/easypost-node@a8c55049d9257330bd6518fbc98644fbd647993b",
+          "value": "PATCH",
+          "evidenceClass": "static-resolved",
+          "at": "_patch helper (corpus-content-commerce.md:161)",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "docs",
+          "pin": "https://docs.easypost.com/docs/users",
+          "value": "PATCH",
+          "evidenceClass": "declared",
+          "at": "Update a User",
+          "expectedLineage": "docs"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:ruby": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:go": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:node": {
+            "generator": "none (hand-written)"
+          }
+        }
+      },
+      "expected": {
+        "blamed": [
+          "sdk:ruby"
+        ],
+        "blame": "sdk",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "sdk:ruby (whether the API also accepts PUT needs one request)",
+      "link": "https://github.com/EasyPost/easypost-ruby/blob/16d18a4/lib/easypost/services/user.rb#L29",
+      "source": "bench/data/labels/wire/fleet/known-drift.json corpus-content-commerce-03; experiments/research/2026-11-17/campaign2/corpus-content-commerce.md:161,264 (MEASURED)"
+    },
+    {
+      "id": "asana-legacy-put-teams",
+      "split": "heldout",
+      "seed": "known-drift",
+      "control": false,
+      "title": "ruby-asana and php-asana send PUT /teams; the spec and the Swagger Codegen SDKs use PUT /teams/{team_gid}",
+      "key": {
+        "operation": "PUT /teams/{team_gid}",
+        "aspect": "path"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:ruby",
+          "pin": "Asana/ruby-asana@018b3f6b02f3db180948c95eddecce783f4e4d65",
+          "value": "/teams",
+          "evidenceClass": "static-resolved",
+          "at": "update_team (corpus-saas.md:26,81)",
+          "expectedLineage": "gen:asana-legacy-template"
+        },
+        {
+          "artifact": "sdk:php",
+          "pin": "Asana/php-asana@88868108be00da49fbf0c101d0c078edebc0bf3f",
+          "value": "/teams",
+          "evidenceClass": "static-resolved",
+          "at": "updateTeam (corpus-saas.md:26)",
+          "expectedLineage": "gen:asana-legacy-template"
+        },
+        {
+          "artifact": "sdk:node",
+          "pin": "Asana/node-asana@c3084a0d833a578e5a4c57b9447ab640c897d83e",
+          "value": "/teams/{}",
+          "evidenceClass": "static-resolved",
+          "at": "Swagger Codegen client",
+          "expectedLineage": "gen:swagger-codegen:asana"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "Asana/python-asana@a91a7505ca43fcbfebe99d9d7bb35e8dfb13b586",
+          "value": "/teams/{}",
+          "evidenceClass": "static-resolved",
+          "at": "Swagger Codegen client",
+          "expectedLineage": "gen:swagger-codegen:asana"
+        },
+        {
+          "artifact": "spec",
+          "pin": "Asana/openapi (built 2026-11-17)",
+          "value": "/teams/{}",
+          "evidenceClass": "static-resolved",
+          "at": "PUT /teams/{team_gid}",
+          "expectedLineage": "spec"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:ruby": {
+            "generator": "asana in-house template (resources/gen/*Base)",
+            "releasedAt": "2023-04-03"
+          },
+          "sdk:php": {
+            "generator": "asana in-house template (resources/gen/*Base)",
+            "releasedAt": "2023-03-03"
+          },
+          "sdk:node": {
+            "generator": "swagger-codegen"
+          },
+          "sdk:python": {
+            "generator": "swagger-codegen"
+          }
+        },
+        "spec": {
+          "changedAt": "2026-11-17"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "sdk:php",
+          "sdk:ruby"
+        ],
+        "blame": "sdk",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "sdk:ruby and sdk:php (README: no longer supported)",
+      "link": "https://github.com/Asana/ruby-asana",
+      "source": "bench/data/labels/wire/fleet/known-drift.json corpus-saas-08; experiments/research/2026-11-17/campaign2/corpus-saas.md:26,53 (MEASURED)",
+      "note": "ruby and php share the older in-house template (one voice); node and python are Swagger Codegen from the spec (one voice, or the spec's own lineage when their manifest names it); either way the legacy pair is the one voice that differs"
+    },
+    {
+      "id": "shipengine-java-void-label-overloads",
+      "split": "heldout",
+      "seed": "known-drift",
+      "control": false,
+      "title": "shipengine-java's two voidLabelWithLabelId overloads send GET and PUT for the same operation",
+      "key": {
+        "operation": "PUT /v1/labels/{label_id}/void",
+        "aspect": "method"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:java",
+          "pin": "ShipEngine/shipengine-java@724c1aecf21ee4923a2d8268dc2f722e19d1544a",
+          "value": "PUT",
+          "evidenceClass": "static-resolved",
+          "at": "src/main/java/com/shipengine/ShipEngine.java:310",
+          "expectedLineage": "sdk:java"
+        },
+        {
+          "artifact": "sdk:java",
+          "pin": "ShipEngine/shipengine-java@724c1aecf21ee4923a2d8268dc2f722e19d1544a",
+          "value": "GET",
+          "evidenceClass": "static-resolved",
+          "at": "src/main/java/com/shipengine/ShipEngine.java:334-337",
+          "expectedLineage": "sdk:java"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:java": {
+            "generator": "none (hand-written)"
+          }
+        }
+      },
+      "expected": {
+        "blamed": [
+          "sdk:java"
+        ],
+        "blame": "sdk",
+        "rule": "self-contradiction"
+      },
+      "staleInFact": "sdk:java (the GET overload; the spec uses PUT)",
+      "link": "https://github.com/ShipEngine/shipengine-java/blob/724c1ae/src/main/java/com/shipengine/ShipEngine.java#L334-L337",
+      "source": "bench/data/labels/wire/fleet/known-drift.json corpus-content-commerce-02; experiments/research/2026-11-17/campaign2/corpus-content-commerce.md:263 (MEASURED)",
+      "note": "one artifact with two values; the spec (PUT) is named by the corpus report but not pinned there, so it is not a claim in this case"
+    },
+    {
+      "id": "plaid-transfer-limits-get",
+      "split": "heldout",
+      "seed": "known-drift",
+      "control": false,
+      "title": "POST /user/transfer/limits/get: in the spec (1.822.2) and in node and go (built from 1.799.0); absent from python and ruby (built from 1.778.0)",
+      "key": {
+        "operation": "POST /user/transfer/limits/get",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "spec",
+          "pin": "plaid/plaid-openapi@6e75c6b8a7440a3db2d392b636d8cdf024c32e57 2020-09-14.yml",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "2020-09-14.yml:14087 (post)",
+          "expectedLineage": "spec"
+        },
+        {
+          "artifact": "sdk:node",
+          "pin": "plaid/plaid-node@7f2b2f80772ff4f227f1cbf9562ba0c6faf9a190",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "generated client (corpus-payments.md:243)",
+          "expectedLineage": "gen:2020-09-14_1.799.0"
+        },
+        {
+          "artifact": "sdk:go",
+          "pin": "plaid/plaid-go@bbde826c4d98d33fea1ed44c2c3a4a3f60eb8318",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "generated client (corpus-payments.md:243)",
+          "expectedLineage": "gen:2020-09-14_1.799.0"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "plaid/plaid-python@a7deb7b5298a4154c17cef39769450a68eb14351",
+          "value": false,
+          "evidenceClass": "absence-proof",
+          "at": "generated client (corpus-payments.md:243)",
+          "expectedLineage": "gen:2020-09-14_1.778.0"
+        },
+        {
+          "artifact": "sdk:ruby",
+          "pin": "plaid/plaid-ruby@e7fd63864d3af328883ae4489776ecc190e2ef74",
+          "value": false,
+          "evidenceClass": "absence-proof",
+          "at": "generated client (corpus-payments.md:243)",
+          "expectedLineage": "gen:2020-09-14_1.778.0"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "fromSpec": "2020-09-14_1.799.0"
+          },
+          "sdk:go": {
+            "fromSpec": "2020-09-14_1.799.0"
+          },
+          "sdk:python": {
+            "fromSpec": "2020-09-14_1.778.0"
+          },
+          "sdk:ruby": {
+            "fromSpec": "2020-09-14_1.778.0"
+          }
+        },
+        "spec": {
+          "apiVersion": "2020-09-14_1.822.2"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "sdk:python",
+          "sdk:ruby"
+        ],
+        "blame": "sdk",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "sdk:python and sdk:ruby",
+      "link": "https://github.com/plaid/plaid-python/blob/master/CHANGELOG.md",
+      "source": "bench/data/labels/wire/fleet/known-drift.json corpus-payments-04; experiments/research/2026-11-17/campaign2/corpus-payments.md:243 (MEASURED); the spec path and verb re-read on 2026-12-01 at plaid-openapi 6e75c6b"
+    },
+    {
+      "id": "clerk-update-session",
+      "split": "heldout",
+      "seed": "known-drift",
+      "control": false,
+      "title": "PATCH /sessions/{session_id}: in the spec since 2026-11-05 and in the hand-written go and js SDKs; absent from the Speakeasy python and ruby SDKs generated 2026-11-02",
+      "key": {
+        "operation": "PATCH /sessions/{session_id}",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "spec",
+          "pin": "clerk bapi/2026-05-12.yml (spec commit af85fe9)",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "bapi/2026-05-12.yml:1155 (operationId UpdateSession)",
+          "expectedLineage": "spec"
+        },
+        {
+          "artifact": "sdk:go",
+          "pin": "clerk/clerk-sdk-go@ad26a12c325115036494aa9c40b5dafdcbdbc239",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "session/client.go:89",
+          "expectedLineage": "sdk:go"
+        },
+        {
+          "artifact": "sdk:node",
+          "pin": "clerk/javascript@c71b7d389f28393511b92e8d416bb6641d6b0ab0",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "packages/backend/src/api/endpoints/SessionApi.ts:101",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "clerk/clerk-sdk-python@66758e907589174f58bccebad22dd664c74194c8",
+          "value": false,
+          "evidenceClass": "absence-proof",
+          "at": "src/clerk_backend_api/sessions.py (no PATCH)",
+          "expectedLineage": "gen:speakeasy:2026-05-12@2026-11-02"
+        },
+        {
+          "artifact": "sdk:ruby",
+          "pin": "clerk/clerk-sdk-ruby@be1817ef189bc544644d0494136aa090075bfd96",
+          "value": false,
+          "evidenceClass": "absence-proof",
+          "at": "Speakeasy client (corpus-identity.md:205)",
+          "expectedLineage": "gen:speakeasy:2026-05-12@2026-11-02"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:python": {
+            "generator": "speakeasy",
+            "apiVersion": "2026-05-12",
+            "releasedAt": "2026-11-02"
+          },
+          "sdk:ruby": {
+            "generator": "speakeasy",
+            "apiVersion": "2026-05-12"
+          },
+          "sdk:go": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:node": {
+            "generator": "none (hand-written)"
+          }
+        },
+        "spec": {
+          "apiVersion": "2026-05-12",
+          "changedAt": "2026-11-05"
+        }
+      },
+      "expected": {
+        "blamed": [
+          "sdk:python",
+          "sdk:ruby"
+        ],
+        "blame": "sdk",
+        "rule": "minority-of-three"
+      },
+      "staleInFact": "sdk:python and sdk:ruby (a 12 day regeneration window)",
+      "link": "https://github.com/clerk/clerk-sdk-go/blob/ad26a12c325115036494aa9c40b5dafdcbdbc239/session/client.go#L89",
+      "source": "bench/data/labels/wire/fleet/known-drift.json corpus-identity-04; experiments/research/2026-11-17/campaign2/corpus-identity.md:172,205 (MEASURED)"
+    },
+    {
+      "id": "firebase-project-config-tie",
+      "split": "tune",
+      "seed": "known-drift",
+      "control": true,
+      "title": "Identity Toolkit project config PATCH /config: node and go call it, python and java do not",
+      "key": {
+        "operation": "PATCH /config",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "firebase/firebase-admin-node@485cc363567085bea2ea8673907ae7fd29fbec9a",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/auth/auth-api-request.ts:2039",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "sdk:go",
+          "pin": "firebase/firebase-admin-go@bb5befc191adcab6dda37f81b6f3e82a46049da0",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "auth/project_config_mgt.go:35",
+          "expectedLineage": "sdk:go"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "firebase/firebase-admin-python@740b9eea8b463cb7f335cc0ee2b3d190d8af0337",
+          "value": false,
+          "evidenceClass": "absence-proof",
+          "at": "grep (corpus-identity.md:209)",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "sdk:java",
+          "pin": "firebase/firebase-admin-java@e2b2aa0ba2c16d8e6ff4da5c25081169c48c7875",
+          "value": false,
+          "evidenceClass": "absence-proof",
+          "at": "grep (corpus-identity.md:209)",
+          "expectedLineage": "sdk:java"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:go": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:java": {
+            "generator": "none (hand-written)"
+          }
+        }
+      },
+      "expected": {
+        "blamed": [],
+        "blame": "ambiguous",
+        "rule": "tie"
+      },
+      "staleInFact": "none (a feature parity gap, not drift, per the corpus report)",
+      "link": "https://github.com/firebase/firebase-admin-node/blob/485cc363567085bea2ea8673907ae7fd29fbec9a/src/auth/auth-api-request.ts#L2039",
+      "source": "bench/data/labels/wire/fleet/known-drift.json corpus-identity-08; experiments/research/2026-11-17/campaign2/corpus-identity.md:209 (MEASURED)",
+      "note": "the operation key is relative to the Identity Toolkit v2 project base, as the corpus item writes it"
+    },
+    {
+      "id": "postmark-bulk-email-tie",
+      "split": "tune",
+      "seed": "known-drift",
+      "control": true,
+      "title": "POST /email/bulk: postmark.js and postmark-python call it, postmark-php and postmark-java do not",
+      "key": {
+        "operation": "POST /email/bulk",
+        "aspect": "operation"
+      },
+      "claims": [
+        {
+          "artifact": "sdk:node",
+          "pin": "ActiveCampaign/postmark.js@dc6e49a48eea1a1b3445258befa09e0365e60160",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "src/client/ServerClient.ts:162",
+          "expectedLineage": "sdk:node"
+        },
+        {
+          "artifact": "sdk:python",
+          "pin": "ActiveCampaign/postmark-python@2baa7682f6ec78ea32dbaf121eb8cc0ed0b8252b",
+          "value": true,
+          "evidenceClass": "static-resolved",
+          "at": "postmark/models/outbound/manager.py:159",
+          "expectedLineage": "sdk:python"
+        },
+        {
+          "artifact": "sdk:php",
+          "pin": "ActiveCampaign/postmark-php@c295dc2c26e3d5ffd7bd1d0fe1ec8ccdcdc11cb7",
+          "value": false,
+          "evidenceClass": "absence-proof",
+          "at": "src/ (no email/bulk)",
+          "expectedLineage": "sdk:php"
+        },
+        {
+          "artifact": "sdk:java",
+          "pin": "ActiveCampaign/postmark-java@c6c5eb68bedb71596121474bcada3598667fdf84",
+          "value": false,
+          "evidenceClass": "absence-proof",
+          "at": "source has no email/bulk",
+          "expectedLineage": "sdk:java"
+        }
+      ],
+      "lineageFacts": {
+        "built": {
+          "sdk:node": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:python": {
+            "generator": "none (hand-written)"
+          },
+          "sdk:php": {
+            "generator": "none (hand-written)",
+            "releasedAt": "2025-07-11"
+          },
+          "sdk:java": {
+            "generator": "none (hand-written)"
+          }
+        }
+      },
+      "expected": {
+        "blamed": [],
+        "blame": "ambiguous",
+        "rule": "tie"
+      },
+      "staleInFact": "sdk:php and sdk:java lack a newer feature; not decidable from these four voices",
+      "link": "https://github.com/ActiveCampaign/postmark.js/blob/dc6e49a48eea1a1b3445258befa09e0365e60160/src/client/ServerClient.ts#L162",
+      "source": "bench/data/labels/wire/fleet/known-drift.json corpus-messaging-01; experiments/research/2026-11-17/campaign2/corpus-messaging.md:163,272 (MEASURED)"
+    }
+  ]
+}

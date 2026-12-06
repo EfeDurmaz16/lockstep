@@ -1,0 +1,964 @@
+{
+  "schema": "bench.docs-plants/v1",
+  "id": "plants/docs",
+  "source": "design-pr9.md 7.2 G9-09 and 7.3; clean Harbor pages in pages/ written by the PR 9 l0-labels stage on 2026-12-01 against examples/harbor/openapi.yaml and the hand-written Harbor SDKs (bench/criteria/published-audit/fixtures/hand/ts/harbor-node, hand/py/harbor_py)",
+  "spec": "examples/harbor/openapi.yaml",
+  "sdks": {
+    "typescript": "bench/criteria/published-audit/fixtures/hand/ts/harbor-node",
+    "python": "bench/criteria/published-audit/fixtures/hand/py/harbor_py"
+  },
+  "host": "api.harbor.test",
+  "rule": "Each plant is one mutation over one clean page, in the shape of bench/core/mutation.ts replaceInFile(file, find, replace, describe) with file relative to this folder; find occurs exactly once in the clean page (checked when this file was written), so applyMutation throws MutationNotApplied when a page changes and the plant no longer applies (PR 1 rule DM-13). A plant is caught when docs-check on the planted page (with --spec and the SDKs) reports a finding of expect.kind on the planted block; the clean page and every control must give no finding of severity low or above. expect.kind uses the DocsKindV1 names of src/docs/judge/types.ts.",
+  "sessions": "The python page's requests blocks share the headers and imports of 'List paid orders'; a judge that runs blocks one by one needs the session rule of FenceContract (design 3.4).",
+  "counts": {
+    "plants": 38,
+    "byLanguage": {
+      "curl": 9,
+      "go": 9,
+      "typescript": 10,
+      "python": 10
+    },
+    "kinds": 10,
+    "controls": 16
+  },
+  "missing": {
+    "languages": [
+      "java",
+      "php",
+      "ruby",
+      "csharp"
+    ],
+    "plants": 42,
+    "why": "Harbor has hand-written SDKs only in TypeScript and Python, and no Harbor page sources exist for Java, PHP, Ruby or C#; the statically lowered half of G9-09 (34 of 40) has no plants yet. The unknown-sdk-method-or-argument kind has no curl or Go form (the Go page uses net/http; there is no Harbor Go SDK), so the executed half holds 38 plants, not 40, and its gate reads 38 of 38 until a Go SDK or another executed plant is added. Who adds them: a later label stage writes raw-HTTP pages for the four languages (java.net.http, Guzzle or curl_exec, Net::HTTP, HttpClient) once D2's raw-HTTP readers name the templates they read."
+  },
+  "plants": [
+    {
+      "id": "curl/removed-endpoint",
+      "kind": "removed-endpoint",
+      "language": "curl",
+      "tier": "executed",
+      "page": "pages/harbor-curl.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-curl.md",
+        "find": "https://api.harbor.test/v1/orders/ord_1/items -H",
+        "replace": "https://api.harbor.test/v1/coupons/cpn_1 -H",
+        "describe": "removed-endpoint in the curl page"
+      },
+      "expect": {
+        "kind": "unknown-endpoint",
+        "operationBefore": "GET /v1/orders/{id}/items",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "curl/wrong-method",
+      "kind": "wrong-method",
+      "language": "curl",
+      "tier": "executed",
+      "page": "pages/harbor-curl.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-curl.md",
+        "find": "-X PATCH",
+        "replace": "-X PUT",
+        "describe": "wrong-method in the curl page"
+      },
+      "expect": {
+        "kind": "wrong-method",
+        "operationBefore": "PATCH /v1/customers/{id}",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "curl/renamed-path-segment",
+      "kind": "renamed-path-segment",
+      "language": "curl",
+      "tier": "executed",
+      "page": "pages/harbor-curl.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-curl.md",
+        "find": "https://api.harbor.test/v1/orders/ord_1/items -H",
+        "replace": "https://api.harbor.test/v1/orders/ord_1/line_items -H",
+        "describe": "renamed-path-segment in the curl page"
+      },
+      "expect": {
+        "kind": "unknown-endpoint",
+        "operationBefore": "GET /v1/orders/{id}/items",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "curl/unknown-query-param",
+      "kind": "unknown-query-param",
+      "language": "curl",
+      "tier": "executed",
+      "page": "pages/harbor-curl.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-curl.md",
+        "find": "?status=paid",
+        "replace": "?state=paid",
+        "describe": "unknown-query-param in the curl page"
+      },
+      "expect": {
+        "kind": "unknown-param",
+        "operationBefore": "GET /v1/orders",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "curl/missing-required-field",
+      "kind": "missing-required-field",
+      "language": "curl",
+      "tier": "executed",
+      "page": "pages/harbor-curl.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-curl.md",
+        "find": "'{\"email\": \"ada@example.com\", \"name\": \"Ada Lovelace\"}'",
+        "replace": "'{\"name\": \"Ada Lovelace\"}'",
+        "describe": "missing-required-field in the curl page"
+      },
+      "expect": {
+        "kind": "missing-required",
+        "operationBefore": "POST /v1/customers",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "curl/renamed-body-field",
+      "kind": "renamed-body-field",
+      "language": "curl",
+      "tier": "executed",
+      "page": "pages/harbor-curl.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-curl.md",
+        "find": "{\"customer_id\": \"cus_1\", \"status\": \"draft\"}",
+        "replace": "{\"customerId\": \"cus_1\", \"status\": \"draft\"}",
+        "describe": "renamed-body-field in the curl page"
+      },
+      "expect": {
+        "kind": "unknown-field",
+        "operationBefore": "POST /v1/orders",
+        "blame": "docs",
+        "note": "the request also loses the required customer_id, so missing-required on the same block is a true finding too"
+      }
+    },
+    {
+      "id": "curl/invalid-enum-value",
+      "kind": "invalid-enum-value",
+      "language": "curl",
+      "tier": "executed",
+      "page": "pages/harbor-curl.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-curl.md",
+        "find": "\"status\": \"draft\"",
+        "replace": "\"status\": \"pending\"",
+        "describe": "invalid-enum-value in the curl page"
+      },
+      "expect": {
+        "kind": "invalid-enum",
+        "operationBefore": "POST /v1/orders",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "curl/wrong-type",
+      "kind": "wrong-type",
+      "language": "curl",
+      "tier": "executed",
+      "page": "pages/harbor-curl.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-curl.md",
+        "find": "\"quantity\": 2",
+        "replace": "\"quantity\": \"two\"",
+        "describe": "wrong-type in the curl page"
+      },
+      "expect": {
+        "kind": "invalid-type",
+        "operationBefore": "POST /v1/orders/{id}/items",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "curl/renamed-response-field",
+      "kind": "renamed-response-field",
+      "language": "curl",
+      "tier": "executed",
+      "page": "pages/harbor-curl.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-curl.md",
+        "find": "\"created_at\": \"2026-08-20T12:00:00Z\"",
+        "replace": "\"createdAt\": \"2026-08-20T12:00:00Z\"",
+        "describe": "renamed-response-field in the curl page"
+      },
+      "expect": {
+        "kind": "unknown-response-field",
+        "operationBefore": "GET /v1/orders/{id}",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "go/removed-endpoint",
+      "kind": "removed-endpoint",
+      "language": "go",
+      "tier": "executed",
+      "page": "pages/harbor-go.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-go.md",
+        "find": "\"GET\", \"https://api.harbor.test/v1/orders/ord_1/items\"",
+        "replace": "\"GET\", \"https://api.harbor.test/v1/coupons/cpn_1\"",
+        "describe": "removed-endpoint in the go page"
+      },
+      "expect": {
+        "kind": "unknown-endpoint",
+        "operationBefore": "GET /v1/orders/{id}/items",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "go/wrong-method",
+      "kind": "wrong-method",
+      "language": "go",
+      "tier": "executed",
+      "page": "pages/harbor-go.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-go.md",
+        "find": "\"PATCH\"",
+        "replace": "\"PUT\"",
+        "describe": "wrong-method in the go page"
+      },
+      "expect": {
+        "kind": "wrong-method",
+        "operationBefore": "PATCH /v1/customers/{id}",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "go/renamed-path-segment",
+      "kind": "renamed-path-segment",
+      "language": "go",
+      "tier": "executed",
+      "page": "pages/harbor-go.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-go.md",
+        "find": "\"GET\", \"https://api.harbor.test/v1/orders/ord_1/items\"",
+        "replace": "\"GET\", \"https://api.harbor.test/v1/orders/ord_1/line_items\"",
+        "describe": "renamed-path-segment in the go page"
+      },
+      "expect": {
+        "kind": "unknown-endpoint",
+        "operationBefore": "GET /v1/orders/{id}/items",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "go/unknown-query-param",
+      "kind": "unknown-query-param",
+      "language": "go",
+      "tier": "executed",
+      "page": "pages/harbor-go.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-go.md",
+        "find": "?status=paid",
+        "replace": "?state=paid",
+        "describe": "unknown-query-param in the go page"
+      },
+      "expect": {
+        "kind": "unknown-param",
+        "operationBefore": "GET /v1/orders",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "go/missing-required-field",
+      "kind": "missing-required-field",
+      "language": "go",
+      "tier": "executed",
+      "page": "pages/harbor-go.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-go.md",
+        "find": "`{\"email\": \"ada@example.com\", \"name\": \"Ada Lovelace\"}`",
+        "replace": "`{\"name\": \"Ada Lovelace\"}`",
+        "describe": "missing-required-field in the go page"
+      },
+      "expect": {
+        "kind": "missing-required",
+        "operationBefore": "POST /v1/customers",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "go/renamed-body-field",
+      "kind": "renamed-body-field",
+      "language": "go",
+      "tier": "executed",
+      "page": "pages/harbor-go.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-go.md",
+        "find": "{\"customer_id\": \"cus_1\", \"status\": \"draft\"}",
+        "replace": "{\"customerId\": \"cus_1\", \"status\": \"draft\"}",
+        "describe": "renamed-body-field in the go page"
+      },
+      "expect": {
+        "kind": "unknown-field",
+        "operationBefore": "POST /v1/orders",
+        "blame": "docs",
+        "note": "the request also loses the required customer_id, so missing-required on the same block is a true finding too"
+      }
+    },
+    {
+      "id": "go/invalid-enum-value",
+      "kind": "invalid-enum-value",
+      "language": "go",
+      "tier": "executed",
+      "page": "pages/harbor-go.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-go.md",
+        "find": "\"status\": \"draft\"",
+        "replace": "\"status\": \"pending\"",
+        "describe": "invalid-enum-value in the go page"
+      },
+      "expect": {
+        "kind": "invalid-enum",
+        "operationBefore": "POST /v1/orders",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "go/wrong-type",
+      "kind": "wrong-type",
+      "language": "go",
+      "tier": "executed",
+      "page": "pages/harbor-go.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-go.md",
+        "find": "\"quantity\": 2",
+        "replace": "\"quantity\": \"two\"",
+        "describe": "wrong-type in the go page"
+      },
+      "expect": {
+        "kind": "invalid-type",
+        "operationBefore": "POST /v1/orders/{id}/items",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "go/renamed-response-field",
+      "kind": "renamed-response-field",
+      "language": "go",
+      "tier": "executed",
+      "page": "pages/harbor-go.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-go.md",
+        "find": "`json:\"created_at\"`",
+        "replace": "`json:\"createdAt\"`",
+        "describe": "renamed-response-field in the go page"
+      },
+      "expect": {
+        "kind": "unknown-response-field",
+        "operationBefore": "GET /v1/orders/{id}",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "ts/removed-endpoint",
+      "kind": "removed-endpoint",
+      "language": "typescript",
+      "tier": "executed",
+      "page": "pages/harbor-ts.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-ts.md",
+        "find": "fetch(\"https://api.harbor.test/v1/orders/ord_1/items\", {\n  headers",
+        "replace": "fetch(\"https://api.harbor.test/v1/coupons/cpn_1\", {\n  headers",
+        "describe": "removed-endpoint in the ts page"
+      },
+      "expect": {
+        "kind": "unknown-endpoint",
+        "operationBefore": "GET /v1/orders/{id}/items",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "ts/wrong-method",
+      "kind": "wrong-method",
+      "language": "typescript",
+      "tier": "executed",
+      "page": "pages/harbor-ts.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-ts.md",
+        "find": "method: \"PATCH\"",
+        "replace": "method: \"PUT\"",
+        "describe": "wrong-method in the ts page"
+      },
+      "expect": {
+        "kind": "wrong-method",
+        "operationBefore": "PATCH /v1/customers/{id}",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "ts/renamed-path-segment",
+      "kind": "renamed-path-segment",
+      "language": "typescript",
+      "tier": "executed",
+      "page": "pages/harbor-ts.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-ts.md",
+        "find": "fetch(\"https://api.harbor.test/v1/orders/ord_1/items\", {\n  headers",
+        "replace": "fetch(\"https://api.harbor.test/v1/orders/ord_1/line_items\", {\n  headers",
+        "describe": "renamed-path-segment in the ts page"
+      },
+      "expect": {
+        "kind": "unknown-endpoint",
+        "operationBefore": "GET /v1/orders/{id}/items",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "ts/unknown-query-param",
+      "kind": "unknown-query-param",
+      "language": "typescript",
+      "tier": "executed",
+      "page": "pages/harbor-ts.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-ts.md",
+        "find": "?status=paid",
+        "replace": "?state=paid",
+        "describe": "unknown-query-param in the ts page"
+      },
+      "expect": {
+        "kind": "unknown-param",
+        "operationBefore": "GET /v1/orders",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "ts/missing-required-field",
+      "kind": "missing-required-field",
+      "language": "typescript",
+      "tier": "executed",
+      "page": "pages/harbor-ts.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-ts.md",
+        "find": "{ email: \"ada@example.com\", name: \"Ada Lovelace\" }",
+        "replace": "{ name: \"Ada Lovelace\" }",
+        "describe": "missing-required-field in the ts page"
+      },
+      "expect": {
+        "kind": "missing-required",
+        "operationBefore": "POST /v1/customers",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "ts/renamed-body-field",
+      "kind": "renamed-body-field",
+      "language": "typescript",
+      "tier": "executed",
+      "page": "pages/harbor-ts.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-ts.md",
+        "find": "{ customer_id: \"cus_1\", status: \"draft\" }",
+        "replace": "{ customerId: \"cus_1\", status: \"draft\" }",
+        "describe": "renamed-body-field in the ts page"
+      },
+      "expect": {
+        "kind": "unknown-field",
+        "operationBefore": "POST /v1/orders",
+        "blame": "docs",
+        "note": "the request also loses the required customer_id, so missing-required on the same block is a true finding too"
+      }
+    },
+    {
+      "id": "ts/invalid-enum-value",
+      "kind": "invalid-enum-value",
+      "language": "typescript",
+      "tier": "executed",
+      "page": "pages/harbor-ts.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-ts.md",
+        "find": "status: \"draft\"",
+        "replace": "status: \"pending\"",
+        "describe": "invalid-enum-value in the ts page"
+      },
+      "expect": {
+        "kind": "invalid-enum",
+        "operationBefore": "POST /v1/orders",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "ts/wrong-type",
+      "kind": "wrong-type",
+      "language": "typescript",
+      "tier": "executed",
+      "page": "pages/harbor-ts.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-ts.md",
+        "find": "quantity: 2",
+        "replace": "quantity: \"two\"",
+        "describe": "wrong-type in the ts page"
+      },
+      "expect": {
+        "kind": "invalid-type",
+        "operationBefore": "POST /v1/orders/{id}/items",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "ts/renamed-response-field",
+      "kind": "renamed-response-field",
+      "language": "typescript",
+      "tier": "executed",
+      "page": "pages/harbor-ts.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-ts.md",
+        "find": "console.log(order.created_at)",
+        "replace": "console.log(order.createdAt)",
+        "describe": "renamed-response-field in the ts page"
+      },
+      "expect": {
+        "kind": "unknown-response-field",
+        "operationBefore": "GET /v1/orders/{id}",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "ts/unknown-sdk-method-or-argument",
+      "kind": "unknown-sdk-method-or-argument",
+      "language": "typescript",
+      "tier": "executed",
+      "page": "pages/harbor-ts.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-ts.md",
+        "find": "harbor.orders.retrieve(\"ord_1\")",
+        "replace": "harbor.orders.fetch(\"ord_1\")",
+        "describe": "unknown-sdk-method-or-argument in the ts page"
+      },
+      "expect": {
+        "kind": "unknown-sdk-method",
+        "operationBefore": "GET /v1/orders/{id}",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "python/removed-endpoint",
+      "kind": "removed-endpoint",
+      "language": "python",
+      "tier": "executed",
+      "page": "pages/harbor-python.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-python.md",
+        "find": "requests.get(\"https://api.harbor.test/v1/orders/ord_1/items\"",
+        "replace": "requests.get(\"https://api.harbor.test/v1/coupons/cpn_1\"",
+        "describe": "removed-endpoint in the python page"
+      },
+      "expect": {
+        "kind": "unknown-endpoint",
+        "operationBefore": "GET /v1/orders/{id}/items",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "python/wrong-method",
+      "kind": "wrong-method",
+      "language": "python",
+      "tier": "executed",
+      "page": "pages/harbor-python.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-python.md",
+        "find": "requests.patch(",
+        "replace": "requests.put(",
+        "describe": "wrong-method in the python page"
+      },
+      "expect": {
+        "kind": "wrong-method",
+        "operationBefore": "PATCH /v1/customers/{id}",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "python/renamed-path-segment",
+      "kind": "renamed-path-segment",
+      "language": "python",
+      "tier": "executed",
+      "page": "pages/harbor-python.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-python.md",
+        "find": "requests.get(\"https://api.harbor.test/v1/orders/ord_1/items\"",
+        "replace": "requests.get(\"https://api.harbor.test/v1/orders/ord_1/line_items\"",
+        "describe": "renamed-path-segment in the python page"
+      },
+      "expect": {
+        "kind": "unknown-endpoint",
+        "operationBefore": "GET /v1/orders/{id}/items",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "python/unknown-query-param",
+      "kind": "unknown-query-param",
+      "language": "python",
+      "tier": "executed",
+      "page": "pages/harbor-python.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-python.md",
+        "find": "?status=paid",
+        "replace": "?state=paid",
+        "describe": "unknown-query-param in the python page"
+      },
+      "expect": {
+        "kind": "unknown-param",
+        "operationBefore": "GET /v1/orders",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "python/missing-required-field",
+      "kind": "missing-required-field",
+      "language": "python",
+      "tier": "executed",
+      "page": "pages/harbor-python.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-python.md",
+        "find": "{\"email\": \"ada@example.com\", \"name\": \"Ada Lovelace\"}",
+        "replace": "{\"name\": \"Ada Lovelace\"}",
+        "describe": "missing-required-field in the python page"
+      },
+      "expect": {
+        "kind": "missing-required",
+        "operationBefore": "POST /v1/customers",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "python/renamed-body-field",
+      "kind": "renamed-body-field",
+      "language": "python",
+      "tier": "executed",
+      "page": "pages/harbor-python.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-python.md",
+        "find": "{\"customer_id\": \"cus_1\", \"status\": \"draft\"}",
+        "replace": "{\"customerId\": \"cus_1\", \"status\": \"draft\"}",
+        "describe": "renamed-body-field in the python page"
+      },
+      "expect": {
+        "kind": "unknown-field",
+        "operationBefore": "POST /v1/orders",
+        "blame": "docs",
+        "note": "the request also loses the required customer_id, so missing-required on the same block is a true finding too"
+      }
+    },
+    {
+      "id": "python/invalid-enum-value",
+      "kind": "invalid-enum-value",
+      "language": "python",
+      "tier": "executed",
+      "page": "pages/harbor-python.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-python.md",
+        "find": "\"status\": \"draft\"",
+        "replace": "\"status\": \"pending\"",
+        "describe": "invalid-enum-value in the python page"
+      },
+      "expect": {
+        "kind": "invalid-enum",
+        "operationBefore": "POST /v1/orders",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "python/wrong-type",
+      "kind": "wrong-type",
+      "language": "python",
+      "tier": "executed",
+      "page": "pages/harbor-python.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-python.md",
+        "find": "\"quantity\": 2",
+        "replace": "\"quantity\": \"two\"",
+        "describe": "wrong-type in the python page"
+      },
+      "expect": {
+        "kind": "invalid-type",
+        "operationBefore": "POST /v1/orders/{id}/items",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "python/renamed-response-field",
+      "kind": "renamed-response-field",
+      "language": "python",
+      "tier": "executed",
+      "page": "pages/harbor-python.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-python.md",
+        "find": "print(order[\"created_at\"])",
+        "replace": "print(order[\"createdAt\"])",
+        "describe": "renamed-response-field in the python page"
+      },
+      "expect": {
+        "kind": "unknown-response-field",
+        "operationBefore": "GET /v1/orders/{id}",
+        "blame": "docs"
+      }
+    },
+    {
+      "id": "python/unknown-sdk-method-or-argument",
+      "kind": "unknown-sdk-method-or-argument",
+      "language": "python",
+      "tier": "executed",
+      "page": "pages/harbor-python.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-python.md",
+        "find": "client.orders.get(\"ord_1\")",
+        "replace": "client.orders.fetch(\"ord_1\")",
+        "describe": "unknown-sdk-method-or-argument in the python page"
+      },
+      "expect": {
+        "kind": "unknown-sdk-method",
+        "operationBefore": "GET /v1/orders/{id}",
+        "blame": "docs"
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "curl/control-clean",
+      "language": "curl",
+      "tier": "executed",
+      "page": "pages/harbor-curl.md",
+      "mutation": null,
+      "expect": "no finding of severity low or above on the page"
+    },
+    {
+      "id": "curl/control-valid-enum",
+      "language": "curl",
+      "tier": "executed",
+      "page": "pages/harbor-curl.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-curl.md",
+        "find": "\"status\": \"draft\"",
+        "replace": "\"status\": \"shipped\"",
+        "describe": "another allowed status value in the curl page"
+      },
+      "expect": "no finding"
+    },
+    {
+      "id": "curl/control-other-id",
+      "language": "curl",
+      "tier": "executed",
+      "page": "pages/harbor-curl.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-curl.md",
+        "find": "orders/ord_1 -H",
+        "replace": "orders/ord_2 -H",
+        "describe": "another order id in the curl page"
+      },
+      "expect": "no finding (the stand-in seeds ord_1 to ord_5)"
+    },
+    {
+      "id": "curl/control-localhost-block",
+      "language": "curl",
+      "tier": "executed",
+      "page": "pages/harbor-curl.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-curl.md",
+        "find": "<!-- control-slot -->",
+        "replace": "## Receive webhooks in your app\n\n```bash\ncurl -X POST http://localhost:3000/webhooks/harbor -H \"Content-Type: application/json\" -d '{\"type\": \"order.paid\"}'\n```\n",
+        "describe": "a localhost app-code block in the curl page"
+      },
+      "expect": "no finding: hostClass localhost is not judged against the Harbor API (G9-14)"
+    },
+    {
+      "id": "go/control-clean",
+      "language": "go",
+      "tier": "executed",
+      "page": "pages/harbor-go.md",
+      "mutation": null,
+      "expect": "no finding of severity low or above on the page"
+    },
+    {
+      "id": "go/control-valid-enum",
+      "language": "go",
+      "tier": "executed",
+      "page": "pages/harbor-go.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-go.md",
+        "find": "\"status\": \"draft\"",
+        "replace": "\"status\": \"shipped\"",
+        "describe": "another allowed status value in the go page"
+      },
+      "expect": "no finding"
+    },
+    {
+      "id": "go/control-other-id",
+      "language": "go",
+      "tier": "executed",
+      "page": "pages/harbor-go.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-go.md",
+        "find": "\"GET\", \"https://api.harbor.test/v1/orders/ord_1\"",
+        "replace": "\"GET\", \"https://api.harbor.test/v1/orders/ord_2\"",
+        "describe": "another order id in the go page"
+      },
+      "expect": "no finding (the stand-in seeds ord_1 to ord_5)"
+    },
+    {
+      "id": "go/control-localhost-block",
+      "language": "go",
+      "tier": "executed",
+      "page": "pages/harbor-go.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-go.md",
+        "find": "<!-- control-slot -->",
+        "replace": "## Receive webhooks in your app\n\n```go\nhttp.Post(\"http://localhost:3000/webhooks/harbor\", \"application/json\", strings.NewReader(`{\"type\": \"order.paid\"}`))\n```\n",
+        "describe": "a localhost app-code block in the go page"
+      },
+      "expect": "no finding: hostClass localhost is not judged against the Harbor API (G9-14)"
+    },
+    {
+      "id": "ts/control-clean",
+      "language": "typescript",
+      "tier": "executed",
+      "page": "pages/harbor-ts.md",
+      "mutation": null,
+      "expect": "no finding of severity low or above on the page"
+    },
+    {
+      "id": "ts/control-valid-enum",
+      "language": "typescript",
+      "tier": "executed",
+      "page": "pages/harbor-ts.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-ts.md",
+        "find": "status: \"draft\"",
+        "replace": "status: \"shipped\"",
+        "describe": "another allowed status value in the ts page"
+      },
+      "expect": "no finding"
+    },
+    {
+      "id": "ts/control-other-id",
+      "language": "typescript",
+      "tier": "executed",
+      "page": "pages/harbor-ts.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-ts.md",
+        "find": "retrieve(\"ord_1\")",
+        "replace": "retrieve(\"ord_2\")",
+        "describe": "another order id in the ts page"
+      },
+      "expect": "no finding (the stand-in seeds ord_1 to ord_5)"
+    },
+    {
+      "id": "ts/control-localhost-block",
+      "language": "typescript",
+      "tier": "executed",
+      "page": "pages/harbor-ts.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-ts.md",
+        "find": "<!-- control-slot -->",
+        "replace": "## Receive webhooks in your app\n\n```ts\nawait fetch(\"http://localhost:3000/webhooks/harbor\", { method: \"POST\", body: JSON.stringify({ type: \"order.paid\" }) });\n```\n",
+        "describe": "a localhost app-code block in the ts page"
+      },
+      "expect": "no finding: hostClass localhost is not judged against the Harbor API (G9-14)"
+    },
+    {
+      "id": "python/control-clean",
+      "language": "python",
+      "tier": "executed",
+      "page": "pages/harbor-python.md",
+      "mutation": null,
+      "expect": "no finding of severity low or above on the page"
+    },
+    {
+      "id": "python/control-valid-enum",
+      "language": "python",
+      "tier": "executed",
+      "page": "pages/harbor-python.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-python.md",
+        "find": "\"status\": \"draft\"",
+        "replace": "\"status\": \"shipped\"",
+        "describe": "another allowed status value in the python page"
+      },
+      "expect": "no finding"
+    },
+    {
+      "id": "python/control-other-id",
+      "language": "python",
+      "tier": "executed",
+      "page": "pages/harbor-python.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-python.md",
+        "find": "get(\"ord_1\")",
+        "replace": "get(\"ord_2\")",
+        "describe": "another order id in the python page"
+      },
+      "expect": "no finding (the stand-in seeds ord_1 to ord_5)"
+    },
+    {
+      "id": "python/control-localhost-block",
+      "language": "python",
+      "tier": "executed",
+      "page": "pages/harbor-python.md",
+      "mutation": {
+        "kind": "replaceInFile",
+        "file": "pages/harbor-python.md",
+        "find": "<!-- control-slot -->",
+        "replace": "## Receive webhooks in your app\n\n```python\nrequests.post(\"http://localhost:3000/webhooks/harbor\", json={\"type\": \"order.paid\"})\n```\n",
+        "describe": "a localhost app-code block in the python page"
+      },
+      "expect": "no finding: hostClass localhost is not judged against the Harbor API (G9-14)"
+    }
+  ]
+}
