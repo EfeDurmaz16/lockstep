@@ -141,6 +141,19 @@ export async function staleRecordingsIn(out: string): Promise<{ stale: number; t
   return { stale, total: ids.length };
 }
 
+/**
+ * `--mcp code|classic` and `generate.mcp: classic` still parse, so an old command line and an old lockstep.yaml
+ * still run, but code mode and classic mode are gone: say so instead of writing a tools or search server in silence.
+ */
+export function retiredMcpModeNotice(argv: readonly string[], projectMode?: string): string | undefined {
+  const index = argv.findIndex((arg) => arg === "--mcp" || arg.startsWith("--mcp="));
+  const flag = index < 0 ? undefined : argv[index]!.includes("=") ? argv[index]!.slice("--mcp=".length) : argv[index + 1];
+  const mode = flag ?? (projectMode === "classic" ? "classic" : undefined);
+  if (mode === undefined) return undefined;
+  const where = flag !== undefined ? `--mcp ${flag}` : "generate.mcp: classic in lockstep.yaml";
+  return `mcp: ${where} changes nothing: code mode and classic mode are retired. The MCP server lists one tool per operation while tools/list fits its token budget and four search tools otherwise; start it with --mode tools or --mode search to choose. Remove ${flag !== undefined ? "the flag" : "the key"}.`;
+}
+
 /** Prints the notices of a written kit on stderr. A name another repository publishes fails a --strict run. */
 async function printWrittenNotices({ argv }: CommandContext, nameCheck: Promise<NameCheck | undefined>): Promise<void> {
   const notices: string[] = [];
@@ -149,6 +162,8 @@ async function printWrittenNotices({ argv }: CommandContext, nameCheck: Promise<
   if (check?.verdict === "taken" && argv.includes("--strict")) process.exitCode = 1;
   try {
     const { projectOf } = await import("./spec-load.js");
+    const retired = retiredMcpModeNotice(argv, projectOf(argv)?.mcpMode);
+    if (retired) notices.push(retired);
     const { generateOutOf } = await import("./shared.js");
     const recordings = await staleRecordingsIn(generateOutOf(argv, projectOf(argv)));
     if (recordings?.stale) {

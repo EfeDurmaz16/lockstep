@@ -95,8 +95,10 @@ describe("the CLI and MCP renderers in a generation", () => {
     const cliSurface = JSON.parse(generation.files.get(LAYOUT.cli.surface)!) as { commands: Array<{ key: string; path: string[] }> };
     expect(surfaceContract.cli.commands.map((command) => [command.key, command.path])).toEqual(cliSurface.commands.map((command) => [command.key, command.path]));
     const notices = generateKit(graph, inputs(), { view }).notices;
-    expect(notices.length).toBe(1);
-    expect(notices[0]).toMatch(/tokens/);
+    // The writes sent with no consent first (src/surfaces/notices.ts), then the MCP mode.
+    expect(notices.length).toBe(2);
+    expect(notices[0]).toMatch(/^safety: \d+ writes are sent with no --yes and no approval/);
+    expect(notices[1]).toMatch(/tokens/);
   });
 });
 

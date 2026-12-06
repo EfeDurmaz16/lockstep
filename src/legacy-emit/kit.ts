@@ -58,6 +58,7 @@ import type { KitTable } from "../kit-runtime/core/row.js";
 import { LAYOUT } from "../surfaces/layout.js";
 import { installPlan } from "../surfaces/mcp/install.js";
 import { SURFACES, type NotCovered, type SurfaceContext, type SurfaceId, type SurfaceRenderer } from "../surfaces/registry.js";
+import { retiredMcpKeyNotices, ungatedWriteNotice } from "../surfaces/notices.js";
 
 /** Everything one kit is rendered from. Built by generateKit (src/kit/generate.ts) from the generation inputs. */
 export interface KitBuild {
@@ -520,6 +521,10 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   });
   return {
     groups: [...ordered, releaseManifests],
-    notices: () => rendererOf("mcp").notices?.(surfaceContext()) ?? [],
+    notices: () => {
+      const ctx = surfaceContext();
+      const ungated = ungatedWriteNotice(ctx.model);
+      return [...(ungated ? [ungated] : []), ...retiredMcpKeyNotices(ctx.inputs.options.mcpServer), ...(rendererOf("mcp").notices?.(ctx) ?? [])];
+    },
   };
 }

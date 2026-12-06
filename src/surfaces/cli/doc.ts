@@ -11,6 +11,7 @@ import { isGated } from "../../kit-runtime/core/safety.js";
 import { untrusted } from "../../kit-runtime/core/sanitize.js";
 import { exampleFence } from "../docs/include.js";
 import type { SurfaceContext } from "../registry.js";
+import { SAFETY_CLASS_TEXT } from "../notices.js";
 
 const PURPOSE_ORDER: Readonly<Record<string, number>> = { minimal: 0, page: 1, stream: 2, "not-found": 3 };
 
@@ -98,6 +99,8 @@ export function cliDoc(ctx: Pick<SurfaceContext, "examples" | "catalog">, table:
     "On a terminal a list is a table and one object a key and value view. Piped, the output is tab-separated with a header, or JSON when a coding agent runs the command. `--json` prints one JSON document: a list as `{data, next}`, where `next` goes to `--next`. `--raw` prints the API's own body. Errors go to stderr; with `--json` an error is one JSON line with `reason`, `message`, `status`, `request_id`, `retryable` and `next`.",
     "",
     "Operations that move money or delete are sent only with `--yes`. Without it the command exits 2 and sends nothing; on a terminal it asks first. `--dry-run` prints the request and sends nothing.",
+    "",
+    SAFETY_CLASS_TEXT,
     "",
     "## Global flags",
     "",

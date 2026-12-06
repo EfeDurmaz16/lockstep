@@ -65,7 +65,7 @@ import { classicToolNames, mcpSlugOf, spellFields, spellPagers, spellTarget, spe
 import { flatIdent, nameInputs, planNames, type CanonicalName, type CanonicalPlan, type FrozenName, type LegacyNaming, type NameInput, type NamesConfig } from "./names/solve.js";
 import { camel, words } from "./names/words.js";
 import { resourceTree } from "./resources.js";
-import { safetyOf, type SafetyConfig } from "./safety.js";
+import { safetyOf, selectsOperation, type SafetyConfig, type SafetySelectorNames } from "./safety.js";
 import { PROFILES, TARGETS, type TargetId } from "./targets/registry.js";
 import { operationUnitKeys, pinnedOperationUnit, typeUnitKeyFor } from "./units.js";
 import { spellInputTypes } from "./names/inputs.js";
@@ -163,13 +163,25 @@ export function clientConfigOf(project: ProjectConfig | undefined, flags?: { mcp
     mcpMode: flags?.mcpMode ?? project?.mcpMode ?? "code",
     ...(project?.idempotency ? { idempotency: { ...project.idempotency } } : {}),
     ...(auth ? { auth } : {}),
-    ...(project?.safety ? { safety: { operations: { ...project.safety } } } : {}),
+    ...(project?.safety || project?.mcp?.destructive?.length
+      ? { safety: { ...(project.safety ? { operations: { ...project.safety } } : {}), ...(project.mcp?.destructive?.length ? { destructive: [...project.mcp.destructive] } : {}) } }
+      : {}),
     ...(project?.pagination ? { pagination: { ...project.pagination } } : {}),
     ...(project?.hints !== undefined ? { readOwnerHints: project.hints } : {}),
     ...(project?.mcp?.serverName ? { mcpServerName: project.mcp.serverName } : {}),
     ...(project?.sdk ? { sdk: sdkConfigOf(project) } : {}),
     ...(project?.cli ? { cli: project.cli } : {}),
   };
+}
+
+/** The names a `mcp.destructive` selector may use for one operation: the dotted names, the TypeScript path and the tool names. */
+function safetySelectorNames(node: OperationNode, name: CanonicalName, symbols: Partial<Record<TargetId, TargetSymbol>>, classic: string | undefined): SafetySelectorNames {
+  const ids = new Set<string>([name.full]);
+  if (name.flat) ids.add(`${name.flat.resource}.${name.flat.method}`);
+  if (symbols.ts?.path.length) ids.add(symbols.ts.path.join("."));
+  if (symbols.mcp?.name) ids.add(symbols.mcp.name);
+  if (classic) ids.add(classic);
+  return { key: node.key, ...(node.operationId ? { operationId: node.operationId.value } : {}), ids: [...ids] };
 }
 
 /** Planner settings a generation may set beyond the compat defaults; the product path sets nesting and owner hints (M1.7). */
@@ -726,15 +738,18 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
   const classic = classicToolNames(canonical, rows, names.ts);
 
   // Contracts without pager names first: the pager ladder reads the method names.
+  const selectorRows: SafetySelectorNames[] = [];
   const drafts: OperationContract[] = planned.map((entry) => {
     const { node, canonical: name } = entry;
-    const safety = safetyOf(node, name, config.safety);
     const { retry, idempotency } = retryOf(node, config);
     const symbols: Partial<Record<TargetId, TargetSymbol>> = {};
     for (const target of TARGETS) {
       const found = names[target].get(node.key);
       if (found) symbols[target] = found;
     }
+    const selectorNames = safetySelectorNames(node, name, symbols, classic.get(node.key));
+    const safety = safetyOf(node, name, config.safety, selectorNames);
+    selectorRows.push(selectorNames);
     let owned: CommandFlagsOwned = {
       pageable: entry.pageable,
       body: node.body !== undefined,
@@ -832,6 +847,12 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       ...(node.graphql ? { graphql: node.graphql } : {}),
     };
   });
+  // A `mcp.destructive` selector that names no operation would leave the write it meant ungated: refuse it.
+  for (const selector of config.safety?.destructive ?? []) {
+    if (!selectorRows.some((row) => selectsOperation(selector, row))) {
+      throw new Error(`mcp.destructive names ${JSON.stringify(selector)}, which selects no operation of this API, so the write it means would run without consent. Use an operationId, METHOD /path, a dotted name such as ${JSON.stringify(selectorRows[0]?.ids[0] ?? "orders.update")}, or a tool name; remove it if the operation is gone.`);
+    }
+  }
 
   const pagerNames = Object.fromEntries(TARGETS.map((target) => [target, spellPagers(drafts, PROFILES[target], pins.pagers[target])])) as Record<TargetId, Map<OperationKey, TargetSymbol>>;
   const withPagers = drafts.map((contract): OperationContract => {
