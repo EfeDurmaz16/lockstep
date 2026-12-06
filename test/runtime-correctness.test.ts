@@ -195,14 +195,22 @@ except sdk.AuthenticationError as error:
       });
     });
     try {
-      // The CLI takes JSON, which carries no file: a binary multipart upload is refused before anything is sent (the
-      // legacy CLI said so in cli.ts; the code-mode bridge went with code mode). `bodies` ends with the SDK uploads only.
+      // The CLI takes JSON, which carries no file object. Since the PR 7 fix-gates stage, as on the MCP server (the
+      // same bridge) and in the contract (src/contract/params.ts multipartBytes), a text value of a binary field goes
+      // out as a file part of those bytes, named for its field and typed application/octet-stream. Before, the CLI
+      // refused it (the legacy cli.ts sent callers to the SDKs) while the legacy MCP server sent it.
       const identity = (JSON.parse(kit.files["agent/table/index.json"] ?? "{}") as { identity: { baseUrlEnv: string; bins: { cli: string } } }).identity;
       const cli = await run(process.execPath, [join(kit.dir, `bin/${identity.bins.cli}.mjs`), "files", "create", "--data", JSON.stringify({ inline_file: "abc", referenced_file: "xyz", purpose: "archive" }), "--yes", "--json"], {
         env: { PATH: process.env.PATH ?? "", HOME: kit.dir, [identity.baseUrlEnv]: server.url },
       }).then(() => ({ code: 0, stderr: "" }), (error: { code: number; stderr: string }) => error);
-      expect(cli.code).toBe(2);
-      expect(JSON.parse(cli.stderr.trim().split("\n").at(-1) ?? "{}")).toMatchObject({ cause: "validation", sent: "none" });
+      expect(cli.code, cli.stderr).toBe(0);
+      expect(bodies).toHaveLength(1);
+      const cliBody = bodies.shift()!.toString("latin1");
+      contentTypes.shift();
+      expect(cliBody).toContain('name="inline_file"; filename="inline_file"\r\nContent-Type: application/octet-stream\r\n\r\nabc\r\n');
+      expect(cliBody).toContain('name="referenced_file"; filename="referenced_file"\r\nContent-Type: application/octet-stream\r\n\r\nxyz\r\n');
+      expect(cliBody).toContain('name="purpose"\r\n\r\narchive\r\n');
+      // `bodies` ends with the SDK uploads only.
       // An upload has no example value to show, so the golden path leaves it out of the README quickstart.
       expect(kit.files["README.md"]).toContain("This API has no operation the kit can call with the spec's own values");
 
