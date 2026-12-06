@@ -101,7 +101,9 @@ export function validateInput(row: OperationRow, raw: RawArgs, types: TypeLookup
     if (row.body.mode === "value" || whole) {
       body = whole && raw.values[whole.id] !== undefined ? raw.values[whole.id] : raw.body;
     } else {
-      if (raw.body !== undefined && !isPlainObject(raw.body)) {
+      // A null body is sent as null when the spec's body type allows it (`nullable: true`, as GitHub's re-run takes).
+      if (raw.body === null && !validateValue(null, row.body.type, types, { direction: "request", maxViolations: 1 }).length) body = null;
+      else if (raw.body !== undefined && !isPlainObject(raw.body)) {
         fields.push({ path: surface === "cli" ? "--data" : surface === "mcp" ? "body" : "body", message: `the body should be a JSON object, got ${kindOf(raw.body)}`, code: "type" });
       }
       const given = bodyInputs.filter((spec) => raw.values[spec.id] !== undefined);

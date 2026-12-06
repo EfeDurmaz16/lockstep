@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bodyJson, header } from "../src/wirekit/exchange.js";
+import { bodyJson, bodyText, header } from "../src/wirekit/exchange.js";
 import { startRecordingServer, type RecordingServer } from "../src/wirekit/server.js";
 import type { Script } from "../src/wirekit/script.js";
 import { errorDoc, runCli, writeContractKit, type ContractKit } from "./fixtures/kit-cli/kit.js";
@@ -55,6 +55,20 @@ paths:
         - { name: repo, in: path, required: true, schema: { type: string } }
         - { name: number, in: path, required: true, schema: { type: integer } }
       responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /repos/{owner}/{repo}/issues/{number}/lock:
+    put:
+      operationId: lockIssue
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: repo, in: path, required: true, schema: { type: string } }
+        - { name: number, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, nullable: true, properties: { reason: { type: string } } }
+            examples: { default: { value: null } }
+      responses: { "204": { description: locked } }
 `;
 const getAccount: Script = { steps: [{ match: { method: "GET", path: "/v1/accounts/acc_1" }, respond: [{ status: 200, body: { json: account("acc_1") } }] }] };
 
@@ -262,7 +276,7 @@ describe("arguments", () => {
     expect(body.ok && body.value).toEqual({ name: "Ada", nickname: null });
   });
 
-  it("takes an old command line that gave the context path parameters as words, in path order", async () => {
+  it("takes an old command line that gave the context path parameters as words, in path order, and a null body the spec allows", async () => {
     // Before PR 7 every path parameter was a positional in path order; owner and repo are context flags now.
     const dir = mkdtempSync(join(tmpdir(), "kit-cli-forge-"));
     const spec = join(dir, "forge.yaml");
@@ -279,6 +293,11 @@ describe("arguments", () => {
       const flagged = await runCli(forge, server, [...issue, "7", "--owner", "octo", "--repo", "hello"], { script: answer });
       const mixed = await runCli(forge, server, [...issue, "hello", "7", "--owner", "octo"], { script: answer });
       expect([flagged, mixed].map((run) => run.requests.map((exchange) => exchange.request.path))).toEqual([["/repos/octo/hello/issues/7"], ["/repos/octo/hello/issues/7"]]);
+      // The spec's own example for a nullable body is null: the kit prints --data=null, and the CLI sends it.
+      const lock = surface.commands.find((entry) => entry.key === "PUT /repos/{owner}/{repo}/issues/{number}/lock")!.path;
+      const locked = await runCli(forge, server, [...lock, "octo", "hello", "7", "--data=null"], { script: { steps: [{ match: { method: "PUT" }, respond: [{ status: 204 }] }] } });
+      expect(locked.exit, locked.stderr).toBe(0);
+      expect(locked.requests.map((exchange) => bodyText(exchange.request))).toEqual(["null"]);
       // Words that fill neither grammar are refused before anything is sent.
       const short = await runCli(forge, server, [...issue, "octo", "7"], { script: answer });
       expect(short.exit).toBe(2);
