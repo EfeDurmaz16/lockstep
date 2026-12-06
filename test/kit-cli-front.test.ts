@@ -534,6 +534,22 @@ describe("auth", () => {
     }
   });
 
+  it("sends through HTTP_PROXY when it is set, and help environment names the proxy variables", async () => {
+    const proxy = await startRecordingServer();
+    try {
+      // The proxy answers every request; the host of the base URL does not resolve, so only the proxy can reach it.
+      proxy.load({ steps: [], fallback: { status: 200, headers: { "content-type": "application/json" }, body: { json: account("acc_1") } } });
+      const run = await runCli(vault, server, ["accounts", "get", "acc_1", "--max-retries", "0", "--timeout", "5"], { baseUrl: "http://vault-proxied.invalid", env: { HTTP_PROXY: proxy.url, HTTPS_PROXY: proxy.url } });
+      expect(run.exit, run.stderr).toBe(0);
+      expect(proxy.exchanges()).toHaveLength(1);
+      expect(run.requests).toHaveLength(0);
+      const help = await runCli(vault, server, ["help", "environment"]);
+      expect(help.stdout).toContain("HTTPS_PROXY");
+    } finally {
+      await proxy.close();
+    }
+  });
+
   it("never takes the credential as a flag value", async () => {
     const run = await runCli(vault, server, ["accounts", "get", "acc_1", "--api-key", "sk_test_flag_4"], { script: getAccount });
     expect(run.exit).toBe(2);

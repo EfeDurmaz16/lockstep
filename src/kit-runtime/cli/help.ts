@@ -245,7 +245,7 @@ export function exitCodesHelp(): string {
 }
 
 /** The environment variables the CLI reads, by name. */
-export function environmentRows(identity: IdentityRow, context: TableSource["context"]): Array<{ name: string; purpose: "credential" | "base-url" | "profile" | "config-dir" | "debug" | "output" | "context"; doc: string }> {
+export function environmentRows(identity: IdentityRow, context: TableSource["context"]): Array<{ name: string; purpose: "credential" | "base-url" | "profile" | "config-dir" | "debug" | "output" | "network" | "context"; doc: string }> {
   return [
     { name: identity.credentialEnv, purpose: "credential", doc: "the credential (wins over a stored profile)" },
     ...Object.values(identity.extraCredentialEnv).map((name) => ({ name, purpose: "credential" as const, doc: "a credential of another scheme" })),
@@ -254,6 +254,7 @@ export function environmentRows(identity: IdentityRow, context: TableSource["con
     { name: identity.cliEnv.configDir, purpose: "config-dir", doc: "where profiles are stored" },
     { name: identity.cliEnv.debug, purpose: "debug", doc: "1 prints request details on stderr" },
     { name: "NO_COLOR", purpose: "output", doc: "honored: this CLI prints no color" },
+    { name: "HTTPS_PROXY", purpose: "network", doc: "the proxy for https requests (HTTP_PROXY for http, NO_PROXY for hosts that skip it; either case)" },
     ...context.map((row) => ({ name: row.env, purpose: "context" as const, doc: `fills ${row.flag} on every command that takes it` })),
   ];
 }

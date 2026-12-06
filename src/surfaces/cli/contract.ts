@@ -85,8 +85,8 @@ export function cliContract(table: KitTable): CliContractSection {
     commands: table.operations.filter((row) => row.cli.path.length).map((row) => cliCommand(row, types)),
     globalFlags: GLOBAL_FLAGS.map((flag) => ({ flag: flag.flag, ...(flag.short ? { short: flag.short } : {}), type: flag.value ? "value" as const : "boolean" as const })),
     exitCodes: EXIT_CODES.map((row) => ({ ...row })),
-    // NO_COLOR is every CLI's, not this API's: the contract records the variables the kit names.
-    env: environmentRows(table.identity, table.context).flatMap((row) => (row.purpose === "output" ? [] : [{ name: row.name, purpose: row.purpose }])),
+    // NO_COLOR and the proxy variables are every CLI's, not this API's: the contract records the variables the kit names.
+    env: environmentRows(table.identity, table.context).flatMap((row) => (row.purpose === "output" || row.purpose === "network" ? [] : [{ name: row.name, purpose: row.purpose }])),
     envelopes: { list: ["data", "next"] as const, error: ERROR_ENVELOPE },
   };
 }

@@ -30,6 +30,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { commandsFromKit } from "../agent/runtime/cli/tree.js";
 import { runCli } from "../agent/runtime/cli/main.js";
+import { proxyNotice, useEnvProxy } from "../agent/runtime/cli/proxy.js";
 import { createTsBridge, tableFromFiles, type SdkBridge, type TsClientLike } from "../agent/runtime/core/index.js";
 
 const kit = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -47,6 +48,9 @@ const sdk: SdkBridge = {
   classify: (error) => loaded?.classify(error),
 };
 const commands = commandsFromKit(join(kit, "agent", "table"), join(kit, "cli-surface.json"), table);
+// HTTPS_PROXY, HTTP_PROXY and NO_PROXY reach fetch() through Node's own proxy support, before any request.
+const proxyLine = proxyNotice(useEnvProxy(process.env));
+if (proxyLine) process.stderr.write(proxyLine);
 process.exitCode = await runCli({ argv: process.argv.slice(2), env: process.env, stdin: process.stdin, stdout: process.stdout, stderr: process.stderr, cwd: process.cwd() }, { table, sdk, commands });
 `;
 }
