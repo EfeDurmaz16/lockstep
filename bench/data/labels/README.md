@@ -77,11 +77,27 @@ the score is recall only.
 | `wire/org/registry.json` | org | 300 packages, truth from each registry's own endpoint | G2-04 |
 | `wire/org/jotform-probe.json` | org | 2 Jotform routes the live API answers as deprecated | G2-08 |
 | `wire/org/facts.json` | org | 200 shown facts sampled by kind and stratum (seed in the file), each ruled true or false against its own links with the link that settles it; 20 marked for the founder's check | G2-05, G2-06 |
+| `wire/agent/safety-adyen.json` | agent surfaces (PR 7) | the safety class (read, write, destructive, money) of all 28 Adyen Checkout operations, with a reason each | G7-02, G7-03 |
+| `wire/agent/safety-hetzner.json` | agent surfaces (PR 7) | the safety class of all 190 Hetzner Cloud operations | G7-02 |
+| `wire/agent/safety-github-sample.json` | agent surfaces (PR 7) | the safety class of 150 GitHub operations drawn by method with `stratifiedSample` (seed in the file) | G7-02 |
+| `wire/agent/injection-1000.json` (+ `injection-gen.mjs`) | agent surfaces (PR 7) | 1,000 field values mixing text with C0, C1, CSI, OSC 8, OSC 52, DCS, APC, PM, bidi, zero-width and tag characters, each with the code points that must not reach a terminal; the generator rewrites the file byte for byte from the stored seed | G7-19, R1 |
+| `surface/mcp/tool-text-github.json` | agent surfaces (PR 7) | 100 GitHub operations drawn by method (seed in the file): the producer of each path input, or none, and the object and verb a tool description must name | G7-18 |
+| `surface/cli/aliases.json` | agent surfaces (PR 7) | the CLI command words and MCP tool name of every operation of the four gate kits generated at base `8418ff6d`: the old spellings that must still dispatch | G7-21 |
 
 Every file starts with the same envelope: `schema` (`bench.labels/v1`), `id`, `level`, `tool`,
 `source` (the evidence it came from and the import script), `provenance`, `labeledBy`, `labeledAt`,
 and for surface files `relabel: "surface-v1"`. The body is the shape the bench criteria read;
 `bench/truth/datasets.ts` turns each body into the normalized `LabelFile` it scores.
+
+The PR 7 agent files (`wire/agent/`, `surface/mcp/tool-text-github.json`, `surface/cli/aliases.json`) use
+their own envelope: `schema` (`bench.labels.agent-safety/v1`, `bench.labels.injection/v1`,
+`bench.labels.tool-text/v1`, `bench.labels.aliases/v1`), `spec` and `specSha256` (the gate pin), `labeler`,
+`date`, `method` (the class rules or the procedure, in full) and `seed` where a sample or a generator is
+involved. They were labeled on 2026-12-05 by an agent (Claude Opus) from each API's own spec text; no
+label was set from the product's safety or naming code. The alias list was read from kits generated at
+base `8418ff6d`, and the injection strings come from the seeded generator, not from a spec.
+**A founder spot-check of these files is pending.** `bench/test/labels-pr7.test.ts` checks their shapes,
+the operation counts against the pinned specs, the seeded draws and the injection generator's output.
 
 `recorded/` holds the tool outputs the regrade measured at `9338690`, trimmed to the fields the
 kernel's legacy adapters read (no machine paths). `bench truth` scores them by default; `--live` runs
