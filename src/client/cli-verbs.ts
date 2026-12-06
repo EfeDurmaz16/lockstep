@@ -35,7 +35,6 @@ import { singular, words } from "./names/words.js";
 /**
  * Every flag the CLI runtime owns (design 5.6), long names without the dashes. A field never takes one of these
  * as its flag: a paging field maps to the global flag of its role, any other field is renamed `<location>-<name>`.
- * Single letters are reserved too (isReservedFlag).
  */
 export const RESERVED_FLAGS: ReadonlySet<string> = Object.freeze(new Set([
   "help", "version", "json", "jsonl", "raw", "fields", "limit", "all", "page-size", "next", "yes", "dry-run",
@@ -43,12 +42,16 @@ export const RESERVED_FLAGS: ReadonlySet<string> = Object.freeze(new Set([
   "token-stdin", "max-all",
 ]));
 
-/** The short forms of the global flags, `-h`, `-y` and `-q`. Every other single letter is reserved for later. */
+/**
+ * The short forms of the global flags, `-h`, `-y` and `-q`. Every other single letter is reserved for later short
+ * forms. A field never takes a short form: its flag is always long, so a field named `q` is `--q`, which the parser
+ * reads apart from `-q` (src/kit-runtime/cli/parse.ts takes a lone dash and one letter as a short form only).
+ */
 export const SHORT_FLAGS: Readonly<Record<string, string>> = Object.freeze({ h: "help", y: "yes", q: "quiet" });
 
-/** A flag name a field may not take. */
+/** A long flag name a field may not take: one the CLI runtime owns. */
 export function isReservedFlag(name: string): boolean {
-  return name.length === 1 || RESERVED_FLAGS.has(name);
+  return RESERVED_FLAGS.has(name);
 }
 
 /** The global flag a paging field maps to when its own name is reserved (design 5.5). */
@@ -368,7 +371,7 @@ export function cliFieldFlags(
       take(field, { flag: global, how: "global" });
       continue;
     }
-    take(field, { flag: `${field.in}-${base}`, how: "renamed", reserved: base.length === 1 ? `-${base}` : `--${base}` });
+    take(field, { flag: `${field.in}-${base}`, how: "renamed", reserved: `--${base}` });
   }
   return out;
 }

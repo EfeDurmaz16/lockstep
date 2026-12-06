@@ -300,6 +300,32 @@ describe("arguments", () => {
     expect(body.ok && body.value).toEqual({ name: "Ada", nickname: null });
   });
 
+  it("gives a one-letter query field its own long flag: --q is the field, -q is --quiet", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kit-cli-search-"));
+    const spec = join(dir, "search.yaml");
+    writeFileSync(spec, `openapi: 3.0.3
+info: { title: Finder, version: "1.0.0" }
+servers: [{ url: "https://api.finder.test" }]
+paths:
+  /v1/widgets:
+    get:
+      operationId: listWidgets
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }
+`);
+    const finder = writeContractKit(spec);
+    try {
+      const answer: Script = { steps: [{ match: { method: "GET", path: "/v1/widgets" }, respond: [{ status: 200, body: { json: { id: "w_1" } } }] }] };
+      const run = await runCli(finder, server, ["widgets", "list", "--q", "blue", "-q"], { script: answer });
+      expect(run.exit, run.stderr).toBe(0);
+      expect(run.requests.map((exchange) => exchange.request.query)).toEqual(["q=blue"]);
+    } finally {
+      finder.cleanup();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("takes an old command line that gave the context path parameters as words, in path order, and a null body the spec allows", async () => {
     // Before PR 7 every path parameter was a positional in path order; owner and repo are context flags now.
     const dir = mkdtempSync(join(tmpdir(), "kit-cli-forge-"));
