@@ -2838,3 +2838,123 @@ fields the runtime does not read today (the rows are the contract, and the tests
 moving prose out of agent/table (that passes the gate by moving bytes, not by removing them). What would flip this:
 a reader outside the kit runtime that needs more than the plain copy holds. It reads through `readKitTable`, or the
 copy grows.
+
+## DRAFT for founder review: the decisions PR 10 rests on, D1 to D15 (2026-12-06)
+
+Status: draft. These entries record the defaults PR 10 (judged org report and fix loop) is built on (design-pr10
+section 10), the scope cuts it took (section 8), and what its stages did differently from the design. The founder
+confirms or changes each one; until then the code ships the default. When one is confirmed it moves into its own
+dated entry above and its line here goes. No agent writes a ledger accept entry, a label sign-off or a relabel for
+any of them; anything an agent recorded is attributed to "PR 10 agent, for founder review".
+
+### Open question first: the show rule hides every finding-basis kind today
+
+The show rule is PLAN's, unchanged: high needs 100 labels of a kind, a point estimate of 0.95 and a Wilson lower
+bound of 0.88; medium needs 60 labels and a lower bound of 0.80. `src/data/precision.json` (2026-11-26) holds no
+kind that clears either bar, so all eleven finding-basis kinds (`endpoint-missing-in-sdk` to `params-differ`) are
+hidden with `kind-not-reliable` on every run, and only fact rows show. `lockstep fix` therefore writes no plan on a
+real report, and the dashboard has no drifting rows. The pipeline, the plans, the proofs and the dashboard are
+built and tested with an injected passing table; they wait on labels. D3's merge bar (four headline kinds shown,
+two at high) is not met, and cannot be met by code: it needs the labels of X14 and D15's sign-off, then a
+stick-only export of the precision table. Lowering the bar, relabeling or shipping a hand-made table is not done.
+The founder decides whether PR 10 merges with every kind held back (the report then says how many each kind held
+back and what it still needs) or waits for the labels.
+
+### Defaults taken
+
+- D1. Judged findings go to anyone who runs the CLI. No owner check is built; `report.html` carries the private
+  banner and `noindex,nofollow`.
+- D2. The score is always in `report.json`, in the HTML and the text only with `--show-score`, never a letter or a
+  band.
+- D3. Merge bar: at least four of the six headline kinds shown, at least two at high. Not met today (see above).
+- D4. Proofs run only with `--prove`, in Docker with `--network none`, `--pull never`, no capabilities, the
+  package read-only. TypeScript uses the local `node:22-alpine`; Python and Go run only when an image named by
+  `LOCKSTEP_PROVE_IMAGE_PYTHON` or `LOCKSTEP_PROVE_IMAGE_GO` is already present. `--prove-on host` exists and warns
+  first. No published SDK was run on the host by any PR 10 stage.
+- D5. No real company name in `src/`, `docs/`, test fixtures or report templates. Harbor and synthetic look-alikes
+  only; names stay in bench data labels.
+- D6. The judged sentences live in `src/org/report/judged-wording.ts` (behind, older, differs, lacks, still calls).
+  The founder reads that file once before any judged report leaves the machine.
+- D7. "Yes" in the Fix column: a pull request or `--write` run that turns the detect green, or a test that is red
+  now and green once the drift is fixed.
+- D8. Owner annotations with the seven reason codes, exported as label rows by `--emit-labels`. As built the file
+  is `.lockstep/annotations.yml` (see the deviations).
+- D9. `lockstep fleet` stays, as the explicit-sources door that prints the `lockstep.fleet/v1` view.
+- D10. The version 2 readings of FR-07 and FR-12 are built (FR-12 is v3 here, because v2 already existed at the
+  base). No accept entry was written; the accept is the founder's.
+- D11. Dashboard and fix writes only with `--write`; the dashboard issue only in `--repo`; pull requests only on
+  `lockstep/*` branches.
+- D12. The moved lab piles are kept; deletion waits for the campaign close gate's blind rival run.
+- D13. The live deprecation probe runs only with `--probe` (25 requests, one a second); bench rows use recorded
+  exchanges.
+- D14. Sandbox runs are read-only (`--sandbox-base-url`, `--sandbox-token-env`); the judged tier offers no sandbox
+  writes.
+- D15. Label sign-off: the founder signs a 50-row sample across kinds; a kind with more than 2 wrong labels in its
+  sample is relabeled before its precision is exported. Not done; no agent signs.
+
+### Scope cuts X1 to X20, all taken as written
+
+- X1. The high rule is implemented exactly; the merge bar is D3.
+- X2. Call tests in TypeScript, Python and Go; presence tests in TypeScript and Python; a missing operation in a Go
+  SDK gets a wire repro.
+- X3. Tests reach the SDK through a loopback HTTP server and the SDK's base URL option; no base URL option gives a
+  wire repro.
+- X4. "Fails on the published SDK" only with `--prove`; otherwise `proof.state` is `not-run` and the page says "not
+  yet run".
+- X5. The dashboard's open-fixes and hand-edited sections come from PR 8's state when present, else are left out.
+- X6. The score is stored always and printed only with `--show-score`.
+- X7. The fix report embeds PR 5's access report only when the run had a sandbox target.
+- X8. No owner check (D1).
+- X9. `fleet` writes `fleet.json`, `report.json` and `report.html`; no `fleet.md`.
+- X10. docs-sample-wrong is high only for samples PR 9 executed.
+- X11. types-differ at medium at most, from PR 8's surface snapshots; not a headline.
+- X12. The evidence engine is wired through `sources/evidence.ts`; no gate depends on it.
+- X13. Known-drift recall is gated on the 53 matchable items of 76; the other 23 are checked by hand at merge.
+- X14. 1,380 new labels budgeted; a kind short of its budget is hidden by the show rule.
+- X15. `toLegacyIr` stays: 13 files under `src/` still import it (the cut allows deletion at 5 or fewer).
+- X16. Annotations change scope or turn a finding into a fact row or a hidden row; they never change the score
+  beyond removing the finding.
+- X17. GraphQL-first fleets, hosted MCP servers with no source and dynamic-dispatch SDKs end as typed not-judged
+  rows.
+- X18. `lockstep dashboard` is the command; the workflow that calls it is one snippet in `docs/fix.md`. The kit CI
+  template is unchanged.
+- X19. `src/github/fleet.ts` was already gone at the base.
+- X20. Blame is read from the upstream finding; triangulation stays PR 9's.
+
+### What PR 10 did differently from the design, and why
+
+- The annotation file is `.lockstep/annotations.yml` (or `.yaml`, `.json`), not `.lockstep/fleet.yml`: PR 8's
+  train manifest reads `.lockstep/fleet.yml` as a legacy train file and would misread an annotation file.
+- The org's own `.github` repository is not read for annotations: the judged run reads only what it clones, and it
+  does not clone `.github`. Each surface repository's file is read. Reading the org file needs PR 2's remote repo
+  view in the judged run; a follow-up.
+- `run.ts` is split: `judgeInventory` returns the judged core, and `buildJudgedReport` adds the plans, the proofs,
+  the checks, the score and the report model. Two child processes at two clocks give the same digest.
+- `JudgedReport` gains a `matrix` field (one row per operation, one column per surface), and each fleet-view row
+  carries `kernels`, the kernel findings it stands for. Cross-stage types and stubs came from the first stage.
+- The dashboard takes the apply function as an argument; the command passes the real `applyFix`.
+- `recover` keeps its own copy of the static drift comparison in `src/recover/compare.ts`, so the old fleet engine
+  could be deleted without changing recover's output (same `openapi.json`, `review.md` and `recover.json` on the
+  six-SDK fixture before and after).
+- A proof that errored keeps its failing-test plan, with the error; only `passed-unexpectedly` hides the finding
+  (`contradicted-by-execution`). A proof that failed as expected does not add an executed evidence item to the
+  finding; its evidence class stays the static one.
+- Proofs install no dependency of the package (TypeScript: `npm install --offline` of the tarball; Python: the
+  wheel on `PYTHONPATH`; Go: `GOPROXY=off`). A published SDK with runtime dependencies comes out errored today.
+  The follow-up is to fetch dependency tarballs on the host into an offline cache.
+- `fleet` writes files only with `--out`; without it, it prints the text report or, with `--json`, the view.
+  `--stale-days` is gone (release lag is the org release fact) and is refused with exit 2.
+- The flag rows of `fleet`, `fix` and `dashboard` live in `src/commands/index.ts` beside the other commands' rows;
+  the shared `parseArgs` lives in `src/commands/fleet.ts`.
+- `org --depth judged` builds the inventory at the facts depth and clones only what the judged run reads.
+- The docs probe names the first page it could not read, and says when the network policy refused it (the
+  security canary for a docs redirect to a private address reads that word).
+- Finding sentences take a plural verb after "the docs" and "the other SDKs".
+- `test/findings-legacy.test.ts` (not a PR 10 file) imports `fromFleetJson` from the bench adapter, because the
+  legacy fleet module it imported is deleted.
+- The two `bench/data/kernel-debt.json` entries for the deleted fleet engine are removed in the same commit as the
+  deletion; no other stick file changed in a product commit.
+
+What would flip a choice here: labels that clear the show rule (then fix plans appear on real reports with no code
+change); PR 2's remote repo view in the judged run (then the org `.github` annotation file is read); a dependency
+cache for proofs (then SDKs with dependencies can be proven).
