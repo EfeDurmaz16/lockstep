@@ -113,6 +113,34 @@ describe("lockstep fix", () => {
     expect(fake.requests).toEqual([]);
   });
 
+  it("refuses a report whose fix plan names a path outside the surface, under .github, or is not a plan, before any request (review S6)", async () => {
+    const index = report.findings.findIndex((row) => row.disposition === "shown" && row.fix?.kind === "failingTest");
+    const bad = (given: unknown): string => {
+      const file = join(dir, `bad-${Math.random().toString(36).slice(2)}.json`);
+      writeFileSync(file, toJudgedJson({ ...report, findings: report.findings.map((row, at) => (at === index ? { ...row, fix: given as never } : row)) }));
+      return file;
+    };
+    const plan = report.findings[index]!.fix!;
+    const cases: Array<[unknown, RegExp]> = [
+      [{ kind: "edit", file: ".github/workflows/release.yml", start: 0, end: 0, text: "x", prompt: "" }, /under \.git or \.github/],
+      [{ kind: "edit", file: "../../x.md", start: 0, end: 0, text: "x", prompt: "" }, /"\." or "\.\." part/],
+      [{ kind: "edit", file: "README.md", start: 5, end: 1, text: "x", prompt: "" }, /edit range/],
+      [{ ...plan, file: "lockstep-tests/../../.github/x.mjs" }, /"\." or "\.\." part/],
+      [{ ...plan, language: "ruby" }, /unknown language/],
+      [{ kind: "push", file: "x" }, /unknown kind/],
+    ];
+    for (const [given, message] of cases) {
+      const file = bad(given);
+      const run = await fix([file, "--repo", NAME]);
+      expect(run.code, JSON.stringify(given)).toBe(2);
+      expect(run.err).toMatch(message);
+      const board = await dashboard([file, "--repo", NAME]);
+      expect(board.code).toBe(2);
+      expect(board.err).toMatch(message);
+    }
+    expect(fake.requests).toEqual([]);
+  });
+
   it("plans the GitHub writes with --repo and sends none of them without --write", async () => {
     const run = await fix([reportFile, "--repo", NAME, "--out", "dry"]);
     expect(run.code).toBe(0);

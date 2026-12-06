@@ -111,6 +111,12 @@ With `--repo owner/name`, each plan becomes a write to that repository:
 - a regeneration: the release train's rolling pull request;
 - a wire repro: an issue.
 
+`report.json` is input, so `lockstep fix` and `lockstep dashboard` check every
+plan in it once, when they read it: a plan of an unknown kind, an edit range
+that is not `0 <= start <= end`, or a file path that is absolute, has a `.` or
+`..` part, or lies under `.git` or `.github` stops the run with exit 2 before
+any request. A pull request never writes such a path either.
+
 A finding goes only to its own repository. When the report knows the
 repository of the finding's surface (an org run, or a fleet source from a
 GitHub checkout) and it is not `--repo`, the finding is listed in the fix

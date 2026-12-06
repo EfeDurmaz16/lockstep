@@ -123,6 +123,18 @@ describe("applyFix", () => {
     expect(await applyFix({ ...finding, finding: { ...finding.finding, fingerprint: "lsf_other" } }, wide, client(true), REPO, { write: true })).toMatchObject({ action: "skipped" });
   });
 
+  it("never writes a path from report.json that leaves the surface folder or lands under .git or .github (review S6)", async () => {
+    const { finding, plan } = planned(TS, "POST /v1/shipments", "verb-or-path-differs");
+    const files = [".github/workflows/release.yml", "../other/x.md", "/etc/passwd", "docs/../../x.md", "a\\b.md", "src/.git/config"];
+    for (const file of files) {
+      const edit: FixPlan = { kind: "edit", file, start: 0, end: 0, text: "x", prompt: "" };
+      expect(await applyFix({ ...finding, kind: "docs-sample-wrong" }, edit, client(true), REPO, { write: true }), file).toMatchObject({ action: "skipped", why: expect.stringMatching(/relative repository path|"\." or "\.\." part|under \.git or \.github/) });
+    }
+    if (plan.kind !== "failingTest") throw new Error("expected a failing test plan");
+    expect(await applyFix({ ...finding, surface: `${TS}#..` }, plan, client(true), REPO, { write: true })).toMatchObject({ action: "skipped" });
+    expect(fake.writes()).toHaveLength(0);
+  });
+
   it("a regeneration and a none plan send nothing; a dry run on a client built to write is refused", async () => {
     const { finding, plan } = planned(TS, "POST /v1/shipments", "verb-or-path-differs");
     expect(await applyFix(finding, { kind: "regeneratePr", target: "node", command: "lockstep sync --only node", note: "" }, client(true), REPO, { write: true })).toMatchObject({ action: "skipped", why: expect.stringContaining("lockstep sync --only node --write") });

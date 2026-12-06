@@ -8,6 +8,7 @@ import { fitBody, marker, sameText, upsertIssue } from "../../github/upsert.js";
 import { branchState, defaultBranch, pushCommit, snapshotAt, TRAILER, upsertPull, type PullRow } from "../../train/rolling-pr.js";
 import type { JudgedFinding } from "../judged/types.js";
 import type { FixLanguage, FixPlan } from "./plan.js";
+import { repoPathProblem } from "./paths.js";
 
 export type ApplyAction =
   | { action: "pr-opened" | "pr-updated" | "pr-unchanged"; repo: string; branch: string; number?: number }
@@ -99,6 +100,8 @@ async function send(finding: JudgedFinding, plan: FixPlan, client: GitHubClient,
       return { action: "skipped", why: `the release train owns ${plan.target}: run ${plan.command} --write` };
     case "failingTest": {
       const path = joinPath(surfaceDir(finding.surface), TEST_FOLDER[plan.language], plan.file);
+      const refused = repoPathProblem(path);
+      if (refused) return { action: "skipped", why: refused };
       const what = `${plan.expectation.method} ${plan.expectation.pathTemplate}`;
       return filePull(client, repo, {
         id: idOf("test", fingerprint),
@@ -112,6 +115,8 @@ async function send(finding: JudgedFinding, plan: FixPlan, client: GitHubClient,
     }
     case "edit": {
       const path = joinPath(surfaceDir(finding.surface), plan.file);
+      const refused = repoPathProblem(path);
+      if (refused) return { action: "skipped", why: refused };
       return filePull(client, repo, {
         id: idOf("edit", fingerprint),
         mark: marker("fix", fingerprint),

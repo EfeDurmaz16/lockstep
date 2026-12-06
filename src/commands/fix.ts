@@ -8,6 +8,7 @@ import { escapeHtml } from "../html-escape.js";
 import type { GitHubClient, RepoRef } from "../github/client.js";
 import type { ApplyAction } from "../org/fix/apply.js";
 import type { FixPlan } from "../org/fix/plan.js";
+import { repoPathProblem } from "../org/fix/paths.js";
 import type { JudgedFinding } from "../org/judged/types.js";
 import type { JudgedReport } from "../org/report/model.js";
 import type { RuntimeContext } from "../runtime/index.js";
@@ -39,7 +40,46 @@ export function readJudgedReport(path: string, cwd: string): JudgedReport {
   if (!Array.isArray(report.findings)) throw new UsageError(`${path} has no findings list`);
   const bad = report.findings.find((row) => typeof row?.finding?.fingerprint !== "string" || !FINGERPRINT.test(row.finding.fingerprint));
   if (bad) throw new UsageError(`${path} holds a finding whose fingerprint ${JSON.stringify(bad?.finding?.fingerprint)} is not a fingerprint`);
+  for (const row of report.findings) {
+    const problem = row.fix === undefined ? undefined : planProblem(row.fix as unknown, row.surface);
+    if (problem) throw new UsageError(`${path}: the fix plan of ${row.finding.fingerprint} ${problem}`);
+  }
   return report;
+}
+
+const PLAN_KINDS = new Set(["regeneratePr", "failingTest", "wireRepro", "edit", "none"]);
+const FIX_LANGUAGES = new Set(["ts", "python", "go"]);
+
+/** Why a fix plan read from report.json is not one fix and dashboard may act on, or undefined. Checked once, on read. */
+function planProblem(plan: unknown, surface: string): string | undefined {
+  if (!plan || typeof plan !== "object") return "is not an object";
+  const row = plan as Record<string, unknown>;
+  if (typeof row.kind !== "string" || !PLAN_KINDS.has(row.kind)) return `has an unknown kind ${JSON.stringify(row.kind)}`;
+  const text = (key: string): boolean => typeof row[key] === "string";
+  if (row.kind === "failingTest" || row.kind === "edit") {
+    if (!text("file") || !text("text") || !text("prompt")) return "needs a file, a text and a prompt";
+    const dir = surface.includes("#") ? surface.slice(surface.indexOf("#") + 1) : "";
+    const refused = repoPathProblem([dir, row.file as string].filter(Boolean).join("/"));
+    if (refused) return `names a file that may not be written: ${refused}`;
+  }
+  if (row.kind === "failingTest") {
+    if (typeof row.language !== "string" || !FIX_LANGUAGES.has(row.language)) return `has an unknown language ${JSON.stringify(row.language)}`;
+    const proof = row.proof as Record<string, unknown> | undefined;
+    if (!proof || typeof proof !== "object" || typeof proof.state !== "string") return "has no proof state";
+    const expectation = row.expectation as Record<string, unknown> | undefined;
+    if (!expectation || typeof expectation.method !== "string" || typeof expectation.pathTemplate !== "string") return "has no expectation";
+  }
+  if (row.kind === "edit") {
+    const { start, end } = row as { start?: unknown; end?: unknown };
+    if (!Number.isInteger(start) || !Number.isInteger(end) || (start as number) < 0 || (start as number) > (end as number)) return "has an edit range that is not 0 <= start <= end";
+  }
+  if (row.kind === "wireRepro") {
+    const expectation = row.expectation as Record<string, unknown> | undefined;
+    if (!text("check") || !text("prompt") || !expectation || typeof expectation.method !== "string" || typeof expectation.pathTemplate !== "string") return "needs a check, a prompt and an expectation";
+  }
+  if (row.kind === "regeneratePr" && (!text("target") || !text("command"))) return "needs a target and a command";
+  if (row.kind === "none" && !text("why")) return "needs a why";
+  return undefined;
 }
 
 /** owner/name as GitHub writes it. */
