@@ -103,15 +103,25 @@ export function useRow(use: Use): UseRow {
   };
 }
 
-function tagRow(tag: TagMapping): TagRow {
+/**
+ * A discriminator as a row, or undefined when one of its mapping targets is not a declared type: a spec may map a tag
+ * to a pointer outside the components (PagerDuty maps to `#/paths/.../oneOf/0`), which names no row the table holds.
+ * Without the tag the union is checked variant by variant and the object as its base, so no value is refused for a
+ * tag the table cannot follow.
+ */
+function tagRow(tag: TagMapping, known: (id: TypeId) => boolean): TagRow | undefined {
+  if (!Object.values(tag.mapping).every(known)) return undefined;
   return { property: tag.property, mapping: { ...tag.mapping } };
 }
+
+/** Every type id is taken as declared when the caller passes no index (a single shape, as in a test). */
+const ANY_TYPE = (): boolean => true;
 
 function docText(doc: { description?: string; summary?: string; title?: string } | undefined): string | undefined {
   return doc?.description ?? doc?.summary ?? doc?.title;
 }
 
-export function shapeRow(shape: Shape): ShapeRow {
+export function shapeRow(shape: Shape, known: (id: TypeId) => boolean = ANY_TYPE): ShapeRow {
   switch (shape.kind) {
     case "object": {
       const fields = shape.fields.map((field): FieldShapeRow => {
@@ -132,9 +142,9 @@ export function shapeRow(shape: Shape): ShapeRow {
         extra: shape.extra === "closed" || shape.extra === "open" ? shape.extra : { values: useRow(shape.extra.values) },
         ...(shape.requiredOneOf ? { requiredOneOf: shape.requiredOneOf.map((group) => [...group]) } : {}),
         ...(shape.requiredUndeclared ? { requiredUndeclared: [...shape.requiredUndeclared] } : {}),
-        ...(shape.discriminator ? { discriminator: tagRow(shape.discriminator) } : {}),
       };
-      return row;
+      const tag = shape.discriminator ? tagRow(shape.discriminator, known) : undefined;
+      return tag ? { ...row, discriminator: tag } : row;
     }
     case "map":
       return {
@@ -162,8 +172,10 @@ export function shapeRow(shape: Shape): ShapeRow {
         ...(shape.deprecatedValues?.length ? { deprecated: [...shape.deprecatedValues] } : {}),
         ...(shape.format !== undefined ? { format: shape.format } : {}),
       };
-    case "union":
-      return { k: "union", variants: shape.variants.map(useRow), mode: shape.mode, ...(shape.discriminator ? { discriminator: tagRow(shape.discriminator) } : {}) };
+    case "union": {
+      const tag = shape.discriminator ? tagRow(shape.discriminator, known) : undefined;
+      return { k: "union", variants: shape.variants.map(useRow), mode: shape.mode, ...(tag ? { discriminator: tag } : {}) };
+    }
     case "scalar":
       return { k: "scalar", scalar: scalarRow(shape.scalar) };
     case "alias":
@@ -196,7 +208,7 @@ export function shapeRows(index: GraphIndex, roots: Iterable<TypeId>, nameOf?: (
     rows.push({
       id,
       name: nameOf?.(id) ?? decl.hint.authored ?? id,
-      shape: shapeRow(decl.shape),
+      shape: shapeRow(decl.shape, (target) => index.graph.types.has(target)),
       ...(decl.nullable ? { nullable: true as const } : {}),
       ...(doc !== undefined ? { doc } : {}),
       ...(index.recursive(id) ? { recursive: true as const } : {}),
