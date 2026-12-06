@@ -11,10 +11,11 @@
   "classRule": "T: defect. T-weak: true-not-defect. Partial: false (the claim as stated does not hold in full). F: false.",
   "match": "FindingMatch { kind: producer kind, subject: <owner>/<repo>[#dir] of the pinned source the row names, operationKey with path holes written {} }; a verb-drift row is keyed by the reference operation",
   "counts": {
-    "cases": 16,
+    "cases": 80,
     "byClass": {
-      "defect": 3,
-      "false": 13
+      "defect": 15,
+      "false": 39,
+      "true-not-defect": 26
     }
   },
   "cases": [
@@ -465,6 +466,2471 @@
       "stratum": "well-known",
       "heldOut": false,
       "carriedFrom": "wire/fleet/findings.json coinbase F08 (lsf_c71a56312eecca00)"
+    },
+    {
+      "id": "l1/elevenlabs/17",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "GET /v1/convai/agents/{}/subagent-dependents"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends GET /v1/convai/agents/{}/subagent-dependents (src/elevenlabs/conversational_ai/agents/subagents/raw_client.py:52) and the pinned spec snapshot (2026-10-04) does not have it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends the same operation (src/api/resources/conversationalAi/resources/agents/resources/subagents/client/Client.ts:117), so the API grew after the snapshot"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/agents/subagents/raw_client.py:52",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001): no operation for GET /v1/convai/agents/{agent_id}/subagent-dependents",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/conversationalAi/resources/agents/resources/subagents/client/Client.ts:117"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/18",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "GET /v1/convai/analysis-items/{}/versions"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends GET /v1/convai/analysis-items/{}/versions (src/elevenlabs/conversational_ai/analysis_items/raw_client.py:481) and the pinned spec snapshot (2026-10-04) does not have it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends the same operation (src/api/resources/conversationalAi/resources/analysisItems/client/Client.ts:669), so the API grew after the snapshot"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/analysis_items/raw_client.py:481",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001): no operation for GET /v1/convai/analysis-items/{analysis_item_id}/versions",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/conversationalAi/resources/analysisItems/client/Client.ts:669"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/19",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "GET /v1/convai/conversations/{}/turns/{}/events"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends GET /v1/convai/conversations/{}/turns/{}/events (src/elevenlabs/conversational_ai/conversations/raw_client.py:1176) and the pinned spec snapshot (2026-10-04) does not have it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends the same operation (src/api/resources/conversationalAi/resources/conversations/client/Client.ts:1425), so the API grew after the snapshot"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/conversations/raw_client.py:1176",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001): no operation for GET /v1/convai/conversations/{conversation_id}/turns/{turn_id}/events",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/conversationalAi/resources/conversations/client/Client.ts:1425"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/20",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "GET /v1/convai/outbound-campaigns/campaigns/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends GET /v1/convai/outbound-campaigns/campaigns/{} (src/elevenlabs/conversational_ai/outbound_campaigns/raw_client.py:373) and the pinned spec snapshot (2026-10-04) does not have it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends the same operation (src/api/resources/conversationalAi/resources/outboundCampaigns/client/Client.ts:493), so the API grew after the snapshot"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/outbound_campaigns/raw_client.py:373",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001): no operation for GET /v1/convai/outbound-campaigns/campaigns/{campaign_id}",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/conversationalAi/resources/outboundCampaigns/client/Client.ts:493"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/21",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "GET /v1/convai/outbound-campaigns/campaigns/{}/progress"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends GET /v1/convai/outbound-campaigns/campaigns/{}/progress (src/elevenlabs/conversational_ai/outbound_campaigns/raw_client.py:426) and the pinned spec snapshot (2026-10-04) does not have it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends the same operation (src/api/resources/conversationalAi/resources/outboundCampaigns/client/Client.ts:573), so the API grew after the snapshot"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/outbound_campaigns/raw_client.py:426",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001): no operation for GET /v1/convai/outbound-campaigns/campaigns/{campaign_id}/progress",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/conversationalAi/resources/outboundCampaigns/client/Client.ts:573"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/22",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "GET /v1/reception/knowledge-sources"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends GET /v1/reception/knowledge-sources (src/elevenlabs/reception/knowledge_sources/raw_client.py:45) and the pinned spec snapshot (2026-10-04) does not have it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends the same operation (src/api/resources/reception/resources/knowledgeSources/client/Client.ts:107), so the API grew after the snapshot"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/reception/knowledge_sources/raw_client.py:45",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001): no operation for GET /v1/reception/knowledge-sources",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/reception/resources/knowledgeSources/client/Client.ts:107"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/23",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "GET /v1/reception/team/members"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends GET /v1/reception/team/members (src/elevenlabs/reception/team/members/raw_client.py:45) and the pinned spec snapshot (2026-10-04) does not have it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends the same operation (src/api/resources/reception/resources/team/resources/members/client/Client.ts:103), so the API grew after the snapshot"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/reception/team/members/raw_client.py:45",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001): no operation for GET /v1/reception/team/members",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/reception/resources/team/resources/members/client/Client.ts:103"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/24",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "PATCH /v1/reception/team/members/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends PATCH /v1/reception/team/members/{} (src/elevenlabs/reception/team/members/raw_client.py:173) and the pinned spec snapshot (2026-10-04) does not have it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends the same operation (src/api/resources/reception/resources/team/resources/members/client/Client.ts:285), so the API grew after the snapshot"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/reception/team/members/raw_client.py:173",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001): no operation for PATCH /v1/reception/team/members/{user_id}",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/reception/resources/team/resources/members/client/Client.ts:285"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/25",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/reception/holidays"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends POST /v1/reception/holidays (src/elevenlabs/reception/holidays/raw_client.py:175) and the pinned spec snapshot (2026-10-04) does not have it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends the same operation (src/api/resources/reception/resources/holidays/client/Client.ts:221), so the API grew after the snapshot"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/reception/holidays/raw_client.py:175",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001): no operation for POST /v1/reception/holidays",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/reception/resources/holidays/client/Client.ts:221"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/26",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "PUT /v1/reception/agent-info"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends PUT /v1/reception/agent-info (src/elevenlabs/reception/business_profile/raw_client.py:136) and the pinned spec snapshot (2026-10-04) does not have it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends the same operation (src/api/resources/reception/resources/businessProfile/client/Client.ts:190), so the API grew after the snapshot"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/reception/business_profile/raw_client.py:136",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001): no operation for PUT /v1/reception/agent-info",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/reception/resources/businessProfile/client/Client.ts:190"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/27",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "PUT /v1/reception/staff/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends PUT /v1/reception/staff/{} (src/elevenlabs/reception/staff/raw_client.py:358) and the pinned spec snapshot (2026-10-04) does not have it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends the same operation (src/api/resources/reception/resources/staff/client/Client.ts:372), so the API grew after the snapshot"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/reception/staff/raw_client.py:358",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001): no operation for PUT /v1/reception/staff/{staff_id}",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/reception/resources/staff/client/Client.ts:372"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/28",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "PUT /v1/workspace/members/{}/usage-limit"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends PUT /v1/workspace/members/{}/usage-limit (src/elevenlabs/workspace/members/raw_client.py:189) and the pinned spec snapshot (2026-10-04) does not have it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends the same operation (src/api/resources/workspace/resources/members/client/Client.ts:269), so the API grew after the snapshot"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/workspace/members/raw_client.py:189",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001): no operation for PUT /v1/workspace/members/{user_id}/usage-limit",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/workspace/resources/members/client/Client.ts:269"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/github/31",
+      "org": "github",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json github"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "octokit/go-sdk",
+            "operationKey": "DELETE /teams/{}/discussions/{}"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-lexical",
+          "note": "true: go-sdk still sends DELETE /teams/{}/discussions/{} (pkg/github/teams/item_discussions_with_discussion_escaped_number_item_request_builder.go:41), which the pinned spec does not have. GitHub removed team discussions from the dotcom description; google/go-github@5149b4d openapi_operations.yaml (openapi_commit e50419c, not a fleet source; read only as a record of GitHub's descriptions) lists them only in ghes-3.13 and marks them deprecated. go-sdk's last generated commit is 2024-12-23 and its README (line 102) says it is regenerated from the latest rest-api-description, so a regeneration drops it"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "octokit/go-sdk@5fcaee59ddea042bbb4af117abd2793b2fb6eefe",
+        "source": "octokit/go-sdk@5fcaee5 pkg/github/teams/item_discussions_with_discussion_escaped_number_item_request_builder.go:41",
+        "reference": "github/rest-api-description@2a33d9c api.github.com.json: no operation for DELETE /teams/{team_id}/discussions/{discussion_number}"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/github/32",
+      "org": "github",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json github"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "octokit/go-sdk",
+            "operationKey": "GET /orgs/{}/settings/billing/shared-storage"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-lexical",
+          "note": "true: go-sdk still sends GET /orgs/{}/settings/billing/shared-storage (pkg/github/orgs/item_settings_billing_shared_storage_request_builder.go:36), which the pinned spec does not have. GitHub retired the old billing reports; google/go-github@5149b4d openapi_operations.yaml (openapi_commit e50419c, not a fleet source; read only as a record of GitHub's descriptions) marks the route deprecated with no description file left. go-sdk's last generated commit is 2024-12-23 and its README (line 102) says it is regenerated from the latest rest-api-description, so a regeneration drops it"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "octokit/go-sdk@5fcaee59ddea042bbb4af117abd2793b2fb6eefe",
+        "source": "octokit/go-sdk@5fcaee5 pkg/github/orgs/item_settings_billing_shared_storage_request_builder.go:36",
+        "reference": "github/rest-api-description@2a33d9c api.github.com.json: no operation for GET /orgs/{org}/settings/billing/shared-storage"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/github/33",
+      "org": "github",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json github"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "octokit/go-sdk",
+            "operationKey": "POST /orgs/{}/teams/{}/discussions/{}/comments"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-lexical",
+          "note": "true: go-sdk still sends POST /orgs/{}/teams/{}/discussions/{}/comments (pkg/github/orgs/item_teams_item_discussions_item_comments_request_builder.go:79), which the pinned spec does not have. GitHub removed team discussions from the dotcom description; google/go-github@5149b4d openapi_operations.yaml (openapi_commit e50419c, not a fleet source; read only as a record of GitHub's descriptions) lists them only in ghes-3.13 and marks them deprecated. go-sdk's last generated commit is 2024-12-23 and its README (line 102) says it is regenerated from the latest rest-api-description, so a regeneration drops it"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "octokit/go-sdk@5fcaee59ddea042bbb4af117abd2793b2fb6eefe",
+        "source": "octokit/go-sdk@5fcaee5 pkg/github/orgs/item_teams_item_discussions_item_comments_request_builder.go:79",
+        "reference": "github/rest-api-description@2a33d9c api.github.com.json: no operation for POST /orgs/{org}/teams/{team_slug}/discussions/{discussion_number}/comments"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/github/34",
+      "org": "github",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json github"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "octokit/go-sdk",
+            "operationKey": "POST /orgs/{}/teams/{}/discussions/{}/comments/{}/reactions"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-lexical",
+          "note": "true: go-sdk still sends POST /orgs/{}/teams/{}/discussions/{}/comments/{}/reactions (pkg/github/orgs/item_teams_item_discussions_item_comments_item_reactions_request_builder.go:79), which the pinned spec does not have. GitHub removed team discussions from the dotcom description; google/go-github@5149b4d openapi_operations.yaml (openapi_commit e50419c, not a fleet source; read only as a record of GitHub's descriptions) lists them only in ghes-3.13 and marks them deprecated. go-sdk's last generated commit is 2024-12-23 and its README (line 102) says it is regenerated from the latest rest-api-description, so a regeneration drops it"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "octokit/go-sdk@5fcaee59ddea042bbb4af117abd2793b2fb6eefe",
+        "source": "octokit/go-sdk@5fcaee5 pkg/github/orgs/item_teams_item_discussions_item_comments_item_reactions_request_builder.go:79",
+        "reference": "github/rest-api-description@2a33d9c api.github.com.json: no operation for POST /orgs/{org}/teams/{team_slug}/discussions/{discussion_number}/comments/{comment_number}/reactions"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/github/35",
+      "org": "github",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json github"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "octokit/go-sdk",
+            "operationKey": "POST /projects/columns/cards/{}/moves"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-lexical",
+          "note": "true: go-sdk still sends POST /projects/columns/cards/{}/moves (pkg/github/projects/columns_cards_item_moves_request_builder.go:46), which the pinned spec does not have. GitHub sunset classic projects; google/go-github@5149b4d openapi_operations.yaml (openapi_commit e50419c, not a fleet source; read only as a record of GitHub's descriptions) lists the route only in ghes-3.16 and marks it deprecated. go-sdk's last generated commit is 2024-12-23 and its README (line 102) says it is regenerated from the latest rest-api-description, so a regeneration drops it"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "octokit/go-sdk@5fcaee59ddea042bbb4af117abd2793b2fb6eefe",
+        "source": "octokit/go-sdk@5fcaee5 pkg/github/projects/columns_cards_item_moves_request_builder.go:46",
+        "reference": "github/rest-api-description@2a33d9c api.github.com.json: no operation for POST /projects/columns/cards/{card_id}/moves"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/github/36",
+      "org": "github",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json github"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "octokit/plugin-rest-endpoint-methods.js",
+            "operationKey": "GET /enterprises/{}/teams/{}/memberships"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true: the plugin still sends GET /enterprises/{}/teams/{}/memberships (src/generated/endpoints.ts:912), which the pinned api.github.com spec does not have. google/go-github@5149b4d openapi_operations.yaml (openapi_commit e50419c, not a fleet source; read only as a record of GitHub's descriptions) still lists the enterprise teams routes in api.github.com.json, but the pinned description (2a33d9c, which has 78 newer operations such as /agents/automations) has none of the 17 /enterprises/{enterprise}/teams operations, so they left the dotcom description after September 2026. Whether GitHub still serves them to Enterprise Cloud is not visible in the pinned data. The plugin regenerates its endpoint list from @octokit/openapi releases (scripts/update-endpoints/fetch-json.mjs:12-14, .github/workflows/update.yml:5), so its next update changes this method"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "octokit/plugin-rest-endpoint-methods.js@72b969439000425a16b46c61f369a3c9d52c2b0f",
+        "source": "octokit/plugin-rest-endpoint-methods.js@72b9694 src/generated/endpoints.ts:912",
+        "reference": "github/rest-api-description@2a33d9c api.github.com.json: no operation for GET /enterprises/{enterprise}/teams/{enterprise-team}/memberships"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/github/37",
+      "org": "github",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json github"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "octokit/plugin-rest-endpoint-methods.js",
+            "operationKey": "GET /orgs/{}/teams/{}/discussions"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true: the plugin still sends GET /orgs/{}/teams/{}/discussions (src/generated/endpoints.ts:2167), which the pinned api.github.com spec does not have. GitHub removed team discussions from the dotcom description; google/go-github@5149b4d openapi_operations.yaml (openapi_commit e50419c, not a fleet source; read only as a record of GitHub's descriptions) lists them only in ghes-3.13 and marks them deprecated. The plugin regenerates its endpoint list from @octokit/openapi releases (scripts/update-endpoints/fetch-json.mjs:12-14, .github/workflows/update.yml:5), so its next update changes this method"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "octokit/plugin-rest-endpoint-methods.js@72b969439000425a16b46c61f369a3c9d52c2b0f",
+        "source": "octokit/plugin-rest-endpoint-methods.js@72b9694 src/generated/endpoints.ts:2167",
+        "reference": "github/rest-api-description@2a33d9c api.github.com.json: no operation for GET /orgs/{org}/teams/{team_slug}/discussions"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/github/38",
+      "org": "github",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json github"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "octokit/plugin-rest-endpoint-methods.js",
+            "operationKey": "POST /orgs/{}/teams/{}/discussions"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true: the plugin still sends POST /orgs/{}/teams/{}/discussions (src/generated/endpoints.ts:2144), which the pinned api.github.com spec does not have. GitHub removed team discussions from the dotcom description; google/go-github@5149b4d openapi_operations.yaml (openapi_commit e50419c, not a fleet source; read only as a record of GitHub's descriptions) lists them only in ghes-3.13 and marks them deprecated. The plugin regenerates its endpoint list from @octokit/openapi releases (scripts/update-endpoints/fetch-json.mjs:12-14, .github/workflows/update.yml:5), so its next update changes this method"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "octokit/plugin-rest-endpoint-methods.js@72b969439000425a16b46c61f369a3c9d52c2b0f",
+        "source": "octokit/plugin-rest-endpoint-methods.js@72b9694 src/generated/endpoints.ts:2144",
+        "reference": "github/rest-api-description@2a33d9c api.github.com.json: no operation for POST /orgs/{org}/teams/{team_slug}/discussions"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/intercom/27",
+      "org": "intercom",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json intercom"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "intercom/intercom-php",
+            "operationKey": "POST /bulk/events"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, intercom-php sends POST /bulk/events (src/Legacy/IntercomBulk.php:31) and the 2.16 spec has no such operation, but only from its Legacy client: the pre-Fern 4.4.0 client kept under the Intercom\\Legacy namespace (src/Legacy/IntercomClient.php:3, :24) and excluded from regeneration (.fernignore:2), which uses the older API routes on purpose"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "intercom/intercom-php@97747bb186608a621f072ec3b76a5f55685cc037",
+        "source": "intercom/intercom-php@97747bb src/Legacy/IntercomBulk.php:31",
+        "reference": "intercom/Intercom-OpenAPI@f569ff6 2.16/api.intercom.io.yaml: no operation for POST /bulk/events"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/intercom/28",
+      "org": "intercom",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json intercom"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "intercom/intercom-php",
+            "operationKey": "POST /conversations/{}/run_assignment_rules"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, intercom-php sends it (src/Conversations/ConversationsClient.php:964) and the 2.16 spec does not have it. It is kept on purpose until removal: the method's doc says run assignment rules is deprecated from version 2.12 and will be removed on December 31, 2026 (src/Conversations/ConversationsClient.php:930-931)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "intercom/intercom-php@97747bb186608a621f072ec3b76a5f55685cc037",
+        "source": "intercom/intercom-php@97747bb src/Conversations/ConversationsClient.php:964",
+        "reference": "intercom/Intercom-OpenAPI@f569ff6 2.16/api.intercom.io.yaml: no operation for POST /conversations/{conversationId}/run_assignment_rules"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/intercom/29",
+      "org": "intercom",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json intercom"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "intercom/intercom-php",
+            "operationKey": "POST /custom_channel_events/notify_new_message"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, intercom-php sends it (src/CustomChannelEvents/CustomChannelEventsClient.php:160) and the 2.16 spec does not have it. It is shipped on purpose: the method's doc says the endpoint is under managed availability, granted through the accounts team (src/CustomChannelEvents/CustomChannelEventsClient.php:124)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "intercom/intercom-php@97747bb186608a621f072ec3b76a5f55685cc037",
+        "source": "intercom/intercom-php@97747bb src/CustomChannelEvents/CustomChannelEventsClient.php:160",
+        "reference": "intercom/Intercom-OpenAPI@f569ff6 2.16/api.intercom.io.yaml: no operation for POST /custom_channel_events/notify_new_message"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/intercom/30",
+      "org": "intercom",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json intercom"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "intercom/intercom-php",
+            "operationKey": "POST /notes"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, intercom-php sends POST /notes (src/Legacy/IntercomNotes.php:20) and the 2.16 spec has no such operation, but only from its Legacy client: the pre-Fern 4.4.0 client kept under the Intercom\\Legacy namespace (src/Legacy/IntercomClient.php:3, :24) and excluded from regeneration (.fernignore:2), which uses the older API routes on purpose"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "intercom/intercom-php@97747bb186608a621f072ec3b76a5f55685cc037",
+        "source": "intercom/intercom-php@97747bb src/Legacy/IntercomNotes.php:20",
+        "reference": "intercom/Intercom-OpenAPI@f569ff6 2.16/api.intercom.io.yaml: no operation for POST /notes; nearest paths: /companies/{company_id}/notes [get,post] ; /contacts/{contact_id}/notes [get,post] ; /notes/{note_id} [get]"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/intercom/31",
+      "org": "intercom",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json intercom"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "intercom/intercom-php",
+            "operationKey": "POST /user_delete_requests"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, intercom-php sends POST /user_delete_requests (src/Legacy/IntercomUsers.php:116) and the 2.16 spec has no such operation, but only from its Legacy client: the pre-Fern 4.4.0 client kept under the Intercom\\Legacy namespace (src/Legacy/IntercomClient.php:3, :24) and excluded from regeneration (.fernignore:2), which uses the older API routes on purpose"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "intercom/intercom-php@97747bb186608a621f072ec3b76a5f55685cc037",
+        "source": "intercom/intercom-php@97747bb src/Legacy/IntercomUsers.php:116",
+        "reference": "intercom/Intercom-OpenAPI@f569ff6 2.16/api.intercom.io.yaml: no operation for POST /user_delete_requests"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/intercom/32",
+      "org": "intercom",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json intercom"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "intercom/intercom-php",
+            "operationKey": "POST /users"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, intercom-php sends POST /users (src/Legacy/IntercomUsers.php:20) and the 2.16 spec has no such operation, but only from its Legacy client: the pre-Fern 4.4.0 client kept under the Intercom\\Legacy namespace (src/Legacy/IntercomClient.php:3, :24) and excluded from regeneration (.fernignore:2), which uses the older API routes on purpose"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "intercom/intercom-php@97747bb186608a621f072ec3b76a5f55685cc037",
+        "source": "intercom/intercom-php@97747bb src/Legacy/IntercomUsers.php:20",
+        "reference": "intercom/Intercom-OpenAPI@f569ff6 2.16/api.intercom.io.yaml: no operation for POST /users"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/intercom/33",
+      "org": "intercom",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json intercom"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "intercom/python-intercom",
+            "operationKey": "POST /conversations/{}/run_assignment_rules"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, python-intercom sends it (src/intercom/conversations/raw_client.py:1216-1217) and the 2.16 spec does not have it. It is kept on purpose until removal: the method's doc says run assignment rules is deprecated from version 2.12 and will be removed on December 31, 2026 (src/intercom/conversations/client.py:767-768)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "intercom/python-intercom@6364f101f452bfeb2beb9e5157dc0d0d4cb06a45",
+        "source": "intercom/python-intercom@6364f10 src/intercom/conversations/raw_client.py:1216",
+        "reference": "intercom/Intercom-OpenAPI@f569ff6 2.16/api.intercom.io.yaml: no operation for POST /conversations/{conversation_id}/run_assignment_rules"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/intercom/34",
+      "org": "intercom",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json intercom"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "intercom/python-intercom",
+            "operationKey": "POST /custom_channel_events/notify_new_message"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, python-intercom sends it (src/intercom/custom_channel_events/raw_client.py:168) and the 2.16 spec does not have it. It is shipped on purpose: the method's doc says the endpoint is under managed availability, granted through the accounts team (src/intercom/custom_channel_events/client.py:96)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "intercom/python-intercom@6364f101f452bfeb2beb9e5157dc0d0d4cb06a45",
+        "source": "intercom/python-intercom@6364f10 src/intercom/custom_channel_events/raw_client.py:168",
+        "reference": "intercom/Intercom-OpenAPI@f569ff6 2.16/api.intercom.io.yaml: no operation for POST /custom_channel_events/notify_new_message"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/50",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "jotform/jotform-api-csharp",
+            "operationKey": "POST /v1/form/{}/properties"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-resolved",
+          "note": "the operation is documented: post-form-id-properties-curl.md:4 in the docs snapshot shows POST /form/{id}/properties. The SDK only adds the API version prefix /v1, which the docs use too (user-logout-curl.md:4)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-csharp@b5cdd8cba641bcc5792f558877211ed747a68d60",
+        "source": "jotform/jotform-api-csharp@b5cdd8c JotForm/APIClient.cs:722",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) post-form-id-properties-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/51",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "jotform/jotform-api-go",
+            "operationKey": "DELETE /v1/folder/{}"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-resolved",
+          "note": "the operation is documented: delete-folder-id-curl.md:4 in the docs snapshot shows DELETE /folder/{id}. The SDK only adds the API version prefix /v1, which the docs use too (user-logout-curl.md:4)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-go@035fd932c865bcc97e9d54a8273f0518a2929812",
+        "source": "jotform/jotform-api-go@035fd93 JotForm.go:410",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) delete-folder-id-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/52",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "jotform/jotform-api-go",
+            "operationKey": "GET /v1/user/submissions"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-resolved",
+          "note": "the operation is documented: user-submissions-curl.md:4 in the docs snapshot shows GET /user/submissions. The SDK only adds the API version prefix /v1, which the docs use too (user-logout-curl.md:4)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-go@035fd932c865bcc97e9d54a8273f0518a2929812",
+        "source": "jotform/jotform-api-go@035fd93 JotForm.go:221",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) user-submissions-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/53",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "jotform/jotform-api-java",
+            "operationKey": "GET /v1/user/submissions"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-resolved",
+          "note": "the operation is documented: user-submissions-curl.md:4 in the docs snapshot shows GET /user/submissions. The SDK only adds the API version prefix /v1, which the docs use too (user-logout-curl.md:4)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-java@98cf4753146f3153c0cca2ae99d5738672c87777",
+        "source": "jotform/jotform-api-java@98cf475 src/com/jotform/api/JotForm.java:321",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) user-submissions-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/54",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "jotform/jotform-api-java",
+            "operationKey": "GET /v1/user/usage"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-resolved",
+          "note": "the operation is documented: user-usage-curl.md:4 in the docs snapshot shows GET /user/usage. The SDK only adds the API version prefix /v1, which the docs use too (user-logout-curl.md:4)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-java@98cf4753146f3153c0cca2ae99d5738672c87777",
+        "source": "jotform/jotform-api-java@98cf475 src/com/jotform/api/JotForm.java:291",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) user-usage-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/55",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "jotform/jotform-api-php",
+            "operationKey": "DELETE /v1/folder/{}"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-resolved",
+          "note": "the operation is documented: delete-folder-id-curl.md:4 in the docs snapshot shows DELETE /folder/{id}. The SDK only adds the API version prefix /v1, which the docs use too (user-logout-curl.md:4)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-php@1abac89b83bbb46e82ab1474b6bf75b0be2b8fe6",
+        "source": "jotform/jotform-api-php@1abac89 JotForm.php:439",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) delete-folder-id-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/56",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "jotform/jotform-api-php",
+            "operationKey": "GET /v1/user/reports"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-resolved",
+          "note": "the operation is documented: user-reports-curl.md:4 in the docs snapshot shows GET /user/reports. The SDK only adds the API version prefix /v1, which the docs use too (user-logout-curl.md:4)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-php@1abac89b83bbb46e82ab1474b6bf75b0be2b8fe6",
+        "source": "jotform/jotform-api-php@1abac89 JotForm.php:253",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) user-reports-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/57",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "undocumented",
+            "subject": "jotform/jotform-api-php",
+            "operationKey": "GET /v1/user/usage"
+          },
+          "class": "false",
+          "kind": "undocumented",
+          "evidenceClass": "static-resolved",
+          "note": "the operation is documented: user-usage-curl.md:4 in the docs snapshot shows GET /user/usage. The SDK only adds the API version prefix /v1, which the docs use too (user-logout-curl.md:4)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-php@1abac89b83bbb46e82ab1474b6bf75b0be2b8fe6",
+        "source": "jotform/jotform-api-php@1abac89 JotForm.php:203",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) user-usage-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/openai/01",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "openai/openai-go",
+            "operationKey": "GET /live/sessions"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "this GET is the WebSocket handshake built by newWebSocketRequest (live/live_websocket_binding.go:14-17) and carried by the WebSocket transport (internal/requestconfig/websocket.go:22-24); it opens a WebSocket session, which is a different surface from the HTTP operations the OpenAPI spec describes"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "openai/openai-go@30e06c74cd98e828c895bb1731f0b85180da677d",
+        "source": "openai/openai-go@30e06c7 live/live_websocket_binding.go:14",
+        "reference": "openai/openai-openapi@dad66a4 openapi.yaml: no operation for GET /live/sessions; nearest paths: /live/sessions [post] ; /live/sessions/{session_id}/accept [post] ; /live/sessions/{session_id}/fork [post]"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/openai/02",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "openai/openai-go",
+            "operationKey": "GET /realtime"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "this GET is the WebSocket handshake built by newWebSocketRequest (realtime/realtime_websocket_binding.go:14-17) and carried by the WebSocket transport (internal/requestconfig/websocket.go:22-24); it opens a WebSocket session, which is a different surface from the HTTP operations the OpenAPI spec describes"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "openai/openai-go@30e06c74cd98e828c895bb1731f0b85180da677d",
+        "source": "openai/openai-go@30e06c7 realtime/realtime_websocket_binding.go:14",
+        "reference": "openai/openai-openapi@dad66a4 openapi.yaml: no operation for GET /realtime; nearest paths: /realtime/calls [post] ; /realtime/calls/{call_id}/accept [post] ; /realtime/calls/{call_id}/hangup [post]"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/openai/03",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "openai/openai-go",
+            "operationKey": "GET /realtime/translations"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "this GET is the WebSocket handshake built by newWebSocketRequest (realtime/realtime_translations_websocket_binding.go:14-17) and carried by the WebSocket transport (internal/requestconfig/websocket.go:22-24); it opens a WebSocket session, which is a different surface from the HTTP operations the OpenAPI spec describes"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "openai/openai-go@30e06c74cd98e828c895bb1731f0b85180da677d",
+        "source": "openai/openai-go@30e06c7 realtime/realtime_translations_websocket_binding.go:14",
+        "reference": "openai/openai-openapi@dad66a4 openapi.yaml: no operation for GET /realtime/translations; nearest paths: /realtime/translations/client_secrets [post]"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/openai/04",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "openai/openai-go",
+            "operationKey": "GET /responses"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "this GET is the WebSocket handshake built by newWebSocketRequest (beta_responses_websocket_binding.go:14-17) and carried by the WebSocket transport (internal/requestconfig/websocket.go:22-24); it opens a WebSocket session, which is a different surface from the HTTP operations the OpenAPI spec describes"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "openai/openai-go@30e06c74cd98e828c895bb1731f0b85180da677d",
+        "source": "openai/openai-go@30e06c7 beta_responses_websocket_binding.go:14",
+        "reference": "openai/openai-openapi@dad66a4 openapi.yaml: no operation for GET /responses; nearest paths: /responses [post] ; /responses/{response_id} [get,delete] ; /responses/{response_id}/cancel [post]"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/openai/05",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "openai/openai-go",
+            "operationKey": "POST /oauth/token"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "the request goes to https://auth.openai.com/oauth/token (auth/workloadidentity.go:24), the workload identity token exchange, not to the API the spec describes (api.openai.com); the claim holds only for a different surface"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "openai/openai-go@30e06c74cd98e828c895bb1731f0b85180da677d",
+        "source": "openai/openai-go@30e06c7 auth/workloadidentity.go:24",
+        "reference": "openai/openai-openapi@dad66a4 openapi.yaml: no operation for POST /oauth/token"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/openai/06",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "openai/openai-node",
+            "operationKey": "POST /oauth/token"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "the request goes to https://auth.openai.com/oauth/token (src/auth/workload-identity-auth.ts:167), the workload identity token exchange, not to the API the spec describes (api.openai.com); the claim holds only for a different surface"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "openai/openai-node@015ddc917420df528d19866c135634cd7e5f8e3a",
+        "source": "openai/openai-node@015ddc9 src/auth/workload-identity-auth.ts:167",
+        "reference": "openai/openai-openapi@dad66a4 openapi.yaml: no operation for POST /oauth/token"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/openai/07",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "openai/openai-python",
+            "operationKey": "GET /metadata/identity/oauth2/token"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "the request goes to the Azure instance metadata service at http://169.254.169.254/metadata/identity/oauth2/token (src/openai/auth/_workload.py:130, :140) to get an Azure managed identity token; it is not an OpenAI API operation"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "openai/openai-python@f56a67f1f0c844135261ece304a90d2ec2571d4b",
+        "source": "openai/openai-python@f56a67f src/openai/auth/_workload.py:130",
+        "reference": "openai/openai-openapi@dad66a4 openapi.yaml: no operation for GET /metadata/identity/oauth2/token"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/openai/08",
+      "org": "openai",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json openai"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "openai/openai-python",
+            "operationKey": "POST /oauth/token"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "the request goes to https://auth.openai.com/oauth/token (src/openai/auth/_workload.py:17, :369-370), the workload identity token exchange, not to the API the spec describes (api.openai.com); the claim holds only for a different surface"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "openai/openai-python@f56a67f1f0c844135261ece304a90d2ec2571d4b",
+        "source": "openai/openai-python@f56a67f src/openai/auth/_workload.py:17",
+        "reference": "openai/openai-openapi@dad66a4 openapi.yaml: no operation for POST /oauth/token"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/pagerduty/31",
+      "org": "pagerduty",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json pagerduty"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "PagerDuty/go-pagerduty",
+            "operationKey": "DELETE /escalation_policies/{}/escalation_rules/{}"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true: go-pagerduty, a general client, sends DELETE /escalation_policies/{}/escalation_rules/{} (escalation_policy.go:225, escPath /escalation_policies at escalation_policy.go:12), and the pinned REST spec has no escalation_rules sub-resource; escalation rules are only fields of the escalation policy there. A maintainer would deprecate or drop it"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "PagerDuty/go-pagerduty@e4de2e38c6fadfa0d52269f8171e68773ca3e74a",
+        "source": "PagerDuty/go-pagerduty@e4de2e3 escalation_policy.go:225",
+        "reference": "PagerDuty/api-schema@3fe48a2 openapiv3.json: no operation for DELETE /escalation_policies/{escID}/escalation_rules/{id}"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/pagerduty/32",
+      "org": "pagerduty",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json pagerduty"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "PagerDuty/go-pagerduty",
+            "operationKey": "DELETE /response_plays/{}"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true: go-pagerduty, a general client, still sends DELETE /response_plays/<id> (response_play.go:101), and the pinned REST spec has no response plays; the client's own doc link points at the old response play reference (response_play.go:11-13). A maintainer would deprecate or drop it"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "PagerDuty/go-pagerduty@e4de2e38c6fadfa0d52269f8171e68773ca3e74a",
+        "source": "PagerDuty/go-pagerduty@e4de2e3 response_play.go:101",
+        "reference": "PagerDuty/api-schema@3fe48a2 openapiv3.json: no operation for DELETE /response_plays/{id}"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/pagerduty/33",
+      "org": "pagerduty",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json pagerduty"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "PagerDuty/go-pagerduty",
+            "operationKey": "GET /escalation_policies/{}/escalation_rules/{}"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true: go-pagerduty, a general client, sends GET /escalation_policies/{}/escalation_rules/{} (escalation_policy.go:212, escPath /escalation_policies at escalation_policy.go:12), and the pinned REST spec has no escalation_rules sub-resource; escalation rules are only fields of the escalation policy there. A maintainer would deprecate or drop it"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "PagerDuty/go-pagerduty@e4de2e38c6fadfa0d52269f8171e68773ca3e74a",
+        "source": "PagerDuty/go-pagerduty@e4de2e3 escalation_policy.go:212",
+        "reference": "PagerDuty/api-schema@3fe48a2 openapiv3.json: no operation for GET /escalation_policies/{escID}/escalation_rules/{id}"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/pagerduty/34",
+      "org": "pagerduty",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json pagerduty"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "PagerDuty/go-pagerduty",
+            "operationKey": "POST /escalation_policies/{}/escalation_rules"
+          },
+          "class": "defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true: go-pagerduty, a general client, sends POST /escalation_policies/{}/escalation_rules (escalation_policy.go:194, escPath /escalation_policies at escalation_policy.go:12), and the pinned REST spec has no escalation_rules sub-resource; escalation rules are only fields of the escalation policy there. A maintainer would deprecate or drop it"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "PagerDuty/go-pagerduty@e4de2e38c6fadfa0d52269f8171e68773ca3e74a",
+        "source": "PagerDuty/go-pagerduty@e4de2e3 escalation_policy.go:194",
+        "reference": "PagerDuty/api-schema@3fe48a2 openapiv3.json: no operation for POST /escalation_policies/{escID}/escalation_rules"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/pagerduty/35",
+      "org": "pagerduty",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json pagerduty"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "PagerDuty/go-pagerduty",
+            "operationKey": "POST /generic/2010-04-15/create_event.json"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "the request goes to https://events.pagerduty.com/generic/2010-04-15/create_event.json (event.go:10, :48), the Events API v1 on its own host, not to the REST API the spec describes (api.pagerduty.com)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "PagerDuty/go-pagerduty@e4de2e38c6fadfa0d52269f8171e68773ca3e74a",
+        "source": "PagerDuty/go-pagerduty@e4de2e3 event.go:10",
+        "reference": "PagerDuty/api-schema@3fe48a2 openapiv3.json: no operation for POST /generic/2010-04-15/create_event.json"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/pagerduty/36",
+      "org": "pagerduty",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json pagerduty"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "PagerDuty/go-terraform-client",
+            "operationKey": "DELETE /integration-slack/workspaces/{}/connections/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, the client sends it to the REST host (pagerduty/slack_connection.go:110-111; default base https://api.pagerduty.com at pagerduty/pagerduty.go:23) and the pinned REST spec has no /integration-slack routes. It is kept on purpose: the client exists for the Terraform provider's Slack connection resource (pagerduty/slack_connection.go:88)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "PagerDuty/go-terraform-client@628ac36dcbe9478aafde49168704805f8d7f1fc5",
+        "source": "PagerDuty/go-terraform-client@628ac36 pagerduty/slack_connection.go:111",
+        "reference": "PagerDuty/api-schema@3fe48a2 openapiv3.json: no operation for DELETE /integration-slack/workspaces/{workspaceID}/connections/{ID}"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/pagerduty/37",
+      "org": "pagerduty",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json pagerduty"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "PagerDuty/go-terraform-client",
+            "operationKey": "POST /integration-slack/workspaces/{}/connections"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, the client sends it to the REST host (pagerduty/slack_connection.go:80, :84; default base https://api.pagerduty.com at pagerduty/pagerduty.go:23) and the pinned REST spec has no /integration-slack routes. It is kept on purpose: the client exists for the Terraform provider and sets the workspace id for the provider's Slack connection resource (pagerduty/slack_connection.go:88)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "PagerDuty/go-terraform-client@628ac36dcbe9478aafde49168704805f8d7f1fc5",
+        "source": "PagerDuty/go-terraform-client@628ac36 pagerduty/slack_connection.go:84",
+        "reference": "PagerDuty/api-schema@3fe48a2 openapiv3.json: no operation for POST /integration-slack/workspaces/{workspaceID}/connections"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/pagerduty/38",
+      "org": "pagerduty",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json pagerduty"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "PagerDuty/go-terraform-client",
+            "operationKey": "POST /oauth/token"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "the request goes to https://identity.pagerduty.com/oauth/token (pagerduty/pagerduty.go:24, :268, :279), the scoped OAuth token service, not to the REST API the spec describes (api.pagerduty.com)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "PagerDuty/go-terraform-client@628ac36dcbe9478aafde49168704805f8d7f1fc5",
+        "source": "PagerDuty/go-terraform-client@628ac36 pagerduty/pagerduty.go:24",
+        "reference": "PagerDuty/api-schema@3fe48a2 openapiv3.json: no operation for POST /oauth/token"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/resend/02",
+      "org": "resend",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json resend"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "resend/resend-go",
+            "operationKey": "POST /audiences/{}/contacts"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, resend-go sends it when AudienceId is set (contacts.go:160-162, commented as the legacy path) and the spec has no /audiences/{id}/contacts. It is kept on purpose for compatibility: the field is marked deprecated in favour of segments (contacts.go:59, :79) and the spec marks /audiences deprecated"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "resend/resend-go@f5f95e4813a8f7afda12fb1d4295c86259f2b631",
+        "source": "resend/resend-go@f5f95e4 contacts.go:169",
+        "reference": "resend/resend-openapi@0b2a456 resend.yaml: no operation for POST /audiences/{AudienceId}/contacts"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/resend/03",
+      "org": "resend",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json resend"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "resend/resend-python",
+            "operationKey": "DELETE /audiences/{}/contacts/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, resend-python sends it when audience_id is passed (resend/contacts/_contacts.py:389-391) and the spec has no /audiences/{id}/contacts/{id}. It is kept on purpose for compatibility: the method documents the audience-specific form (resend/contacts/_contacts.py:372) and the spec marks /audiences deprecated in favour of segments"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "resend/resend-python@11cb1ee50a26301182b752f10a88ce029a4e42e8",
+        "source": "resend/resend-python@11cb1ee resend/contacts/_contacts.py:396",
+        "reference": "resend/resend-openapi@0b2a456 resend.yaml: no operation for DELETE /audiences/{audience_id}/contacts/{email}"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/resend/04",
+      "org": "resend",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json resend"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "resend/resend-ruby",
+            "operationKey": "DELETE /events"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "resend-ruby sends DELETE /events/<id> (lib/resend/events.rb:30): the id is interpolated into the path, which the read dropped, and the spec documents DELETE /events/{identifier}"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "resend/resend-ruby@ad29b7485dc58da1720a1a04c501eaaad0685dcc",
+        "source": "resend/resend-ruby@ad29b74 lib/resend/events.rb:30",
+        "reference": "resend/resend-openapi@0b2a456 resend.yaml: no operation for DELETE /events; nearest paths: /webhooks/{webhook_id}/events [get] ; /webhooks/{webhook_id}/events/{event_id} [get] ; /webhooks/{webhook_id}/events/{event_id}/replay [post]"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/resend/05",
+      "org": "resend",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json resend"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "resend/resend-ruby",
+            "operationKey": "DELETE /templates"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "resend-ruby sends DELETE /templates/<id> (lib/resend/templates.rb:45): the id is interpolated into the path, which the read dropped, and the spec documents DELETE /templates/{id}"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "resend/resend-ruby@ad29b7485dc58da1720a1a04c501eaaad0685dcc",
+        "source": "resend/resend-ruby@ad29b74 lib/resend/templates.rb:45",
+        "reference": "resend/resend-openapi@0b2a456 resend.yaml: no operation for DELETE /templates; nearest paths: /templates [post,get] ; /templates/{id} [get,patch,delete] ; /templates/{id}/publish [post]"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/resend/06",
+      "org": "resend",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json resend"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "resend/resend-ruby",
+            "operationKey": "DELETE /webhooks"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "resend-ruby sends DELETE /webhooks/<id> (lib/resend/webhooks.rb:209): the id is interpolated into the path, which the read dropped, and the spec documents DELETE /webhooks/{webhook_id}"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "resend/resend-ruby@ad29b7485dc58da1720a1a04c501eaaad0685dcc",
+        "source": "resend/resend-ruby@ad29b74 lib/resend/webhooks.rb:209",
+        "reference": "resend/resend-openapi@0b2a456 resend.yaml: no operation for DELETE /webhooks; nearest paths: /webhooks [post,get] ; /webhooks/{webhook_id} [get,patch,delete] ; /webhooks/{webhook_id}/signing-secret/rotate [post]"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/resend/07",
+      "org": "resend",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json resend"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "resend/resend-ruby",
+            "operationKey": "POST /automations/duplicate"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "resend-ruby sends POST /automations/<id>/duplicate (lib/resend/automations.rb:31): the id is interpolated into the path, which the read dropped, and the spec documents POST /automations/{automation_id}/duplicate"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "resend/resend-ruby@ad29b7485dc58da1720a1a04c501eaaad0685dcc",
+        "source": "resend/resend-ruby@ad29b74 lib/resend/automations.rb:31",
+        "reference": "resend/resend-openapi@0b2a456 resend.yaml: no operation for POST /automations/duplicate"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/resend/08",
+      "org": "resend",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json resend"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "resend/resend-ruby",
+            "operationKey": "POST /domains/verify"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "resend-ruby sends POST /domains/<id>/verify (lib/resend/domains.rb:39): the id is interpolated into the path, which the read dropped, and the spec documents POST /domains/{domain_id}/verify"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "resend/resend-ruby@ad29b7485dc58da1720a1a04c501eaaad0685dcc",
+        "source": "resend/resend-ruby@ad29b74 lib/resend/domains.rb:39",
+        "reference": "resend/resend-openapi@0b2a456 resend.yaml: no operation for POST /domains/verify"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/resend/09",
+      "org": "resend",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json resend"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "resend/resend-ruby",
+            "operationKey": "POST /emails/cancel"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "resend-ruby sends POST /emails/<id>/cancel (lib/resend/emails.rb:31): the id is interpolated into the path, which the read dropped, and the spec documents POST /emails/{email_id}/cancel"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "resend/resend-ruby@ad29b7485dc58da1720a1a04c501eaaad0685dcc",
+        "source": "resend/resend-ruby@ad29b74 lib/resend/emails.rb:31",
+        "reference": "resend/resend-openapi@0b2a456 resend.yaml: no operation for POST /emails/cancel"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/stripe/25",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "stripe/stripe-node",
+            "operationKey": "POST /oauth/deauthorize"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "the request goes to connect.stripe.com (apiBase 'connect' at src/resources/OAuth.ts:59-61, src/Types.ts:25), the Connect OAuth service, not to the API the spec describes (api.stripe.com)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "stripe/stripe-node@6237106099542b8e0a3b52ef78308b3f678e93a6",
+        "source": "stripe/stripe-node@6237106 src/resources/OAuth.ts:59",
+        "reference": "stripe/openapi@a045100 latest/openapi.spec3.json: no operation for POST /oauth/deauthorize"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/stripe/26",
+      "org": "stripe",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json stripe"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "stripe/stripe-node",
+            "operationKey": "POST /oauth/token"
+          },
+          "class": "false",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "the request goes to connect.stripe.com (apiBase 'connect' at src/resources/OAuth.ts:46-48, src/Types.ts:25), the Connect OAuth service, not to the API the spec describes (api.stripe.com)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "stripe/stripe-node@6237106099542b8e0a3b52ef78308b3f678e93a6",
+        "source": "stripe/stripe-node@6237106 src/resources/OAuth.ts:46",
+        "reference": "stripe/openapi@a045100 latest/openapi.spec3.json: no operation for POST /oauth/token"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/workos/01",
+      "org": "workos",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json workos"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "workos/workos-go",
+            "operationKey": "POST /passwordless/sessions"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, workos-go sends it (passwordless.go:43) and the pinned spec has no passwordless routes. It is kept on purpose: passwordless.go is hand-maintained outside generation (passwordless.go:1, AGENTS.md:24) and the README lists Passwordless() as a service (README.md:64)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "workos/workos-go@fad4f4ec5a0531e4702ee1ae737bb2abe509a438",
+        "source": "workos/workos-go@fad4f4e passwordless.go:43",
+        "reference": "workos/openapi-spec@6d1dda4 open-api-spec.yaml: no operation for POST /passwordless/sessions"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/workos/02",
+      "org": "workos",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json workos"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "sdk-only",
+            "subject": "workos/workos-go",
+            "operationKey": "POST /passwordless/sessions/{}/send"
+          },
+          "class": "true-not-defect",
+          "kind": "sdk-only",
+          "evidenceClass": "static-resolved",
+          "note": "true, workos-go sends it (passwordless.go:52) and the pinned spec has no passwordless routes. It is kept on purpose: passwordless.go is hand-maintained outside generation (passwordless.go:1, AGENTS.md:24) and the README lists Passwordless() as a service (README.md:64)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "workos/workos-go@fad4f4ec5a0531e4702ee1ae737bb2abe509a438",
+        "source": "workos/workos-go@fad4f4e passwordless.go:52",
+        "reference": "workos/openapi-spec@6d1dda4 open-api-spec.yaml: no operation for POST /passwordless/sessions/{sessionID}/send"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    }
+  ],
+  "additions": [
+    {
+      "stage": "l1",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "cases": 64,
+      "ids": "l1/elevenlabs/17 ... (prefix l1/<org>/)",
+      "byClass": {
+        "true-not-defect": 26,
+        "defect": 12,
+        "false": 26
+      },
+      "byStratum": {
+        "well-known": 48,
+        "buyer": 16
+      },
+      "heldOut": 12,
+      "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/<main|heldOut>",
+      "draws": [
+        {
+          "part": "main",
+          "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/main",
+          "perStratum": 8,
+          "population": 273,
+          "strata": [
+            {
+              "org": "github",
+              "population": 116,
+              "drawn": 8
+            },
+            {
+              "org": "intercom",
+              "population": 27,
+              "drawn": 8
+            },
+            {
+              "org": "jotform",
+              "population": 44,
+              "drawn": 8
+            },
+            {
+              "org": "openai",
+              "population": 12,
+              "drawn": 8
+            },
+            {
+              "org": "pagerduty",
+              "population": 35,
+              "drawn": 8
+            },
+            {
+              "org": "resend",
+              "population": 35,
+              "drawn": 8
+            },
+            {
+              "org": "stripe",
+              "population": 2,
+              "drawn": 2
+            },
+            {
+              "org": "workos",
+              "population": 2,
+              "drawn": 2
+            }
+          ]
+        },
+        {
+          "part": "heldOut",
+          "seed": "pr10-l1-2026-12-06/sdk-calls-undocumented/heldOut",
+          "perStratum": 12,
+          "population": 140,
+          "strata": [
+            {
+              "org": "elevenlabs",
+              "population": 140,
+              "drawn": 12
+            }
+          ]
+        }
+      ],
+      "method": "Candidates are the non-sends claims of `read <clone> --claims` on every judged source of the lock (stats.stratifiedSample over orgs, perStratum per org, seed per part), against the pinned spec (corpus/gate/manifest.json, test/support/pinned-specs.ts) or the org's docs snapshot. Held-out orgs with no pinned reference get consensus candidates: an operation one judged source of the org sends and another does not. Every row was ruled by opening the pinned clone and the reference; `evidence` names both, `note` gives the reason. Run under the no-egress wrapper; no live URL, vendor host or key.",
+      "classRule": "defect: true at the pinned shas and a maintainer of the blamed artifact would change it. true-not-defect: true and kept on purpose, reason in note. false: not true, including true only for a different surface (another host, a WebSocket handshake, another operation)."
     }
   ]
 }

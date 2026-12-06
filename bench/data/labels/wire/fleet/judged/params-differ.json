@@ -11,10 +11,11 @@
   "classRule": "T: defect. T-weak: true-not-defect. Partial: false (the claim as stated does not hold in full). F: false.",
   "match": "FindingMatch { kind: producer kind, subject: <owner>/<repo>[#dir] of the pinned source the row names, operationKey with path holes written {} }; a verb-drift row is keyed by the reference operation",
   "counts": {
-    "cases": 4,
+    "cases": 19,
     "byClass": {
-      "defect": 3,
-      "false": 1
+      "defect": 4,
+      "false": 2,
+      "true-not-defect": 13
     }
   },
   "cases": [
@@ -129,6 +130,625 @@
       "stratum": "buyer",
       "heldOut": false,
       "carriedFrom": "wire/fleet/findings.json easypost F30 (lsf_1120f36c749d351c)"
+    },
+    {
+      "id": "l1/elevenlabs/03",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/convai/knowledge-base/crawl"
+          },
+          "class": "true-not-defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends the body field exclude_patterns on POST /v1/convai/knowledge-base/crawl (src/elevenlabs/conversational_ai/knowledge_base/crawl_jobs/raw_client.py:159) and the pinned spec snapshot (2026-10-04) does not define it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends it too (src/api/resources/conversationalAi/resources/knowledgeBase/resources/crawlJobs/client/requests/BodyCreateCrawlJobV1ConvaiKnowledgeBaseCrawlPost.ts:19), so the API moved after the snapshot; the SDK is not drifting"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/knowledge_base/crawl_jobs/raw_client.py:159",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001) #/paths/~1v1~1convai~1knowledge-base~1crawl/post (minified JSON, line 1)",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/conversationalAi/resources/knowledgeBase/resources/crawlJobs/client/requests/BodyCreateCrawlJobV1ConvaiKnowledgeBaseCrawlPost.ts:19"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/04",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/convai/llm-usage/calculate"
+          },
+          "class": "true-not-defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends the body field service_tier on POST /v1/convai/llm-usage/calculate (src/elevenlabs/conversational_ai/llm_usage/raw_client.py:59) and the pinned spec snapshot (2026-10-04) does not define it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends it too (src/api/resources/conversationalAi/resources/llmUsage/client/requests/LlmUsageCalculatorPublicRequestModel.ts:21), so the API moved after the snapshot; the SDK is not drifting"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/conversational_ai/llm_usage/raw_client.py:59",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001) #/paths/~1v1~1convai~1llm-usage~1calculate/post (minified JSON, line 1)",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/conversationalAi/resources/llmUsage/client/requests/LlmUsageCalculatorPublicRequestModel.ts:21"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/05",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/music"
+          },
+          "class": "true-not-defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends the query param enable_logging on POST /v1/music (src/elevenlabs/music/raw_client.py:243) and the pinned spec snapshot (2026-10-04) does not define it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends it too (src/api/resources/music/client/Client.ts:187), so the API moved after the snapshot; the SDK is not drifting"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/music/raw_client.py:243",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001) #/paths/~1v1~1music/post (minified JSON, line 1)",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/music/client/Client.ts:187"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/06",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/music/detailed"
+          },
+          "class": "true-not-defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends the query param enable_logging on POST /v1/music/detailed (src/elevenlabs/music/raw_client.py:383) and the pinned spec snapshot (2026-10-04) does not define it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends it too (src/api/resources/music/client/Client.ts:269), so the API moved after the snapshot; the SDK is not drifting"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/music/raw_client.py:383",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001) #/paths/~1v1~1music~1detailed/post (minified JSON, line 1)",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/music/client/Client.ts:269"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/07",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/music/detailed/stream"
+          },
+          "class": "true-not-defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends the query param enable_logging on POST /v1/music/detailed/stream (src/elevenlabs/music/raw_client.py:519) and the pinned spec snapshot (2026-10-04) does not define it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends it too (src/api/resources/music/client/Client.ts:349), so the API moved after the snapshot; the SDK is not drifting"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/music/raw_client.py:519",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001) #/paths/~1v1~1music~1detailed~1stream/post (minified JSON, line 1)",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/music/client/Client.ts:349"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/08",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/music/plan"
+          },
+          "class": "true-not-defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends the query param enable_logging on POST /v1/music/plan (src/elevenlabs/music/composition_plan/raw_client.py:69) and the pinned spec snapshot (2026-10-04) does not define it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends it too (src/api/resources/music/resources/compositionPlan/client/Client.ts:56), so the API moved after the snapshot; the SDK is not drifting"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/music/composition_plan/raw_client.py:69",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001) #/paths/~1v1~1music~1plan/post (minified JSON, line 1)",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/music/resources/compositionPlan/client/Client.ts:56"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/09",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/music/stream"
+          },
+          "class": "true-not-defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends the query param enable_logging on POST /v1/music/stream (src/elevenlabs/music/raw_client.py:657) and the pinned spec snapshot (2026-10-04) does not define it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends it too (src/api/resources/music/client/Client.ts:451), so the API moved after the snapshot; the SDK is not drifting"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/music/raw_client.py:657",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001) #/paths/~1v1~1music~1stream/post (minified JSON, line 1)",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/music/client/Client.ts:451"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/10",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/sound-generation"
+          },
+          "class": "true-not-defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends the query param enable_logging on POST /v1/sound-generation (src/elevenlabs/text_to_sound_effects/raw_client.py:73) and the pinned spec snapshot (2026-10-04) does not define it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends it too (src/api/resources/textToSoundEffects/client/Client.ts:53), so the API moved after the snapshot; the SDK is not drifting"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/text_to_sound_effects/raw_client.py:73",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001) #/paths/~1v1~1sound-generation/post (minified JSON, line 1)",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/textToSoundEffects/client/Client.ts:53"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/11",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/speech-engine"
+          },
+          "class": "defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true: elevenlabs-python's create (src/elevenlabs/speech_engine/raw_client.py:175-201) sends no vad and no cascade_timeout_seconds, which the pinned spec defines and elevenlabs-js sends (src/api/resources/speechEngine/client/requests/CreateSpeechEngineRequest.ts:25, :37). src/elevenlabs/speech_engine/ is hand-kept outside Fern regeneration (.fernignore:14), so it fell behind. The extra auth field is newer than the spec snapshot and js sends it too (:33)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/speech_engine/raw_client.py:175",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001) #/paths/~1v1~1speech-engine/post (minified JSON, line 1)",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/speechEngine/client/requests/CreateSpeechEngineRequest.ts:25"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/12",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/text-to-dialogue"
+          },
+          "class": "true-not-defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends the body field audio_effects on POST /v1/text-to-dialogue (src/elevenlabs/text_to_dialogue/raw_client.py:136) and the pinned spec snapshot (2026-10-04) does not define it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends it too (src/api/resources/textToDialogue/client/requests/BodyTextToDialogueMultiVoiceV1TextToDialoguePost.ts:47), so the API moved after the snapshot; the SDK is not drifting"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/text_to_dialogue/raw_client.py:136",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001) #/paths/~1v1~1text-to-dialogue/post (minified JSON, line 1)",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/textToDialogue/client/requests/BodyTextToDialogueMultiVoiceV1TextToDialoguePost.ts:47"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/13",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/text-to-dialogue/stream"
+          },
+          "class": "true-not-defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends the body field audio_effects on POST /v1/text-to-dialogue/stream (src/elevenlabs/text_to_dialogue/raw_client.py:293) and the pinned spec snapshot (2026-10-04) does not define it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends it too (src/api/resources/textToDialogue/client/requests/BodyTextToDialogueMultiVoiceStreamingV1TextToDialogueStreamPost.ts:47), so the API moved after the snapshot; the SDK is not drifting"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/text_to_dialogue/raw_client.py:293",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001) #/paths/~1v1~1text-to-dialogue~1stream/post (minified JSON, line 1)",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/textToDialogue/client/requests/BodyTextToDialogueMultiVoiceStreamingV1TextToDialogueStreamPost.ts:47"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/14",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/text-to-dialogue/stream/with-timestamps"
+          },
+          "class": "true-not-defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends the body field audio_effects on POST /v1/text-to-dialogue/stream/with-timestamps (src/elevenlabs/text_to_dialogue/raw_client.py:448) and the pinned spec snapshot (2026-10-04) does not define it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends it too (src/api/resources/textToDialogue/client/requests/BodyTextToDialogueStreamWithTimestamps.ts:49), so the API moved after the snapshot; the SDK is not drifting"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/text_to_dialogue/raw_client.py:448",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001) #/paths/~1v1~1text-to-dialogue~1stream~1with-timestamps/post (minified JSON, line 1)",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/textToDialogue/client/requests/BodyTextToDialogueStreamWithTimestamps.ts:49"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/15",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/text-to-dialogue/with-timestamps"
+          },
+          "class": "true-not-defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends the body field audio_effects on POST /v1/text-to-dialogue/with-timestamps (src/elevenlabs/text_to_dialogue/raw_client.py:618) and the pinned spec snapshot (2026-10-04) does not define it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends it too (src/api/resources/textToDialogue/client/requests/BodyTextToDialogueFullWithTimestamps.ts:49), so the API moved after the snapshot; the SDK is not drifting"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/text_to_dialogue/raw_client.py:618",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001) #/paths/~1v1~1text-to-dialogue~1with-timestamps/post (minified JSON, line 1)",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/textToDialogue/client/requests/BodyTextToDialogueFullWithTimestamps.ts:49"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/elevenlabs/16",
+      "org": "elevenlabs",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json elevenlabs"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "elevenlabs/elevenlabs-python",
+            "operationKey": "POST /v1/workspace/members"
+          },
+          "class": "true-not-defect",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, elevenlabs-python sends the body field allow_downgrade_to_basic_seat on POST /v1/workspace/members (src/elevenlabs/workspace/members/raw_client.py:117) and the pinned spec snapshot (2026-10-04) does not define it. It is kept on purpose: the SDK was regenerated on 2026-11-16 from a newer API definition, and elevenlabs-js, pinned the same day, sends it too (src/api/resources/workspace/resources/members/client/requests/UpdateMemberRequest.ts:21), so the API moved after the snapshot; the SDK is not drifting"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "elevenlabs/elevenlabs-python@bc814005e4319298b3c9ae5c301c7d326f630dbd",
+        "source": "elevenlabs/elevenlabs-python@bc81400 src/elevenlabs/workspace/members/raw_client.py:117",
+        "reference": "elevenlabs openapi.json (corpus/gate/manifest.json, Wayback capture 20261004192001) #/paths/~1v1~1workspace~1members/post (minified JSON, line 1)",
+        "sibling": "elevenlabs/elevenlabs-js src/api/resources/workspace/resources/members/client/requests/UpdateMemberRequest.ts:21"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+        "part": "heldOut",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/resend/01",
+      "org": "resend",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json resend"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "param-drift",
+            "subject": "resend/resend-ruby",
+            "operationKey": "POST /contacts/imports"
+          },
+          "class": "false",
+          "kind": "param-drift",
+          "evidenceClass": "static-resolved",
+          "note": "resend-ruby sends file, column_map, on_conflict, segments and topics as multipart parts (lib/resend/multipart_request.rb:24 and :52-58, called from lib/resend/contacts/imports.rb:32); it sends no id field: the id is the segment object shape {id: ...} inside segments (lib/resend/contacts/imports.rb:28)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "resend/resend-ruby@ad29b7485dc58da1720a1a04c501eaaad0685dcc",
+        "source": "resend/resend-ruby@ad29b74 lib/resend/multipart_request.rb:52",
+        "reference": "resend/resend-openapi@0b2a456 resend.yaml #/paths/~1contacts~1imports/post (line 1076)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/params-differ/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    }
+  ],
+  "additions": [
+    {
+      "stage": "l1",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "cases": 15,
+      "ids": "l1/elevenlabs/03 ... (prefix l1/<org>/)",
+      "byClass": {
+        "true-not-defect": 13,
+        "defect": 1,
+        "false": 1
+      },
+      "byStratum": {
+        "well-known": 14,
+        "buyer": 1
+      },
+      "heldOut": 14,
+      "seed": "pr10-l1-2026-12-06/params-differ/<main|heldOut>",
+      "draws": [
+        {
+          "part": "main",
+          "seed": "pr10-l1-2026-12-06/params-differ/main",
+          "perStratum": 15,
+          "population": 1,
+          "strata": [
+            {
+              "org": "resend",
+              "population": 1,
+              "drawn": 1
+            }
+          ]
+        },
+        {
+          "part": "heldOut",
+          "seed": "pr10-l1-2026-12-06/params-differ/heldOut",
+          "perStratum": 15,
+          "population": 14,
+          "strata": [
+            {
+              "org": "elevenlabs",
+              "population": 14,
+              "drawn": 14
+            }
+          ]
+        }
+      ],
+      "method": "Candidates are the non-sends claims of `read <clone> --claims` on every judged source of the lock (stats.stratifiedSample over orgs, perStratum per org, seed per part), against the pinned spec (corpus/gate/manifest.json, test/support/pinned-specs.ts) or the org's docs snapshot. Held-out orgs with no pinned reference get consensus candidates: an operation one judged source of the org sends and another does not. Every row was ruled by opening the pinned clone and the reference; `evidence` names both, `note` gives the reason. Run under the no-egress wrapper; no live URL, vendor host or key.",
+      "classRule": "defect: true at the pinned shas and a maintainer of the blamed artifact would change it. true-not-defect: true and kept on purpose, reason in note. false: not true, including true only for a different surface (another host, a WebSocket handshake, another operation)."
     }
   ]
 }

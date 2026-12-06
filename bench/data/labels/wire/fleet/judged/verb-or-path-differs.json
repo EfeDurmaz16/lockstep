@@ -11,10 +11,11 @@
   "classRule": "T: defect. T-weak: true-not-defect. Partial: false (the claim as stated does not hold in full). F: false.",
   "match": "FindingMatch { kind: producer kind, subject: <owner>/<repo>[#dir] of the pinned source the row names, operationKey with path holes written {} }; a verb-drift row is keyed by the reference operation",
   "counts": {
-    "cases": 8,
+    "cases": 63,
     "byClass": {
       "defect": 3,
-      "false": 5
+      "false": 33,
+      "true-not-defect": 27
     }
   },
   "cases": [
@@ -241,6 +242,2123 @@
       "stratum": "buyer",
       "heldOut": false,
       "carriedFrom": "wire/fleet/findings.json easypost F02 (lsf_a94097c0704ae030)"
+    },
+    {
+      "id": "l1/auth0/07",
+      "org": "auth0",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json auth0"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "auth0/go-auth0",
+            "operationKey": "GET /forms"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "go-auth0 sends GET /forms for the list (management/forms/client.go:71); its POST (management/forms/raw_client.go:46) creates a form, a different operation"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "auth0/go-auth0@6b55416bdd2c5168e96450481752d57035d1c18a",
+        "source": "auth0/go-auth0@6b55416 management/forms/client.go:71",
+        "reference": "consensus: auth0/auth0-python src/auth0/management/forms/raw_client.py:86"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/auth0/08",
+      "org": "auth0",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json auth0"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "auth0/go-auth0",
+            "operationKey": "GET /organizations"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "go-auth0 sends GET /organizations for the list (management/organizations/client/client.go:117); its POST (management/organizations/client/raw_client.go:46) creates an organization, a different operation"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "auth0/go-auth0@6b55416bdd2c5168e96450481752d57035d1c18a",
+        "source": "auth0/go-auth0@6b55416 management/organizations/client/client.go:117",
+        "reference": "consensus: auth0/auth0-python src/auth0/management/organizations/raw_client.py:102"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/auth0/09",
+      "org": "auth0",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json auth0"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "auth0/go-auth0",
+            "operationKey": "GET /roles/{}/users"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "go-auth0 sends GET /roles/<id>/users for the list (management/roles/users/client.go:90); its POST (management/roles/users/raw_client.go:50) assigns users to the role, a different operation"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "auth0/go-auth0@6b55416bdd2c5168e96450481752d57035d1c18a",
+        "source": "auth0/go-auth0@6b55416 management/roles/users/client.go:90",
+        "reference": "consensus: auth0/auth0-python src/auth0/management/roles/users/raw_client.py:83"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/auth0/10",
+      "org": "auth0",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json auth0"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "auth0/go-auth0",
+            "operationKey": "GET /user-attribute-profiles"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "go-auth0 sends GET /user-attribute-profiles for the list (management/userattributeprofiles/client.go:65); its POST (management/userattributeprofiles/raw_client.go:46) creates a profile, a different operation"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "auth0/go-auth0@6b55416bdd2c5168e96450481752d57035d1c18a",
+        "source": "auth0/go-auth0@6b55416 management/userattributeprofiles/client.go:65",
+        "reference": "consensus: auth0/auth0-python src/auth0/management/user_attribute_profiles/raw_client.py:72"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/auth0/11",
+      "org": "auth0",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json auth0"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "auth0/go-auth0",
+            "operationKey": "GET /users"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "go-auth0 sends GET /users for the list (management/users/client/client.go:152); its POST /users (management/users/client/raw_client.go:46) is user creation, a different operation"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "auth0/go-auth0@6b55416bdd2c5168e96450481752d57035d1c18a",
+        "source": "auth0/go-auth0@6b55416 management/users/client/client.go:152",
+        "reference": "consensus: auth0/auth0-python src/auth0/management/users/raw_client.py:117"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/braintree/07",
+      "org": "braintree",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json braintree"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "braintree/braintree_php",
+            "operationKey": "POST /disputes/advanced_search"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "braintree_php sends POST like braintree_ruby (lib/Braintree/DisputeGateway.php:280); the GET it was read with is a misread"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "braintree/braintree_php@b116668cb1c66b10aceb71e7753a49fbf4e44fd6",
+        "source": "braintree/braintree_php@b116668 lib/Braintree/DisputeGateway.php:280",
+        "reference": "consensus: braintree/braintree_ruby lib/braintree/dispute_gateway.rb:135"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/braintree/08",
+      "org": "braintree",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json braintree"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "braintree/braintree_php",
+            "operationKey": "POST /subscriptions"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "braintree_php sends POST like braintree_ruby (lib/Braintree/SubscriptionGateway.php:38-39); the GET it was read with is a misread"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "braintree/braintree_php@b116668cb1c66b10aceb71e7753a49fbf4e44fd6",
+        "source": "braintree/braintree_php@b116668 lib/Braintree/SubscriptionGateway.php:39",
+        "reference": "consensus: braintree/braintree_ruby lib/braintree/subscription_gateway.rb:32"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/braintree/09",
+      "org": "braintree",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json braintree"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "braintree/braintree_php",
+            "operationKey": "PUT /transactions/{}/submit_for_settlement"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "braintree_php sends PUT like braintree_ruby (lib/Braintree/TransactionGateway.php:879-880); the GET it was read with is a misread"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "braintree/braintree_php@b116668cb1c66b10aceb71e7753a49fbf4e44fd6",
+        "source": "braintree/braintree_php@b116668 lib/Braintree/TransactionGateway.php:880",
+        "reference": "consensus: braintree/braintree_ruby lib/braintree/transaction_gateway.rb:154"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/braintree/10",
+      "org": "braintree",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json braintree"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "braintree/braintree_ruby",
+            "operationKey": "GET /customers/advanced_search"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "no Braintree SDK sends GET here: braintree_ruby sends POST (lib/braintree/customer_gateway.rb:126) and so does braintree_php (lib/Braintree/CustomerGateway.php:62-63), so the GET reference is a misread of the php source"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "braintree/braintree_ruby@647f4bb8a45a869cb4d664077d28287881d299b1",
+        "source": "braintree/braintree_ruby@647f4bb lib/braintree/customer_gateway.rb:126",
+        "reference": "consensus: braintree/braintree_php lib/Braintree/CustomerGateway.php:63",
+        "sibling": "braintree/braintree_php lib/Braintree/CustomerGateway.php:63"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/braintree/11",
+      "org": "braintree",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json braintree"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "braintree/braintree_ruby",
+            "operationKey": "GET /disputes/advanced_search"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "no Braintree SDK sends GET here: braintree_ruby sends POST (lib/braintree/dispute_gateway.rb:135) and so does braintree_php (lib/Braintree/DisputeGateway.php:280), so the GET reference is a misread of the php source"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "braintree/braintree_ruby@647f4bb8a45a869cb4d664077d28287881d299b1",
+        "source": "braintree/braintree_ruby@647f4bb lib/braintree/dispute_gateway.rb:135",
+        "reference": "consensus: braintree/braintree_php lib/Braintree/DisputeGateway.php:280",
+        "sibling": "braintree/braintree_php lib/Braintree/DisputeGateway.php:280"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/github/25",
+      "org": "github",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json github"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "path-drift",
+            "subject": "octokit/go-sdk",
+            "operationKey": "GET /users/{}/copilot-spaces"
+          },
+          "class": "false",
+          "kind": "path-drift",
+          "evidenceClass": "static-lexical",
+          "note": "go-sdk's GET /users/{username}/projects (pkg/github/users/item_projects_request_builder.go:50) lists classic projects, a different operation that the pinned spec no longer has; it is not the Copilot Spaces list at a drifted path"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "octokit/go-sdk@5fcaee59ddea042bbb4af117abd2793b2fb6eefe",
+        "source": "octokit/go-sdk@5fcaee5 pkg/github/users/item_projects_request_builder.go:50",
+        "reference": "github/rest-api-description@2a33d9c api.github.com.json #/paths/~1users~1{username}~1copilot-spaces/get (line 109666)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/github/26",
+      "org": "github",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json github"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "path-drift",
+            "subject": "octokit/go-sdk",
+            "operationKey": "GET /users/{}/settings/billing/usage"
+          },
+          "class": "false",
+          "kind": "path-drift",
+          "evidenceClass": "static-lexical",
+          "note": "go-sdk's GET /users/{username}/settings/billing/actions (pkg/github/users/item_settings_billing_actions_request_builder.go:36) is a different operation, the retired Actions billing report, not the usage report at a drifted path. The pinned spec no longer has /users/{username}/settings/billing/actions. What is true is that go-sdk lacks the usage report and still sends the retired route, which are other claims"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "octokit/go-sdk@5fcaee59ddea042bbb4af117abd2793b2fb6eefe",
+        "source": "octokit/go-sdk@5fcaee5 pkg/github/users/item_settings_billing_actions_request_builder.go:36",
+        "reference": "github/rest-api-description@2a33d9c api.github.com.json #/paths/~1users~1{username}~1settings~1billing~1usage/get (line 113703)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/github/27",
+      "org": "github",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json github"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "path-drift",
+            "subject": "octokit/go-sdk",
+            "operationKey": "POST /orgs/{}/campaigns"
+          },
+          "class": "false",
+          "kind": "path-drift",
+          "evidenceClass": "static-lexical",
+          "note": "go-sdk's POST /orgs/{org}/projects (pkg/github/orgs/item_projects_request_builder.go:84) creates a classic project, a different operation that the pinned spec no longer has; it is not campaign creation at a drifted path"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "octokit/go-sdk@5fcaee59ddea042bbb4af117abd2793b2fb6eefe",
+        "source": "octokit/go-sdk@5fcaee5 pkg/github/orgs/item_projects_request_builder.go:84",
+        "reference": "github/rest-api-description@2a33d9c api.github.com.json #/paths/~1orgs~1{org}~1campaigns/post (line 37970)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/github/28",
+      "org": "github",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json github"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "path-drift",
+            "subject": "octokit/plugin-rest-endpoint-methods.js",
+            "operationKey": "GET /enterprises/{}/dependabot/repository-access"
+          },
+          "class": "false",
+          "kind": "path-drift",
+          "evidenceClass": "static-resolved",
+          "note": "the SDK route GET /organizations/{org}/dependabot/repository-access (src/generated/endpoints.ts:874, dependabot.repositoryAccessForOrg) is the org operation, which the pinned spec has at GET /orgs/{org}/dependabot/repository-access (dependabot/repository-access-for-org), not the enterprise one. The path does drift, but against the org operation, a different surface than the one named"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "octokit/plugin-rest-endpoint-methods.js@72b969439000425a16b46c61f369a3c9d52c2b0f",
+        "source": "octokit/plugin-rest-endpoint-methods.js@72b9694 src/generated/endpoints.ts:874",
+        "reference": "github/rest-api-description@2a33d9c api.github.com.json #/paths/~1enterprises~1{enterprise}~1dependabot~1repository-access/get (line 24793)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/github/29",
+      "org": "github",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json github"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "path-drift",
+            "subject": "octokit/plugin-rest-endpoint-methods.js",
+            "operationKey": "PATCH /enterprises/{}/dependabot/repository-access"
+          },
+          "class": "false",
+          "kind": "path-drift",
+          "evidenceClass": "static-resolved",
+          "note": "the SDK route PATCH /organizations/{org}/dependabot/repository-access (src/generated/endpoints.ts:886, dependabot.updateRepositoryAccessForOrg) is the org operation, which the pinned spec has at PATCH /orgs/{org}/dependabot/repository-access (dependabot/update-repository-access-for-org), not the enterprise one. The path does drift, but against the org operation, a different surface than the one named"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "octokit/plugin-rest-endpoint-methods.js@72b969439000425a16b46c61f369a3c9d52c2b0f",
+        "source": "octokit/plugin-rest-endpoint-methods.js@72b9694 src/generated/endpoints.ts:886",
+        "reference": "github/rest-api-description@2a33d9c api.github.com.json #/paths/~1enterprises~1{enterprise}~1dependabot~1repository-access/patch (line 24862)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/github/30",
+      "org": "github",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json github"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "path-drift",
+            "subject": "octokit/plugin-rest-endpoint-methods.js",
+            "operationKey": "PUT /enterprises/{}/dependabot/repository-access/default-level"
+          },
+          "class": "false",
+          "kind": "path-drift",
+          "evidenceClass": "static-resolved",
+          "note": "the SDK route PUT /organizations/{org}/dependabot/repository-access/default-level (src/generated/endpoints.ts:877, dependabot.setRepositoryAccessDefaultLevel) is the org operation, which the pinned spec has at PUT /orgs/{org}/dependabot/repository-access/default-level (dependabot/set-repository-access-default-level), not the enterprise one. The path does drift, but against the org operation, a different surface than the one named"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "octokit/plugin-rest-endpoint-methods.js@72b969439000425a16b46c61f369a3c9d52c2b0f",
+        "source": "octokit/plugin-rest-endpoint-methods.js@72b9694 src/generated/endpoints.ts:877",
+        "reference": "github/rest-api-description@2a33d9c api.github.com.json #/paths/~1enterprises~1{enterprise}~1dependabot~1repository-access~1default-level/put (line 24955)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/intercom/25",
+      "org": "intercom",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json intercom"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "path-drift",
+            "subject": "intercom/intercom-go",
+            "operationKey": "GET /companies/{}/contacts"
+          },
+          "class": "true-not-defect",
+          "kind": "path-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true against the 2.16 spec: intercom-go lists a company's people with GET /companies/{id}/users (company_api.go:78), the API 1.x route for what 2.x calls List attached contacts. It is kept on purpose: intercom-go targets API 1.3 (README.md:4) and is in maintenance mode (README.md:8-12)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "intercom/intercom-go@2bd1af0ce4b2148380ce0f7482c6b81663977b93",
+        "source": "intercom/intercom-go@2bd1af0 company_api.go:78",
+        "reference": "intercom/Intercom-OpenAPI@f569ff6 2.16/api.intercom.io.yaml #/paths/~1companies~1{company_id}~1contacts/get (line 7133)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/intercom/26",
+      "org": "intercom",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json intercom"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "path-drift",
+            "subject": "intercom/intercom-go",
+            "operationKey": "POST /contacts/merge"
+          },
+          "class": "true-not-defect",
+          "kind": "path-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true against the 2.16 spec: intercom-go converts a lead with POST /contacts/convert (contact_api.go:79), the API 1.x route for what 2.x calls Merge a lead and a user. It is kept on purpose: intercom-go targets API 1.3 (README.md:4) and is in maintenance mode (README.md:8-12)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "intercom/intercom-go@2bd1af0ce4b2148380ce0f7482c6b81663977b93",
+        "source": "intercom/intercom-go@2bd1af0 contact_api.go:79",
+        "reference": "intercom/Intercom-OpenAPI@f569ff6 2.16/api.intercom.io.yaml #/paths/~1contacts~1merge/post (line 9208)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/25",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-csharp",
+            "operationKey": "GET /form/{}/properties"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-csharp sends /v1/form/{}/properties where the docs write /form/{}/properties (form-id-properties-curl.md:4): it puts the version segment v1 (JotForm/APIClient.cs:37) in every URL (JotForm/APIClient.cs:76). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-csharp@b5cdd8cba641bcc5792f558877211ed747a68d60",
+        "source": "jotform/jotform-api-csharp@b5cdd8c JotForm/APIClient.cs:556",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) form-id-properties-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/26",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-csharp",
+            "operationKey": "GET /form/{}/questions"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-csharp sends /v1/form/{}/questions where the docs write /form/{}/questions (form-id-questions-curl.md:4): it puts the version segment v1 (JotForm/APIClient.cs:37) in every URL (JotForm/APIClient.cs:76). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-csharp@b5cdd8cba641bcc5792f558877211ed747a68d60",
+        "source": "jotform/jotform-api-csharp@b5cdd8c JotForm/APIClient.cs:372",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) form-id-questions-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/27",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-csharp",
+            "operationKey": "POST /user/register"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-csharp sends /v1/user/register where the docs write /user/register (user-register-curl.md:4): it puts the version segment v1 (JotForm/APIClient.cs:37) in every URL (JotForm/APIClient.cs:76). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-csharp@b5cdd8cba641bcc5792f558877211ed747a68d60",
+        "source": "jotform/jotform-api-csharp@b5cdd8c JotForm/APIClient.cs:809",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) user-register-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/28",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-go",
+            "operationKey": "DELETE /form/{}/webhooks/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-go sends /v1/form/{}/webhooks/{} where the docs write /form/{}/webhooks/{} (delete-form-id-webhooks-curl.md:4): it puts the version segment v1 (JotForm.go:23) in every URL (JotForm.go:55). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-go@035fd932c865bcc97e9d54a8273f0518a2929812",
+        "source": "jotform/jotform-api-go@035fd93 JotForm.go:373",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) delete-form-id-webhooks-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/29",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-go",
+            "operationKey": "GET /form/{}/reports"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-go sends /v1/form/{}/reports where the docs write /form/{}/reports (form-id-reports-curl.md:4): it puts the version segment v1 (JotForm.go:23) in every URL (JotForm.go:55). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-go@035fd932c865bcc97e9d54a8273f0518a2929812",
+        "source": "jotform/jotform-api-go@035fd93 JotForm.go:468",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) form-id-reports-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/30",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-go",
+            "operationKey": "GET /form/{}/submissions"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-go sends /v1/form/{}/submissions where the docs write /form/{}/submissions (form-id-submissions-curl.md:4): it puts the version segment v1 (JotForm.go:23) in every URL (JotForm.go:55). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-go@035fd932c865bcc97e9d54a8273f0518a2929812",
+        "source": "jotform/jotform-api-go@035fd93 JotForm.go:307",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) form-id-submissions-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/31",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-go",
+            "operationKey": "POST /form/{}/question/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-go sends /v1/form/{}/question/{} where the docs write /form/{}/question/{} (post-form-id-question-id-curl.md:4): it puts the version segment v1 (JotForm.go:23) in every URL (JotForm.go:55). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-go@035fd932c865bcc97e9d54a8273f0518a2929812",
+        "source": "jotform/jotform-api-go@035fd93 JotForm.go:569",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) post-form-id-question-id-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/32",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-go",
+            "operationKey": "POST /user/login"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-go sends /v1/user/login where the docs write /user/login (user-login-curl.md:4): it puts the version segment v1 (JotForm.go:23) in every URL (JotForm.go:55). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-go@035fd932c865bcc97e9d54a8273f0518a2929812",
+        "source": "jotform/jotform-api-go@035fd93 JotForm.go:654",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) user-login-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/33",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-go",
+            "operationKey": "PUT /folder/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-go sends /v1/folder/{} where the docs write /folder/{} (put-folder-id-curl.md:4): it puts the version segment v1 (JotForm.go:23) in every URL (JotForm.go:55). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-go@035fd932c865bcc97e9d54a8273f0518a2929812",
+        "source": "jotform/jotform-api-go@035fd93 JotForm.go:418",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) put-folder-id-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/34",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-java",
+            "operationKey": "GET /user/folders"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-java sends /v1/user/folders where the docs write /user/folders (user-folders-curl.md:4): it puts the version segment v1 (src/com/jotform/api/JotForm.java:45) in every URL (src/com/jotform/api/JotForm.java:88). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-java@98cf4753146f3153c0cca2ae99d5738672c87777",
+        "source": "jotform/jotform-api-java@98cf475 src/com/jotform/api/JotForm.java:351",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) user-folders-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/35",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-java",
+            "operationKey": "POST /form/{}/reports"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-java sends /v1/form/{}/reports where the docs write /form/{}/reports (post-form-id-reports-curl.md:4): it puts the version segment v1 (src/com/jotform/api/JotForm.java:45) in every URL (src/com/jotform/api/JotForm.java:106). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-java@98cf4753146f3153c0cca2ae99d5738672c87777",
+        "source": "jotform/jotform-api-java@98cf475 src/com/jotform/api/JotForm.java:590",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) post-form-id-reports-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/36",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-java",
+            "operationKey": "POST /user/forms"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-java sends /v1/user/forms where the docs write /user/forms (post-user-forms-curl.md:4): it puts the version segment v1 (src/com/jotform/api/JotForm.java:45) in every URL (src/com/jotform/api/JotForm.java:106). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-java@98cf4753146f3153c0cca2ae99d5738672c87777",
+        "source": "jotform/jotform-api-java@98cf475 src/com/jotform/api/JotForm.java:753",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) post-user-forms-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/37",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-java",
+            "operationKey": "POST /user/settings"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-java sends /v1/user/settings where the docs write /user/settings (post-user-settings-curl.md:4): it puts the version segment v1 (src/com/jotform/api/JotForm.java:45) in every URL (src/com/jotform/api/JotForm.java:106). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-java@98cf4753146f3153c0cca2ae99d5738672c87777",
+        "source": "jotform/jotform-api-java@98cf475 src/com/jotform/api/JotForm.java:376",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) post-user-settings-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/38",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-java",
+            "operationKey": "PUT /form/{}/submissions"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-java sends /v1/form/{}/submissions where the docs write /form/{}/submissions (put-form-id-submissions-curl.md:4): it puts the version segment v1 (src/com/jotform/api/JotForm.java:45) in every URL (src/com/jotform/api/JotForm.java:155). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-java@98cf4753146f3153c0cca2ae99d5738672c87777",
+        "source": "jotform/jotform-api-java@98cf475 src/com/jotform/api/JotForm.java:483",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) put-form-id-submissions-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/39",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-php",
+            "operationKey": "DELETE /form/{}/webhooks/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-php sends /v1/form/{}/webhooks/{} where the docs write /form/{}/webhooks/{} (delete-form-id-webhooks-curl.md:4): it puts the version segment v1 (JotForm.php:17) in every URL (JotForm.php:62). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-php@1abac89b83bbb46e82ab1474b6bf75b0be2b8fe6",
+        "source": "jotform/jotform-api-php@1abac89 JotForm.php:394",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) delete-form-id-webhooks-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/40",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-php",
+            "operationKey": "GET /submission/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-php sends /v1/submission/{} where the docs write /submission/{} (submission-id-curl.md:4): it puts the version segment v1 (JotForm.php:17) in every URL (JotForm.php:62). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-php@1abac89b83bbb46e82ab1474b6bf75b0be2b8fe6",
+        "source": "jotform/jotform-api-php@1abac89 JotForm.php:403",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) submission-id-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/41",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-php",
+            "operationKey": "PUT /user/forms"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-php sends /v1/user/forms where the docs write /user/forms (put-user-forms-curl.md:4): it puts the version segment v1 (JotForm.php:17) in every URL (JotForm.php:62). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-php@1abac89b83bbb46e82ab1474b6bf75b0be2b8fe6",
+        "source": "jotform/jotform-api-php@1abac89 JotForm.php:650",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) put-user-forms-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/42",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-python",
+            "operationKey": "GET /form/{}/questions"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-python sends /v1/form/{}/questions where the docs write /form/{}/questions (form-id-questions-curl.md:4): it puts the version segment v1 (jotform.py:18) in every URL (jotform.py:51). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-python@492db1de6a386aa5dcc9e9ee4fa275a4ba25b88e",
+        "source": "jotform/jotform-api-python@492db1d jotform.py:255",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) form-id-questions-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/43",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-python",
+            "operationKey": "GET /user/history"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-python sends /v1/user/history where the docs write /user/history (user-history-curl.md:4): it puts the version segment v1 (jotform.py:18) in every URL (jotform.py:51). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-python@492db1de6a386aa5dcc9e9ee4fa275a4ba25b88e",
+        "source": "jotform/jotform-api-python@492db1d jotform.py:231",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) user-history-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/44",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-python",
+            "operationKey": "POST /form/{}/webhooks"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-python sends /v1/form/{}/webhooks where the docs write /form/{}/webhooks (post-form-id-webhooks-curl.md:4): it puts the version segment v1 (jotform.py:18) in every URL (jotform.py:51). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-python@492db1de6a386aa5dcc9e9ee4fa275a4ba25b88e",
+        "source": "jotform/jotform-api-python@492db1d jotform.py:358",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) post-form-id-webhooks-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/45",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-ruby",
+            "operationKey": "GET /form/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-ruby sends /v1/form/{} where the docs write /form/{} (form-id-curl.md:4): it puts the version segment v1 (JotForm.rb:13) in every URL (JotForm.rb:20). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-ruby@4dab968eac37d499d19c1830ac18b819a34e490d",
+        "source": "jotform/jotform-api-ruby@4dab968 JotForm.rb:82",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) form-id-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/46",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-ruby",
+            "operationKey": "GET /form/{}/properties"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-ruby sends /v1/form/{}/properties where the docs write /form/{}/properties (form-id-properties-curl.md:4): it puts the version segment v1 (JotForm.rb:13) in every URL (JotForm.rb:20). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-ruby@4dab968eac37d499d19c1830ac18b819a34e490d",
+        "source": "jotform/jotform-api-ruby@4dab968 JotForm.rb:94",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) form-id-properties-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/47",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-ruby",
+            "operationKey": "GET /form/{}/properties/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-ruby sends /v1/form/{}/properties/{} where the docs write /form/{}/properties/{} (form-id-properties-key-curl.md:4): it puts the version segment v1 (JotForm.rb:13) in every URL (JotForm.rb:20). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-ruby@4dab968eac37d499d19c1830ac18b819a34e490d",
+        "source": "jotform/jotform-api-ruby@4dab968 JotForm.rb:98",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) form-id-properties-key-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/48",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-ruby",
+            "operationKey": "GET /submission/{}"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-ruby sends /v1/submission/{} where the docs write /submission/{} (submission-id-curl.md:4): it puts the version segment v1 (JotForm.rb:13) in every URL (JotForm.rb:20). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-ruby@4dab968eac37d499d19c1830ac18b819a34e490d",
+        "source": "jotform/jotform-api-ruby@4dab968 JotForm.rb:115",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) submission-id-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/jotform/49",
+      "org": "jotform",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json jotform"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "jotform/jotform-api-ruby",
+            "operationKey": "GET /user/folders"
+          },
+          "class": "true-not-defect",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "true, jotform-api-ruby sends /v1/user/folders where the docs write /user/folders (user-folders-curl.md:4): it puts the version segment v1 (JotForm.rb:13) in every URL (JotForm.rb:20). The /v1 prefix is the API version and is kept on purpose: the docs use it themselves (user-logout-curl.md:4), the docs' own language samples call these SDK methods, and the regrade hand check found /v1 works (fleet-report.md F03, T-weak)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "jotform/jotform-api-ruby@4dab968eac37d499d19c1830ac18b819a34e490d",
+        "source": "jotform/jotform-api-ruby@4dab968 JotForm.rb:66",
+        "reference": "jotform docs snapshot (regrade-evidence/fleet-report/jotform/docs-md, 2026-11-17) user-folders-curl.md:4"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --docs <docs snapshot> --json"
+      }
+    },
+    {
+      "id": "l1/loops-so/01",
+      "org": "loops-so",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json loops-so"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "loops-so/loops-js",
+            "operationKey": "GET /api/v1/transactional"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "loops-js's POST v1/transactional (src/index.ts:1619-1620) sends a transactional email, which loops-go also sends as POST (transactional.go:53); loops-go's GET /transactional (transactional.go:94-103) is the list, a different operation, which loops-js reaches at GET v1/transactional-emails (src/index.ts:1659)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "buyer",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "loops-so/loops-js@1f6b8f5ac3e6b32f2661bead8570fc8e7eacdfe2",
+        "source": "loops-so/loops-js@1f6b8f5 src/index.ts:1619",
+        "reference": "consensus: loops-so/loops-go transactional.go:99",
+        "sibling": "loops-so/loops-go transactional.go:53"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/messagebird/07",
+      "org": "messagebird",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json messagebird"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "messagebird/bird-sdk-python",
+            "operationKey": "GET /v1/amb/messages"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "bird-sdk-python sends GET /v1/amb/messages for the list through SyncPage (src/bird/resources/amb_gen.py:126; src/bird/pagination.py:63 defaults the method to GET); its POST on the same path sends an AMB message (src/bird/resources/amb.py:87), a different operation"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "messagebird/bird-sdk-python@0e937d75b93792d9209d51ceef5a449c7b1818ea",
+        "source": "messagebird/bird-sdk-python@0e937d7 src/bird/resources/amb_gen.py:126",
+        "reference": "consensus: messagebird/bird-sdk-php src/Resources/Amb.gen.php:56"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/messagebird/08",
+      "org": "messagebird",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json messagebird"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "messagebird/bird-sdk-python",
+            "operationKey": "GET /v1/amb/suppressions"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "bird-sdk-python sends GET /v1/amb/suppressions for the list through SyncPage (src/bird/resources/amb_suppressions_gen.py:105; src/bird/pagination.py:63 defaults the method to GET); its POST on the same path adds a suppression, a different operation"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "messagebird/bird-sdk-python@0e937d75b93792d9209d51ceef5a449c7b1818ea",
+        "source": "messagebird/bird-sdk-python@0e937d7 src/bird/resources/amb_suppressions_gen.py:105",
+        "reference": "consensus: messagebird/bird-sdk-php src/Resources/AmbSuppressions.gen.php:55"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/messagebird/09",
+      "org": "messagebird",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json messagebird"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "messagebird/bird-sdk-python",
+            "operationKey": "GET /v1/esim/subscriptions"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "bird-sdk-python sends GET /v1/esim/subscriptions for the list through SyncPage (src/bird/resources/esim_recurring_subscriptions_gen.py:106; src/bird/pagination.py:63 defaults the method to GET); its POST on the same path creates a subscription, a different operation"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "messagebird/bird-sdk-python@0e937d75b93792d9209d51ceef5a449c7b1818ea",
+        "source": "messagebird/bird-sdk-python@0e937d7 src/bird/resources/esim_recurring_subscriptions_gen.py:106",
+        "reference": "consensus: messagebird/bird-sdk-php src/Resources/EsimRecurringSubscriptions.gen.php:38"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/messagebird/10",
+      "org": "messagebird",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json messagebird"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "messagebird/bird-sdk-python",
+            "operationKey": "GET /v1/sms/suppressions"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "bird-sdk-python sends GET /v1/sms/suppressions for the list through SyncPage (src/bird/resources/sms_suppressions_gen.py:59; src/bird/pagination.py:63 defaults the method to GET); its POST on the same path adds a suppression, a different operation"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "messagebird/bird-sdk-python@0e937d75b93792d9209d51ceef5a449c7b1818ea",
+        "source": "messagebird/bird-sdk-python@0e937d7 src/bird/resources/sms_suppressions_gen.py:59",
+        "reference": "consensus: messagebird/bird-sdk-php src/Resources/SmsSuppressions.gen.php:28"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/messagebird/11",
+      "org": "messagebird",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json messagebird"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "verb-drift",
+            "subject": "messagebird/bird-sdk-python",
+            "operationKey": "GET /v1/voice/trunks"
+          },
+          "class": "false",
+          "kind": "verb-drift",
+          "evidenceClass": "static-resolved",
+          "note": "bird-sdk-python sends GET /v1/voice/trunks for the list through SyncPage (src/bird/resources/voice_trunks_gen.py:105; src/bird/pagination.py:63 defaults the method to GET); its POST on the same path creates a trunk, a different operation"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": true,
+      "evidence": {
+        "pinned": "messagebird/bird-sdk-python@0e937d75b93792d9209d51ceef5a449c7b1818ea",
+        "source": "messagebird/bird-sdk-python@0e937d7 src/bird/resources/voice_trunks_gen.py:105",
+        "reference": "consensus: messagebird/bird-sdk-php src/Resources/VoiceTrunks.gen.php:35"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+        "part": "heldOut",
+        "candidate": "consensus of the org's other judged sources (no reference pinned for the org)"
+      }
+    },
+    {
+      "id": "l1/pagerduty/25",
+      "org": "pagerduty",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json pagerduty"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "path-drift",
+            "subject": "PagerDuty/go-terraform-client",
+            "operationKey": "DELETE /event_orchestrations/{}/cache_variables/{}"
+          },
+          "class": "false",
+          "kind": "path-drift",
+          "evidenceClass": "static-resolved",
+          "note": "for a global cache variable the client sends DELETE <eventOrchestrationBaseUrl>/<id>/cache_variables/<cvid> (pagerduty/event_orchestration_cache_variable.go:57, :114), and eventOrchestrationBaseUrl is /event_orchestrations (pagerduty/event_orchestration.go:35), so it matches the reference. The /services/ branch (:54) is the service cache variable operation, a different one"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "PagerDuty/go-terraform-client@628ac36dcbe9478aafde49168704805f8d7f1fc5",
+        "source": "PagerDuty/go-terraform-client@628ac36 pagerduty/event_orchestration_cache_variable.go:57",
+        "reference": "PagerDuty/api-schema@3fe48a2 openapiv3.json #/paths/~1event_orchestrations~1{id}~1cache_variables~1{cache_variable_id}/delete (line 39348)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/pagerduty/26",
+      "org": "pagerduty",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json pagerduty"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "path-drift",
+            "subject": "PagerDuty/go-terraform-client",
+            "operationKey": "POST /event_orchestrations/{}/cache_variables"
+          },
+          "class": "false",
+          "kind": "path-drift",
+          "evidenceClass": "static-resolved",
+          "note": "for a global cache variable the client sends POST <eventOrchestrationBaseUrl>/<id>/cache_variables/ (pagerduty/event_orchestration_cache_variable.go:57, :74, :78), with eventOrchestrationBaseUrl /event_orchestrations (pagerduty/event_orchestration.go:35); only an empty trailing id segment differs, not the /services/ path claimed. The /services/ branch (:54) is the service cache variable operation"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "PagerDuty/go-terraform-client@628ac36dcbe9478aafde49168704805f8d7f1fc5",
+        "source": "PagerDuty/go-terraform-client@628ac36 pagerduty/event_orchestration_cache_variable.go:57",
+        "reference": "PagerDuty/api-schema@3fe48a2 openapiv3.json #/paths/~1event_orchestrations~1{id}~1cache_variables/post (line 39216)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/pagerduty/27",
+      "org": "pagerduty",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json pagerduty"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "path-drift",
+            "subject": "PagerDuty/go-terraform-client",
+            "operationKey": "PUT /event_orchestrations/{}/cache_variables/{}"
+          },
+          "class": "false",
+          "kind": "path-drift",
+          "evidenceClass": "static-resolved",
+          "note": "for a global cache variable the client sends PUT <eventOrchestrationBaseUrl>/<id>/cache_variables/<cvid> (pagerduty/event_orchestration_cache_variable.go:57, :104), with eventOrchestrationBaseUrl /event_orchestrations (pagerduty/event_orchestration.go:35), so it matches the reference. The /services/ branch (:54) is the service cache variable operation"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "PagerDuty/go-terraform-client@628ac36dcbe9478aafde49168704805f8d7f1fc5",
+        "source": "PagerDuty/go-terraform-client@628ac36 pagerduty/event_orchestration_cache_variable.go:57",
+        "reference": "PagerDuty/api-schema@3fe48a2 openapiv3.json #/paths/~1event_orchestrations~1{id}~1cache_variables~1{cache_variable_id}/put (line 39302)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/pagerduty/28",
+      "org": "pagerduty",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json pagerduty"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "PagerDuty/go-terraform-client",
+            "operationKey": "POST /event_orchestrations/{}/cache_variables"
+          },
+          "class": "false",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "the /event_orchestrations prefix is not missing: the URL starts with eventOrchestrationBaseUrl (pagerduty/event_orchestration_cache_variable.go:57), which is /event_orchestrations (pagerduty/event_orchestration.go:35)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "PagerDuty/go-terraform-client@628ac36dcbe9478aafde49168704805f8d7f1fc5",
+        "source": "PagerDuty/go-terraform-client@628ac36 pagerduty/event_orchestration_cache_variable.go:57",
+        "reference": "PagerDuty/api-schema@3fe48a2 openapiv3.json #/paths/~1event_orchestrations~1{id}~1cache_variables/post (line 39216)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/pagerduty/29",
+      "org": "pagerduty",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json pagerduty"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "PagerDuty/go-terraform-client",
+            "operationKey": "POST /event_orchestrations/{}/integrations"
+          },
+          "class": "false",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "the /event_orchestrations prefix is not missing: buildEventOrchestrationIntegrationUrl starts with eventOrchestrationBaseUrl (pagerduty/event_orchestration_integration.go:37), which is /event_orchestrations (pagerduty/event_orchestration.go:35)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "PagerDuty/go-terraform-client@628ac36dcbe9478aafde49168704805f8d7f1fc5",
+        "source": "PagerDuty/go-terraform-client@628ac36 pagerduty/event_orchestration_integration.go:37",
+        "reference": "PagerDuty/api-schema@3fe48a2 openapiv3.json #/paths/~1event_orchestrations~1{id}~1integrations/post (line 37106)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    },
+    {
+      "id": "l1/pagerduty/30",
+      "org": "pagerduty",
+      "input": {
+        "kind": "org",
+        "ref": "bench/data/corpus/fleets.lock.json pagerduty"
+      },
+      "expect": [],
+      "judged": [
+        {
+          "match": {
+            "kind": "prefix-drift",
+            "subject": "PagerDuty/go-terraform-client",
+            "operationKey": "POST /event_orchestrations/{}/integrations/migration"
+          },
+          "class": "false",
+          "kind": "prefix-drift",
+          "evidenceClass": "static-resolved",
+          "note": "the /event_orchestrations prefix is not missing: buildEventOrchestrationIntegrationUrl starts with eventOrchestrationBaseUrl (pagerduty/event_orchestration_integration.go:37, :40), which is /event_orchestrations (pagerduty/event_orchestration.go:35)"
+        }
+      ],
+      "provenance": "observed-live",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "stratum": "well-known",
+      "heldOut": false,
+      "evidence": {
+        "pinned": "PagerDuty/go-terraform-client@628ac36dcbe9478aafde49168704805f8d7f1fc5",
+        "source": "PagerDuty/go-terraform-client@628ac36 pagerduty/event_orchestration_integration.go:37",
+        "reference": "PagerDuty/api-schema@3fe48a2 openapiv3.json #/paths/~1event_orchestrations~1{id}~1integrations~1migration/post (line 37436)"
+      },
+      "sampled": {
+        "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+        "part": "main",
+        "candidate": "node dist/src/cli.js read <clone> --claims --spec <pinned spec> --json"
+      }
+    }
+  ],
+  "additions": [
+    {
+      "stage": "l1",
+      "labeledBy": "PR 10 agent, for founder review",
+      "labeledAt": "2026-12-06",
+      "cases": 55,
+      "ids": "l1/auth0/07 ... (prefix l1/<org>/)",
+      "byClass": {
+        "false": 28,
+        "true-not-defect": 27
+      },
+      "byStratum": {
+        "well-known": 29,
+        "buyer": 26
+      },
+      "heldOut": 16,
+      "seed": "pr10-l1-2026-12-06/verb-or-path-differs/<main|heldOut>",
+      "draws": [
+        {
+          "part": "main",
+          "seed": "pr10-l1-2026-12-06/verb-or-path-differs/main",
+          "perStratum": 25,
+          "population": 214,
+          "strata": [
+            {
+              "org": "github",
+              "population": 6,
+              "drawn": 6
+            },
+            {
+              "org": "intercom",
+              "population": 2,
+              "drawn": 2
+            },
+            {
+              "org": "jotform",
+              "population": 200,
+              "drawn": 25
+            },
+            {
+              "org": "pagerduty",
+              "population": 6,
+              "drawn": 6
+            }
+          ]
+        },
+        {
+          "part": "heldOut",
+          "seed": "pr10-l1-2026-12-06/verb-or-path-differs/heldOut",
+          "perStratum": 5,
+          "population": 203,
+          "strata": [
+            {
+              "org": "auth0",
+              "population": 53,
+              "drawn": 5
+            },
+            {
+              "org": "braintree",
+              "population": 113,
+              "drawn": 5
+            },
+            {
+              "org": "loops-so",
+              "population": 1,
+              "drawn": 1
+            },
+            {
+              "org": "messagebird",
+              "population": 36,
+              "drawn": 5
+            }
+          ]
+        }
+      ],
+      "method": "Candidates are the non-sends claims of `read <clone> --claims` on every judged source of the lock (stats.stratifiedSample over orgs, perStratum per org, seed per part), against the pinned spec (corpus/gate/manifest.json, test/support/pinned-specs.ts) or the org's docs snapshot. Held-out orgs with no pinned reference get consensus candidates: an operation one judged source of the org sends and another does not. Every row was ruled by opening the pinned clone and the reference; `evidence` names both, `note` gives the reason. Run under the no-egress wrapper; no live URL, vendor host or key.",
+      "classRule": "defect: true at the pinned shas and a maintainer of the blamed artifact would change it. true-not-defect: true and kept on purpose, reason in note. false: not true, including true only for a different surface (another host, a WebSocket handshake, another operation)."
     }
   ]
 }
