@@ -48,13 +48,17 @@ function built(path: string, text?: string): { graph: ApiGraph; model: ClientMod
   return { graph, model, manifest: surfaceManifestOf(model, graph, []) };
 }
 
-/** A row without what the model does not decide: the Go body and params types are the Go emitter's. */
+/**
+ * A row without what the model does not decide: the Go body and params types are the Go emitter's. The CLI
+ * binding's callFlag came after these snapshots (the PR 7 review): the test checks it apart.
+ */
 function comparable(row: SurfaceOperationV2): SurfaceOperationV2 {
   const out = structuredClone(row);
   if (out.go) {
     delete out.go.body;
     delete out.go.params;
   }
+  if (out.cli) delete out.cli.callFlag;
   return out;
 }
 
@@ -70,6 +74,8 @@ describe("surfaceManifestOf", () => {
     const byText = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
     expect(manifest.operations.map((row) => row.key)).toEqual(snapshot.operations.map((row) => row.key).sort(byText));
     const rowOf = new Map(manifest.operations.map((row) => [row.key, row] as const));
+    // A PR 7 kit's CLI prints one call's value under --raw, and the binding says so for every command.
+    for (const row of manifest.operations) if (row.cli) expect(row.cli.callFlag, row.key).toBe("--raw");
     // Today's builder looks the CLI command and the MCP tool up by route, so twins on one route show the last
     // twin's; rows that share a route are compared in the twins test below instead.
     const routes = new Map<string, number>();

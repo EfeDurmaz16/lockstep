@@ -125,9 +125,11 @@ for (const spec of ["examples/harbor/openapi.yaml", "examples/widget/openapi.yam
           const { pager, ...python } = row.python!;
           expect(python).toEqual(fresh.python);
           expect(pager !== undefined).toBe(row.pageable);
+          // A v1 CLI has no --raw, so its binding names no call flag and the host sends --json.
           const { argv, ...cli } = row.cli!;
-          const { argv: freshArgv, ...freshCli } = fresh.cli!;
+          const { argv: freshArgv, callFlag, ...freshCli } = fresh.cli!;
           expect(cli).toEqual(freshCli);
+          expect([row.cli!.callFlag, callFlag]).toEqual([undefined, "--raw"]);
           expect(runs.get(row.key), `${row.key}: v1 ${argv.join(" ")}, now ${freshArgv.join(" ")}`).toContain(argv.join(" "));
           expect(row.docs).toEqual(fresh.docs);
           expect(row.go).toBeUndefined();
@@ -179,7 +181,7 @@ describe("bindingsFor drives one real call per surface on Harbor", () => {
       kwargs: { path: [], query: ["cursor", "limit", "status", "sort"].map((wire) => ({ wire, name: wire })), headers: [], cookies: [] },
     });
     expect(list.go).toMatchObject({ service: "Orders", method: "List", pager: "ListAutoPaging", params: { type: "OrdersListParams" } });
-    expect(list.cli).toEqual({ kind: "cli", argv: ["orders", "list"], positionals: [], flags: { cursor: "--cursor", limit: "--page-size", status: "--status", sort: "--sort" } });
+    expect(list.cli).toEqual({ kind: "cli", argv: ["orders", "list"], positionals: [], flags: { cursor: "--cursor", limit: "--page-size", status: "--status", sort: "--sort" }, callFlag: "--raw" });
     expect(list.mcp).toEqual({ kind: "mcp", mode: "tool", tool: "harbor_orders_list" });
     expect(kit.manifest.operations.find((row) => row.key === KEY)!.pageable).toBe(false);
   });
