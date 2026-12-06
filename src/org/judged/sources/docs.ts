@@ -278,7 +278,15 @@ export async function judgeDocs(ctx: ProbeContext, probe: Pick<ProbeDef, "id">):
     sdks.length && docs.read
       ? await modelOf(docs.read.site, docs.read.pages, spec, sdks.flatMap((sdk) => sdk.names.map((name) => ({ name, language: sdk.language, model: sdk.read.model }))), ctx.runtime)
       : docs.model;
-  if (!model.blocks.length) return upstreamAbsent(ctx, probe, `the ${docs.pages} docs pages read from ${docs.source} hold no code sample`);
+  if (!model.blocks.length) {
+    // A page the crawl could not fetch (a refused redirect, a 404) is named, so "no code sample" is not taken for "no docs".
+    const skipped = docs.read?.site.skipped[0];
+    // PR 9's fetcher writes a NetRefused as "<code>: <detail>" (src/docs/site/fetcher.ts); a code that is a policy
+    // refusal is said as one, so a redirect to a private address reads as refused, not as an empty page.
+    const refused = skipped?.detail !== undefined && /(?:^|: )(?:scheme|address|host|method|redirect|too-large|credential): /.test(skipped.detail);
+    const why = skipped ? `; ${docs.read!.site.skipped.length} page(s) not read, first ${skipped.url}${refused ? " was refused by the network policy" : ""}: ${skipped.reason}${skipped.detail ? ` (${skipped.detail})` : ""}` : "";
+    return upstreamAbsent(ctx, probe, `the ${docs.pages} docs pages read from ${docs.source} hold no code sample${why}`);
+  }
 
   const { JUDGES, compilerFirst } = await import("../../../docs/index.js");
   const input: JudgeInput = {
