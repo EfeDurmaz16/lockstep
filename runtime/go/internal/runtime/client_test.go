@@ -331,6 +331,27 @@ func TestCrossOriginDownloadDropsCredentials(t *testing.T) {
 	}
 }
 
+// A 3xx the runtime does not follow (a 302 with no Location, a 304) is the
+// answer, as TypeScript and Python read it: only a status of 400 or more is an
+// error. GitHub declares such a 302 as the success of its log and archive
+// downloads.
+func TestUnfollowedRedirectIsTheAnswer(t *testing.T) {
+	s := server(t, ScriptedResponse{Status: 302}, ScriptedResponse{Status: 304})
+	c := client(t, testConstants(s.URL))
+	op := &Operation{ID: "files.download", Method: "get", Path: "/v1/files/{id}", Fields: []Param{{Wire: "id", In: "path"}}, Response: "bytes", Retry: "safe"}
+	var data []byte
+	if err := c.Call(context.Background(), op, Input{Path: []any{"f"}}, &data); err != nil || len(data) != 0 {
+		t.Fatalf("302 with no Location: %v, %d bytes", err, len(data))
+	}
+	var item map[string]any
+	if err := c.Call(context.Background(), getItem, Input{Path: []any{"1"}}, &item); err != nil || item != nil {
+		t.Fatalf("304: %v, %v", err, item)
+	}
+	if len(s.Requests()) != 2 {
+		t.Fatalf("%d requests, want 2 (no retry)", len(s.Requests()))
+	}
+}
+
 func TestErrorFieldsAndRedaction(t *testing.T) {
 	s := server(t, status(401, `{"error":{"type":"invalid_key","message":"The key sk_test_123 is not valid"}}`, "X-Github-Request-Id", "GH:1"))
 	err := client(t, testConstants(s.URL)).Call(context.Background(), getItem, Input{Path: []any{"1"}}, nil)

@@ -184,8 +184,10 @@ func (c *Client) callConfig(opts []Option) (config, []headerEdit, []headerEdit) 
 	return cfg, cfg.headers[:base], cfg.headers[base:]
 }
 
-// send runs the attempt loop of one call and returns the first 2xx
-// response, its body unread. Every other outcome is an error.
+// send runs the attempt loop of one call and returns the first response
+// under 400, its body unread: a 2xx, or a 3xx exchange did not follow (no
+// Location, a 304), as the TypeScript and Python runtimes read it. Every
+// other outcome is an error.
 func (c *Client) send(ctx context.Context, op *Operation, in Input, opts []Option, edit pageEdit, stream bool) (res *http.Response, cfg *config, err error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -329,7 +331,7 @@ func (c *Client) attempts(ctx context.Context, cfg *config, p *prepared) (*http.
 		id := requestID(res.Header, c.constants.RequestIDHeaders)
 		c.logAttempt(ctx, cfg, op, attempt, start, res.StatusCode, id, nil)
 		c.deprecationHeaders(ctx, cfg, op, res.Header)
-		if res.StatusCode >= 200 && res.StatusCode < 300 {
+		if res.StatusCode >= 200 && res.StatusCode < 400 {
 			res.Body = &cancelOnClose{ReadCloser: res.Body, cancel: cancel}
 			c.recordResponse(cfg, res, id)
 			return res, res.StatusCode, nil
@@ -495,7 +497,7 @@ func (c *Client) transportFailure(op *Operation, kind ErrorKind, cause error) *A
 	return e
 }
 
-// statusError is the error of a response outside 2xx.
+// statusError is the error of a response of 400 or more.
 func (c *Client) statusError(op *Operation, res *http.Response, raw []byte, secrets []string) *APIError {
 	contract := &c.constants.Contract
 	e := &APIError{
@@ -545,7 +547,7 @@ func retryDelayHeader(rc RetryContract, header http.Header) time.Duration {
 	return retryDelay(rc, header, 0, 0, time.Now())
 }
 
-// decodeResponse decodes a 2xx response into out by the operation's
+// decodeResponse decodes a success (under 400) into out by the operation's
 // response kind and, for JSON, by the content type the server sent.
 func (c *Client) decodeResponse(op *Operation, cfg *config, res *http.Response, out any) error {
 	switch op.Response {
