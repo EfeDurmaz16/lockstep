@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import type { Evidence, Finding } from "../../findings/index.js";
-import { operationKey, type OperationKey } from "../../match/key.js";
+import type { OperationKey } from "../../match/key.js";
 import { routeShape, type HttpVerb } from "../../match/route.js";
 import type { AbsenceProof } from "../../read/claims/absence.js";
 import { sourceLines } from "../../read/claims/findings.js";
@@ -33,7 +33,7 @@ import { omissionRulingFor } from "./omission.js";
 import { byText, compareJudged, compareNotJudged, severityRank, undecided } from "./order.js";
 import { score, SCORE_ALGORITHM } from "./score.js";
 import { PROBES, runProbes, warmProbes, type ProbeDef } from "./probes.js";
-import { chooseReference, loadUserSpec, preloadEmbeddedSpecs, referenceKeyOf, type FamilyReference, type SpecLoads } from "./reference.js";
+import { chooseReference, loadUserSpec, preloadEmbeddedSpecs, referenceKeyOf, safeKey, type FamilyReference, type SpecLoads } from "./reference.js";
 import { loadDocsReference, type DocsReference } from "./sources/docs.js";
 import { staleArtifactOfFact } from "./sources/facts.js";
 import { withProbeEvidence } from "./sources/probe.js";
@@ -261,15 +261,7 @@ function staleArtifactOf(finding: JudgedFinding, context: { candidate?: Candidat
 
 /* ------------------------------------------------------------------------------------------------ matrix */
 
-/** operationKey, or undefined for a path it refuses (empty, or with a space): such a request has no row. */
-function safeKey(verb: string, path: string): OperationKey | undefined {
-  try {
-    return operationKey(verb, path);
-  } catch {
-    return undefined;
-  }
-}
-
+// A request whose path safeKey refuses (empty, or with a space) has no row.
 function matrixOf(
   family: ApiFamily,
   context: { reads: ReadonlyMap<string, SurfaceRead>; reference?: FamilyReference; docs?: DocsReference; columns: MatrixColumn[] },

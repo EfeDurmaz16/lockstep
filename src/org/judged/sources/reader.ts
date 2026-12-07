@@ -15,7 +15,7 @@ import { isJudged, judgedRequests, type RequestFact, type SdkModel, type SourceR
 import { referenceOperations, type ReferenceModel, type RefOperation } from "../../../read/reference.js";
 import { firstSegment } from "../evidence-check.js";
 import type { ProbeContext, SourceAdapter } from "../probes.js";
-import { referenceKeyOf, type FamilyReference } from "../reference.js";
+import { referenceKeyOf, rememberReferenceKeys, safeKey, type FamilyReference } from "../reference.js";
 import { NOT_JUDGED_SIDE, type Candidate, type NotJudged } from "../types.js";
 
 /**
@@ -62,9 +62,21 @@ export function claimSetFor(read: ReadResult, reference: ReferenceModel, sibling
   const cached = byReference.get(reference);
   if (cached) return cached;
   const answerKeys = isSurfaceRead(read) ? read.answerKeys : [];
+  // No verb synonyms: the match claimsFor makes is then the one referenceKeyOf makes, so its answers can be kept.
   const set = claimsFor(read, reference, { includeDeprecated: true, ...(siblings.length ? { siblings } : {}), ...(answerKeys.length ? { answerKeys } : {}) });
   byReference.set(reference, set);
+  if (set.judged) rememberReferenceKeys(reference, sentKeysOf(read.model, set));
   return set;
+}
+
+/** Each judged request's key with the operation the claim set says it sends, or none when it is in no sends claim. */
+function* sentKeysOf(model: SdkModel, set: ClaimSet): Generator<readonly [string, string | undefined]> {
+  const sent = new Map<RequestFact, string>();
+  for (const claim of set.claims) if (claim.kind === "sends") for (const fact of claim.facts) sent.set(fact, claim.operationKey);
+  for (const fact of judgedRequests(model)) {
+    const key = safeKey(fact.verb, fact.pathTemplate);
+    if (key) yield [key, sent.get(fact)];
+  }
 }
 
 /** Whether the read sends the reference operation, or tries to with another verb, path or parameters. */

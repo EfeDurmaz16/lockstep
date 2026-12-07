@@ -78,6 +78,27 @@ export function referenceKeyOf(reference: ReferenceModel, key: string): string |
 /** referenceKeyOf's answers per reference: the matrix and the evidence ask it the same keys once per SDK. */
 const REFERENCE_KEYS = new WeakMap<ReferenceModel, Map<string, string | undefined>>();
 
+/** operationKey, or undefined for a path it refuses (empty, or with a space): such a request has no key. */
+export function safeKey(verb: string, path: string): OperationKey | undefined {
+  try {
+    return operationKey(verb, path);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Answers referenceKeyOf would give, learned from a match already made: PR 4's claimsFor runs the same template match
+ * (this reference's table and base paths, no verb synonyms) on every judged request of a model, so a request in one
+ * of its sends claims maps to that claim's operation and every other judged request maps to none. The matrix then
+ * matches no request a second time. An answer already known is kept.
+ */
+export function rememberReferenceKeys(reference: ReferenceModel, answers: Iterable<readonly [string, string | undefined]>): void {
+  let known = REFERENCE_KEYS.get(reference);
+  if (!known) REFERENCE_KEYS.set(reference, (known = new Map()));
+  for (const [key, mapped] of answers) if (!known.has(key)) known.set(key, mapped);
+}
+
 /** Distinct request shapes a model sends, judged facts only. */
 function shapesOf(model: SdkModel): Map<string, { verb: string; path: string }> {
   const out = new Map<string, { verb: string; path: string }>();
