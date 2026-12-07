@@ -122,13 +122,24 @@ export function coverageOf(reference: ReferenceModel, models: readonly SdkModel[
   if (!widest) return 0;
   const shapes = [...shapesOf(widest).values()];
   if (!shapes.length) return 0;
-  const table = referenceTable(reference);
-  const basePaths = referenceBasePaths(reference);
   const held = shapes.filter((shape) => {
-    const best = matchTemplate(table, shape.verb, shape.path, { basePaths })[0];
+    // referenceKeyOf matches the key's own verb and path; its answer stands for the shape's only when the key spells them unchanged.
+    const key = safeKey(shape.verb, shape.path);
+    if (key === `${shape.verb} ${shape.path}`) return referenceKeyOf(reference, key) !== undefined;
+    const best = matchTemplate(referenceTable(reference), shape.verb, shape.path, { basePaths: referenceBasePaths(reference) })[0];
     return best?.kind === "exact" || best?.kind === "hole-literal";
   }).length;
   return Math.round((held / shapes.length) * 1000) / 1000;
+}
+
+/**
+ * A docs or consensus reference whose coverage is counted when it is first read (the report), not when it is chosen:
+ * by then claimSetFor has matched every judged request against it (rememberReferenceKeys), so coverageOf matches
+ * nothing a second time. The count is the same whenever it is made.
+ */
+function withCoverage(reference: Omit<FamilyReference, "coverage">, models: readonly SdkModel[]): FamilyReference {
+  let coverage: number | undefined;
+  return Object.defineProperty(reference, "coverage", { enumerable: true, get: () => (coverage ??= coverageOf(reference.model, models)) }) as FamilyReference;
 }
 
 /* ------------------------------------------------------------------------------------------------ spec */
@@ -375,10 +386,10 @@ export async function chooseReference(
   }
   if (inputs.docs) {
     if (model.kind === "docs-derived") {
-      return { reference: { family: family.id, model, from: { kind: docsKind, link: inputs.docs.source }, operations, coverage: coverageOf(model, models), deprecated: docsDeprecatedIn(model, inputs.docs), lines: docsLines(model) }, tried };
+      return { reference: withCoverage({ family: family.id, model, from: { kind: docsKind, link: inputs.docs.source }, operations, deprecated: docsDeprecatedIn(model, inputs.docs), lines: docsLines(model) }, models), tried };
     }
     tried.push({ kind: docsKind, why: choice.why });
   }
   const members = model.kind === "sdk-consensus" ? model.members : [];
-  return { reference: { family: family.id, model, from: { kind: "consensus", link: members.join(", ") }, operations, coverage: coverageOf(model, models), deprecated: docsDeprecatedIn(model, inputs.docs) }, tried };
+  return { reference: withCoverage({ family: family.id, model, from: { kind: "consensus", link: members.join(", ") }, operations, deprecated: docsDeprecatedIn(model, inputs.docs) }, models), tried };
 }

@@ -69,13 +69,16 @@ export function claimSetFor(read: ReadResult, reference: ReferenceModel, sibling
   return set;
 }
 
-/** Each judged request's key with the operation the claim set says it sends, or none when it is in no sends claim. */
+/**
+ * Each judged request's key with the operation the claim set says it sends, or none when it is in no sends claim. Only
+ * a key that spells the request's verb and path unchanged: referenceKeyOf matches the key's own verb and path.
+ */
 function* sentKeysOf(model: SdkModel, set: ClaimSet): Generator<readonly [string, string | undefined]> {
   const sent = new Map<RequestFact, string>();
   for (const claim of set.claims) if (claim.kind === "sends") for (const fact of claim.facts) sent.set(fact, claim.operationKey);
   for (const fact of judgedRequests(model)) {
     const key = safeKey(fact.verb, fact.pathTemplate);
-    if (key) yield [key, sent.get(fact)];
+    if (key === `${fact.verb} ${fact.pathTemplate}`) yield [key, sent.get(fact)];
   }
 }
 

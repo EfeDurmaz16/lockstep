@@ -2,10 +2,11 @@
 // every judged request against the same reference, so claimSetFor hands those answers to referenceKeyOf instead of the
 // matrix matching each request again (reader.ts sentKeysOf, reference.ts rememberReferenceKeys). A kept answer must be
 // the one the template match gives: the operation for an exact or hole-for-literal match, none for anything else.
+// coverageOf counts from the same answers, which is why a chosen reference counts its coverage only when it is read.
 import { describe, expect, it } from "vitest";
 import { routeShape, type HttpVerb } from "../src/match/route.js";
 import { matchTemplate } from "../src/match/template.js";
-import { referenceKeyOf, safeKey } from "../src/org/judged/reference.js";
+import { coverageOf, referenceKeyOf, safeKey } from "../src/org/judged/reference.js";
 import { claimSetFor } from "../src/org/judged/sources/reader.js";
 import { assemble, regionOf } from "../src/read/assemble.js";
 import { indexWitness } from "../src/read/claims/witness.js";
@@ -89,5 +90,7 @@ describe("referenceKeyOf after claimSetFor", () => {
     expect(referenceKeyOf(reference, "PUT /v1/orders/{id}")).toBeUndefined();
     expect(referenceKeyOf(reference, "GET /v1/order/{id}")).toBeUndefined();
     expect(referenceKeyOf(reference, "GET /v9/elsewhere")).toBeUndefined();
+    // Coverage, counted from those answers: the three requests the reference holds, of six shapes.
+    expect(coverageOf(reference, [read.model])).toBe(0.5);
   });
 });
