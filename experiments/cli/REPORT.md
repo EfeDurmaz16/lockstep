@@ -22,4 +22,4 @@ The useful CLI today is Lockstep itself (`run`, `campaign`, `drift`, `live`), no
 
 ## Action
 
-Do not promise generated CLIs as the $22k wedge until one is process-tested against HTTP. Keep `lockstep run <url>` as the entry.
+Do not promise generated CLIs as the wedge until one is process-tested against HTTP. Keep `lockstep run <url>` as the entry.

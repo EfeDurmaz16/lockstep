@@ -30,7 +30,7 @@ Fit 5. This is what the harness already does.
 
 Moat 3. Anyone can write an integration test. The matrix plus traces plus leftover suite is the product.
 
-Pay 3. $5k is a hypothesis. First audit may be cheaper to get a sandbox.
+Pay 3. The price is a hypothesis. First audit may be cheaper to get a sandbox.
 
 ## Failure
 
@@ -38,4 +38,4 @@ OpenAPI is the input, so undocumented live paths never run. Streaming, webhooks,
 
 ## Wedge
 
-The $5k audit. One sandbox.
+The audit. One sandbox.

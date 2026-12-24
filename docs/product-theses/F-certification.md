@@ -26,7 +26,7 @@ Fit 4. `clients:` in lockstep.yaml. Kind `published`. includeGenerated defaults 
 
 Moat 4. Speakeasy tests the SDK it generated. We test the SDK they already shipped.
 
-Pay 3. Same $5k door.
+Pay 3. Same door, the audit.
 
 ## Failure
 

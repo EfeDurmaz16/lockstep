@@ -14,7 +14,7 @@ Question: is there a public API where all of these are true?
 
 **None.** Under those five constraints, no killer case exists.
 
-Wild drift is real (`wild-drift.md`). Almost all of it needs an API key, a sandbox account, a compile step, or a surface Lockstep does not run. Public no-auth APIs are demos. Their documented bugs do not sell a $5k audit.
+Wild drift is real (`wild-drift.md`). Almost all of it needs an API key, a sandbox account, a compile step, or a surface Lockstep does not run. Public no-auth APIs are demos. Their documented bugs do not sell an audit.
 
 ## Closest misses
 

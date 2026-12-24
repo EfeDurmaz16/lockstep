@@ -13,11 +13,9 @@
 | `research/case-studies.md` | A public killer case exists | None under no-account + buyer-value | Harbor is the demo. Do not fake a logo |
 | `research/sandboxes.md` | Public sandboxes are usable | Stripe/PayPal/Adyen need signup | Do not create accounts |
 | `research/kill-thesis.md` | Lockstep should not exist | Still strong. Harbor is the rebuttal increment | Sell audit until a foreign sandbox is green |
-| `prospects/` | Top 10 have OpenAPI we can run | 9/12 had a 200 spec | Personalize only where a spec exists |
-| `audits/` | A $5k report can be real | Harbor live + 10 static company notes | 8/10 company audits found nothing live |
+| `audits/` | A paid report can be real | Harbor live + 10 static company notes | 8/10 company audits found nothing live |
 | `agents/` | CLI/MCP/skills help agents | Discoverability 20/20. Code-mode MCP session 20/20 | Tool count stays search+execute |
 | `website/` | Evidence can replace decoration | Landing page leads with the Harbor fail | Keep 43% / 27% visible |
-| `sales/` | Ten researched targets beat spray | Polar first. Four drafts. No email sent | Send Polar when a human sends it |
 | `product-theses/` | One category is premature | Integrated Understand → Generate → Verify → Evolve | Do not split into competing products |
 | Harbor v2 | Spec diff can name surfaces | 3 breaking, 2 safe. country + cancelled observed on v2 reference API | `diff` predicted. `diff --observe` executed |
 | `propose/` | Coverage beats list quotas | Polar 20: auth+lifecycle+page, not 20 lists | Greedy atoms. Auth/pagination first |
@@ -57,4 +55,4 @@
 
 ## Final question
 
-Would we pay $22k? Not yet. We would pay $5k for the Harbor-shaped audit folder on our API.
+Would we pay for the kit? Not yet. We would pay for the Harbor-shaped audit folder on our API.

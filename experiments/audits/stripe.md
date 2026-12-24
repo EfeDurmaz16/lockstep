@@ -25,4 +25,4 @@ The IR still collapses 621 operations into 2 resources. MCP (cap 15) would be us
 
 ## Recommended next step
 
-Do not sell a Stripe replacement. Use Stripe as a stress test. A $42k kit that emits two resource buckets is not shippable.
+Do not sell a Stripe replacement. Use Stripe as a stress test. A full kit that emits two resource buckets is not shippable.

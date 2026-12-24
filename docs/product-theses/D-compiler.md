@@ -26,7 +26,7 @@ Fit 4. `src/generate.ts` exists and is the pipeline.
 
 Moat 1. Generation without verification is a worse Speakeasy.
 
-Pay 1. Do not sell $22k for compile-only TypeScript.
+Pay 1. Do not charge kit prices for compile-only TypeScript.
 
 ## Failure
 

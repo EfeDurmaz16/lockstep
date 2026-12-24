@@ -29,21 +29,21 @@ The compiler still exists. HTTP is still the oracle. The deliverable is the audi
 - CLI and MCP are still not an agent measurement with a model.
 - Compile rates are still not compatibility.
 
-## Would a 10-person API team pay $22k?
+## Would a 10-person API team pay for the kit?
 
 Still no.
 
 What changed: Harbor is still the failing published-client demo. Polar sandbox is a green Level 2 read suite against the official TypeScript client. That is coverage, not a Polar bug.
 
-What would flip $22k to yes: the same folder, on their sandbox, failing their published client. Polar is now a green Level 2 read suite, not a failing customer audit.
+What would flip the answer to yes: the same folder, on their sandbox, failing their published client. Polar is now a green Level 2 read suite, not a failing customer audit.
 
 ## Decision
 
-A. The $5k audit is the business. Stop adding generators. Take one sandbox.
+A. The audit is the business. Stop adding generators. Take one sandbox.
 
 ## This afternoon
 
-The research was enough to decide. Lockstep is a $5k conformance audit. The job is to get one sandbox.
+The research was enough to decide. Lockstep is a conformance audit. The job is to get one sandbox.
 
 Built for that job:
 
@@ -52,8 +52,7 @@ Built for that job:
 - `lockstep propose` ranks IR scenarios. Humans replace `TODO_*` and fence deletes.
 - `lockstep init` writes the customer template.
 - Python runners pass the token through `LOCKSTEP_CLIENT_TOKEN`, not the script file.
-- `MANUAL.md`, `docs/gtm/engagement.md`, sales metrics and finding-quality rubrics.
-- First-sale targets and drafts in `experiments/sales/`. No email sent.
+- `MANUAL.md` and a finding-quality rubric.
 
 Still true:
 

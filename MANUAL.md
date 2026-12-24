@@ -20,7 +20,7 @@ Record what a human still does. Classify each step. Do not guess the future prod
 | Decide if a mismatch matters | human | keep human | Machine finds. Human judges relevance. |
 | Approve severity | human | keep human | Start from the severity of each code in `src/judge/codes.ts` (`lockstep explain <code>`). Customer can override. |
 | Write the executive story | human | automate later | Folder is generated. Tone still needs a pass. |
-| Customer review of findings | human | keep human | Record scores in `experiments/sales/finding-quality.md`. |
+| Customer review of findings | human | keep human | Record scores outside this repository. |
 | Leave `ci/lockstep.yml` | machine | automate immediately | They opt in. We do not require CI adoption. |
 | Write the kit folder from a cold spec | machine | automate immediately | `lockstep generate`. Surfaces, project file, leftover CI, README that says how to regenerate. |
 | Follow the README to regenerate | machine | automate immediately | Same command from the kit folder. Human still reviews the diff. |
@@ -46,7 +46,7 @@ Record what a human still does. Classify each step. Do not guess the future prod
 - Permission to use the sandbox
 - Fixture ids and business workflows
 - Severity that a buyer will act on
-- Whether they would pay $5k or $22k
+- Whether they would pay for the audit or the kit
 - Whether a panel loss or an M3C miss is acceptable for their API
 - Case study permission
 
@@ -54,6 +54,6 @@ Record what a human still does. Classify each step. Do not guess the future prod
 
 Machine clock: `report.json` → `timeToFirstFindingMs`.
 
-Customer clock: `experiments/sales/metrics.md` → setup started → first finding they care about.
+Customer clock: setup started → first finding they care about. Record it outside this repository.
 
 If the machine clock is minutes and the customer clock is days, the product problem is access, not the harness.

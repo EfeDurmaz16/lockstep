@@ -21,4 +21,4 @@ none at compile. No live calls.
 
 ## Recommended next step
 
-Closest fit on the top-10 list: they publish a spec and tell you to pick a language. A $5k audit plus a TS+CLI proof is the wedge, not a $42k kit on day one.
+Closest fit on the top-10 list: they publish a spec and tell you to pick a language. An audit plus a TS+CLI proof is the wedge, not the full kit on day one.

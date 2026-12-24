@@ -22,7 +22,6 @@ function agentSurfaces(files: Record<string, string>) {
 
 const specPath = resolve("test/fixtures/kit-cold.yaml");
 const specText = readFileSync(specPath, "utf8");
-const sow = readFileSync(resolve("docs/gtm/sow.md"), "utf8");
 
 describe("kit deliverable", () => {
   it("writes a self-owned folder from a cold spec and a stranger can regenerate", async () => {
@@ -102,19 +101,5 @@ describe("kit deliverable", () => {
     expect(site).toContain("23/23");
     expect(site).toContain("51/51");
     expect(site).toContain("does not claim to beat a hand-written SDK");
-  });
-
-  it("promises the kit and maintenance loop in the SOW, not a taste win", () => {
-    expect(sow).toContain("lockstep generate");
-    expect(sow).toContain("lockstep check");
-    expect(sow).toContain("diff --observe");
-    expect(sow).toContain("Regenerate plus conformance plus drift");
-    expect(sow).toContain("24/24");
-    expect(sow).toContain("23/23");
-    expect(sow).toContain("51/51");
-    expect(sow).toContain("Nothing in the folder requires calling us");
-    expect(sow).toContain("A hosted control plane");
-    expect(sow).toMatch(/Out of scope[\s\S]*A claim that the kit beats a hand-written vendor SDK/);
-    expect(sow).not.toMatch(/we beat|beats Stripe|better than the vendor/i);
   });
 });

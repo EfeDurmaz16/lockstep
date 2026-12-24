@@ -22,7 +22,7 @@ Ran `pnpm test`, `pnpm build`, `pnpm demo:lies`. 8 tests pass. Demo still prints
 - No agent bakeoff.
 - Website is one page. It does not show a real multi-API report.
 - Prospects are docs-URL scored, not inspected for OpenAPI or SDK drift.
-- $5k / $22k / $42k are analogues, not measured delivery.
+- Prices are analogues, not measured delivery.
 
 ## What would change a buyer's mind
 

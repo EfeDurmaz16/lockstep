@@ -20,4 +20,4 @@ Verified docs/spec version skew only. No runtime mismatch measured.
 
 ## Recommended next step
 
-They already have SDKs. Lockstep is a conformance add-on, not a replacement. Weak $22k case unless a published client disagrees with Track HTTP.
+They already have SDKs. Lockstep is a conformance add-on, not a replacement. Weak case for the kit unless a published client disagrees with Track HTTP.

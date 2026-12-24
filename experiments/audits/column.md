@@ -20,4 +20,4 @@ none at compile. Live HTTP was not attempted.
 
 ## Recommended next step
 
-They already expect generated clients. The sale is conformance against their sandbox, not another generator. $22k only if we can run their sandbox. Otherwise stay at audit.
+They already expect generated clients. The sale is conformance against their sandbox, not another generator. The kit only if we can run their sandbox. Otherwise stay at audit.

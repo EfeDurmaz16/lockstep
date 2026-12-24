@@ -22,4 +22,4 @@ none at compile.
 
 ## Recommended next step
 
-They already tell customers to generate. The wedge is a suite against their sandbox, plus MCP tool design they may already have. Qualify before $22k.
+They already tell customers to generate. The wedge is a suite against their sandbox, plus MCP tool design they may already have. Qualify before the kit.

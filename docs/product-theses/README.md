@@ -19,4 +19,4 @@ Current strongest combination: **A + C + F**, with **D** as machinery.
 
 That is: understand an API, generate surfaces if needed, verify published clients against HTTP, show what breaks when the spec changes.
 
-The $5k audit is still the only offer a stranger can buy. The system is what the audit uses.
+The audit is still the only offer a stranger can buy. The system is what the audit uses.

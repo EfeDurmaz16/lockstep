@@ -3,7 +3,6 @@
 2026-08-20 afternoon.
 
 - Hero leads with the failure, not the architecture.
-- $5,000 is visible.
 - Primary CTA is Get an API audit.
 - Harbor is labeled as a reference environment, not a customer.
 - 90.7% is labeled compile, not compatibility.
