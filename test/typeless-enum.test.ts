@@ -50,7 +50,7 @@ describe("untyped enums", () => {
   });
 
   it("lets the generated clients accept the reference server's boolean literal", async () => {
-    // The Catena agent API answers POST /feedback with { success: true } typed as
+    // One agent API answers POST /feedback with { success: true } typed as
     // `{ enum: [true] }`. Before the fix the kit refused its own server's reply.
     const report = await engineCheck(specWith({ type: "object", required: ["success"], properties: { success: { enum: [true] } } }));
     expect(report.ok, report.failures.join("\n") || report.text).toBe(true);

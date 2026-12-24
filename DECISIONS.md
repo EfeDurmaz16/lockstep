@@ -1116,7 +1116,7 @@ two operations share.
 ## A GET that answers one object is a read, not a list (2026-09-02)
 
 The path alone reads every id-less GET as `list`: `/me`, `/policy`,
-`/accounts/{id}/balance`, `/deposits/crypto-address`. Catena's agent API is
+`/accounts/{id}/balance`, `/deposits/crypto-address`. One agent API is
 mostly such reads, and the generated surface said `client.me.list()` and
 `client.accounts.listBalance(id)` for calls that return one object.
 
@@ -1137,8 +1137,8 @@ with the resource's first stored record, and the list path no longer has to
 guess which lists are not lists.
 
 Measured before landing: 43 list-kind GETs across the example specs and both
-Catena specs, 9 flip, all nine in Catena, none in Harbor, Polar, Whop, Jikan,
-or the widget fixture.
+specs of that agent API, 9 flip, all nine in the agent API, none in Harbor, Polar,
+Whop, Jikan, or the widget fixture.
 
 ## A page with nowhere for rows is not a page (2026-09-03)
 
@@ -1157,10 +1157,10 @@ fields keeps its pager even when no field is an array, because a nested or
 untyped rows field is still a declared place a project overlay can name, and
 two existing pins depend on exactly that. A bare array page is unaffected.
 
-Measured before landing: 29 pagers across the example specs, both Catena
-specs, and Sardis. Two drop, both Sardis, both bare objects
+Measured before landing: 29 pagers across the example specs, both specs of
+one agent API, and Sardis. Two drop, both Sardis, both bare objects
 (`/ledger/entries`, `/agents/{agent_id}/activity`). Harbor, Whop, Jikan,
-the widget and customer fixtures, and Catena are unchanged.
+the widget and customer fixtures, and the agent API are unchanged.
 
 ## The Python SDK is a package of modules, and sdk.py is its single-file build (2026-11-17). This narrows "Python import name is the distribution slug (2026-09-01)"
 
