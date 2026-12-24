@@ -57,7 +57,7 @@ GATES
 D1. INVENTORY THE MACHINE, IN PARALLEL
     Fan out subagents, one per candidate directory, over `~/oss` and the home
     directory project folders. Known candidates to check first: `pay`, `pay-kit`,
-    `polar`, `catena`, and anything named for Sardis, OSP, FIDES, OAPS,
+    `polar`, and anything named for Sardis, OSP, FIDES, OAPS,
     Switchboard, Agentbox, Aspendos, or Meridian. Look beyond those; the list is
     a starting point, not a limit.
     For each repo record, from evidence not memory:
