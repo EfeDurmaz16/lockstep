@@ -52,8 +52,7 @@ Built for that job:
 - `lockstep propose` ranks IR scenarios. Humans replace `TODO_*` and fence deletes.
 - `lockstep init` writes the customer template.
 - Python runners pass the token through `LOCKSTEP_CLIENT_TOKEN`, not the script file.
-- `MANUAL.md`, `docs/gtm/engagement.md`, sales metrics and finding-quality rubrics.
-- First-sale targets and drafts in `experiments/sales/`. No email sent.
+- `MANUAL.md` and a finding-quality rubric.
 
 Still true:
 

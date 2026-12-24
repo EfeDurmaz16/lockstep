@@ -15,6 +15,6 @@ Harbor is the live deliverable. The ten company folders are public-information s
 | [Adyen](adyen.md) | static | No sandbox run. | Fixture |
 | [incident.io](incident-io.md) | static | Public spec, no official REST SDK, no sandbox. | Qualify |
 | [Stripe](stripe.md) | static | Compile stress test. No live key. Do not claim we caught stripe-go. | Not a sale |
-| [Polar](../prospects/polar.md) | static | api.polar.sh/openapi.json is 404. REST needs a token. | Tickets, not harness |
+| Polar | static | api.polar.sh/openapi.json is 404. REST needs a token. | Tickets, not harness |
 
 8 of 10 company audits produced nothing a buyer would pay $5k to hear without a sandbox. That is evidence. Harbor is why the audit is still a product.

@@ -378,7 +378,7 @@ The product that matches this table is not another OpenAPI-to-SDK button. It is 
 
 - Reddit: search in this pass did not return dated, quote-quality threads. Do not fill that gap with paraphrases.
 - Speakeasy "less-is-more" MCP doc on GitHub fetched as an empty MDX body in this pass. The 30–40 tool claim is taken from Speakeasy's live pricing FAQ instead.
-- Stainless hosted commercial status after the Anthropic acquisition (announced in industry press 2026-05-18; Stripe's 2026-06-15 post says Stainless was "recently acquired by Anthropic"). Pricing implications belong in `pricing.md`. Do not treat press recaps as Stainless first-party quotes.
+- Stainless hosted commercial status after the Anthropic acquisition (announced in industry press 2026-05-18; Stripe's 2026-06-15 post says Stainless was "recently acquired by Anthropic"). Do not treat press recaps as Stainless first-party quotes.
 
 ## Open questions
 

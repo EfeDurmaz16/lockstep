@@ -86,7 +86,7 @@ That is not a product people pay $22k for. It is a fixture.
 
 The Stripe blog is the strongest "surfaces drift" quote in `pain.md`. It is also the kill: they already run an internal OpenAPI pipeline, variant/phase/version artifacts, lint in PR, and snapshot-to-SDK release. They shut down CLI v2 because **they** could not afford a second generator, then they unified the spec.
 
-A company at that scale builds the pipeline. A company below that scale often has one language and a docs site. The wedge in between (Attio, Calendly, Buttondown in `docs/gtm/`) is a list of docs URLs, not inspected OpenAPI or measured SDK lag (`gap.md`).
+A company at that scale builds the pipeline. A company below that scale often has one language and a docs site. The wedge in between (Attio, Calendly, Buttondown) is a list of docs URLs, not inspected OpenAPI or measured SDK lag (`gap.md`).
 
 ### 10. Agents are a different product
 
