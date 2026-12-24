@@ -259,7 +259,7 @@ export function schemaFromOpenApi(doc: Json, raw: unknown, seen = new Set<string
   // An untyped enum of booleans or numbers is typed by its members, the way an
   // untyped `const` is above. Reading it as a string enum kept only the string
   // members, which for `{ enum: [true] }` is none, and an empty enum is a
-  // validator that rejects every value: Catena's `POST /feedback` answers
+  // validator that rejects every value: one agent API's `POST /feedback` answers
   // `{ success: true }` and the generated client refused its own server.
   const members = Array.isArray(raw.enum) ? raw.enum.filter((x) => x !== null) : [];
   if (!type && members.length && !members.some((x) => typeof x === "string")) {
