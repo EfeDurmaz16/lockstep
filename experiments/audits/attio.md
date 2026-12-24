@@ -34,4 +34,4 @@ No live sandbox was exercised. No invented field bugs.
 
 ## Recommended next step
 
-Wedge is plausible: they publish OpenAPI and an MCP, not a REST SDK. Do not sell until one sandbox list/get is green. Audit ($5k) is the honest first offer.
+Wedge is plausible: they publish OpenAPI and an MCP, not a REST SDK. Do not sell until one sandbox list/get is green. Audit is the honest first offer.

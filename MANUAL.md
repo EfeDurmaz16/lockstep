@@ -46,7 +46,7 @@ Record what a human still does. Classify each step. Do not guess the future prod
 - Permission to use the sandbox
 - Fixture ids and business workflows
 - Severity that a buyer will act on
-- Whether they would pay $5k or $22k
+- Whether they would pay for the audit or the kit
 - Whether a panel loss or an M3C miss is acceptable for their API
 - Case study permission
 

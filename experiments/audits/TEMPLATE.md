@@ -1,4 +1,4 @@
-# $5k API client conformance audit
+# API client conformance audit
 
 For: [company]
 API: [name]

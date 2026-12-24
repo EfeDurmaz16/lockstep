@@ -66,7 +66,7 @@ Buyers who hate generators want idiomatic hand-written clients, or Speakeasy/Fer
 
 Stainless closed new signups around 2026-05-18 (Anthropic acquisition). Stripe's 2026-06-15 post names that acquisition. The remaining commercial slot is Speakeasy / Fern / liblab.
 
-A new codegen company entering after the category prize was acquired is late. A studio charging kit prices (`DECISIONS.md`: $22k / $42k, retainer $6k–$8k) against Speakeasy's reported ~$720/month per language (`competitors.md`, medium confidence, not on the official page) has to win on proof. See section 8.
+A new codegen company entering after the category prize was acquired is late. A studio charging kit prices against Speakeasy's reported ~$720/month per language (`competitors.md`, medium confidence, not on the official page) has to win on proof. See section 8.
 
 ### 8. The proof we have is a toy
 
@@ -80,7 +80,7 @@ A new codegen company entering after the category prize was acquired is late. A 
 - Website does not show a multi-API report.
 - Prices are analogues, not measured delivery.
 
-That is not a product people pay $22k for. It is a fixture.
+That is not a product people pay kit prices for. It is a fixture.
 
 ### 9. Stripe does not need this, and they are the best customer story
 
@@ -108,7 +108,7 @@ Keep this short. Do not promote the thesis with hope.
 
 **Stainless is closed to new signups.** That is timing, not demand. It does not mean anyone will buy Lockstep.
 
-That is the whole rebuttal. One widget lie plus three parsed specs is weak. It is not a reason to charge $22k. It is a reason to keep the harness idea on a real public API before treating the company as real.
+That is the whole rebuttal. One widget lie plus three parsed specs is weak. It is not a reason to charge kit prices. It is a reason to keep the harness idea on a real public API before treating the company as real.
 
 ---
 

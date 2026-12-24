@@ -18,7 +18,7 @@
 | 2026-08-20 | Harbor published Python lies are detectable | test/harbor.test.ts | high | 4 findings then 0 after fix |
 | 2026-08-20 | Scenario language + traces + severity exist | src/scenario.ts, src/normalize.ts | high | Audit command writes the folder |
 | 2026-08-20 | Harbor v1→v2 impact is 3 breaking 2 safe | test/impact.test.ts, demo-evolve | high | Change impact is a real command |
-| 2026-08-20 | A+C+F is the strongest thesis combo | docs/product-theses/ | medium | Commercial wedge remains the $5k audit |
+| 2026-08-20 | A+C+F is the strongest thesis combo | docs/product-theses/ | medium | Commercial wedge remains the audit |
 | 2026-08-20 | Polar public spec parses | 186 ops, 27 resources, 1010 schemas | high | analyze works on a real 3.1 spec |
 | 2026-08-20 | 30 more wild incidents, none overlapping 70 | experiments/research/incidents.json wd-071..100 | high | Headline stays 14% / 54% on the unfiltered 70. Pass 3 Yes rows are generator throws |
 | 2026-08-20 | Polar propose 20 covers auth, lifecycle, page | experiments/propose/REPORT.md | high | Not 20 lists |

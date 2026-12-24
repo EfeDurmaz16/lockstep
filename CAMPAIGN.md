@@ -49,7 +49,7 @@ DONE. Gates G1-G9 are closed. Do not pad.
 - G5: `patrol` GET loop. Live 6/6 200 on Jikan, PokeAPI, OFF, Whop, Polar. Two dated runs, diff 0 new / 0 gone. Field-drop repro in `test/patrol.test.ts`. M1 20/31. M3 98/98/98. 136 tests. `64a4e5c`.
 - G6: leftover `ci/lockstep.yml` audit job on Harbor. Lie 4 findings exit 1. Fix 0 findings exit 0. `docs/ci.md` links `experiments/ci/`. Docker/act unavailable. `4822a43`.
 - G7: Harbor code-mode MCP session 20/20. Tools search+execute. Execute sandbox gained `Client`/`options` so no-token list works. Orders catalog verbs are listOrders/createOrder. M3 98/98/98 (scored corpus; a no-network lab fetch wrote degraded and was discarded). 139 tests. `7d72598`.
-- G8: `lockstep audit --demo` writes Harbor before/after and `harbor-demo.html` from the live run (4 findings then 0). `docs/gtm/sow.md` now promises the $5k audit folder the code writes. M1 20/31. M3 98/98/98. 141 tests. `90cde4d`.
+- G8: `lockstep audit --demo` writes Harbor before/after and `harbor-demo.html` from the live run (4 findings then 0). `docs/gtm/sow.md` now promises the audit folder the code writes. M1 20/31. M3 98/98/98. 141 tests. `90cde4d`.
 - G9: docs and website now say 20% / 31% / 49% on the unfiltered 70. Every lockstep.yaml knob has a default in `docs/config.md`. Tarball install from `docs/install.md` reaches `lockstep check` green on the init stub. M1 20/31. M3 98/98/98. 143 tests.
 
 ## Report
@@ -64,7 +64,7 @@ Gates closed: G1-G9. Blocked: M2 timing, npm publish, Docker/`act` on a foreign 
 
 ## npm recommendation
 
-Keep the package private. `pnpm pack` plus `pnpm add -D` is the tested stranger install, and `test/install.test.ts` proves `lockstep check` is green on the init stub. Publishing to npm would imply `pnpm add lockstep` is a product. There is no paying customer and no public GitHub remote. The $5k audit is still the only offer. Do not publish until a human wants that install path for a real buyer.
+Keep the package private. `pnpm pack` plus `pnpm add -D` is the tested stranger install, and `test/install.test.ts` proves `lockstep check` is green on the init stub. Publishing to npm would imply `pnpm add lockstep` is a product. There is no paying customer and no public GitHub remote. The audit is still the only offer. Do not publish until a human wants that install path for a real buyer.
 
 ## Next thing only a human can do
 

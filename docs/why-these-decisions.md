@@ -10,9 +10,9 @@ Bu yazı bir satış broşürü değildir. Kararın neden o şekilde durduğunu,
 
 Tek cümle: **sadakat**. Üretilen her yüzey canlı HTTP ile ve birbirleriyle aynı işi yapar. TypeScript geçer, Python yalan söylerse ürün başarısızdır.
 
-Satılan kapı: senin yayınladığın istemciyi senin HTTP’ine karşı çalıştıran **$5k audit**.
+Satılan kapı: senin yayınladığın istemciyi senin HTTP’ine karşı çalıştıran **audit**.
 
-Kit komutu var. `lockstep generate` soğuk bir spec'ten sahip olunan klasörü yazar. Dört iddia referans sunucuda koşar. Bu, el yazması bir satıcı SDK'sını yendiğimiz anlamına gelmez. Kör panel 13 çiftin 11'inde satıcıyı seçer (MB 2/13). Linear ve Shopify resmi REST OpenAPI olmadığı için düştü. M3C 24/24 (30 operasyon veya daha küçük 24 spec), 23/23 (31–100 operasyon, 23 spec) ve 51/51 (100'ün üstündeki tüm spec'ler). $22k SOW bu klasörü ve bakım döngüsünü vaat eder, zevk zaferi vaat etmez.
+Kit komutu var. `lockstep generate` soğuk bir spec'ten sahip olunan klasörü yazar. Dört iddia referans sunucuda koşar. Bu, el yazması bir satıcı SDK'sını yendiğimiz anlamına gelmez. Kör panel 13 çiftin 11'inde satıcıyı seçer (MB 2/13). Linear ve Shopify resmi REST OpenAPI olmadığı için düştü. M3C 24/24 (30 operasyon veya daha küçük 24 spec), 23/23 (31–100 operasyon, 23 spec) ve 51/51 (100'ün üstündeki tüm spec'ler). Kit SOW'u bu klasörü ve bakım döngüsünü vaat eder, zevk zaferi vaat etmez.
 
 Reddedilen bu evre: hosted control plane, hesap, fatura, dashboard, iniş sayfası için yeni dil, Harbor’ı müşteri logosu yapmak.
 
@@ -34,7 +34,7 @@ Stainless yeni kaydı 2026-05-18 civarı kapadı. Anthropic aldı. Kalan ticari 
 
 Speakeasy zaten SDK, CLI, MCP ve contract test satıyor. Fern dokuz dil ve test üretiyor. WorkOS, Stainless sonrası varsayılanı Speakeasy diye yazdı.
 
-“TypeScript + MCP + harness” onların cümlesi. Aynı isim listesiyle $22k istemek, daha kötü bir SDK’yı daha pahalıya satmaktır.
+“TypeScript + MCP + harness” onların cümlesi. Aynı isim listesiyle kit fiyatı istemek, daha kötü bir SDK’yı daha pahalıya satmaktır.
 
 Kaynak: `docs/research/competitors.md`, `experiments/research/kill-thesis.md`.
 
@@ -60,9 +60,9 @@ Sıra duruyor: önce audit, yayınlanmış istemci dürüst kırmızı veya yeş
 
 ### 2.4 Audit danışmanlığına da çökme
 
-Dosya iki yasağı birden koyar: “başka bir SDK üreteci olma” ve “şirketi $5k audite indirgeme.”
+Dosya iki yasağı birden koyar: “başka bir SDK üreteci olma” ve “şirketi audite indirgeme.”
 
-Audit tek başına bir stüdyo bitirir. Tekrarlanmayan rapor, retainer yok, evolve yok. Üç gerçek auditten sonra yalnızca **üç kez tekrarlanan** adım ürünleşir. O zaman $22k konuşulur.
+Audit tek başına bir stüdyo bitirir. Tekrarlanmayan rapor, retainer yok, evolve yok. Üç gerçek auditten sonra yalnızca **üç kez tekrarlanan** adım ürünleşir. O zaman kit konuşulur.
 
 ## 3. “Auditi şirket kendi içinde de yapabilir”
 
@@ -109,7 +109,7 @@ Jikan bunu dışarıda gösterdi: `jikanpy` 4.3.2 `/v3/anime/1` (410), canlı HT
 | Müşteri logosu | Yok. Uydurulmayacak |
 | Speakeasy’den bağımsız bir kategori cümlesi | Var. Onlar generate satıyor |
 
-İlk audit’in ucuz olabilmesinin sebebi bu. $5k, “bize güven” fiyatı değil. “Kendi HTTP’inizde bir klasör üret, beğenmezsen kit yok” fiyatı. Analog. Teslimat henüz ölçülmedi.
+İlk audit’in ucuz olabilmesinin sebebi bu. Audit fiyatı, “bize güven” fiyatı değil. “Kendi HTTP’inizde bir klasör üret, beğenmezsen kit yok” fiyatı. Analog. Teslimat henüz ölçülmedi.
 
 Bize güvenmek için büyük sebep, vaat değil, **onların ağında oluşan kanıt** olacak. O kanıt yokken itiraz doğru.
 
@@ -150,7 +150,7 @@ Sıra. Kit klasörü yazılır. “El yazması SDK’yı yendik” cümlesi hâl
 | Split / remote `$ref` | Mailchimp, n8n, Square | Yerel ağaç. Remote URL hâlâ güvenlik sınırı |
 | Spec’te auth yok | GitHub `none` | Overlay veya canlı 401’den scheme |
 | Agent işi ölçülmedi | MCP 4 = iki tool var | 10 canlı görev, model bakeoff |
-| Yabancı yeşil suite | $22k yalan olur | Bir sandbox, yayınlanmış istemci, `audit` yeşil veya dürüst kırmızı |
+| Yabancı yeşil suite | Kit vaadi yalan olur | Bir sandbox, yayınlanmış istemci, `audit` yeşil veya dürüst kırmızı |
 | Speakeasy ile aynı cümle | Kategori savaşı kaybedilir | Satış cümlesi generate kalmaz. Verify + evolve kalır |
 
 Son satır kritik. Generate mükemmel olsa bile **ürün cümlesi generate olmamalı.** Mükemmel generate Speakeasy’nin evinde oynar.
@@ -174,7 +174,7 @@ Go bugün üretilir, çalıştırılmaz. Landing page’de “üç dil” yazmak
 
 ### 5.2 Neden TS + Python dondu
 
-Audit’in çoğunda yayınlanmış istemci bu iki dilde. Polar TS, Jikan Python, Whop ikisi. İkinci dil $42k kitin parçası olarak fiyatlandı. Müşteri istemeden inşa etmek, iniş sayfası için dil eklemektir. Dosya bunu yasaklıyor.
+Audit’in çoğunda yayınlanmış istemci bu iki dilde. Polar TS, Jikan Python, Whop ikisi. İkinci dil tam kitin parçası olarak fiyatlandı. Müşteri istemeden inşa etmek, iniş sayfası için dil eklemektir. Dosya bunu yasaklıyor.
 
 Java / Ruby / Kotlin / Swift, bir ödeyen takım o resmi istemciyi doğrulatana kadar kapalı. Speakeasy burada 9 dil satıyor. Onlarla dil sayısı yarışı yok.
 
@@ -227,7 +227,7 @@ Ne kısıtlıyor, ne yalan, ne açılır.
 | MCP isolate | güvenlik | `node:vm`, 4s | Yerel generate. Hosted yok | Workers klonu, 16. tool |
 | İkinci dil | kapasite | TS+Py çalışır, Go basılır | Ödeyen çağıran | Landing page |
 | İç audit yeter | satış | İtiraz doğru, kanıt yok | Onların HTTP’inde klasör | “Bize güven” copy |
-| $22k erken | fiyat | Analogue, teslimat ölçülmedi | Üç tekrarlanan adım | Broşürdeki kit |
+| Kit erken | fiyat | Analogue, teslimat ölçülmedi | Üç tekrarlanan adım | Broşürdeki kit |
 
 ## 7. İtirazlar, düz cevap
 
@@ -239,9 +239,9 @@ Verify’nin malzemesi olduğu için. 0.4 olmasa Stripe/CLI/MCP utanç olarak du
 
 Schemathesis spec’e HTTP vurur. Lockstep senin **yayınladığın paketi** vurur. Jikan `/v3` vs `/v4` Schemathesis’te görünmez, çünkü spec zaten `/v4` der.
 
-**“Neden $5k? İçeride bir mühendis iki haftada yazar.”**
+**“Neden para verelim? İçeride bir mühendis iki haftada yazar.”**
 
-Yazar. Yazmıyor. Yazsa bile karşılaştırma kuralları (path encoding, envelope, auth scheme, çalışmayan istemci) bir kerelik script olur. $5k, o scriptin ve raporun bir kez, senin API’nde, token’ın bizde dosyaya düşmeden üretilmesidir. Beğenilmezse kit yok.
+Yazar. Yazmıyor. Yazsa bile karşılaştırma kuralları (path encoding, envelope, auth scheme, çalışmayan istemci) bir kerelik script olur. Satın alınan şey, o scriptin ve raporun bir kez, senin API’nde, token’ın bizde dosyaya düşmeden üretilmesidir. Beğenilmezse kit yok.
 
 **“Neden bize güvensinler?”**
 
@@ -265,7 +265,7 @@ Karar dondurulmuş dogma değil. Kapı yazılı.
 
 | Karar | Açılır eğer | Açılmaz eğer |
 | --- | --- | --- |
-| $22k kit sat | Bir yabancı suite yeşil veya dürüst kırmızı, müşteri remediation + CI istiyor | Lab 5 oranı yükseldi diye |
+| Kit sat | Bir yabancı suite yeşil veya dürüst kırmızı, müşteri remediation + CI istiyor | Lab 5 oranı yükseldi diye |
 | Generate’i vitrin yap | Üç müşteri ikizi yayınladı ve resmi istemciden şikayet etmedi | Stripe 219 kaynak oldu diye |
 | Yeni dil | Ödeyen takım o resmi paketi doğrulatıyor | Rakip 9 dil sayıyor |
 | Remote `$ref` fetch | Müşteri ağacı ve allowlist | “Mailchimp 0 ops kötü duruyor” |

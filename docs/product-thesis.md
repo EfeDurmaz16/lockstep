@@ -62,9 +62,9 @@ The compiler, the harness, the diff, the Harbor reference, the honesty about mis
 
 ## What is paid
 
-A conformance audit on your API and your clients. List $5,000. First one can be cheaper to get a sandbox.
+A conformance audit on your API and your clients. First one can be cheaper to get a sandbox.
 
-Not sold: $22k kit, retainer, hosted control plane, MCP cloud.
+Not sold: kit, retainer, hosted control plane, MCP cloud.
 
 ## Why someone would pay
 

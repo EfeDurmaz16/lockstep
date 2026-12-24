@@ -10,7 +10,7 @@ Lockstep understands an API, generates developer and agent surfaces, verifies th
 
 Understand, generate, verify, and evolve are stages of one system. They are not competing products.
 
-Do not sell "another SDK generator." Do not collapse the company to a $5k audit. The audit is an entry. Generation is infrastructure.
+Do not sell "another SDK generator." Do not collapse the company to an audit. The audit is an entry. Generation is infrastructure.
 
 Rejected this phase: hosted control plane, accounts, billing, dashboards.
 
@@ -18,11 +18,11 @@ Rejected this phase: hosted control plane, accounts, billing, dashboards.
 
 Do not sell "TypeScript + MCP + harness." That is a Speakeasy sentence.
 
-Sell the $5k API/client conformance audit. $22k is not for sale until a real customer asks for remediations and CI after a live suite is green.
+Sell the API/client conformance audit. The kit is not for sale until a real customer asks for remediations and CI after a live suite is green.
 
 ## Integrated system (2026-08-20, night)
 
-The $5k audit is the current paid entry. The technical product is the loop:
+The audit is the current paid entry. The technical product is the loop:
 
 ```text
 canonical model → generate → verify (HTTP + published clients) → predicted impact → observed impact → regenerate
@@ -177,12 +177,12 @@ Efe decided: the kit ships both a sync and an async Python client, and both are 
 
 This supersedes the K5 "sync only" line. Sync shipped first and stays. Async is a gate, not an option: no async surface ships without the same wire tests the sync surface passes. The language freeze is untouched; this is one language, two call styles.
 
-## Pricing (from sourced analogues, 2026-08-20)
+## Packages (2026-08-20)
 
-- Audit: $5k
-- Wedge kit (TS + MCP + harness): $22k
-- Full kit (+ CLI + second language): $42k
-- Retainer: $6k–$8k / month
+- Audit
+- Wedge kit (TS + MCP + harness)
+- Full kit (+ CLI + second language)
+- Retainer, monthly
 
 ## Rejected
 
